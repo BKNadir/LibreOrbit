@@ -320,6 +320,14 @@ Le réglage « messages de confirmation » est lu et écrit dans `profile.auctio
 Vérification : `tools/game_diff … "version,login,ready,namflag_get,namflag_set:1,namflag_get,namflag_set:0,
 namflag_get,auction_test"` — six réponses identiques octet pour octet et mêmes lignes de journal.
 
+## Assets, P.E.T. et donneur de quêtes (`MapAssetActivationRequest`, `PetRequest`, `PetGearActivationRequest`, `QuestGiverApproachedRequest`)
+
+Sans Clan Battle Station, l'activation d'un asset ne répond pas (comme le fork hors CBS) ; sans P.E.T., les deux
+requêtes P.E.T. reviennent sans un mot ; loin du donneur de quêtes (`questGiverId` différent), la liste des quêtes
+est renvoyée (`QuestListCommand`, journal `quest giver`). Vérification : `tools/game_diff … "version,login,ready,
+map_asset:123,pet_request:1,pet_request:6,pet_gear:3,quest_giver:1"` — aucun message pour les trois premières,
+`QuestListCommand` identique octet pour octet et même journal.
+
 ## Achat automatique de munitions (`HangarShipAutoBuyCpuAmmoRequest`)
 
 `shop.auto_buy_ammo` est repris : le CPU doit être un `auto_pickup` de type laser ou roquette

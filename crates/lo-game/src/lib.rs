@@ -1686,6 +1686,31 @@ impl Session {
                     }
                 }
             }
+            "MapAssetActivationRequest" => {
+                // a Clan Battle Station asset: cbs.py is not ported, the fork answers nothing for other assets
+                Ok(())
+            }
+            "PetRequest" | "PetGearActivationRequest" => {
+                // no P.E.T.: the fork returns without a word
+                Ok(())
+            }
+            "QuestGiverApproachedRequest" => {
+                // not next to the giver: the quest list (in quiet send terms it is logged as 'quest giver')
+                let msgs = {
+                    let game = self.game.clone();
+                    let p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let now = lo_core::pytime::now();
+                    let ctx = quest::QuestCtx {
+                        data: &game.quests,
+                        links: &game.links,
+                        cal: &game.cal,
+                        settings: &game.settings,
+                        now,
+                    };
+                    vec![self.quest.list_cmd(&ctx, &p)]
+                };
+                self.send_bundle(msgs, "quest giver").await
+            }
             "HangarShipAutoBuyCpuAmmoRequest" => {
                 // the ammo the auto-buy CPU will buy (ALB-X / RB-X)
                 let iid = d.msg.int("itemId").unwrap_or(0);

@@ -229,6 +229,26 @@ fn main() {
                 p.send(Struct::new("UpLevelSkillTreeRequest").with("id", id));
             }
             "skill_reset" => p.send(Struct::new("ResetSkillTreeRequest")),
+            "map_asset" => {
+                let id: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(Struct::new("MapAssetActivationRequest").with("mapAssetId", id));
+            }
+            "pet_request" => {
+                // pet_request:<type>
+                let t: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(Struct::new("PetRequest").with("petRequestType", t));
+            }
+            "pet_gear" => {
+                let t: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(Struct::new("PetGearActivationRequest").with(
+                    "gearTypeToActivate",
+                    Struct::new("PetGearTypeModule").with("typeValue", t),
+                ));
+            }
+            "quest_giver" => {
+                let id: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(Struct::new("QuestGiverApproachedRequest").with("questGiverId", id));
+            }
             "auto_buy_ammo" => {
                 // auto_buy_ammo:<itemId>:<ammoLootId>
                 let id: i64 = match parts.get(1).copied() {

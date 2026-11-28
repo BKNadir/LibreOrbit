@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **119 / 295** cases cochées, soit **111 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **124 / 295** cases cochées, soit **115 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **3 / 6** clés faites.
 - Modules Python : **12 complets**, 15 partiels,
   88 à faire.
@@ -63,7 +63,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [ ] `EmergencyRepairRequest`
 - [ ] `EquipModuleRequest`
 - [ ] `HangarShipRepairModuleRequest`
-- [ ] `MapAssetActivationRequest`
+- [x] `MapAssetActivationRequest` — `tools/game_diff` map_asset (asset non CBS : silence identique) ; Clan Battle Station non porté
 - [ ] `UnequipModuleRequest`
 
 ### 1.7 `clan.py` (43)
@@ -192,16 +192,16 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `LogbookDataListRequest` — `tools/game_diff` logbook (page 0 identique)
 - [x] `LoginRequest` — `tools/game_diff` login
 - [x] `LogoutCancelRequest` — `tools/game_diff` logout_cancel (`0|t`, journal `exit cancelled`)
-- [ ] `MapAssetActivationRequest`
+- [x] `MapAssetActivationRequest` — `tools/game_diff` map_asset (asset non CBS : silence identique) ; Clan Battle Station non porté
 - [x] `MenuActionRequest` — `tools/game_diff` menu (achat rapide, formation de drones avec son minuteur)
 - [x] `MoveRequest` — `tools/game_diff` move (position + gs.log)
 - [x] `PerformanceTrackingSendInfoRequest` — aucune réponse ni journal, comme le fork
-- [ ] `PetGearActivationRequest`
-- [ ] `PetRequest`
+- [x] `PetGearActivationRequest` — `tools/game_diff` pet_gear (sans P.E.T. : silence identique)
+- [x] `PetRequest` — `tools/game_diff` pet_request (sans P.E.T. : silence identique) ; P.E.T. en vol non porté
 - [x] `ProActionBarOpenStateChangeRequest` — aucune réponse ni journal, comme le fork
 - [ ] `QuestAcceptRequest`
 - [ ] `QuestCancelRequest`
-- [ ] `QuestGiverApproachedRequest`
+- [x] `QuestGiverApproachedRequest` — `tools/game_diff` quest_giver (liste des quêtes renvoyée, identique octet pour octet) ; événement du donneur non porté
 - [x] `QuestGiverWindowClosedRequest` — aucune réponse ni journal, comme le fork
 - [x] `QuestInfoRequest` — `tools/game_diff` quest_info (définitions identiques octet pour octet, envoi silencieux)
 - [x] `QuestListRequest` — `tools/game_diff` quest_list (liste identique octet pour octet)
