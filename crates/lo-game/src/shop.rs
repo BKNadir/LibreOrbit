@@ -69,6 +69,8 @@ pub struct Shop {
     pub particle: crate::particle::Particle,
     /// Chromin Rush (`chromin.py`): the currency's cap and conversions.
     pub chromin: crate::chromin::Chromin,
+    /// The Quantum Fluid Cores and the Hyperforge (`qfc.py`).
+    pub qfc: crate::qfc::Qfc,
 }
 
 impl Shop {
@@ -205,6 +207,7 @@ impl Shop {
         Ok(Shop {
             particle: crate::particle::Particle::load(data)?,
             chromin: crate::chromin::Chromin::load(data)?,
+            qfc: crate::qfc::Qfc::load(data)?,
             assembly_ingredients,
             lists,
             extra_entry,
@@ -3943,6 +3946,12 @@ impl Shop {
             msgs.push((name.to_string(), line));
             return Some(msgs);
         }
+        if loot.starts_with(crate::qfc::PREFIX) {
+            // new_systems.reward -> qfc.grant: the core, its hangar row, the log line and the Hyperforge list
+            if let Some(msgs) = self.qfc.grant(self, items, modules, p, rng, loot, n, log) {
+                return Some(msgs);
+            }
+        }
         if loot == crate::chromin::LOOT {
             // chromin.py: up to the cap into storage; the excess into credits while the event runs
             let cal = cal?;
@@ -5244,7 +5253,27 @@ impl Shop {
                 o.insert("modifiers".into(), json!(modifiers));
             }
         }
-        // the Xeno Resonator, QFC and attached-ammo branches are not ported yet
+        // the Xeno Resonator and attached-ammo branches are not ported yet
+        if loot.starts_with(crate::qfc::PREFIX) && owned {
+            if let Some(rec) = p.d["qfc"].get(iid.to_string()).and_then(Value::as_object) {
+                let ships = rec
+                    .get("ship")
+                    .and_then(Value::as_str)
+                    .map(|s| json!([s]))
+                    .unwrap_or(json!([]));
+                let ids: Vec<String> = ships
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|s| s.as_str().map(str::to_string))
+                    .collect();
+                let modifiers = self.qfc.modifiers_str(p, iid);
+                if let Some(o) = it.as_object_mut() {
+                    o.insert("ships".into(), json!(modules.ship_ids(&ids)));
+                    o.insert("modifiers".into(), json!(modifiers));
+                }
+            }
+        }
         if crate::particle::is_item(loot) && owned {
             let fields = self.particle.hangar_fields(modules, p, iid, loot, rng);
             if let Some(o) = it.as_object_mut() {

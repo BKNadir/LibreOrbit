@@ -52,6 +52,7 @@ pub mod mode_passes;
 pub mod monthly_rankings;
 pub mod particle;
 pub mod pet;
+pub mod qfc;
 pub mod quest;
 pub mod rankings;
 pub mod ranks;
@@ -345,8 +346,14 @@ impl Game {
             .clone()
             .unwrap_or_else(|| layout.profile_path(None));
         let seed = templates.entry.get("seed").cloned().unwrap_or(Value::Null);
-        let profile =
+        let mut profile =
             Profile::load(&profile_path, &seed, &settings).map_err(|e| format!("profile: {e}"))?;
+        // new_systems: QFCs that arrived without a record (attached ship, first attribute)
+        {
+            let mut qrng = Random::default();
+            let log = |s: &str| logs.log("gs.log", s);
+            shop.qfc.heal(&mut profile, &mut qrng, &log);
+        }
         Ok(Game {
             cfg,
             spec,
@@ -870,6 +877,11 @@ impl Session {
                         now,
                     ));
                     msgs.extend(pet::login_msgs(&game.items, &game.settings, &mut p, now));
+                    // new_systems.login_msgs: the QFC list, the Synthesis list, the drives'/lenses' lock list
+                    msgs.push(game.shop.qfc.list_cmd(&p));
+                    msgs.push(game.synthesis.list_cmd(&game.resonator));
+                    let (ln, lf) = game.particle.lock_list_cmd(&mut p, &mut self.rng);
+                    msgs.push((ln, lf));
                     // game.py ReadyRequest: the Restabilize list and the Recycle "don't show again" choice (`unstable`)
                     let (name, list) = game.ship_modules.list_cmd(
                         &game.items,
@@ -2141,6 +2153,81 @@ impl Session {
                     msgs
                 };
                 self.send_bundle(msgs, "yeni sistem: LockAttributeItemRerollRequest")
+                    .await
+            }
+            "QuantumFluidCoreRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    let log = |s: &str| game.log(s);
+                    let daily = crate::login_calendar::fields(&mut p, now);
+                    let hook = |_: &str| None;
+                    let ctx = templates::Ctx {
+                        items: &game.items,
+                        maps: &game.links,
+                        markers: &game.markers,
+                        cal: &game.cal,
+                        settings: &game.settings,
+                        now,
+                        hook: &hook,
+                        daily: Some(daily),
+                    };
+                    let menu = &self.menu;
+                    let mut updates = |p: &mut Profile,
+                                       rng: &mut lo_core::pyrandom::Random,
+                                       loots: &[String],
+                                       removed: &[i64]| {
+                        crate::inventory::update_msgs(
+                            &game.shop,
+                            &game.ship_modules,
+                            &ctx,
+                            menu,
+                            p,
+                            rng,
+                            loots,
+                            removed,
+                        )
+                    };
+                    let mut rrng = lo_core::pyrandom::Random::default();
+                    let empty_menu = serde_json::Map::new();
+                    let mut reward = |p: &mut Profile, loot: &str, n: i64| {
+                        game.shop
+                            .reward(
+                                &game.items,
+                                &game.ship_modules,
+                                &game.skill_tree,
+                                &game.settings,
+                                Some(&game.cal),
+                                p,
+                                &mut rrng,
+                                &empty_menu,
+                                loot,
+                                n,
+                                1,
+                                now,
+                                &log,
+                            )
+                            .unwrap_or_default()
+                    };
+                    game.shop.qfc.handle(
+                        &f,
+                        &game.shop,
+                        &game.items,
+                        &game.ship_modules,
+                        &game.skill_tree,
+                        &game.settings,
+                        Some(&game.cal),
+                        &mut p,
+                        &mut self.rng,
+                        &mut updates,
+                        &mut reward,
+                        now,
+                        &log,
+                    )
+                };
+                self.send_bundle(msgs, "yeni sistem: QuantumFluidCoreRequest")
                     .await
             }
             _ if event_systems::EventSystems::handles(name) => {

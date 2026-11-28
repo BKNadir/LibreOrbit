@@ -51,7 +51,6 @@ impl EventSystems {
                 | "DiminishingQuestAcceptQuestRequest"
                 | "ShipWarpRequest"
                 | "CaptainActionRequest"
-                | "QuantumFluidCoreRequest"
         )
     }
 

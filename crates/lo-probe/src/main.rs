@@ -647,6 +647,15 @@ fn main() {
                 let i: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
                 p.send(Struct::new("QuantumFluidCoreRequest").with("itemId", i));
             }
+            "qfc_forge" | "qfc_recycle" => {
+                let i: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                let t: i64 = if parts[0] == "qfc_forge" { 1 } else { 2 };
+                p.send(
+                    Struct::new("QuantumFluidCoreRequest")
+                        .with("ItemId", i)
+                        .with("type", t),
+                );
+            }
             "rzone_cancel_signup" => {
                 p.send(Struct::new("RzoneCancelSignUpRequest"));
             }

@@ -135,6 +135,19 @@ impl ItemData {
 
     /// An old text protocol message (`legacy`): a parameterless `0|A|STM|key` whose key the client does not know becomes
     /// `0|A|CSTM|key|-1`; a credit or uridium gain over 2^31-1 is capped.
+    /// `legacy_protocol.stm(key, *args)`: `0|A|STM|<key>|<name>|<value>...`.
+    pub fn stm(&self, key: &str, args: &[(&str, String)]) -> (String, Value) {
+        let mut text = format!("0|A|STM|{key}");
+        for (name, value) in args {
+            text.push('|');
+            text.push_str(name);
+            text.push('|');
+            text.push_str(value);
+        }
+        let (n, m) = self.legacy(&text);
+        (n.to_string(), m)
+    }
+
     pub fn legacy(&self, text: &str) -> (&'static str, Value) {
         let mut text = text.to_string();
         if text.starts_with("0|A|STM|") && text.matches('|').count() == 3 {

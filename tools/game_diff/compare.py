@@ -56,6 +56,9 @@ SKYLAB_UPGRADE = next((a.split('=', 1)[1] for a in sys.argv[6:] if a.startswith(
 PASSES_OLD = next((a.split('=', 1)[1] for a in sys.argv[6:] if a.startswith('--passes-old=')), None)
 # `--chromin-old=N`: N Chromin from an ended event (the one-second tick converts it to honor)
 CHROMIN_OLD = next((int(a.split('=', 1)[1]) for a in sys.argv[6:] if a.startswith('--chromin-old=')), None)
+# `--qfc-fixed`: a fixed record on the `--item` QFCs (the active ship, one 'damage' attribute), so the forge
+# and recycle windows can be compared (the fork rolls a record with the global `random` otherwise)
+QFC_FIXED = '--qfc-fixed' in sys.argv[6:]
 SERVER = os.path.join(OO, 'server')
 STARTUP = ('settings:', 'world:', 'chat listening', 'gs listening')
 
@@ -215,6 +218,11 @@ def main():
             levels = profile.setdefault('upgrade_level', {})
             for n in range(len(ITEMS)):
                 levels[str(next_id + n)] = ITEM_LEVEL
+        if QFC_FIXED:
+            q = profile.setdefault('qfc', {})
+            ship = next(iter(profile['ships'].values()))['lootId']
+            for n in range(len(ITEMS)):
+                q[str(next_id + n)] = {'ship': ship, 'level': 1, 'attributes': [['damage', 5.0]]}
         if PARTICLE_FIXED:
             part = profile.setdefault('particle', {})
             for n in range(len(ITEMS)):

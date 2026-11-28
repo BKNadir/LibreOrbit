@@ -78,7 +78,7 @@ fn keys_sorted(m: &Map<String, Value>) -> Vec<String> {
 }
 
 /// Python's `round(x, 2)` (the ties-to-even of the decimal formatting).
-fn round2(x: f64) -> f64 {
+pub(crate) fn round2(x: f64) -> f64 {
     py_round2(x)
 }
 

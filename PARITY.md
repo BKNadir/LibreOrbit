@@ -13,8 +13,8 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 - Requêtes du protocole : **305 / 308** cases cochées, 3 BLOQUÉES, soit **292 / 295** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
-- Modules Python : **35 complets**, 24 partiels,
-  56 à faire.
+- Modules Python : **35 complets**, 25 partiels,
+  55 à faire.
 
 ## 1. Protocole du serveur de jeu
 
@@ -317,7 +317,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 
 ### 1.24 `qfc.py` (1)
 
-- [x] `QuantumFluidCoreRequest` — `tools/game_diff` qfc:0 (aucun QFC : journal `Hyperforge: no such QFC`, `QuantumFluidCoreDataListCommand` vide, identiques) ; forge et recyclage à porter
+- [x] `QuantumFluidCoreRequest` — `tools/game_diff` qfc (aucun QFC : journal et liste vide ; refus ; forge avec Luminaflux, recyclage avec `--qfc-fixed` : listes, niveaux, prix et journal identiques, seules les valeurs d'attribut tirées diffèrent, `random` global non semé)
 
 ### 1.25 `refraction_zone.py` (5)
 
@@ -532,7 +532,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [x] | `monthly_rankings.py` | 144 | lo-game::monthly_rankings (`crates/lo-game/tests/monthly_rankings.rs`, fixture de `tools/monthly_diff/gen_fixture.py` : enregistrement du mois, lignes et tableau, paiement d'un mois fini, titres de set) ; login et tick d'une minute branchés (sans bots, le joueur seul est classé) |
 | [ ] | `multiplayer.py` | 677 | à porter |
 | [ ] | `name_log.py` | 225 | à porter |
-| [~] | `new_systems.py` | 115 | Armory Unlock, Hyperforge (liste et refus), roster/ressources N.O.V.A., verrous du Singularity Drive (reroll réel, fixture `particle` et `tools/game_diff`) ; QFC réel, capitaines et autopilote de carte à faire |
+| [~] | `new_systems.py` | 115 | Armory Unlock, Hyperforge (listes, forge et recyclage réels, récompenses de cœurs), roster/ressources N.O.V.A., verrous du Singularity Drive ; reste l'équipement et l'effet des QFC sur le vaisseau, les capitaines et l'autopilote de carte |
 | [ ] | `nova.py` | 297 | à porter |
 | [ ] | `panel_channel.py` | 593 | à porter |
 | [~] | `particle.py` | 650 | partie profil et intégration : rangs et qualité, tirages, instances, sous-attributs, outil de hangar, Restabilize, verrous du Singularity Drive, récompenses d'objets (`shop.reward` : objet, ligne de hangar, liste) ; fixture `particle` et `tools/game_diff` (Restabilize 0 différence, canon d'Armory même suite de messages) ; reste le vol (`Shot` : slugs, GSP, effets visuels) avec le monde |
@@ -546,7 +546,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [x] | `protocol.py` | 492 | lo-protocol (`tools/protocol_diff`) |
 | [ ] | `pve_common.py` | 156 | à porter |
 | [ ] | `pve_modes.py` | 250 | à porter |
-| [ ] | `qfc.py` | 229 | à porter |
+| [~] | `qfc.py` | 229 | enregistrements (vaisseau lié, premier attribut), liste du Hyperforge, forge avec Luminaflux (montée de niveau, attributs, paliers 5/10), recyclage, récompenses (cœur, ligne de hangar, liste) ; `tools/game_diff` qfc* et `--qfc-fixed` ; équipement dans le hangar, effet sur le vaisseau et coffres d'écho du monde à faire |
 | [~] | `quest.py` | 589 | liste et offres à la connexion ; accepter/progresser à faire |
 | [ ] | `quest_tracker.py` | 211 | à porter |
 | [x] | `rankings.py` | 71 | lo-game::rankings (`tools/game_diff` rank_reward ; plages et titres de set dans les fenêtres EBL/Astral) — `confirmation` portée, exercée par les portes d'événement à venir |
