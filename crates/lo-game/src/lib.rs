@@ -17,6 +17,7 @@ pub mod cbs;
 pub mod clan;
 pub mod combat_items;
 pub mod contacts;
+pub mod daily_rewards;
 pub mod dispatch;
 pub mod event_appearances;
 pub mod event_calendar;
@@ -183,6 +184,8 @@ pub struct Game {
     pub event_requests: event_requests::EventRequests,
     /// The Vortex of Greed's window and shop.
     pub vortex: vortex::Vortex,
+    /// The daily reward windows (`daily_rewards.py`).
+    pub daily_rewards: daily_rewards::DailyRewards,
     /// The event stores (`stores.py`) outside their events.
     pub stores: stores::Stores,
     /// Clan Battle Stations (`cbs.py`), without a station.
@@ -261,6 +264,7 @@ impl Game {
         let fiesta = fiesta::Fiesta::load(&data)?;
         let cbs = cbs::Cbs::new();
         let stores = stores::Stores::new();
+        let daily_rewards = daily_rewards::DailyRewards::new();
         let vortex = vortex::Vortex::load(&data)?;
         let auction = auction::Auction::load(&data)?;
         let autopilot = autopilot::Autopilot::load(&data)?;
@@ -311,6 +315,7 @@ impl Game {
             fiesta,
             cbs,
             stores,
+            daily_rewards,
             vortex,
             auction,
             autopilot,
@@ -1348,6 +1353,20 @@ impl Session {
                         self.game.log(&format!("   unanswered: {name}"));
                         Ok(())
                     }
+                }
+            }
+            _ if daily_rewards::DailyRewards::handles(name) => {
+                let kind = name.to_string();
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    game.daily_rewards.handle(&kind, &mut p)
+                };
+                if msgs.is_empty() {
+                    Ok(())
+                } else {
+                    let note = name.split("Request").next().unwrap_or(name).to_string();
+                    self.send_bundle(msgs, &note).await
                 }
             }
             _ if stores::Stores::handles(name) => {

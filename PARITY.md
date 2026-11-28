@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **251 / 295** cases cochées, soit **238 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **252 / 295** cases cochées, soit **239 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
 - Modules Python : **14 complets**, 15 partiels,
   86 à faire.
@@ -123,7 +123,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 
 - [ ] `ClaimUnityClientRewardRequest`
 - [ ] `MiniClientRewardClaimRequest`
-- [ ] `MonthlyDeluxeClaimRequest`
+- [x] `MonthlyDeluxeClaimRequest` — `tools/game_diff` daily_deluxe (sans abonnement : `MonthlyDeluxeDayInfoCommand` today -1, rien de réclamé, identique) ; abonnement réel à porter
 
 ### 1.10 `dispatch.py` (9)
 

@@ -145,6 +145,7 @@ DONE = {
     'ReturneeLoginBundleBuyRequest': "`tools/game_diff` store_req (`ExpeditionBuyTicketCommand` + écran, identiques)",
     'EventReturnOfHeroActionRequest': "`tools/game_diff` store_req (hors événement : aucune réponse, identique)",
     'EventANewHopeActionRequest': "`tools/game_diff` store_req (hors événement : aucune réponse, identique)",
+    'MonthlyDeluxeClaimRequest': "`tools/game_diff` daily_deluxe (sans abonnement : `MonthlyDeluxeDayInfoCommand` today -1, rien de réclamé, identique) ; abonnement réel à porter",
     'GalaxyGateBuilderInfoRequest': "`tools/game_diff` gate_info (fenêtre identique octet pour octet, bonus de la période et pourcentages compris ; `countdown` à la tolérance d'horloge) ; spirales et préparation de porte à faire",
     'ArmoryUnlockInfoRequest': "`tools/game_diff` armory_info (13690 octets identiques : pools, probabilités, groupes, comptes)",
     'ArmoryUnlockSelectGroupRequest': "`tools/game_diff` armory_select (verrou posé, refus de changer de vaisseau avec `armoryunlock_draw_prompt`, groupe hors plage : `ArmoryUnlockInfoCommand` identiques)",

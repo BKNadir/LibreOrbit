@@ -1198,3 +1198,11 @@ pile vide) puis l'écran « … Shop > Extras (uridium). » ; les échanges Mile
 renvoient leurs commandes « insufficient resources » ; la réclamation Returnee hors campagne et les actions Return of
 Hero / A New Hope ne répondent rien. Vérification : `tools/game_diff … store_req:<requête>` pour les neuf —
 réponses et journaux identiques octet pour octet.
+
+## Récompenses quotidiennes, Monthly Deluxe sans abonnement (`MonthlyDeluxeClaimRequest`)
+
+`daily_rewards.rs` répond à la réclamation du Monthly Deluxe quand le profil n'a pas d'abonnement
+(`monthly_deluxe` absent) : `MonthlyDeluxeDayInfoCommand` avec `today` -1, `daysClaimed` vide et `isClaimable` faux,
+comme `deluxe_day_msg`, avec la note `MonthlyDeluxeClaim`. Vérification : `tools/game_diff … daily_deluxe` — commande
+et journal identiques. L'abonnement réel (achat, 28 jours, récompenses) et les récompenses Mini Client / Unity
+restent à porter.

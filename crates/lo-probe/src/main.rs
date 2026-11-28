@@ -266,6 +266,9 @@ fn main() {
                 let slot: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(1);
                 p.send(Struct::new("DispatchInstantCompleteRequest").with("slotId", slot));
             }
+            "daily_deluxe" => {
+                p.send(Struct::new("MonthlyDeluxeClaimRequest"));
+            }
             "store_req" => {
                 let n = parts
                     .get(1)
