@@ -13,7 +13,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 - Requêtes du protocole : **305 / 308** cases cochées, 3 BLOQUÉES, soit **292 / 295** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
-- Modules Python : **34 complets**, 24 partiels,
+- Modules Python : **35 complets**, 23 partiels,
   57 à faire.
 
 ## 1. Protocole du serveur de jeu
@@ -528,7 +528,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [x] | `map_links.py` | 460 | lo-game::map_links (`tools/map_diff`) |
 | [ ] | `mimesis.py` | 575 | à porter |
 | [ ] | `mimesis_chest.py` | 117 | à porter |
-| [~] | `mode_passes.py` | 128 | fenêtres et réclamations des passes Voyagers et Trinity ; le reste des passes à vérifier |
+| [x] | `mode_passes.py` | 128 | lo-game::mode_passes (fenêtres Voyagers/Trinity, points et ratio VIP, statuts, réclamation simple et tout-réclamer, achat VIP, OS Trinity, report du mois précédent `pay_carry` ; `tools/game_diff` voyagers_* et `--passes-old`) |
 | [x] | `monthly_rankings.py` | 144 | lo-game::monthly_rankings (`crates/lo-game/tests/monthly_rankings.rs`, fixture de `tools/monthly_diff/gen_fixture.py` : enregistrement du mois, lignes et tableau, paiement d'un mois fini, titres de set) ; login et tick d'une minute branchés (sans bots, le joueur seul est classé) |
 | [ ] | `multiplayer.py` | 677 | à porter |
 | [ ] | `name_log.py` | 225 | à porter |

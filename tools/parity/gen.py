@@ -370,6 +370,7 @@ DONE_MODULES = {
     'inventory.py': "lo-game::inventory (filtre client, objets libres et prêtés, comptes par réserve, vaisseaux de rechange, dépenses tout-ou-rien, mises à jour d'interface ; tests `cargo test -p lo-game inventory`)",
     'skill_tree.py': "lo-game::skill_tree (état, niveaux, prérequis, mods, bouclier, liste, conversion, montée de niveau, reset ; tests `cargo test -p lo-game skill_tree`)",
     'extras.py': "lo-game::extras (équipement, propriétés, bonus, facteurs cargo/roquettes/mines, utilisations et charges, munitions attachées, usage)",
+    'mode_passes.py': "lo-game::mode_passes (fenêtres Voyagers/Trinity, points et ratio VIP, statuts, réclamation simple et tout-réclamer, achat VIP, OS Trinity, report du mois précédent `pay_carry` ; `tools/game_diff` voyagers_* et `--passes-old`)",
     'ship_module.py': "lo-game::ship_module (`tools/game_diff` restab_* sur les modules instables et les canons/briseurs ; fixtures `particle` et `tools/game_diff` : listes, reroll, retour, recyclage, équipement et effets)",
 }
 
@@ -393,7 +394,6 @@ PARTIAL_MODULES = {
     'ship_warp.py': "refus sans vaisseau favori et fenêtre du warp ; warp réel (paiement, décompte, changement de vaisseau) à faire",
     'new_systems.py': "Armory Unlock, Hyperforge (liste et refus), roster/ressources N.O.V.A., verrous du Singularity Drive (reroll réel, fixture `particle` et `tools/game_diff`) ; QFC réel, capitaines et autopilote de carte à faire",
     'extra_events.py': "Fiesta, Vortex, boutiques d'événement, Galactic Trek et missions urgentes hors état, TDM/Sector Control ; événements ouverts et runs à faire",
-    'mode_passes.py': "fenêtres et réclamations des passes Voyagers et Trinity ; le reste des passes à vérifier",
     'autopilot.py': "info et sauvegarde du pilote automatique ; vol automatique à faire",
     'admin_mode.py': "rang admin, apparence et filtres de vaisseau, rôle de tchat ; panneau à faire",
     "daily_rewards.py": "fenêtres, connexion et réclamations (Mini Client, Monthly Deluxe, Unity) ; progression des quêtes Unity (`quest_tracker`) et achat de l'abonnement à faire",

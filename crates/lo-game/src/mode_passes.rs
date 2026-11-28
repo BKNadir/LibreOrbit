@@ -54,6 +54,21 @@ impl ModePasses {
         now: f64,
     ) -> &'a mut serde_json::Map<String, Value> {
         let period = Self::period(now);
+        let old = p.d.get("passes").and_then(|g| g.get(name)).cloned();
+        let stale = old
+            .as_ref()
+            .and_then(|s| s.get("period"))
+            .and_then(Value::as_str)
+            != Some(period.as_str());
+        let mut carry: Vec<Value> = old
+            .as_ref()
+            .and_then(|s| s.get("carry"))
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        if stale && let Some(old) = &old {
+            carry.extend(self.unclaimed(p, name, old));
+        }
         let d = p.d.as_object_mut().expect("profile");
         let passes = d
             .entry("passes")
@@ -65,15 +80,113 @@ impl ModePasses {
             .or_insert_with(|| json!({}))
             .as_object_mut()
             .expect("pass");
-        if s.get("period").and_then(Value::as_str) != Some(period.as_str()) {
+        if stale {
             s.clear();
             s.insert("period".into(), json!(period));
             s.insert("points".into(), json!(0));
             s.insert("vip".into(), json!(false));
             s.insert("claimed".into(), json!({"n": [], "v": []}));
-            s.insert("carry".into(), json!([]));
+            s.insert("carry".into(), Value::Array(carry));
         }
         s
+    }
+
+    /// `unclaimed`: a month's rewards reached but not taken (carried to the next month).
+    fn unclaimed(&self, p: &Profile, name: &str, s: &Value) -> Vec<Value> {
+        let points = s.get("points").and_then(Value::as_i64).unwrap_or(0);
+        let lv = self.d[name]["reward_pass"]["levels"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|t| t.as_i64().is_some_and(|t| points >= t))
+            .count() as i64;
+        let vip = s.get("vip").and_then(Value::as_bool).unwrap_or(false)
+            || p.resource(self.d[name]["vip"].as_str().unwrap_or("")) > 0.0;
+        let claimed = |key: &str| -> Vec<i64> {
+            s.get("claimed")
+                .and_then(|c| c.get(key))
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_i64)
+                .collect()
+        };
+        let (cn, cv) = (claimed("n"), claimed("v"));
+        let mut out = Vec::new();
+        for (v, list, done) in [
+            (false, &self.d[name]["reward_pass"]["free"], &cn),
+            (true, &self.d[name]["reward_pass"]["vip"], &cv),
+        ] {
+            if v && !vip {
+                continue;
+            }
+            for r in list.as_array().into_iter().flatten() {
+                let l = r[0].as_i64().unwrap_or(0);
+                if l <= lv && !done.contains(&l) {
+                    out.push(json!([r[1], r[2]]));
+                }
+            }
+        }
+        out
+    }
+
+    /// `pay_carry`: last month's unclaimed rewards -> messages.
+    fn pay_carry(
+        &self,
+        p: &mut Profile,
+        name: &str,
+        grant: &mut dyn FnMut(&mut Profile, &str, i64) -> Vec<Msg>,
+        now: f64,
+    ) -> Vec<Msg> {
+        let rows: Vec<Value> = {
+            let s = self.state(p, name, now);
+            let rows = s
+                .get("carry")
+                .and_then(Value::as_array)
+                .cloned()
+                .unwrap_or_default();
+            if rows.is_empty() {
+                return Vec::new();
+            }
+            s.insert("carry".into(), json!([]));
+            p.mark_dirty();
+            rows
+        };
+        let mut msgs = Vec::new();
+        for row in rows {
+            let Some(pair) = row.as_array() else { continue };
+            msgs.extend(grant(
+                p,
+                pair.first().and_then(Value::as_str).unwrap_or(""),
+                pair.get(1).and_then(Value::as_i64).unwrap_or(0),
+            ));
+        }
+        msgs
+    }
+
+    /// `buy_vip`: the VIP track opened (bought in the shop).
+    pub fn buy_vip(&self, p: &mut Profile, name: &str, now: f64) {
+        let s = self.state(p, name, now);
+        s.insert("vip".into(), json!(true));
+        p.mark_dirty();
+    }
+
+    /// `add`: points to the pass (with the VIP ratio) -> the amount added.
+    pub fn add(&self, p: &mut Profile, name: &str, points: i64, now: f64) -> i64 {
+        let vip = self.vip(p, name);
+        let ratio = if vip {
+            self.d[name]["reward_pass"]["vip_points"]
+                .as_f64()
+                .unwrap_or(0.0)
+        } else {
+            0.0
+        };
+        let n = (points as f64 * (1.0 + ratio)) as i64;
+        let s = self.state(p, name, now);
+        let cur = s.get("points").and_then(Value::as_i64).unwrap_or(0);
+        s.insert("points".into(), json!(cur + n));
+        p.mark_dirty();
+        n
     }
 
     fn vip(&self, p: &Profile, name: &str) -> bool {
@@ -248,6 +361,7 @@ impl ModePasses {
         };
         let lvl = f.get("rewardLevel").and_then(Value::as_i64).unwrap_or(0);
         let vip = f.get("isVip").is_some_and(lo_core::settings::truthy);
+        let mut carry = self.pay_carry(p, mode, grant, now);
         let mut out = match self.claim_inner(p, mode, lvl, vip, grant, now) {
             Some(msgs) => msgs,
             None => {
@@ -256,7 +370,8 @@ impl ModePasses {
             }
         };
         out.push(self.cmd(p, mode, cmd, now));
-        out
+        carry.extend(out);
+        carry
     }
 
     /// `os_state`: the Trinity OS module (an upgrade that ran out is completed) -> (level, end time).
@@ -436,9 +551,19 @@ impl ModePasses {
         ]
     }
 
-    pub fn handle(&self, name: &str, f: &Value, p: &mut Profile, now: f64) -> Option<Vec<Msg>> {
+    pub fn handle(
+        &self,
+        name: &str,
+        f: &Value,
+        p: &mut Profile,
+        grant: &mut dyn FnMut(&mut Profile, &str, i64) -> Vec<Msg>,
+        now: f64,
+    ) -> Option<Vec<Msg>> {
         match name {
-            "VoyagersUIRequest" => Some(vec![self.cmd(p, "voyagers", "VoyagersPassCommand", now)]),
+            "VoyagersUIRequest" => {
+                self.pay_carry(p, "voyagers", grant, now);
+                Some(vec![self.cmd(p, "voyagers", "VoyagersPassCommand", now)])
+            }
             "TrinityTrialsUIRequest" => Some(self.trinity_ui(p, f, now)),
             _ => None,
         }

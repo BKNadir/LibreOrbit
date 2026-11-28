@@ -52,6 +52,8 @@ SKYLAB_STORAGE = [(a.split('=', 1)[1].rsplit(':', 1)[0], int(a.split('=', 1)[1].
 SKYLAB_OFF = '--skylab-off' in sys.argv[6:]
 # `--skylab-upgrade=<module>:<seconds>`: a running upgrade ending in N seconds (the one-second tick notifies it)
 SKYLAB_UPGRADE = next((a.split('=', 1)[1] for a in sys.argv[6:] if a.startswith('--skylab-upgrade=')), None)
+# `--passes-old=<mode>`: a mode pass of a past month at 100,000 points, nothing claimed (the carry is paid at the next window)
+PASSES_OLD = next((a.split('=', 1)[1] for a in sys.argv[6:] if a.startswith('--passes-old=')), None)
 SERVER = os.path.join(OO, 'server')
 STARTUP = ('settings:', 'world:', 'chat listening', 'gs listening')
 
@@ -216,6 +218,9 @@ def main():
             for n in range(len(ITEMS)):
                 part[str(next_id + n)] = {'attribute': [['hitpoints', 4.3]], 'right': 5, 'star': 0}
         profile['next_id'] = next_id + len(ITEMS)
+    if PASSES_OLD:
+        profile['passes'] = {PASSES_OLD: {'period': '2000-01', 'points': 100000, 'vip': False,
+                                          'claimed': {'n': [], 'v': []}, 'carry': []}}
     if SKYLAB_LAST is not None:
         # skylab.py's `st`: the start then `last` N seconds ago (the offline production reaches the capacity)
         start = json.load(open(os.path.join(LO_ROOT, 'data', 'skylab.json'), encoding='utf8'))['start']
@@ -230,7 +235,7 @@ def main():
             mod, sec = SKYLAB_UPGRADE.rsplit(':', 1)
             m = profile['skylab']['modules'].setdefault(mod, {'level': 0, 'enabled': True, 'upgrade': None})
             m['upgrade'] = time.time() + float(sec)
-    if ORES is not None or MONEY is not None or LOOT or BANK is not None or ITEMS or ARMORY is not None or ENERGY is not None or GATE_BUILT is not None or AJP or GATE_DONE or SKYLAB_LAST is not None:
+    if ORES is not None or MONEY is not None or LOOT or BANK is not None or ITEMS or ARMORY is not None or ENERGY is not None or GATE_BUILT is not None or AJP or GATE_DONE or SKYLAB_LAST is not None or PASSES_OLD:
         with open(profile_path, 'w', encoding='utf8') as fh:
             json.dump(profile, fh)
     py, pyl = run('python', base)
