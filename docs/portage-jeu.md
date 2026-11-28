@@ -281,6 +281,17 @@ turc suivra avec la langue du tchat. Vérification : `tools/game_diff … "versi
 rename:admin,rename:NewName,rename:SecondName"` — quatre réponses identiques octet pour octet et mêmes lignes de
 journal.
 
+## Arbre de compétences (`SkillTreeListRequest`, `ConvertResearchPointsRequest`, `UpLevelSkillTreeRequest`, `ResetSkillTreeRequest`)
+
+`skill_tree.rs` reprend la liste (`SkillTreeListCommand` : niveaux, prix de réinitialisation, points, disques, coût du
+prochain point), la conversion des disques (un point, `converted`), le passage au niveau supérieur (refus : compétence
+inconnue, niveau maximum, prérequis, points, crédits, Seprom — textes `research_points`, `prerequisite`,
+`not_enough_credits`, `tf_message_not_enough_seprom`) et la réinitialisation (prix en uridium, points rendus,
+`money_msgs`, `apply_stats`, bouclier). Non portés : le succès du passage de niveau (dépense des points/crédits/Seprom
+du Skylab) laisse la requête sans réponse, et les disques de portail (`galaxy_gates.py`) qui alimentent la conversion.
+Vérification : `tools/game_diff … "version,login,ready,skill_list,skill_convert,skill_up:0,skill_up:999,skill_reset"`
+et `… "skill_up:1,skill_up:8,skill_up:5b"` — réponses et journaux identiques octet pour octet.
+
 ## Raffinerie, prix (`TradeRequest`)
 
 `World::trade_info` reprend `trade_info` : prix des minerais (`items.json ores.prices`, base + honneur/diviseur,

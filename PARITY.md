@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **99 / 295** cases cochées, soit **91 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **103 / 295** cases cochées, soit **95 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **3 / 6** clés faites.
 - Modules Python : **12 complets**, 15 partiels,
   88 à faire.
@@ -160,7 +160,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `CommandCenterNewsClickedRequest` — `tools/game_diff` news_click (`news_read` identique)
 - [x] `CommandCenterNewsInfoRequest` — `tools/game_diff` news_info (réponses identiques octet pour octet)
 - [x] `CommandCenterUpdateDontShowRequest` — aucune réponse ni journal, comme le fork
-- [ ] `ConvertResearchPointsRequest`
+- [x] `ConvertResearchPointsRequest` — `tools/game_diff` skill_convert (refus faute de disques, identique ; conversion réelle avec des disques de portail à comparer)
 - [x] `DailyLoginClaimTodayRequest` — `tools/game_diff` daily_claim (récompense du jour, `DailyLoginClaimTodayCommand` identique, profil identique ; 2e appel refusé)
 - [x] `DailyLoginRewardDayRequest` — `tools/game_diff` daily_info (calendrier du jour ; `nextMonthSeconds` dépend de l'heure)
 - [ ] `DisplaySettingsRequest`
@@ -210,16 +210,16 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `RankRewardRequest` — `tools/game_diff` rank_reward (tables 2/3/5/7/9/12 identiques octet pour octet, plage vide, type sans table -> `unanswered`)
 - [x] `ReadyRequest` — `tools/game_diff` ready
 - [x] `RerollWindowSettingsRequest` — `tools/game_diff`
-- [ ] `ResetSkillTreeRequest`
+- [x] `ResetSkillTreeRequest` — `tools/game_diff` skill_reset (refus identique ; succès avec des niveaux à comparer)
 - [x] `ShipSelectRequest` — `tools/game_diff` ship_select (`ShipSelectionCommand` identique octet pour octet, indice d'attaque une fois, cible inconnue sans réponse) ; entités/P.E.T./joueurs non portés
-- [ ] `SkillTreeListRequest`
+- [x] `SkillTreeListRequest` — `tools/game_diff` skill_list (`SkillTreeListCommand` identique octet pour octet)
 - [x] `SlotBarConfigSetRequest` — `tools/game_diff` slotbar (échange et retrait, `MenuInitializationCommand` identique octet pour octet) ; événements de quête `slot_bar` non portés
 - [x] `TrackVariableRequest` — aucune réponse ni journal, comme le fork (requête silencieuse)
 - [x] `TradeRequest` — `tools/game_diff` trade (`OreTradeInfoCommand` identique octet pour octet en vol, type 0) ; type station et traders P.E.T./drone non vérifiés
 - [ ] `TradeSellOreRequest`
 - [x] `UIButtonTriggerRequest` — `tools/game_diff` button (aucune réponse ; sortie : décompte de 5 s, `0|l`, déconnexion) — fenêtres ship_warp/Plutus non portées
 - [ ] `UIWindowUpdateRequest`
-- [ ] `UpLevelSkillTreeRequest`
+- [x] `UpLevelSkillTreeRequest` — `tools/game_diff` skill_up (aucune compétence, prérequis : refus identiques octet pour octet) ; succès (points, Seprom du Skylab) sans réponse
 - [x] `UridiumBankClaimRequest` — `tools/game_diff` bank (refus sans accumulation, achat avec `--bank` : journal, monnaie et `UridiumBankInfoCommand` identiques) ; `BANK.accrue` suit `Profile.gain` (quêtes/monde), non porté
 - [x] `VersionRequest` — `tools/game_diff` version
 

@@ -2540,6 +2540,62 @@ impl Session {
                 };
                 self.send_bundle(msgs, "account history").await
             }
+            "SkillTreeListRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    vec![game.skill_tree.list_cmd(&mut p)]
+                };
+                self.send_bundle(msgs, "skill tree").await
+            }
+            "ConvertResearchPointsRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let log = |s: &str| game.log(s);
+                    vec![game.skill_tree.convert(&mut p, &log)]
+                };
+                self.send_bundle(msgs, "skill tree: pilot points").await
+            }
+            "UpLevelSkillTreeRequest" => {
+                let msg = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let log = |s: &str| game.log(s);
+                    game.skill_tree.up_level(&game.shop, &mut p, &f, &log)
+                };
+                match msg {
+                    Some(m) => self.send_bundle(vec![m], "skill tree: level").await,
+                    None => {
+                        self.game.log(
+                            "   LibreOrbit: skill level-up not ported yet (Skylab Seprom), no reply",
+                        );
+                        Ok(())
+                    }
+                }
+            }
+            "ResetSkillTreeRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let now = lo_core::pytime::now();
+                    let log = |s: &str| game.log(s);
+                    game.skill_tree.reset(
+                        &game.shop,
+                        &game.items,
+                        &game.ship_modules,
+                        &game.skill_tree,
+                        &game.settings,
+                        Some(&game.cal),
+                        &mut p,
+                        &mut self.rng,
+                        now,
+                        &log,
+                    )
+                };
+                self.send_bundle(msgs, "skill tree: reset").await
+            }
             "UridiumBankClaimRequest" => {
                 // the accumulation bought with credits (the bank empties)
                 let msgs = {

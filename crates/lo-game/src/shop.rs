@@ -5603,7 +5603,7 @@ fn formation_menu_status(
 }
 
 /// The refusal texts that have no key in the client (`REASONS`): English and Turkish.
-pub static REASONS: [(&str, (&str, &str)); 13] = [
+pub static REASONS: [(&str, (&str, &str)); 15] = [
     (
         "equipped_sale",
         (
@@ -5690,6 +5690,20 @@ pub static REASONS: [(&str, (&str, &str)); 13] = [
         (
             "Some equipment cannot be equipped on the new ship and was moved to your inventory.",
             "Bazı eşyalar yeni gemiye takılamadığı için envantere kaldırıldı.",
+        ),
+    ),
+    (
+        "research_points",
+        (
+            "Not enough Research Points available.",
+            "Yeterli araştırma puanı yok.",
+        ),
+    ),
+    (
+        "prerequisite",
+        (
+            "The prerequisites for the next level of this skill are not met.",
+            "Bu yeteneğin sonraki seviyesinin ön koşulları karşılanmıyor.",
         ),
     ),
 ];

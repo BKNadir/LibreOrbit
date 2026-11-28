@@ -193,6 +193,13 @@ fn main() {
                 }
                 continue;
             }
+            "skill_list" => p.send(Struct::new("SkillTreeListRequest")),
+            "skill_convert" => p.send(Struct::new("ConvertResearchPointsRequest")),
+            "skill_up" => {
+                let id = parts.get(1).copied().unwrap_or("0");
+                p.send(Struct::new("UpLevelSkillTreeRequest").with("id", id));
+            }
+            "skill_reset" => p.send(Struct::new("ResetSkillTreeRequest")),
             "trade" => p.send(Struct::new("TradeRequest")),
             "shoplist" => {
                 let cat = parts.get(1).copied().unwrap_or("");
