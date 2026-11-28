@@ -53,6 +53,7 @@ pub mod ship_ability;
 pub mod ship_module;
 pub mod shop;
 pub mod skill_tree;
+pub mod skylab;
 pub mod social;
 pub mod stats;
 pub mod stores;
@@ -201,6 +202,8 @@ pub struct Game {
     pub match_modes: match_modes::MatchModes,
     /// Deep Space Echoes (`echoes.py`), the first refusals.
     pub expedition: expedition::Expedition,
+    /// The Skylab (`skylab.py`), the module page.
+    pub skylab: skylab::Skylab,
     /// The Season Pass (`season.py`), the level purchase refusal.
     pub season: season::Season,
     /// The mode passes (`mode_passes.py`), the lists.
@@ -290,6 +293,7 @@ impl Game {
         let expedition = expedition::Expedition::load(&data)?;
         let match_modes = match_modes::MatchModes::load(&data)?;
         let season = season::Season::load(&data)?;
+        let skylab = skylab::Skylab::load(&data)?;
         let arena = arena::Arena::load(&data)?;
         let astral = astral::Astral::load(&data)?;
         let ebl = ebl::Ebl::new();
@@ -348,6 +352,7 @@ impl Game {
             expedition,
             match_modes,
             season,
+            skylab,
             arena,
             astral,
             ebl,
@@ -1483,6 +1488,25 @@ impl Session {
                     Ok(())
                 } else {
                     self.send_bundle(msgs, &format!("mod: {name}")).await
+                }
+            }
+            _ if skylab::Skylab::handles(name) => {
+                let kind = name.to_string();
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    game.skylab.handle(&kind, &f, &game.settings, &mut p)
+                };
+                match msgs {
+                    Some(msgs) => {
+                        let note = name.split("Request").next().unwrap_or(name).to_string();
+                        self.send_bundle(msgs, &note).await
+                    }
+                    None => {
+                        self.game.log(&format!("   unanswered: {name}"));
+                        Ok(())
+                    }
                 }
             }
             _ if season::Season::handles(name) => {

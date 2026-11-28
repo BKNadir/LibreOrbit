@@ -324,6 +324,10 @@ fn main() {
                         .with("difficulty", lv),
                 );
             }
+            "skylab_view" => {
+                let k = parts.get(1).copied().unwrap_or("BASE_MODULE");
+                p.send(Struct::new("SkylabViewModuleRequest").with("moduleName", k));
+            }
             "season_level" => {
                 let n: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
                 p.send(Struct::new("SeasonPassLevelPurchaseRequest").with("amount", n));

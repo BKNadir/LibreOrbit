@@ -1280,3 +1280,13 @@ suivants (`tickets.json` `season.uridium_cost`), et refuse un achat de zéro niv
 `SeasonPassLevelPurchaseCommand` `success` faux, avec le journal `Season Pass level could not be bought: N levels, C U`.
 La note est `SeasonPassLevelPurchase` (nom de la commande). Un achat réel (points, grille, argent) n'est pas porté.
 Vérification : `tools/game_diff … season_level:0,season_level:1` — commandes et journaux identiques octet pour octet.
+
+## Skylab, page d'un module (`SkylabViewModuleRequest`)
+
+`skylab.rs` reprend la page d'un module : état du profil (`skylab.modules` depuis `start`, stockage, robots, transport),
+prix de l'amélioration suivante (groupe, `costs`, frais de service du panneau), production horaire (collecteurs avec
+efficacité et multiplicateur, raffineries, Xeno), productivité d'un collecteur (prix des robots, robots actifs et en
+réserve), rangées de stockage (capacité actuelle et suivante, augmentation) et informations Xeno. Sur une sauvegarde
+neuve, six modules comparés (base, collecteur, stockage, raffinerie, Xeno, transport) donnent des
+`SkylabViewModuleBackCommand` identiques octet pour octet. Les actions (`SkylabActionRequest`) et l'achat de robots
+(`SkylabPurchaseRobotRequest`) restent à porter.

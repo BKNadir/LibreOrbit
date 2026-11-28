@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **279 / 295** cases cochées, soit **266 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **280 / 295** cases cochées, soit **267 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
 - Modules Python : **14 complets**, 15 partiels,
   86 à faire.
@@ -367,7 +367,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 
 - [ ] `SkylabActionRequest`
 - [ ] `SkylabPurchaseRobotRequest`
-- [ ] `SkylabViewModuleRequest`
+- [x] `SkylabViewModuleRequest` — `tools/game_diff` skylab_view (BASE, collecteur, stockage, raffinerie, Xeno, transport : `SkylabViewModuleBackCommand` identiques octet pour octet) ; actions et robots à porter
 
 ### 1.28 `social.py` (1)
 
