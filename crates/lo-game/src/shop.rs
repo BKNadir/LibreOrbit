@@ -71,6 +71,8 @@ pub struct Shop {
     pub chromin: crate::chromin::Chromin,
     /// The Quantum Fluid Cores and the Hyperforge (`qfc.py`).
     pub qfc: crate::qfc::Qfc,
+    /// The Xeno Resonators' hangar rows (`resonator.py`).
+    pub resonator: crate::resonator::Resonator,
 }
 
 impl Shop {
@@ -208,6 +210,7 @@ impl Shop {
             particle: crate::particle::Particle::load(data)?,
             chromin: crate::chromin::Chromin::load(data)?,
             qfc: crate::qfc::Qfc::load(data)?,
+            resonator: crate::resonator::Resonator::load(data)?,
             assembly_ingredients,
             lists,
             extra_entry,
@@ -5253,7 +5256,14 @@ impl Shop {
                 o.insert("modifiers".into(), json!(modifiers));
             }
         }
-        // the Xeno Resonator and attached-ammo branches are not ported yet
+        // the attached-ammo branch is not ported yet
+        if self.resonator.is_item(loot) && owned {
+            for (k, v) in self.resonator.hangar_fields(p, iid, loot, rng) {
+                if let Some(o) = it.as_object_mut() {
+                    o.insert(k, v);
+                }
+            }
+        }
         if loot.starts_with(crate::qfc::PREFIX) && owned {
             if let Some(rec) = p.d["qfc"].get(iid.to_string()).and_then(Value::as_object) {
                 let ships = rec

@@ -40,15 +40,20 @@ fn classes(items: &ItemData) -> impl Iterator<Item = &Value> + '_ {
         .map(|(_, recipe)| recipe)
 }
 
-/// The class an item upgrades under (`UP_OF`).
+/// The class an item upgrades under (`UP_OF`; the disassembly recipes are not upgrades).
 fn class_of<'a>(items: &'a ItemData, loot: &str) -> Option<&'a Value> {
-    classes(items).find(|c| {
-        c["items"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .any(|i| i.as_str() == Some(loot))
-    })
+    items.client_items["upgrades"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .map(|(_, recipe)| recipe)
+        .find(|c| {
+            c["items"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .any(|i| i.as_str() == Some(loot))
+        })
 }
 
 /// Every material the upgrade and Disassembly recipes cost (`INGREDIENTS`).

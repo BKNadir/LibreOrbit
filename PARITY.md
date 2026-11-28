@@ -13,8 +13,8 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 - Requêtes du protocole : **305 / 308** cases cochées, 3 BLOQUÉES, soit **292 / 295** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
-- Modules Python : **35 complets**, 25 partiels,
-  55 à faire.
+- Modules Python : **35 complets**, 26 partiels,
+  54 à faire.
 
 ## 1. Protocole du serveur de jeu
 
@@ -330,9 +330,9 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 ### 1.26 `resonator.py` (4)
 
 - [x] `XenoResonatorConfigRequest` — `tools/game_diff` xeno_config (`XenoResonatorConfigResult` identique octet pour octet : types, niveaux et effets)
-- [x] `XenoResonatorEffectRequest` — `tools/game_diff` xeno_effect (objet inconnu, niveau non maximal, objet équipé : refus identiques) ; opérations et jetons non portés
+- [x] `XenoResonatorEffectRequest` — `tools/game_diff` xeno_effect (refus identiques ; Select déterministe : 0 différence ; Activate/Calibrate : mêmes messages, attribut tiré non semé excepté ; jetons dépensés)
 - [x] `XenoResonatorInventoryRequest` — `tools/game_diff` xeno_inventory (`XenoResonatorInventoryResult` identique : un lot vide sur une sauvegarde neuve)
-- [x] `XenoResonatorUpgradeRequest` — `tools/game_diff` xeno_upgrade (objet principal absent ou non libre, matières invalides : journal et `XenoResonatorUpgradeResult` identiques) ; succès (tirage et effet) non porté
+- [x] `XenoResonatorUpgradeRequest` — `tools/game_diff` xeno_upgrade (refus identiques ; succès d'un Aegis niveau 1 → 2 : matières consommées, objet mis à niveau, ligne de hangar, liste et journal identiques octet pour octet ; Strike : mêmes messages, bonus de vaisseau tiré non semé excepté)
 
 ### 1.27 `return_pass.py` (6)
 
@@ -552,7 +552,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [x] | `rankings.py` | 71 | lo-game::rankings (`tools/game_diff` rank_reward ; plages et titres de set dans les fenêtres EBL/Astral) — `confirmation` portée, exercée par les portes d'événement à venir |
 | [x] | `ranks.py` | 638 | lo-game::ranks (`tools/profile_diff`) |
 | [~] | `refraction_zone.py` | 31 | requêtes de veille (file et inscription) et état de file renvoyé au départ du monde (attach) ; rechargement de carte à faire |
-| [ ] | `resonator.py` | 337 | à porter |
+| [~] | `resonator.py` | 337 | enregistrements (`ensure`, bonus de vaisseau des Strike), configuration, inventaire par lots, Intensify (quatre matières, niveau suivant, effet aléatoire aux niveaux 6/7), opérations Activate/Select/Calibrate, lignes de hangar ; `tools/game_diff` xeno_* ; slots et équipement du hangar, effets sur le vaisseau et démontage à faire |
 | [ ] | `return_pass.py` | 412 | à porter |
 | [x] | `reward_renewal.py` | 166 | lo-game::reward_renewal (`crates/lo-game/tests/reward_renewal.rs`, fixture de `tools/reward_diff/gen_fixture.py`) |
 | [ ] | `save_migration.py` | 457 | à porter |

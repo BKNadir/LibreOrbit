@@ -727,20 +727,28 @@ fn main() {
                 p.send(Struct::new("XenoResonatorInventoryRequest"));
             }
             "xeno_upgrade" => {
+                // xeno_upgrade:<main>[:<m1>:<m2>:<m3>:<m4>]
                 let id: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                let mats: Vec<i64> = parts
+                    .iter()
+                    .skip(2)
+                    .filter_map(|v| v.parse().ok())
+                    .collect();
                 p.send(
                     Struct::new("XenoResonatorUpgradeRequest")
                         .with("mainItemId", id)
-                        .with("materialItemIds", Vec::<i64>::new()),
+                        .with("materialItemIds", mats),
                 );
             }
             "xeno_effect" => {
                 let id: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
                 let op: i64 = parts.get(2).and_then(|v| v.parse().ok()).unwrap_or(1);
+                let material = parts.get(3).copied().unwrap_or("");
                 p.send(
                     Struct::new("XenoResonatorEffectRequest")
                         .with("itemId", id)
-                        .with("operation", op),
+                        .with("operation", op)
+                        .with("materialLootId", material),
                 );
             }
             "rankings_events" => {
