@@ -175,7 +175,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `GroupInvitationBlockToggleRequest` — `tools/game_diff` invite_block (`InvitationBlockModule` identique, profil identique après trois bascules)
 - [x] `HallOfFameDataListRequest` — `tools/game_diff` hof_events (types 0, 2, 4 : identiques octet pour octet)
 - [x] `HallOfFamePagesRequest` — `tools/game_diff` hof_pages (types 1 et 2 : identiques octet pour octet)
-- [x] `HallOfFameTopRequest` — `tools/game_diff` hof_top (pages 18, 1, 2 : identiques octet pour octet) ; page des PNJ et clans non portée
+- [x] `HallOfFameTopRequest` — `tools/game_diff` hof_top (pages 18, 1, 2, 17 : identiques octet pour octet, page des PNJ comprise) ; pages des clans non portées (clan.py)
 - [x] `HangarShipActivateShipRequest` — `tools/game_diff` activate (vaisseau inconnu, vaisseau déjà actif, bascule vers un vaisseau acheté : réponses et stats identiques) ; rechargement du vaisseau (`ShipInitializationCommand`, monde) non porté
 - [x] `HangarShipAutoBuyCpuAmmoRequest` — `tools/game_diff` auto_buy_ammo (CPU acheté puis munition choisie : succès et refus identiques octet pour octet)
 - [x] `HangarShipChangeShipModelRequest` — `tools/game_diff` model (refus vaisseau inconnu, refus design inconnu, apparence inchangée ; rechargement du vaisseau à faire)

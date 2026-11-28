@@ -616,10 +616,15 @@ est identique au fork (porte connue non préparée, porte inconnue, porte Bêta)
 `ranks.rs` reprend les classements : points « Top user » (`user_score`), gains des 7/30 derniers jours (`_since` sur
 l'historique du profil), page principale (type 18), classements EP/honneur/points (types 1-11, 16), pages paginées
 (50 par page, `HallOfFamePages`) et classements d'événements (`HallOfFameDataListCommand` : Labyrinthe, Eternal Black
-Light avec son heure, Mimesis Mutiny sur les 10 meilleurs runs, Payload Escort, World Boss). Non portés : la page des
-PNJ (type 17, compteurs de `galaxy_gates.py`) et les classements de clans. Vérification : `tools/game_diff …
-"version,login,ready,hof_top:18,hof_top:1,hof_top:2,hof_pages:1:1,hof_pages:2:1,hof_events:0,hof_events:2,
-hof_events:4"` — huit réponses identiques octet pour octet.
+Light avec son heure, Mimesis Mutiny sur les 10 meilleurs runs, Payload Escort, World Boss). La page des PNJ
+(type 17) est portée aussi : les lignes viennent de `R['npc_points']` triées par identifiant, leur `value` des
+compteurs du profil (`counters`, alimentés par les quêtes terminées et les événements), les pages de 250 lignes sont
+suivies de la page `playerPointsDetails` bâtie sur `R['ship_points']` ; `myRankingPoints` reprend `breakdown`, le rang
+(`rank_of`), les seuils (`abovePoints`, `belowPoints`) et le nom de la catégorie du vaisseau (`title` de Python quand
+`ship_points` n'a pas de nom). Non portés : les classements de clans (`clan.py`). Vérification : `tools/game_diff …
+"version,login,hof_top:18,hof_top:1,hof_top:2,hof_top:17,hof_pages:1:1,hof_pages:2:1,hof_events:0,
+hof_events:2,hof_events:4"` (sans `ready`, dont les messages de monde encore absents décalent la comparaison) —
+neuf réponses identiques octet pour octet (la page 17 pèse 20 184 octets des deux côtés).
 
 ## Portes galactiques, parties et montant (`GalaxyGateBuilderGetGatePartsRequest`, `GalaxyGateBuilderSaveSpinAmountRequest`)
 

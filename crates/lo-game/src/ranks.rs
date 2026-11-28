@@ -505,12 +505,110 @@ fn hof_mine(p: &Profile, points: i64, value: i64) -> Value {
     hof_row(p, 1, points, value)
 }
 
+/// Python's `str.title()` for the ship's category name.
+fn title(s: &str) -> String {
+    let mut out = String::new();
+    let mut start = true;
+    for c in s.chars() {
+        if c.is_alphabetic() {
+            if start {
+                out.extend(c.to_uppercase());
+            } else {
+                out.extend(c.to_lowercase());
+            }
+            start = false;
+        } else {
+            out.push(c);
+            start = true;
+        }
+    }
+    out
+}
+
+/// `_page`: one page of the Hall of Fame.
+fn page(page_type: &str, rows: Vec<Value>, total: i64, cur: i64) -> Value {
+    json!({"_": "HallOfFamePages", "pageType": page_type, "myList": [], "dataList": rows,
+           "type": 0, "pageSize": 250, "currentPage": cur, "totalPage": total})
+}
+
+/// `ranking_points`: the "Your rank" page's formula parts and thresholds.
+fn ranking_points(r: &Ranks, p: &mut Profile, now: f64) -> Value {
+    let b = r.breakdown(p, now);
+    let pts = b["rankPoints"].as_i64().unwrap_or(0);
+    let rank = r.rank_of(pts);
+    let thresholds = r.r["thresholds"].as_array().cloned().unwrap_or_default();
+    let nxt = thresholds
+        .get(rank as usize)
+        .and_then(Value::as_i64)
+        .unwrap_or(pts);
+    let below = if rank > 1 {
+        thresholds
+            .get((rank - 2) as usize)
+            .and_then(Value::as_i64)
+            .unwrap_or(0)
+    } else {
+        0
+    };
+    let loot = p.ship(None)["lootId"].as_str().unwrap_or("").to_string();
+    let name = r.r["ship_points"][&loot]["name"]
+        .as_str()
+        .map(str::to_string)
+        .unwrap_or_else(|| title(&loot.replace("ship_", "")));
+    let mut out = zero_points().as_object().cloned().unwrap_or_default();
+    for (k, v) in b {
+        out.insert(k, v);
+    }
+    out.insert("yourRanking".into(), json!(rank));
+    out.insert("aboveRanking".into(), json!((rank + 1).min(21)));
+    out.insert("abovePoints".into(), json!(0.max(nxt - pts)));
+    out.insert("belowRanking".into(), json!((rank - 1).max(1)));
+    out.insert("belowPoints".into(), json!(below));
+    out.insert("shipsCategoryName".into(), json!(name));
+    Value::Object(out)
+}
+
 /// `hof_top`: `HallOfFameTopRequest`.
 pub fn hof_top(r: &Ranks, p: &mut Profile, f: &Value, now: f64) -> Option<Msg> {
     let t = f.get("type").and_then(num).unwrap_or(0.0) as i64;
-    if t == 17 || matches!(t, 12..=15 | 19) {
-        // the NPC/monster pages and the clans need galaxy_gates' counters and clan.py
+    if matches!(t, 12..=15 | 19) {
+        // the clans need clan.py
         return None;
+    }
+    if t == 17 {
+        // the NPC/monster pages: counters from the profile, points from ranks.json
+        let c = counters(p).clone();
+        let mut npc_rows: Vec<Value> = Vec::new();
+        let mut npc: Vec<(i64, String, Value)> = r.r["npc_points"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .filter_map(|(k, v)| Some((k.parse::<i64>().ok()?, k.clone(), v.clone())))
+            .collect();
+        npc.sort_by_key(|(n, _, _)| *n);
+        for (k, key, v) in npc {
+            npc_rows.push(json!({"_": "HallOfFameDataCommand", "userId": k, "rank": 0, "time": "",
+                                 "points": v["points"], "value": c["npc"].get(&key).cloned().unwrap_or(json!(0)),
+                                 "userName": v["name"]}));
+        }
+        let mut pages: Vec<Value> = Vec::new();
+        let chunks: Vec<Vec<Value>> = npc_rows.chunks(250).map(<[Value]>::to_vec).collect();
+        let total = chunks.len() as i64;
+        for (i, chunk) in chunks.into_iter().enumerate() {
+            pages.push(page("npcPointsDetails", chunk, total, i as i64 + 1));
+        }
+        let mut ships: Vec<Value> = Vec::new();
+        for (key, v) in r.r["ship_points"].as_object().into_iter().flatten() {
+            ships.push(json!({"_": "HallOfFameDataCommand", "userId": 0, "rank": 0, "time": "",
+                              "points": v["points"], "value": c["player"].get(key).cloned().unwrap_or(json!(0)),
+                              "userName": v["name"]}));
+        }
+        pages.push(page("playerPointsDetails", ships, 1, 1));
+        let rp = ranking_points(r, p, now);
+        return Some((
+            "HallOfFameTopDataListCommand".to_string(),
+            json!({"myRankingPoints": rp, "type": 17, "allRankList": [],
+                   "pages": pages, "myRankList": []}),
+        ));
     }
     let mine: Value = if t == 18 {
         let value = p.d["pilot"].get("factionId").and_then(num).unwrap_or(0.0) as i64;

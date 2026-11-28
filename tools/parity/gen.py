@@ -152,7 +152,7 @@ DONE = {
     'AutopilotInfoSaveRequest': "`tools/game_diff` autopilot_save (JSON invalide refusé, JSON valide enregistré ; info suivante identique)",
     'GalaxyGateBuilderGetGatePartsRequest': "`tools/game_diff` gate_parts (portes connues : liste vide et code 0, porte inconnue : code 2, identiques octet pour octet) ; parties réelles et spirales à porter",
     'GalaxyGateBuilderSaveSpinAmountRequest': "`tools/game_diff` gate_spin (montant retenu ou ignoré, sans réponse) ; fenêtre du constructeur à porter",
-    'HallOfFameTopRequest': "`tools/game_diff` hof_top (pages 18, 1, 2 : identiques octet pour octet) ; page des PNJ et clans non portée",
+    'HallOfFameTopRequest': "`tools/game_diff` hof_top (pages 18, 1, 2, 17 : identiques octet pour octet, page des PNJ comprise) ; pages des clans non portées (clan.py)",
     'HallOfFamePagesRequest': "`tools/game_diff` hof_pages (types 1 et 2 : identiques octet pour octet)",
     'HallOfFameDataListRequest': "`tools/game_diff` hof_events (types 0, 2, 4 : identiques octet pour octet)",
     'GalaxyGateBuilderBuyLifeRequest': "`tools/game_diff` gate_life (porte non préparée ou inconnue : refus identiques octet pour octet) ; achat réel à faire avec la préparation",
