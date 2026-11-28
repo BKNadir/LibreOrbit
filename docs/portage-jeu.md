@@ -136,17 +136,29 @@ identiques) et `… favourite:@ship:1,favourite:@ship:0` (0 différence sur les 
 * ressources du magasin (`resource_*` hors P.E.T., disque de journal, lettres et Chromin) : `add_resource`,
   `resource_msgs` (compteur plus ligne `0|LM|ST|LOT|…`, sauf `NO_TRAITS`).
 
-Sont aussi portés les refus (`pet_gear_shop_limit`, `shop_item_not_found`, `not_enough_<devise>`), la déduction du
-prix, l'historique du compte (`ranks::money`, `buy_desc`), `buy_cmd` et, après un achat, la liste de la catégorie.
+Sont aussi portés les refus (`pet_gear_shop_limit`, `shop_item_not_found`, `not_enough_<devise>`, `drone_have_max`,
+`items_drone_formation_already_in_use`, `items_shop_error_ship_contains_ship`, `dse_ship_not_exist`,
+`items_design_already_in_use`), la déduction du prix, l'historique du compte (`ranks::money`, `buy_desc`), `buy_cmd`
+(avec `canEquipItemId`/`emptySlotCount` quand l'équipement peut être proposé), les vaisseaux (avec leurs designs en
+attente et les compteurs d'Assembly), les drones, les formations, les équipements (emplacements libres, `fits` :
+modules de vaisseau, CPU d'emplacement, robot de réparation), les boosters (avec `apply_stats`) et l'achat rapide de
+la barre de raccourcis (`MenuActionRequest`, `buy_*` avec `actionType` 1, quantité lue dans le compteur). Après un
+achat, la liste de la catégorie est renvoyée — avant la commande d'achat quand une question d'équipement la précède,
+comme dans `shop.py` ; les astuces de `tips.py` (premier équipement, deuxième vaisseau) sont envoyées.
+
+`lo_game::world::in_station` (station de la compagnie et zones sûres de `map_layout.py`) donne `docked` : hors d'une
+station, l'équipement n'est pas proposé. Les délais de combat et la mort ne sont pas simulés.
+
 Un produit dont la livraison n'est pas encore portée (`None`) ne répond pas et n'est pas débité — le journal dit
-« this purchase is not ported yet ».
+« this purchase is not ported yet ». Restent : packages (`package_fit`, `skipped_msg`, `unique_packages`), P.E.T.
+(`grant_pet`, `upgrade_hull`, carburant), technologies, abonnements, et les items dont la livraison passe par un
+système non porté.
 
 Vérification : `tools/game_diff/compare.py … version,login,ready,buy:<loot>:<n>:<catégorie>:<catégorie>` avec
-`--money=<somme>` (l'outil donne cette somme au profil de test). Pour `ammunition_laser_lcb-10` ×10 et
-`resource_collectable_luminaflux-alloy` ×3, les `ShopItemBuyCommand`, `MenuItemStatusCommand`,
-`InventoryItemUpdatedCommand`, `InventoryItemPack` et `LegacyModule` sont identiques, ainsi que le journal
-(`purchased: …`), en succès comme en refus (`not enough money: …`). Restent : vaisseaux, designs, équipement,
-drones, formations, boosters (avec `apply_stats`), packages (`package_fit`), P.E.T. et hangar/vente/labo.
+`--money=<somme>`. Identiques au fork (messages et journal) : `ammunition_laser_lcb-10` ×10, 3
+`resource_collectable_luminaflux-alloy`, `drone_flax`, `drone_formation_f-3d-dm`, `ship_defcom` (avec l'astuce du
+deuxième vaisseau), `booster_dmg-b02`, `equipment_weapon_laser_lf-1` (avec l'astuce du premier équipement et l'ordre
+liste/commande), l'achat rapide `menu:buy_ammunition_laser_lcb-10:1`, et le refus faute d'argent.
 
 ## Monde de la carte (premier morceau)
 

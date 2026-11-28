@@ -124,6 +124,8 @@ pub struct Game {
     pub settings: Arc<Settings>,
     pub templates: Templates,
     pub links: map_links::MapLinks,
+    /// The maps' geometry (`map_layout.py`: safe zones, obstacles, mine fields).
+    pub layout: map_layout::MapLayout,
     pub items: items::ItemData,
     pub markers: login_markers::LoginMarkers,
     pub cal: event_calendar::EventCalendar,
@@ -157,6 +159,7 @@ impl Game {
         let settings = Arc::new(Settings::bind(settings_path));
         let data = GameData::from_env(&layout.data);
         let links = map_links::MapLinks::load(&data)?;
+        let map_layout = map_layout::MapLayout::load(&data)?;
         let templates = Templates::new(
             read_json(layout.template("login.json")),
             read_json(layout.template("maps.json")),
@@ -186,6 +189,7 @@ impl Game {
             settings,
             templates,
             links,
+            layout: map_layout,
             items,
             markers,
             cal,
@@ -561,6 +565,7 @@ impl Session {
                     .await
             }
             "ShopItemBuyRequest" => {
+                let docked = self.docked();
                 let msgs = {
                     let game = self.game.clone();
                     let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
@@ -577,6 +582,7 @@ impl Session {
                         &mut self.rng,
                         &f,
                         false,
+                        docked,
                         lo_core::pytime::now(),
                         &log,
                     )
@@ -600,6 +606,7 @@ impl Session {
                 let mid = d.msg.str("menuItemId").unwrap_or_default().to_string();
                 let action_type = d.msg.int("actionType").unwrap_or(0);
                 if mid.starts_with("buy_") && action_type == 1 {
+                    let docked = self.docked();
                     let loot = mid.trim_start_matches("buy_").to_string();
                     // `quick_buy`: as many as the button's counter says (100 rockets, else 1000)
                     let amount = self
@@ -628,6 +635,7 @@ impl Session {
                             &mut self.rng,
                             &f,
                             true,
+                            docked,
                             lo_core::pytime::now(),
                             &log,
                         )
@@ -725,6 +733,16 @@ impl Session {
                 Ok(())
             }
         }
+    }
+
+    /// `docked`: can the equipment change now — at a station or with no map loaded (`shop.docked`).
+    fn docked(&self) -> bool {
+        let Some(w) = &self.world else {
+            return true;
+        };
+        let w = w.lock().unwrap_or_else(|e| e.into_inner());
+        let (x, y) = w.hero.pos(lo_core::pytime::now());
+        w.in_station(&self.game.layout, &self.game.settings, x, y)
     }
 
     /// The map world: aliens, boxes and ores placed and the visible ones sent, then a loop every 0.1 s (`start_world`).

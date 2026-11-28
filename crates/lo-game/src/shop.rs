@@ -1918,6 +1918,93 @@ impl Shop {
         )]
     }
 
+    /// `free_slots`: the free slots of a type in a ship config.
+    fn free_slots(
+        &self,
+        items: &ItemData,
+        modules: &ShipModules,
+        p: &mut Profile,
+        slot: &str,
+        sid: Option<&str>,
+        cid: Option<&str>,
+    ) -> i64 {
+        let cap = crate::stats::capacity(items, modules, p, slot, sid, cid, None);
+        let used = p
+            .config(cid, sid)
+            .get(slot)
+            .and_then(Value::as_array)
+            .map_or(0, Vec::len) as i64;
+        (cap - used).max(0)
+    }
+
+    /// `fits`: can a newly arrived item be fitted by itself (or suggested). The modules of the active ship, the
+    /// slot CPU and the repair robot follow `shop.py`'s rules; QFC and particle slots are never auto-fitted.
+    #[allow(clippy::too_many_arguments)]
+    fn fits(
+        &self,
+        items: &ItemData,
+        modules: &ShipModules,
+        p: &mut Profile,
+        rng: &mut Random,
+        slot: &str,
+        iid: i64,
+        loot: &str,
+        pending: &[i64],
+    ) -> bool {
+        let cur: Vec<i64> = p
+            .config(None, None)
+            .get(slot)
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_i64)
+            .chain(pending.iter().copied().filter(|i| {
+                p.d["items"]
+                    .get(i.to_string())
+                    .and_then(Value::as_str)
+                    .and_then(slot_of)
+                    == Some(slot)
+            }))
+            .collect();
+        let loots: Vec<String> = cur
+            .iter()
+            .filter_map(|i| p.d["items"].get(i.to_string()).and_then(Value::as_str))
+            .map(str::to_string)
+            .collect();
+        if slot == "upgrades" {
+            let ship = p.ship(None)["lootId"].as_str().unwrap_or("").to_string();
+            return modules.equip_allowed(p, &iid.to_string(), &ship, rng)
+                && !modules.type_taken(p, iid, &cur);
+        }
+        if matches!(
+            slot,
+            "QuantumFluidCore" | "cannon" | "cannonShield" | "drive" | "lens"
+        ) {
+            return false;
+        }
+        if slot == "extra" {
+            let on_drones: Vec<String> = p
+                .drone_config(None, None)
+                .values()
+                .filter_map(Value::as_array)
+                .flatten()
+                .filter_map(|i| p.d["items"].get(py_str(i)).and_then(Value::as_str))
+                .map(str::to_string)
+                .collect();
+            const REPBOT: &str = "equipment_extra_repbot_";
+            let bonus_loot = crate::extras::slot_bonus_of(items, &[loot.to_string()]) > 0.0;
+            let bonus_cur = crate::extras::slot_bonus_of(items, &loots) > 0.0;
+            return !(bonus_loot && bonus_cur)
+                && !on_drones.iter().any(|l| l == loot)
+                && !(loot.starts_with(REPBOT)
+                    && loots
+                        .iter()
+                        .chain(on_drones.iter())
+                        .any(|l| l.starts_with(REPBOT)));
+        }
+        true
+    }
+
     /// `buy`: one purchase (`ShopItemBuyRequest`). `log` receives OpenOrbit's gs.log lines. `None`: the product's
     /// grant path is not ported yet — nothing is charged and the session logs it. Ported: ammunition, the resource
     /// store's plain resources (`resource_msgs`), ships, drones, formations and boosters (with `apply_stats`); the
@@ -1935,6 +2022,7 @@ impl Shop {
         rng: &mut Random,
         f: &Value,
         quick: bool,
+        docked: bool,
         now: f64,
         log: &dyn Fn(&str),
     ) -> Option<Vec<Msg>> {
@@ -2081,6 +2169,7 @@ impl Shop {
                 || items.e["drones"].get(g).is_some()
                 || items.e["formations"].get(g).is_some()
                 || booster::is_booster(items, g)
+                || slot_of(g).is_some()
         };
         if !grants.iter().all(|(g, _)| simple(g)) {
             return None;
@@ -2242,6 +2331,8 @@ impl Shop {
         );
         let mut msgs = self.quick_buy_msgs(items, settings, p, menu, Some(&cur), now);
         msgs.extend(self.money_msgs(items, p));
+        let mut equip_ids: Vec<i64> = Vec::new();
+        let mut free = 0i64;
         for (g, n) in &grants {
             let (g, n) = (g.as_str(), *n);
             if let Some(base) = design_base(g) {
@@ -2293,6 +2384,28 @@ impl Shop {
                 let (name, line) = items.legacy(&format!("0|LM|ST|LOT|{g}|1"));
                 msgs.push((name.to_string(), line));
                 log(&format!("   new formation: {g}"));
+            } else if let Some(slot) = slot_of(g) {
+                let room = self.free_slots(items, modules, p, slot, None, None);
+                free += room;
+                let mut got = 0;
+                for _ in 0..n {
+                    let iid = p.new_item(g, 1);
+                    msgs.push(self.inv_item(p, iid, g, 1, 0, None));
+                    msgs.push(Shop::pack(vec![
+                        self.hangar_item(items, modules, p, rng, iid, g, 1, 0, None),
+                    ]));
+                    if got < room && self.fits(items, modules, p, rng, slot, iid, g, &equip_ids) {
+                        equip_ids.push(iid);
+                        got += 1;
+                    }
+                }
+                if g == "equipment_extra_hmd-07" {
+                    // the trade drone appears on the shortcut bar at once (`p.menu_changes([g])`): the session's
+                    // menu state is not available here yet
+                    return None;
+                }
+                let (name, line) = items.legacy(&format!("0|LM|ST|LOT|{g}|{n}"));
+                msgs.push((name.to_string(), line));
             } else if booster::is_booster(items, g) {
                 booster::add(
                     items,
@@ -2358,6 +2471,8 @@ impl Shop {
         if quick {
             return Some(msgs);
         }
+        // away from a station, equipping is refused: no auto-equip question
+        let equip: &[i64] = if docked { &equip_ids } else { &[] };
         let buy = self.buy_cmd(
             items,
             p,
@@ -2367,16 +2482,21 @@ impl Shop {
             1,
             amount,
             None,
-            &[],
-            0,
+            equip,
+            free,
             now,
         );
-        match self.shop_list(items, settings, p, category, now, cal) {
-            Some(list) => {
+        let list = self.shop_list(items, settings, p, category, now, cal);
+        match (list, equip.is_empty()) {
+            (Some(list), false) => {
+                msgs.push(list);
+                msgs.push(buy);
+            }
+            (Some(list), true) => {
                 msgs.push(buy);
                 msgs.push(list);
             }
-            None => msgs.push(buy),
+            (None, _) => msgs.push(buy),
         }
         Some(msgs)
     }

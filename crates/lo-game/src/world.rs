@@ -162,6 +162,9 @@ pub struct World {
     pub seen_items: HashSet<String>,
     pub hero: Mover,
     pub hero_speed: f64,
+    /// The map's `SpaceStationCommand` (`station`) and the pilot's company: the "docked" test needs them.
+    pub station: Option<Value>,
+    pub faction: Option<i64>,
     pub entered: f64,
     /// `box_sight`, `box_drop` (npc.json combat).
     sight: (f64, f64),
@@ -173,6 +176,31 @@ pub struct World {
 }
 
 impl World {
+    /// `in_station` / `station_at`: at a station or in a safe zone. The combat and death delays of `world.py`
+    /// (`last_combat`, `jumping`, `hero_dead`) are not simulated yet.
+    pub fn in_station(
+        &self,
+        layout: &crate::map_layout::MapLayout,
+        settings: &lo_core::settings::Settings,
+        x: f64,
+        y: f64,
+    ) -> bool {
+        let near = |s: &Value| {
+            let dx = x - s["posX"].as_f64().unwrap_or(0.0);
+            let dy = y - s["posY"].as_f64().unwrap_or(0.0);
+            dx.hypot(dy) <= s["peaceRadius"].as_f64().unwrap_or(0.0)
+        };
+        let home = self
+            .station
+            .as_ref()
+            .filter(|s| s["type"].as_i64() == self.faction);
+        if settings.switch("portal_hangar") {
+            self.station.as_ref().is_some_and(near) || layout.in_safe(self.map_id, x, y, 0.0)
+        } else {
+            home.is_some_and(near) || layout.in_safe(self.map_id, x, y, 0.0)
+        }
+    }
+
     /// `station`: the map's `SpaceStationCommand` (`TEMPLATE.station`); `entry`: the map's world messages (quest givers).
     pub fn new(
         c: &Ctx,
@@ -243,6 +271,8 @@ impl World {
             seen_items: HashSet::new(),
             hero: Mover::new(pos.0, pos.1),
             hero_speed: 300.0,
+            station: station.cloned(),
+            faction,
             entered: now,
             sight: (c.data.combat("box_sight"), c.data.combat("box_drop")),
             next_uid: 150_300_000, // shared_maps.UID_BASE
