@@ -232,8 +232,10 @@ n'a pas de minerai et l'outil ne peut pas en ajouter sans que la migration d'Ope
 `limit_left`, `cost`, `used_today`, `owns_results`), le lancement d'une production (`AssemblyBuildRequest` : matières
 débitées, minuteur, `AssemblyRecipeStatusUpdateCommand`, mises à jour d'inventaire), l'accélération
 (`AssemblySkipRequest`, 1 U la minute), le choix d'une recette (`AssemblyRecipeSelectRequest`, `isNew` effacé) et le
-filtre de la fenêtre (`AssemblySetFilterRequest`). Les achats/collectes ne sont pas encore portés : ils passent par
-`shop.reward`, qui ne l'est pas, et restent sans réponse.
+filtre de la fenêtre (`AssemblySetFilterRequest`). La collecte (`AssemblyCollectRequest`, `AssemblyCollectAllRequest`) passe par `shop.reward`, porté pour les
+munitions, l'équipement (équipé s'il y a un emplacement), les vaisseaux, designs, drones, formations, boosters,
+minerais, objets sans emplacement, ressources, monnaie et le carnet de bord (`ranks.note`) ; les branches non portées
+(P.E.T., réserves de saison, passes, technologies, portails) laissent la requête sans réponse.
 
 La **liste de connexion** n'est pas encore produite : elle dépend de `season.current_end` (six recettes datées) et de
 l'onglet Upgrade (`upgrades.py`, 27 entrées), non portés ; le `AssemblyRecipeContentModule` enregistré reste donc dans

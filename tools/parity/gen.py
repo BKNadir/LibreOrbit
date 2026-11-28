@@ -50,10 +50,7 @@ DONE = {
 }
 
 # Requests that cannot be finished before another module exists: "module.py|Request" -> reason (marked BLOQUÉ).
-BLOCKED = {
-    'assembly.py|AssemblyCollectRequest': "le résultat passe par `shop.reward`, non porté",
-    'assembly.py|AssemblyCollectAllRequest': "le résultat passe par `shop.reward`, non porté",
-}
+BLOCKED = {}
 
 # Modules whose behaviour is ported in full (comparison tool in parentheses).
 DONE_MODULES = {

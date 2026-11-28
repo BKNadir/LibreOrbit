@@ -9,6 +9,7 @@ use crate::bundles::Msg;
 use crate::event_calendar::EventCalendar;
 use crate::inventory;
 use crate::items::ItemData;
+use crate::ranks;
 use crate::shop::Shop;
 use lo_core::GameData;
 use lo_core::settings::{Settings, truthy};
@@ -643,6 +644,136 @@ impl Assembly {
         log(&format!("   Assembly: {key} time skipped ({price} U)"));
         let mut msgs = updates(p, rng, &["currency_uridium".to_string()], &removed);
         msgs.push(self.update(shop, items, settings, p, cal, &key, 0, now));
+        Some(msgs)
+    }
+
+    /// `collect`: a finished production's result is given (`AssemblyCollectRequest`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn collect(
+        &self,
+        shop: &Shop,
+        items: &ItemData,
+        modules: &crate::ship_module::ShipModules,
+        skills: &crate::skill_tree::SkillTree,
+        settings: &Settings,
+        cal: &EventCalendar,
+        p: &mut Profile,
+        rng: &mut lo_core::pyrandom::Random,
+        menu: &Map<String, Value>,
+        f: &Value,
+        now: f64,
+        log: &dyn Fn(&str),
+    ) -> Option<Vec<Msg>> {
+        let key = f["recipeLootId"].as_str().unwrap_or("").to_string();
+        let Some(b) = self.state(p)["production"].get(&key).cloned() else {
+            return Some(if self.recipe(&key).is_some() {
+                vec![self.update(shop, items, settings, p, cal, &key, 0, now)]
+            } else {
+                Vec::new()
+            });
+        };
+        if now < b["end_time"].as_f64().unwrap_or(0.0) {
+            return Some(vec![
+                self.update(shop, items, settings, p, cal, &key, 0, now),
+            ]);
+        }
+        let count = b["count"].as_i64().unwrap_or(1);
+        {
+            let st = self.state(p);
+            if let Some(pr) = st["production"].as_object_mut() {
+                pr.shift_remove(&key);
+            }
+            let cur = st["counter"].get(&key).and_then(Value::as_i64).unwrap_or(0);
+            st["counter"][key.as_str()] = json!(cur + count);
+            p.mark_dirty();
+        }
+        let result = self.recipe(&key).cloned().unwrap_or(json!({}))["result"]
+            .as_object()
+            .cloned()
+            .unwrap_or_default();
+        let mut msgs: Vec<Msg> = Vec::new();
+        for (loot, n) in &result {
+            let n = n.as_i64().unwrap_or(0) * count;
+            msgs.extend(shop.reward(
+                items,
+                modules,
+                skills,
+                settings,
+                Some(cal),
+                p,
+                rng,
+                menu,
+                loot,
+                n,
+                PET_LEVEL,
+                now,
+                log,
+            )?);
+        }
+        let first = result.keys().next().cloned().unwrap_or_default();
+        ranks::note(
+            p,
+            if count > 1 {
+                "his_assembly_recipe_collected_multi"
+            } else {
+                "his_assembly_recipe_collected"
+            },
+            &first,
+            count,
+            Some(now),
+        );
+        log(&format!(
+            "   Assembly: {key} x{count} collected ({})",
+            result.keys().cloned().collect::<Vec<_>>().join(", ")
+        ));
+        msgs.push(self.update(
+            shop,
+            items,
+            settings,
+            p,
+            cal,
+            &key,
+            f["targetItemId"].as_i64().unwrap_or(0),
+            now,
+        ));
+        Some(msgs)
+    }
+
+    /// `collect_all`: every finished production the client asks for (`AssemblyCollectAllRequest`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn collect_all(
+        &self,
+        shop: &Shop,
+        items: &ItemData,
+        modules: &crate::ship_module::ShipModules,
+        skills: &crate::skill_tree::SkillTree,
+        settings: &Settings,
+        cal: &EventCalendar,
+        p: &mut Profile,
+        rng: &mut lo_core::pyrandom::Random,
+        menu: &Map<String, Value>,
+        f: &Value,
+        now: f64,
+        log: &dyn Fn(&str),
+    ) -> Option<Vec<Msg>> {
+        let mut msgs: Vec<Msg> = Vec::new();
+        for c in f["allRequests"].as_array().into_iter().flatten() {
+            let key = c["lootId"]
+                .as_str()
+                .or_else(|| c["recipeLootId"].as_str())
+                .unwrap_or("");
+            // the Upgrade tab's recipes are not ported
+            if !self.recipe(key).is_some() {
+                return None;
+            }
+            let g = json!({
+                "recipeLootId": key,
+                "targetItemId": c["targetId"].as_i64().or_else(|| c["targetItemId"].as_i64()).unwrap_or(0),
+            });
+            msgs.extend(self.collect(
+                shop, items, modules, skills, settings, cal, p, rng, menu, &g, now, log,
+            )?);
+        }
         Some(msgs)
     }
 

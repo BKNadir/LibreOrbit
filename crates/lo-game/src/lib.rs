@@ -808,10 +808,62 @@ impl Session {
                 }
             }
             "AssemblyCollectRequest" | "AssemblyCollectAllRequest" => {
-                self.game.log(
-                    "   LibreOrbit: collecting an Assembly result needs shop.reward, not ported yet: no reply",
-                );
-                Ok(())
+                let all = name == "AssemblyCollectAllRequest";
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    let log = |s: &str| game.log(s);
+                    if all {
+                        game.assembly.collect_all(
+                            &game.shop,
+                            &game.items,
+                            &game.ship_modules,
+                            &game.skill_tree,
+                            &game.settings,
+                            &game.cal,
+                            &mut p,
+                            &mut self.rng,
+                            &self.menu.status_cache,
+                            &f,
+                            now,
+                            &log,
+                        )
+                    } else {
+                        game.assembly.collect(
+                            &game.shop,
+                            &game.items,
+                            &game.ship_modules,
+                            &game.skill_tree,
+                            &game.settings,
+                            &game.cal,
+                            &mut p,
+                            &mut self.rng,
+                            &self.menu.status_cache,
+                            &f,
+                            now,
+                            &log,
+                        )
+                    }
+                };
+                match msgs {
+                    Some(msgs) if !msgs.is_empty() => {
+                        let note = if all {
+                            "AssemblyCollectAll: AssemblyCollectAllRequest"
+                        } else {
+                            "AssemblyCollect: AssemblyCollectRequest"
+                        };
+                        self.send_bundle(msgs, note).await
+                    }
+                    Some(_) => Ok(()),
+                    None => {
+                        self.game.log(
+                            "   LibreOrbit: this Assembly result's reward is not ported yet, no reply",
+                        );
+                        Ok(())
+                    }
+                }
             }
             "LabRefinementRequest" => {
                 let msgs = {

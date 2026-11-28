@@ -3383,6 +3383,250 @@ impl Shop {
         msgs
     }
 
+    /// `reward`: what a reward gives (quest, Assembly result, box): ammo, equipment (fitted when a slot is free), ship,
+    /// design, ore, booster, drone, formation, resource or money. `None`: the grant path is not ported yet (P.E.T.,
+    /// season reserves, passes, technologies, gates); the caller answers nothing.
+    #[allow(clippy::too_many_arguments, clippy::too_many_lines)]
+    pub fn reward(
+        &self,
+        items: &ItemData,
+        modules: &ShipModules,
+        skills: &crate::skill_tree::SkillTree,
+        settings: &Settings,
+        cal: Option<&EventCalendar>,
+        p: &mut Profile,
+        rng: &mut Random,
+        menu: &Map<String, Value>,
+        loot: &str,
+        n: i64,
+        level: i64,
+        now: f64,
+        log: &dyn Fn(&str),
+    ) -> Option<Vec<Msg>> {
+        ranks::note(p, "received_item", loot, n, Some(now));
+        let pet_loot = items.e["pet"]["loot"].as_str().unwrap_or("");
+        if loot == pet_loot
+            || PASS_ITEMS.contains(&loot)
+            || items.e["pet"]["designs"].get(loot).is_some()
+            || loot.starts_with("captain_")
+            || loot.starts_with("resource_premium-")
+            || loot.starts_with("tech_")
+            || loot == "resource_pet-fuel"
+            || loot == "resource_logfile"
+            || loot == "resource_wordpuzzle-letter"
+            || loot == "resource_collectable_chromin"
+            || loot == "resource_extra-energy"
+            || loot == "resource_repairvoucher"
+        {
+            return None;
+        }
+        let mut msgs: Vec<Msg> = Vec::new();
+        let currency = match loot {
+            "currency_uridium" => Some(("uridium", "URI")),
+            "currency_credits" => Some(("credits", "CRE")),
+            "currency_honour" => Some(("honourPoints", "HON")),
+            _ => None,
+        };
+        if let Some((field, kind)) = currency {
+            let have = p.d["pilot"].get(field).and_then(num).unwrap_or(0.0);
+            p.d["pilot"][field] = json!(have + n as f64);
+            p.mark_dirty();
+            msgs.extend(self.money_msgs(items, p));
+            let total = p.d["pilot"].get(field).and_then(num).unwrap_or(0.0) as i64;
+            let (name, line) = items.legacy(&format!("0|LM|ST|{kind}|{n}|{total}"));
+            msgs.push((name.to_string(), line));
+            return Some(msgs);
+        }
+        if loot.starts_with("ammunition_") {
+            let before = p.ammo(loot);
+            let total = p.add_ammo(loot, n as f64).round() as i64;
+            let iid = self.item_id(p, loot);
+            if let Some(st) = ammo_menu_status(items, p, menu, loot) {
+                msgs.push(("MenuItemStatusCommand".to_string(), Value::Object(st)));
+            }
+            if before == 0.0 {
+                msgs.push(("RefreshSelectedUICategoryCommand".to_string(), json!({})));
+            }
+            msgs.push(self.inv_item(p, iid, loot, total, 0, None));
+            msgs.push(Shop::pack(vec![
+                self.hangar_item(items, modules, p, rng, iid, loot, total, 0, None),
+            ]));
+            let (name, line) = loot_line(items, loot, n);
+            msgs.push((name.to_string(), line));
+            return Some(msgs);
+        }
+        if let Some(slot) = slot_of(loot) {
+            let auto = p.d.get("auto_equip").is_none_or(truthy);
+            let mut equipped = false;
+            for _ in 0..n {
+                let iid = p.new_item(loot, level);
+                msgs.push(self.inv_item(p, iid, loot, 1, 0, None));
+                msgs.push(Shop::pack(vec![
+                    self.hangar_item(items, modules, p, rng, iid, loot, 1, 0, None),
+                ]));
+                let room = self.free_slots(items, modules, p, slot, None, None);
+                if auto
+                    && room > 0
+                    && !Shop::pet_only(items, loot)
+                    && self.fits(items, modules, p, rng, slot, iid, loot, &[])
+                {
+                    p.config_mut(None, None)
+                        .entry(slot.to_string())
+                        .or_insert_with(|| json!([]))
+                        .as_array_mut()
+                        .expect("slot")
+                        .push(json!(iid));
+                    p.sync_equipment();
+                    p.mark_dirty();
+                    let hangar = self.hangar_id(p);
+                    msgs.push(self.inv_item(p, iid, loot, 1, hangar, None));
+                    equipped = true;
+                }
+            }
+            if equipped {
+                if let Some(eq) = self.equipment_cmd(items, modules, p, None) {
+                    msgs.push(eq);
+                }
+                msgs.extend(crate::stats::apply_stats(
+                    items, modules, skills, settings, p, rng, now, cal,
+                ));
+            }
+            let (name, line) = items.legacy(&format!("0|LM|ST|LOT|{loot}|{n}"));
+            msgs.push((name.to_string(), line));
+            return Some(msgs);
+        }
+        if items.e["ships"].get(loot).is_some() {
+            let owned = p.d["ships"]
+                .as_object()
+                .into_iter()
+                .flatten()
+                .any(|(_, s)| s["lootId"].as_str() == Some(loot));
+            if !owned {
+                let sid = p.add_ship(loot);
+                let (name, line) = items.legacy(&format!("0|LM|ST|LOT|{loot}|1"));
+                msgs.push((name.to_string(), line));
+                msgs.extend(self.pending_designs(items, p, loot, log));
+                msgs.extend(self.ship_count_msgs(items, p, &[loot.to_string()]));
+                let hangar = p.d["ships"][sid.to_string()]["hangarId"].clone();
+                log(&format!(
+                    "   new ship: {loot} (shipId {sid}, hangarId {hangar})"
+                ));
+            }
+            return Some(msgs);
+        }
+        if design_base(loot).is_some() {
+            if self.grant_design(p, loot, log) {
+                msgs.push((
+                    "ShipDesignAddedCommand".to_string(),
+                    json!({"lootId": loot}),
+                ));
+                let (name, line) = items.legacy(&format!("0|LM|ST|LOT|{loot}|1"));
+                msgs.push((name.to_string(), line));
+            }
+            return Some(msgs);
+        }
+        if items.ores.get(loot).is_some() {
+            let t = items.ores[loot];
+            let totals = p.add_ores(&[(t, n)], settings);
+            msgs.push((
+                "AttributeOreCountUpdateCommand".to_string(),
+                json!({"oreCountList": totals}),
+            ));
+            msgs.push(self.ore_pack(items, modules, p, rng, &[t]));
+            msgs.push((
+                "LMCollectResourcesCommand".to_string(),
+                json!({
+                    "priorityMode": {"_": "LogMessengerPriorityModule", "priorityModeValue": 0},
+                    "contentList": [{
+                        "_": "OreCountModule",
+                        "oreType": {"_": "OreTypeModule", "typeValue": t},
+                        "count": n,
+                    }],
+                }),
+            ));
+            return Some(msgs);
+        }
+        if loose_item(items, loot) {
+            for _ in 0..n {
+                let iid = p.new_item(loot, level);
+                msgs.push(self.inv_item(p, iid, loot, 1, 0, None));
+                msgs.push(Shop::pack(vec![
+                    self.hangar_item(items, modules, p, rng, iid, loot, 1, 0, None),
+                ]));
+            }
+            let (name, line) = items.legacy(&format!("0|LM|ST|LOT|{loot}|{n}"));
+            msgs.push((name.to_string(), line));
+            return Some(msgs);
+        }
+        if booster::is_booster(items, loot) {
+            booster::add(
+                items,
+                p,
+                settings,
+                loot,
+                booster::Gain::Shop { n, hours: None },
+                now,
+            );
+            msgs.push((
+                "AttributeBoosterUpdateCommand".to_string(),
+                booster::update_cmd(items, p, settings, &[], now),
+            ));
+            let (name, line) = items.legacy(&format!("0|LM|ST|LOT|{loot}|{n}"));
+            msgs.push((name.to_string(), line));
+            msgs.extend(crate::stats::apply_stats(
+                items, modules, skills, settings, p, rng, now, cal,
+            ));
+            return Some(msgs);
+        }
+        if items.e["drones"].get(loot).is_some() {
+            for _ in 0..n {
+                if !self.drone_room(items, p, loot) {
+                    break;
+                }
+                let did = p.add_drone(loot);
+                let x = p.drone(did).cloned().unwrap_or(Value::Null);
+                msgs.push(self.drone_item(p, &x));
+            }
+            let (name, line) = items.legacy(&format!("0|LM|ST|LOT|{loot}|{n}"));
+            msgs.push((name.to_string(), line));
+            msgs.extend(self.drone_msgs(items, p));
+            msgs.extend(self.formation_status_msgs(items, p, menu));
+            return Some(msgs);
+        }
+        if items.e["formations"].get(loot).is_some() {
+            if !p.d["formations"]
+                .as_array()
+                .is_some_and(|a| a.iter().any(|x| x.as_str() == Some(loot)))
+            {
+                p.d["formations"]
+                    .as_array_mut()
+                    .expect("formations")
+                    .push(json!(loot));
+                p.mark_dirty();
+            }
+            if let Some(st) = formation_menu_status(items, p, menu, loot) {
+                msgs.push(("MenuItemStatusCommand".to_string(), Value::Object(st)));
+            }
+            let (name, line) = items.legacy(&format!("0|LM|ST|LOT|{loot}|1"));
+            msgs.push((name.to_string(), line));
+            return Some(msgs);
+        }
+        {
+            // the store: a resource keeps its counter, anything else waits there (OpenOrbit's last branch)
+            let total = ranks::add_resource(items, p, loot, n);
+            if !crate::upgrades::no_traits(items).contains(loot) {
+                let iid = self.item_id(p, loot);
+                msgs.push(self.inv_item(p, iid, loot, total, 0, None));
+                msgs.push(Shop::pack(vec![
+                    self.hangar_item(items, modules, p, rng, iid, loot, total, 0, None),
+                ]));
+            }
+            let (name, line) = items.legacy(&format!("0|LM|ST|LOT|{loot}|{n}"));
+            msgs.push((name.to_string(), line));
+            Some(msgs)
+        }
+    }
+
     /// `lab_cmd`: the lab's loaded ores (`LabUpdateItemCommand`).
     pub fn lab_cmd(&self, p: &Profile) -> Msg {
         (
@@ -5095,6 +5339,16 @@ fn on_loan(
         }
     }
     (ships, items)
+}
+
+/// `loose_item`: an item with no ship slot that enters the inventory (drone and P.E.T. designs, P.E.T. gears and
+/// protocols, Xeno Resonators).
+fn loose_item(items: &ItemData, loot: &str) -> bool {
+    items.e["drone_designs"].get(loot).is_some()
+        || items.e["pet"]["designs"].get(loot).is_some()
+        || items.ores.get(loot).is_some()
+        || items.o6["resonator"]["items"].get(loot).is_some()
+        || matches!(pet_slot_for(loot), Some("gears") | Some("protocols"))
 }
 
 /// The ore's item name for an ore type (`ORES`).

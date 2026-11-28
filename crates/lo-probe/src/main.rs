@@ -246,6 +246,14 @@ fn main() {
                         .with("amount", n),
                 );
             }
+            "asm_collect" => {
+                let key = parts.get(1).copied().unwrap_or("");
+                p.send(
+                    Struct::new("AssemblyCollectRequest")
+                        .with("recipeLootId", key)
+                        .with("targetItemId", 0),
+                );
+            }
             "asm_skip" => {
                 let key = parts.get(1).copied().unwrap_or("");
                 p.send(
