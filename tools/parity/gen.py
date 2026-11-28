@@ -33,6 +33,8 @@ DONE = {
     'RerollWindowSettingsRequest': '`tools/game_diff`',
     'ShopItemListRequest': '`tools/game_diff` shoplists (11 catégories)',
     'HangarShipFavouriteRequest': '`tools/game_diff` favourite (ajout/retrait, liste du hangar renvoyée)',
+    'HangarShipEquipmentRequest': '`tools/game_diff` equipment + `tools/inventory_diff` equipment_cmd (tous les vaisseaux)',
+    'HangarShipDetailRequest': '`tools/game_diff` detail + `tools/inventory_diff` detail_cmd (tous les vaisseaux)',
 }
 
 # Modules whose behaviour is ported in full (comparison tool in parentheses).
@@ -52,7 +54,7 @@ DONE_MODULES = {
 # Modules ported for the part the login needs; their requests are still to do.
 PARTIAL_MODULES = {
     'game.py': 'boucle, connexion et chargement de la carte ; les autres requêtes ne répondent pas encore',
-    'shop.py': 'connexion, `ShopItemListRequest`, `HangarShipFavouriteRequest`, achats de munitions et de ressources ; équipement, vaisseaux, boosters, packages, vente et labo à faire',
+    'shop.py': 'connexion, `ShopItemListRequest`, étoile et équipement du hangar, détail, achats (munitions, ressources, vaisseaux, drones, formations, équipement, boosters, achat rapide) ; packages, P.E.T., déplacer/vendre/configs et labo à faire',
     'pet.py': 'connexion (réparation, HEAT) ; requêtes et monde à faire',
     'ship_module.py': 'données, tirage instable et connexion ; requêtes Recycle à faire',
     'quest.py': 'liste et offres à la connexion ; accepter/progresser à faire',

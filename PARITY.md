@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **7 / 269** identiques.
+- Requêtes du protocole : **9 / 269** identiques.
 - Modules Python : **10 complets**, 15 partiels,
   89 à faire.
 
@@ -332,8 +332,8 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 
 - [ ] `HangarListRequest`
 - [ ] `HangarShipClearConfigRequest`
-- [ ] `HangarShipDetailRequest`
-- [ ] `HangarShipEquipmentRequest`
+- [x] `HangarShipDetailRequest` — `tools/game_diff` detail + `tools/inventory_diff` detail_cmd (tous les vaisseaux)
+- [x] `HangarShipEquipmentRequest` — `tools/game_diff` equipment + `tools/inventory_diff` equipment_cmd (tous les vaisseaux)
 - [x] `HangarShipFavouriteRequest` — `tools/game_diff` favourite (ajout/retrait, liste du hangar renvoyée)
 - [ ] `HangarShipImportConfigRequest`
 - [ ] `HangarShipLoadConfigRequest`
@@ -506,7 +506,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [~] | `ship_ability.py` | 781 | partie profil |
 | [~] | `ship_module.py` | 330 | données, tirage instable et connexion ; requêtes Recycle à faire |
 | [ ] | `ship_warp.py` | 126 | à porter |
-| [~] | `shop.py` | 2615 | connexion, `ShopItemListRequest`, `HangarShipFavouriteRequest`, achats de munitions et de ressources ; équipement, vaisseaux, boosters, packages, vente et labo à faire |
+| [~] | `shop.py` | 2615 | connexion, `ShopItemListRequest`, étoile et équipement du hangar, détail, achats (munitions, ressources, vaisseaux, drones, formations, équipement, boosters, achat rapide) ; packages, P.E.T., déplacer/vendre/configs et labo à faire |
 | [~] | `skill_tree.py` | 181 | lecture des compétences |
 | [ ] | `skylab.py` | 623 | à porter |
 | [~] | `social.py` | 150 | connexion (tchat local, bienvenue) ; requêtes à faire |
