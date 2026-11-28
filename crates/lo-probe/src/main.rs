@@ -266,6 +266,47 @@ fn main() {
                 let slot: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(1);
                 p.send(Struct::new("DispatchInstantCompleteRequest").with("slotId", slot));
             }
+            "group_invite_name" => {
+                let n = parts.get(1).copied().unwrap_or("Tester");
+                p.send(Struct::new("InvitationCreationRequest").with("name", n));
+            }
+            "group_invite_id" => {
+                let id: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(Struct::new("GroupInvitationRequest").with("candidateId", id));
+            }
+            "group_accept" => {
+                let id: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(Struct::new("InvitationAcceptRequest").with("inviterId", id));
+            }
+            "group_reject" => {
+                let id: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(Struct::new("InvitationRejectRequest").with("inviterId", id));
+            }
+            "group_cancel" => {
+                let id: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(Struct::new("InvitationCancelRequest").with("candidateId", id));
+            }
+            "group_leave" => {
+                p.send(Struct::new("LeaveGroupRequest"));
+            }
+            "group_kick" => {
+                p.send(Struct::new("KickMemberRequest").with("memberId", 0));
+            }
+            "group_changeleader" => {
+                p.send(Struct::new("ChangeLeaderRequest").with("memberId", 0));
+            }
+            "group_mode" => {
+                p.send(Struct::new("InvitationModeRequest"));
+            }
+            "group_pingpos" => {
+                p.send(Struct::new("PingPositionRequest").with("x", 0).with("y", 0));
+            }
+            "group_pingmember" => {
+                p.send(Struct::new("PingMemberRequest").with("memberId", 0));
+            }
+            "group_follow" => {
+                p.send(Struct::new("FollowRequest").with("memberId", 0));
+            }
             "rzone_signup" => {
                 p.send(Struct::new("RzoneSignUpRequest"));
             }

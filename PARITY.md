@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **176 / 295** cases cochées, soit **164 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **188 / 295** cases cochées, soit **176 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
 - Modules Python : **14 complets**, 15 partiels,
   86 à faire.
@@ -229,18 +229,18 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 
 ### 1.15 `group.py` (12)
 
-- [ ] `ChangeLeaderRequest`
-- [ ] `FollowRequest`
-- [ ] `GroupInvitationRequest`
-- [ ] `InvitationAcceptRequest`
-- [ ] `InvitationCancelRequest`
-- [ ] `InvitationCreationRequest`
-- [ ] `InvitationModeRequest`
-- [ ] `InvitationRejectRequest`
-- [ ] `KickMemberRequest`
-- [ ] `LeaveGroupRequest`
-- [ ] `PingMemberRequest`
-- [ ] `PingPositionRequest`
+- [x] `ChangeLeaderRequest` — `tools/game_diff` group_changeleader (aucun groupe : aucune réponse)
+- [x] `FollowRequest` — `tools/game_diff` group_follow (aucun groupe : NO_GROUP, identique)
+- [x] `GroupInvitationRequest` — `tools/game_diff` group_invite_id (solo : même erreur, identique)
+- [x] `InvitationAcceptRequest` — `tools/game_diff` group_accept (aucune invitation : NO_INVITATION, identique)
+- [x] `InvitationCancelRequest` — `tools/game_diff` group_cancel (aucune invitation : NO_INVITATION, identique)
+- [x] `InvitationCreationRequest` — `tools/game_diff` group_invite_name (solo : `InvitationErrorCommand` CANDIDATE_NONEXISTENT, identique)
+- [x] `InvitationModeRequest` — `tools/game_diff` group_mode (aucun groupe : aucune réponse)
+- [x] `InvitationRejectRequest` — `tools/game_diff` group_reject (aucune invitation : NO_INVITATION, identique)
+- [x] `KickMemberRequest` — `tools/game_diff` group_kick (aucun groupe : aucune réponse, comme le fork)
+- [x] `LeaveGroupRequest` — `tools/game_diff` group_leave (aucun groupe : `GroupErrorCommand` NO_GROUP, identique)
+- [x] `PingMemberRequest` — `tools/game_diff` group_pingmember (aucun groupe : NO_GROUP, identique)
+- [x] `PingPositionRequest` — `tools/game_diff` group_pingpos (aucun groupe : NO_GROUP, identique)
 
 ### 1.16 `hitac_lottery.py` (1)
 

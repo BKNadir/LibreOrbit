@@ -1123,3 +1123,15 @@ L'inscription à la R-Zone (`refraction_zone.py`, branché par `extra_events`) r
 `RzoneQueueingStatusModule`, comme dans l'enregistrement du fork. `event_requests.rs` la sert ; l'annulation, la
 confirmation et la sortie de carte (retour à `RzoneRegistrationStatusModule`) restent à porter. Vérification :
 `tools/game_diff … "version,login,rzone_signup"` — `RzoneStatusCommand` identique octet pour octet, journal compris.
+
+## Groupes en solo (`InvitationCreationRequest` … `FollowRequest`, `group.py`)
+
+`group.rs` reprend les réponses de `group.handle` quand il n'y a personne : invitation par nom ou par identifiant ->
+`InvitationErrorCommand` CANDIDATE_NONEXISTENT (l'identifiant de l'invité reste celui du joueur s'il s'invite
+lui-même, 0 sinon), acceptation, refus et annulation sans invitation -> NO_INVITATION, sortie, ping de position,
+ping de membre et suivi sans groupe -> `GroupErrorCommand` NO_GROUP ; expulsion, changement de chef et mode
+d'invitation sans groupe ne répondent rien. Les notes de journal (`group: <requête>`) sont celles de `game.py`.
+Vérification : `tools/game_diff … "version,login,group_invite_name:Tester,group_invite_id:0,group_accept:0,
+group_reject:0,group_cancel:0,group_leave,group_kick,group_changeleader,group_mode,group_pingpos,group_pingmember,
+group_follow"` — toutes les réponses identiques octet pour octet, les trois silences compris. Les groupes réels
+(serveur d'amis), invitations, membres et états viendront avec `community.py`.
