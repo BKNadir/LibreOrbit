@@ -254,6 +254,17 @@ fn main() {
                 let id: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
                 p.send(Struct::new("GalaxyGateBuilderBuyLifeRequest").with("gateId", id));
             }
+            "gate_mult" => {
+                let gid: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                let n: i64 = parts.get(2).and_then(|v| v.parse().ok()).unwrap_or(1);
+                let mult = parts.get(3).copied().unwrap_or("0") == "1";
+                p.send(
+                    Struct::new("GalaxyGateBuilderMultiEnergyRequest")
+                        .with("gateId", gid)
+                        .with("spinAmount", n)
+                        .with("useMultiplier", mult),
+                );
+            }
             "gate_spin" => {
                 let n: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(1);
                 p.send(Struct::new("GalaxyGateBuilderSaveSpinAmountRequest").with("spinAmount", n));

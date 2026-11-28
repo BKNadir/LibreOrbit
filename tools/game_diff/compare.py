@@ -29,6 +29,8 @@ ITEMS = [a.split('=', 1)[1] for a in sys.argv[6:] if a.startswith('--item=')]
 UNSTABLE = '--unstable' in sys.argv[6:]
 # `--armory=N`: lock this period's first Mega Draw ship with N draws, so that the cumulative rewards can be claimed
 ARMORY = next((int(a.split('=', 1)[1]) for a in sys.argv[6:] if a.startswith('--armory=')), None)
+# `--energy=N`: gate energy in the test profile (so that builder spins can be tried)
+ENERGY = next((int(a.split('=', 1)[1]) for a in sys.argv[6:] if a.startswith('--energy=')), None)
 SERVER = os.path.join(OO, 'server')
 STARTUP = ('settings:', 'world:', 'chat listening', 'gs listening')
 
@@ -139,6 +141,9 @@ def main():
         profile.setdefault('other_items', {})[loot] = n
     if BANK is not None:
         profile['bank'] = BANK
+    if ENERGY is not None:
+        profile['gates'] = {'energy': ENERGY, 'multiplier': 0, 'spin': 1, 'log_disk': 0,
+                            'voucher': 0, 'gates': {}}
     if ARMORY is not None:
         # this period's first Mega Draw ship (the rotation formula of armory.py) with ARMORY draws
         arm = json.load(open(os.path.join(LO_ROOT, 'data', 'new_systems.json'), encoding='utf8'))['armory']
@@ -161,7 +166,7 @@ def main():
                     'previous': {'attribute': [['damage', 0.4]]},
                 }
         profile['next_id'] = next_id + len(ITEMS)
-    if ORES is not None or MONEY is not None or LOOT or BANK is not None or ITEMS or ARMORY is not None:
+    if ORES is not None or MONEY is not None or LOOT or BANK is not None or ITEMS or ARMORY is not None or ENERGY is not None:
         with open(profile_path, 'w', encoding='utf8') as fh:
             json.dump(profile, fh)
     py, pyl = run('python', base)

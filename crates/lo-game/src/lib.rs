@@ -1911,6 +1911,33 @@ impl Session {
                 self.write(self.game.encode_msgs(vec![msg]))?;
                 Ok(())
             }
+            "GalaxyGateBuilderMultiEnergyRequest" => {
+                // the builder's spins: free energy first, then uridium
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    game.gates.ensure(&mut p);
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    let discount = game.shop.discount(&game.items, &p, now);
+                    let log = |s: &str| game.log(s);
+                    game.gates.spin(
+                        &game.shop,
+                        &game.items,
+                        &game.ship_modules,
+                        &game.settings,
+                        &game.cal,
+                        discount,
+                        &mut p,
+                        &mut self.rng,
+                        &self.menu.status_cache,
+                        &f,
+                        now,
+                        &log,
+                    )
+                };
+                self.send_bundle(msgs, "gate builder: spin").await
+            }
             "GalaxyGateBuilderBuyLifeRequest" => {
                 // buying a life (only once the gate is prepared; the refusal path is the one reachable here)
                 let msgs = {

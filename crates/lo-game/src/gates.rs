@@ -1,10 +1,11 @@
 //! Galaxy Gates (OpenOrbit's `galaxy_gates.py`). Ported so far: the profile's gate records (`d`, `fresh`), the
 //! builder's window (`info_cmd`, from the recorded template with the profile's gate values and the period's timed
-//! bonuses), the parts of a gate, the saved spin amount and buying a life. Spins, preparing a gate and the gate maps
-//! come next.
+//! bonuses), the parts of a gate, the saved spin amount, buying a life and the spins (`spin`, with the draws,
+//! multipliers, rewards and the ABG synchronisation). Preparing a gate and the gate maps come next.
 
 use crate::bundles::Msg;
 use lo_core::GameData;
+use lo_core::settings::truthy;
 use lo_save::Profile;
 use serde_json::{Map, Value, json};
 
@@ -12,6 +13,23 @@ static EMPTY: Vec<Value> = Vec::new();
 
 pub const ERR_NONE: i64 = 0;
 pub const ERR_OTHER: i64 = 2;
+
+/// One spin's result (`Kapilar.draw`).
+enum Spin {
+    Part {
+        part_id: i64,
+        duplicate: bool,
+        current: i64,
+        gate_id: i64,
+        mult: i64,
+    },
+    Loot {
+        kind: i64,
+        item_id: i64,
+        amount: i64,
+        mult: i64,
+    },
+}
 
 pub struct Gates {
     /// `gates.json`: the gates and the builder's spin amounts.
@@ -82,15 +100,12 @@ impl Gates {
         }
     }
 
-    /// `part_ids`: the collected parts, sorted.
-    fn part_ids(p: &Profile, key: Option<&str>) -> Vec<Value> {
+    /// `part_ids`: the parts a spin adds to, sorted (`parts_for`: the next gate while one is prepared).
+    fn part_ids(&self, p: &Profile, key: Option<&str>) -> Vec<Value> {
         let Some(key) = key else {
             return Vec::new();
         };
-        let mut parts: Vec<Value> = p.d["gates"]["gates"][key]["parts"]
-            .as_array()
-            .cloned()
-            .unwrap_or_default();
+        let mut parts: Vec<Value> = self.parts_for(p, key).clone();
         parts.sort_by(|a, b| match (a.as_i64(), b.as_i64()) {
             (Some(x), Some(y)) => x.cmp(&y),
             _ => a.to_string().cmp(&b.to_string()),
@@ -110,7 +125,7 @@ impl Gates {
             "GalaxyGateBuilderGetGatePartsCommand".to_string(),
             json!({
                 "gateId": gid,
-                "gatePartIds": Self::part_ids(p, key.as_deref()),
+                "gatePartIds": self.part_ids(p, key.as_deref()),
                 "errorCode": if key.is_some() { ERR_NONE } else { ERR_OTHER },
             }),
         )
@@ -568,6 +583,549 @@ impl Gates {
             );
         }
         ("GalaxyGateBuilderInfoCommand".to_string(), t)
+    }
+
+    fn set_mult(&self, p: &mut Profile, key: &str, n: i64) {
+        if ["alpha", "beta", "gamma"].contains(&key) {
+            p.d["gates"]["multiplier"] = json!(n);
+        } else {
+            p.d["gates"]["gates"][key]["multiplier"] = json!(n);
+        }
+        p.mark_dirty();
+    }
+
+    /// `ammo_type`: the ammo result's client type (battery, rocket, mine).
+    fn ammo_type(loot: &str) -> i64 {
+        if loot.starts_with("ammunition_rocket_") {
+            2
+        } else if loot.starts_with("ammunition_mine_") {
+            3
+        } else {
+            1
+        }
+    }
+
+    /// `draw`: one spin -> result records (`Kapilar.draw`), updating the parts and multipliers.
+    fn draw(
+        &self,
+        p: &mut Profile,
+        rng: &mut lo_core::pyrandom::Random,
+        key: &str,
+        use_mult: bool,
+        grants: &mut std::collections::BTreeMap<String, i64>,
+        settings: &lo_core::settings::Settings,
+    ) -> Vec<Spin> {
+        let mut key = key.to_string();
+        let mut g = self.d["gates"][&key].clone();
+        let abg = ["alpha", "beta", "gamma"];
+        let mut wts: Vec<(i64, f64)> = self.d["probability"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|r| Some((r[0].as_i64()?, r[1].as_f64()?)))
+            .map(|(c, w)| {
+                (
+                    c,
+                    w * if c == 4 {
+                        settings.multiplier("gate_part", None)
+                    } else {
+                        1.0
+                    },
+                )
+            })
+            .collect();
+        let gm = &p.d["ship"];
+        let nano = gm.get("nanoHull").and_then(Value::as_i64).unwrap_or(0);
+        let max_nano = gm.get("maxNanoHull").and_then(Value::as_i64).unwrap_or(0);
+        if nano + grants.get("nano").copied().unwrap_or(0) >= max_nano {
+            wts.retain(|(c, _)| *c != 5);
+        }
+        let total: f64 = wts.iter().map(|(_, w)| w).sum();
+        let mut r = rng.uniform(0.0, total);
+        let mut cat = 1;
+        for (c, w) in &wts {
+            r -= w;
+            if r < 0.0 {
+                cat = *c;
+                break;
+            }
+        }
+        let mk = key.clone();
+        if cat == 4 && abg.contains(&key.as_str()) {
+            key = rng.choice(&abg).to_string();
+            g = self.d["gates"][&key].clone();
+        }
+        let held = self.mult(p, &mk);
+        let max_mult = self.d["max_multiplier"].as_i64().unwrap_or(5);
+        if cat == 4 && held > 0 && (use_mult || held >= max_mult) {
+            let mult = held + 1;
+            let have: Vec<i64> = self
+                .parts_for(p, &key)
+                .iter()
+                .filter_map(Value::as_i64)
+                .collect();
+            let part_n = g["part"].as_i64().unwrap_or(0);
+            let missing: Vec<i64> = (1..=part_n).filter(|i| !have.contains(i)).collect();
+            let take = (mult as usize).min(missing.len());
+            let new = rng.sample(&missing, take);
+            self.set_mult(p, &mk, 0);
+            if let Some(a) = p.d["gates"]["gates"][&key]["parts"].as_array_mut() {
+                a.extend(new.iter().map(|i| json!(i)));
+            }
+            p.mark_dirty();
+            let base = have.len() as i64;
+            let gid = g["uid"].as_i64().unwrap_or(0);
+            let mut out: Vec<Spin> = new
+                .iter()
+                .enumerate()
+                .map(|(i, pid)| Spin::Part {
+                    part_id: *pid,
+                    duplicate: false,
+                    current: base + i as i64 + 1,
+                    gate_id: gid,
+                    mult,
+                })
+                .collect();
+            let left = mult - new.len() as i64;
+            if left > 0 {
+                let row = rng
+                    .choice(
+                        self.d["ammunition"]
+                            .as_array()
+                            .map(Vec::as_slice)
+                            .unwrap_or(&[]),
+                    )
+                    .clone();
+                let loot = row[0].as_str().unwrap_or("").to_string();
+                let amount = row[2].as_i64().unwrap_or(0) * left;
+                *grants.entry(loot.clone()).or_insert(0) += amount;
+                out.push(Spin::Loot {
+                    kind: Self::ammo_type(&loot),
+                    item_id: row[1].as_i64().unwrap_or(0),
+                    amount,
+                    mult: left,
+                });
+            }
+            return out;
+        }
+        if cat == 4 {
+            let part_n = g["part"].as_i64().unwrap_or(1);
+            let mut pid = rng.randint(1, part_n);
+            let have: Vec<i64> = self
+                .parts_for(p, &key)
+                .iter()
+                .filter_map(Value::as_i64)
+                .collect();
+            let missing: Vec<i64> = (1..=part_n).filter(|i| !have.contains(i)).collect();
+            let chance = settings.get("duplicate_to_missing").as_f64().unwrap_or(0.0) / 100.0;
+            if have.contains(&pid) && !missing.is_empty() && rng.random() < chance {
+                pid = *rng.choice(&missing);
+            }
+            let dup = have.contains(&pid);
+            if dup {
+                let n = max_mult.min(held + 1);
+                self.set_mult(p, &mk, n);
+            } else if let Some(a) = p.d["gates"]["gates"][&key]["parts"].as_array_mut() {
+                a.push(json!(pid));
+            }
+            p.mark_dirty();
+            let current = self.parts_for(p, &key).len() as i64;
+            return vec![Spin::Part {
+                part_id: pid,
+                duplicate: dup,
+                current,
+                gate_id: g["uid"].as_i64().unwrap_or(0),
+                mult: 1,
+            }];
+        }
+        let mut mult = 1;
+        if held > 0 && (use_mult || held >= max_mult) {
+            mult = held + 1;
+            self.set_mult(p, &mk, 0);
+        }
+        if cat == 1 {
+            let row = rng
+                .choice(
+                    self.d["ammunition"]
+                        .as_array()
+                        .map(Vec::as_slice)
+                        .unwrap_or(&[]),
+                )
+                .clone();
+            let loot = row[0].as_str().unwrap_or("").to_string();
+            let amount = row[2].as_i64().unwrap_or(0) * mult;
+            *grants.entry(loot.clone()).or_insert(0) += amount;
+            return vec![Spin::Loot {
+                kind: Self::ammo_type(&loot),
+                item_id: row[1].as_i64().unwrap_or(0),
+                amount,
+                mult,
+            }];
+        }
+        if cat == 2 {
+            let lo = self.d["xenomit"][0].as_i64().unwrap_or(0);
+            let hi = self.d["xenomit"][1].as_i64().unwrap_or(0);
+            let amount = rng.randint(lo, hi) * mult;
+            *grants.entry("xenomit".into()).or_insert(0) += amount;
+            return vec![Spin::Loot {
+                kind: 4,
+                item_id: 4,
+                amount,
+                mult,
+            }];
+        }
+        if cat == 3 {
+            *grants.entry("voucher".into()).or_insert(0) += mult;
+            return vec![Spin::Loot {
+                kind: 5,
+                item_id: 1,
+                amount: mult,
+                mult,
+            }];
+        }
+        if cat == 5 {
+            let lo = self.d["nano_hull"][0].as_i64().unwrap_or(0);
+            let hi = self.d["nano_hull"][1].as_i64().unwrap_or(0);
+            let amount = rng.randint(lo, hi) / 1000 * 1000 * mult;
+            *grants.entry("nano".into()).or_insert(0) += amount;
+            return vec![Spin::Loot {
+                kind: 7,
+                item_id: 1,
+                amount,
+                mult,
+            }];
+        }
+        *grants.entry("log_disk".into()).or_insert(0) += mult;
+        vec![Spin::Loot {
+            kind: 8,
+            item_id: 1,
+            amount: mult,
+            mult,
+        }]
+    }
+
+    /// `merge`: the results as the client's log lines.
+    fn merge(&self, results: &[Spin], p: &Profile, now: f64) -> Vec<Value> {
+        let date = (now * 1000.0) as i64;
+        let mut out: Vec<Value> = Vec::new();
+        let mut order: Vec<(i64, i64, i64)> = Vec::new();
+        let mut loot: Vec<Value> = Vec::new();
+        let mut spins: Vec<i64> = Vec::new();
+        for r in results {
+            match r {
+                Spin::Part {
+                    part_id,
+                    duplicate,
+                    current,
+                    gate_id,
+                    mult,
+                } => {
+                    let key = self.by_id.get(&gate_id.to_string()).and_then(Value::as_str);
+                    let done = key.is_some_and(|k| {
+                        *current >= self.d["gates"][k]["part"].as_i64().unwrap_or(0)
+                            && !p.d["gates"]["gates"][k]["ready"].as_bool().unwrap_or(false)
+                    });
+                    out.push(json!({
+                        "_": "GalaxyGateBuilderPartItemModule",
+                        "type": 6, "date": date, "livesLeft": -1, "gate_id": gate_id,
+                        "state": i64::from(done), "multiplier_used": mult - 1,
+                        "current": current, "part_id": part_id, "duplicate": duplicate,
+                        "lifePrice": -1,
+                    }));
+                }
+                Spin::Loot {
+                    kind,
+                    item_id,
+                    amount,
+                    mult,
+                } => {
+                    let k = (*kind, *item_id, *mult);
+                    let idx = match order.iter().position(|x| *x == k) {
+                        Some(i) => i,
+                        None => {
+                            order.push(k);
+                            let cls = if *kind == 1 {
+                                "GalaxyGateBuilderBatteryItemModule"
+                            } else {
+                                "GalaxyGateBuilderLootItemModule"
+                            };
+                            let mut m = json!({
+                                "_": cls, "type": kind, "date": date,
+                                "multiplier_used": mult - 1, "item_id": item_id,
+                                "spins": 0, "multiplier_amount": if *mult > 1 { *mult } else { 0 },
+                                "amount": 0,
+                            });
+                            if *kind == 1 {
+                                m["defaultOutput"] = json!(false);
+                            }
+                            loot.push(m);
+                            out.push(Value::Null);
+                            spins.push(0);
+                            order.len() - 1
+                        }
+                    };
+                    spins[idx] += 1;
+                    loot[idx]["amount"] = json!(loot[idx]["amount"].as_i64().unwrap_or(0) + amount);
+                }
+            }
+        }
+        let mut li = 0;
+        for slot in out.iter_mut() {
+            if slot.is_null() {
+                let mut m = loot[li].clone();
+                m["spins"] = json!(spins[li]);
+                *slot = m;
+                li += 1;
+            }
+        }
+        out
+    }
+
+    /// `give`: the rewards into the profile -> client updates.
+    #[allow(clippy::too_many_arguments)]
+    fn give(
+        &self,
+        shop: &crate::shop::Shop,
+        items: &crate::items::ItemData,
+        modules: &crate::ship_module::ShipModules,
+        settings: &lo_core::settings::Settings,
+        p: &mut Profile,
+        rng: &mut lo_core::pyrandom::Random,
+        menu: &Map<String, Value>,
+        grants: &std::collections::BTreeMap<String, i64>,
+    ) -> Vec<Msg> {
+        let mut msgs: Vec<Msg> = Vec::new();
+        for (loot, n) in grants {
+            if loot.starts_with("ammunition_") {
+                let total = p.add_ammo(loot, *n as f64).round() as i64;
+                if let Some(st) = crate::shop::ammo_menu_status(items, p, menu, loot) {
+                    msgs.push(("MenuItemStatusCommand".to_string(), Value::Object(st)));
+                }
+                let iid = shop.item_id(p, loot);
+                msgs.push(shop.inv_item(p, iid, loot, total, 0, None));
+                msgs.push(crate::shop::Shop::pack(vec![
+                    shop.hangar_item(items, modules, p, rng, iid, loot, total, 0, None),
+                ]));
+                let (name, line) = crate::shop::loot_line(items, loot, *n);
+                msgs.push((name.to_string(), line));
+            }
+        }
+        let n = grants.get("xenomit").copied().unwrap_or(0);
+        if n > 0 {
+            let totals = p.add_ores(&[(3, n)], settings);
+            msgs.push((
+                "AttributeOreCountUpdateCommand".to_string(),
+                json!({"oreCountList": totals}),
+            ));
+            msgs.push(shop.ore_pack(items, modules, p, rng, &[3]));
+        }
+        let voucher = grants.get("voucher").copied().unwrap_or(0);
+        let log_disk = grants.get("log_disk").copied().unwrap_or(0);
+        let energy = grants.get("energy").copied().unwrap_or(0);
+        p.d["gates"]["voucher"] = json!(p.d["gates"]["voucher"].as_i64().unwrap_or(0) + voucher);
+        p.d["gates"]["log_disk"] = json!(p.d["gates"]["log_disk"].as_i64().unwrap_or(0) + log_disk);
+        p.d["gates"]["energy"] = json!(p.d["gates"]["energy"].as_i64().unwrap_or(0) + energy);
+        p.mark_dirty();
+        if let Some(n) = grants.get("nano").copied().filter(|n| *n > 0) {
+            let gm = &mut p.d["ship"];
+            let cur = gm.get("nanoHull").and_then(Value::as_i64).unwrap_or(0);
+            let max = gm.get("maxNanoHull").and_then(Value::as_i64).unwrap_or(0);
+            gm["nanoHull"] = json!(max.min(cur + n));
+            msgs.push((
+                "HitpointInfoCommand".to_string(),
+                json!({
+                    "hitpoints": gm.get("hitPoints").and_then(Value::as_i64).unwrap_or(0),
+                    "hitpointsMax": gm.get("hitMax").and_then(Value::as_i64).unwrap_or(0),
+                    "nanoHull": gm["nanoHull"],
+                    "nanoHullMax": max,
+                }),
+            ));
+            p.mark_dirty();
+        }
+        msgs
+    }
+
+    /// `spin`: `GalaxyGateBuilderMultiEnergyRequest`, free energy first then uridium.
+    #[allow(clippy::too_many_arguments)]
+    pub fn spin(
+        &self,
+        shop: &crate::shop::Shop,
+        items: &crate::items::ItemData,
+        modules: &crate::ship_module::ShipModules,
+        settings: &lo_core::settings::Settings,
+        cal: &crate::event_calendar::EventCalendar,
+        discount: f64,
+        p: &mut Profile,
+        rng: &mut lo_core::pyrandom::Random,
+        menu: &Map<String, Value>,
+        f: &Value,
+        now: f64,
+        log: &dyn Fn(&str),
+    ) -> Vec<Msg> {
+        let gid = f.get("gateId").and_then(Value::as_i64).unwrap_or(0);
+        let n = f.get("spinAmount").and_then(Value::as_i64).unwrap_or(0);
+        let key = self
+            .by_id
+            .get(&gid.to_string())
+            .and_then(Value::as_str)
+            .map(str::to_string);
+        let abg = ["alpha", "beta", "gamma"];
+        let reply =
+            |p: &Profile, key: Option<&str>, items: Vec<Value>, err: i64, extra: Vec<Msg>| {
+                let mut msgs = vec![(
+                    "GalaxyGateBuilderMultiEnergyCommand".to_string(),
+                    json!({
+                        "gatePartIds": self.part_ids(p, key),
+                        "items": items,
+                        "spinamount_selected": n,
+                        "errorCode": err,
+                        "money": p.d["pilot"].get("uridium").cloned().unwrap_or(json!(0)),
+                        "multiplier": key.map_or(0, |k| self.mult(p, k)),
+                        "gateMode": key.unwrap_or("").to_string(),
+                        "samples": p.d["gates"]["energy"].clone(),
+                    }),
+                )];
+                msgs.extend(extra);
+                msgs
+            };
+        let not_producible = key
+            .as_deref()
+            .is_some_and(|k| self.d["gates"][k].get("not_producible").is_some());
+        if key.is_none() || n <= 0 || not_producible {
+            log(&format!("   gate builder: no spin (gate {gid}, {n})"));
+            return reply(p, key.as_deref(), Vec::new(), ERR_OTHER, Vec::new());
+        }
+        let key = key.unwrap_or_default();
+        let group: Vec<String> = if abg.contains(&key.as_str()) {
+            abg.iter().map(|k| k.to_string()).collect()
+        } else {
+            vec![key.clone()]
+        };
+        let was_built: Vec<bool> = group.iter().map(|k| self.built(p, k)).collect();
+        let (price, _sale) = self.energy_price(settings, cal, discount, now);
+        let energy = p.d["gates"]["energy"].as_i64().unwrap_or(0);
+        let free = n.min(energy);
+        let cost = (n - free) * price;
+        let money = p.d["pilot"]
+            .get("uridium")
+            .and_then(Value::as_i64)
+            .unwrap_or(0);
+        if money < cost {
+            log(&format!("   gate builder: not enough uridium ({cost} U)"));
+            return reply(p, Some(&key), Vec::new(), 1, Vec::new());
+        }
+        let mut results: Vec<Spin> = Vec::new();
+        let mut grants: std::collections::BTreeMap<String, i64> = std::collections::BTreeMap::new();
+        let mut used = 0i64;
+        for _ in 0..n {
+            let built_now = group
+                .iter()
+                .zip(&was_built)
+                .any(|(k, was)| !was && self.built(p, k));
+            if built_now {
+                break;
+            }
+            used += 1;
+            let use_mult = f.get("useMultiplier").is_some_and(truthy);
+            results.extend(self.draw(p, rng, &key, use_mult, &mut grants, settings));
+        }
+        let free = used.min(p.d["gates"]["energy"].as_i64().unwrap_or(0));
+        let cost = (used - free) * price;
+        p.d["gates"]["energy"] = json!(p.d["gates"]["energy"].as_i64().unwrap_or(0) - free);
+        let money = p.d["pilot"]
+            .get("uridium")
+            .and_then(Value::as_i64)
+            .unwrap_or(0);
+        p.d["pilot"]["uridium"] = json!(money - cost);
+        p.mark_dirty();
+        crate::ranks::money(
+            p,
+            "uridium",
+            -cost,
+            "buy_SPECIAL",
+            "",
+            used - free,
+            Some(now),
+        );
+        let mut msgs = shop.money_msgs(items, p);
+        msgs.extend(self.give(shop, items, modules, settings, p, rng, menu, &grants));
+        let merged = self.merge(&results, p, now);
+        let parts: Vec<String> = group
+            .iter()
+            .map(|k| {
+                format!(
+                    "{k} {}/{}",
+                    self.parts_for(p, k).len(),
+                    self.d["gates"][k]["part"].as_i64().unwrap_or(0)
+                )
+            })
+            .collect();
+        let grant_s: Vec<String> = grants.iter().map(|(k, v)| format!("{k} {v}")).collect();
+        log(&format!(
+            "   gate builder {key}: {used} spins ({free} free, {cost} U), part {}, multiplier {}: {}",
+            parts.join(", "),
+            self.mult(p, &key),
+            grant_s.join(", ")
+        ));
+        for (k, was) in group.iter().zip(&was_built) {
+            if !was && self.built(p, k) {
+                log(&format!(
+                    "   {} gate built",
+                    self.d["gates"][k]["name"].as_str().unwrap_or(k)
+                ));
+            }
+        }
+        let sync: Vec<Msg> = group
+            .iter()
+            .filter(|k| **k != key)
+            .map(|k| {
+                let pr = self.d["life_prices"]
+                    .as_array()
+                    .cloned()
+                    .unwrap_or_default();
+                let n = p.d["gates"]["gates"][k]["lives_bought"]
+                    .as_i64()
+                    .unwrap_or(0) as usize;
+                let ready = p.d["gates"]["gates"][k]["ready"].as_bool().unwrap_or(false);
+                let raw = if ready {
+                    pr.get(n.min(pr.len().saturating_sub(1)))
+                        .and_then(Value::as_i64)
+                        .unwrap_or(-1)
+                } else {
+                    -1
+                };
+                let life = if raw < 0 {
+                    -1
+                } else {
+                    crate::upgrades::round_half_even(
+                        raw as f64 * settings.multiplier("gate_price", None),
+                    )
+                };
+                let lives = if p.d["gates"]["gates"][k]["ready"].as_bool().unwrap_or(false) {
+                    p.d["gates"]["gates"][k]["hp"].clone()
+                } else {
+                    json!(-1)
+                };
+                (
+                    "GalaxyGateBuilderBuyLifeCommand".to_string(),
+                    json!({
+                        "samples": p.d["gates"]["energy"].clone(),
+                        "multiplier": self.mult(p, k),
+                        "gateId": self.d["gates"][k]["uid"].clone(),
+                        "errorCode": 0,
+                        "lifePrice": life,
+                        "money": p.d["pilot"].get("uridium").cloned().unwrap_or(json!(0)),
+                        "gateMode": k,
+                        "livesLeft": lives,
+                    }),
+                )
+            })
+            .collect();
+        reply(p, Some(&key), merged, 0, {
+            let mut all = msgs;
+            all.extend(sync);
+            all
+        })
     }
 
     /// `save_spin`: the spin amount chosen in the builder (no reply).

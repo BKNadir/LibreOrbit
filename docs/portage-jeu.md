@@ -642,6 +642,22 @@ Vérification : `tools/game_diff … "version,login,gate_info"` — `GalaxyGateB
 octet (871 octets), bonus de la période compris, à la tolérance d'horloge près sur `countdown`. Les spirales, la
 préparation de porte et les cartes de porte restent à porter.
 
+## Portes galactiques, spirales (`GalaxyGateBuilderMultiEnergyRequest`)
+
+`gates.rs::spin` reprend `Kapilar.spin` : l'énergie libre d'abord puis l'uridium au prix de la fenêtre, le tirage
+`draw` par spirale (probabilités avec le multiplicateur `gate_part`, catégorie spéciale retirée quand la nano-coque
+est pleine, partie tirée sur Alpha/Beta/Gamma partagés, doublon transformé en multiplicateur plafonné à 5, partie
+manquante donnée avec le multiplicateur, excédent en munitions), les récompenses (`give` : munitions, xénomit,
+vouchers, disques, nano-coque, énergie) et les lignes du client (`merge` : parties une à une, récompenses identiques
+sommées). La réponse porte les parties triées (`parts_for`, donc la porte suivante quand une porte est préparée),
+l'énergie, l'argent, le multiplicateur et les récompenses ; les autres onglets Alpha/Beta/Gamma reçoivent un
+`GalaxyGateBuilderBuyLifeCommand` de synchronisation, comme le fork.
+
+Vérifié sans aléa : porte inconnue, montant nul et uridium insuffisant (log et `GalaxyGateBuilderMultiEnergyCommand`
+identiques). Avec `--energy` et `--money`, le succès produit les mêmes types de messages (mises à jour d'argent,
+récompenses, partie, synchronisation ABG) mais les tirages, l'énergie et les récompenses diffèrent : le fork tire
+avec le `random` global non semé. La préparation de porte et les cartes restent à porter.
+
 ## Portes galactiques, parties et montant (`GalaxyGateBuilderGetGatePartsRequest`, `GalaxyGateBuilderSaveSpinAmountRequest`)
 
 `gates.rs` crée les enregistrements de portes du profil (`gates.d`, `fresh`) et répond aux parties collectées

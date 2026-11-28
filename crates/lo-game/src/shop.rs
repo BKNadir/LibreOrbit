@@ -5825,7 +5825,7 @@ fn ore_name(items: &ItemData, t: i64) -> String {
 
 /// `loot_line`: the log line of `n` items received (`legacy_protocol.py`): its own item type (BAT laser, RL launcher, ROK
 /// rocket ammo, LOT otherwise), and the client's text for the two mines that have no category text.
-fn loot_line(items: &ItemData, loot: &str, n: i64) -> (&'static str, Value) {
+pub(crate) fn loot_line(items: &ItemData, loot: &str, n: i64) -> (&'static str, Value) {
     let code = match loot {
         "ammunition_mine_acm-01" => Some("ACM-1"),
         "ammunition_mine_empm-01" => Some("EMP-M01"),
@@ -5851,7 +5851,7 @@ fn loot_line(items: &ItemData, loot: &str, n: i64) -> (&'static str, Value) {
 
 /// `Profile.menu_status`'s ammunition branch (`combat_items.menu_status` and `technology.menu_status` return `None`
 /// for ammo): the counter, the selection and the tooltip's `%COUNT%`.
-fn ammo_menu_status(
+pub(crate) fn ammo_menu_status(
     items: &ItemData,
     p: &Profile,
     menu: &Map<String, Value>,
