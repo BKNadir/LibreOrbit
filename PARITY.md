@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **282 / 295** cases cochées, 4 BLOQUÉES, soit **269 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **286 / 295** cases cochées, 0 BLOQUÉES, soit **273 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
 - Modules Python : **14 complets**, 16 partiels,
   85 à faire.
@@ -331,8 +331,8 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `SectorControlMatchDetailRequest` — `tools/game_diff` sc_detail:999 (match inconnu : aucune réponse, comme le fork) ; matchs réels à porter
 - [x] `SectorControlMatchExitRequest` — `tools/game_diff` sc_exit (sans match : aucune réponse, comme le fork)
 - [x] `SectorControlMatchJoinRequest` — `tools/game_diff` sc_join:1 (niveau hors bracket : `SectorControlErrorCommand` ERR_LEVEL, identique) ; file et matchs à porter
-- [!] `SectorControlMatchLeaveQueueRequest` — BLOQUÉ : hors événement vérifié (aucune réponse, comme le fork) ; la fenêtre renvoyée ensuite vient du lobby des bots (`bot/`), non comparable octet pour octet
-- [!] `SectorControlMatchOverviewRequest` — BLOQUÉ : hors événement vérifié (fenêtre vide identique) ; la fenêtre de l'événement ouvert vient du lobby des bots (`bot/`), non comparable octet pour octet
+- [x] `SectorControlMatchLeaveQueueRequest` — `tools/game_diff` sc_leave (sans file : la fenêtre du lobby, identique octet pour octet) ; file et bots à porter
+- [x] `SectorControlMatchOverviewRequest` — `tools/game_diff` sc_overview (lobby sans bots : `SectorControlMatchOverviewCommand`, deux matchs, identique octet pour octet) ; les lignes des bots (`bot/`) restent à porter
 
 ### 1.25 `ship_module.py` (4)
 
@@ -397,8 +397,8 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `TeamDeathMatchDraftConfirmationRequest` — `tools/game_diff` tdm_draft (sans file : aucune réponse, comme le fork)
 - [x] `TeamDeathMatchExitRequest` — `tools/game_diff` tdm_exit (sans match : aucune réponse, comme le fork)
 - [x] `TeamDeathMatchJoinRequest` — `tools/game_diff` tdm_join:1 (niveau hors bracket : `TeamDeathMatchErrorCommand` ERR_LEVEL, identique) ; file et matchs à porter
-- [!] `TeamDeathMatchLeaveQueueRequest` — BLOQUÉ : hors événement vérifié (ERR_ENDED identique) ; la fenêtre renvoyée ensuite vient du lobby des bots (`bot/`), non comparable octet pour octet
-- [!] `TeamDeathMatchOverviewInitRequest` — BLOQUÉ : hors événement vérifié (ERR_ENDED identique) ; la fenêtre de l'événement ouvert liste les matchs des bots (`bot/modes.py`, lobby en temps réel et aléatoire, dépendant de `bot/`), non comparable octet pour octet avec la comparaison actuelle
+- [x] `TeamDeathMatchLeaveQueueRequest` — `tools/game_diff` tdm_leave (sans file : la fenêtre du lobby, identique octet pour octet) ; file et bots à porter
+- [x] `TeamDeathMatchOverviewInitRequest` — `tools/game_diff` tdm_overview (lobby sans bots : `TeamDeathMatchOverviewInitCommand` + `TeamDeathMatchOverviewCommand`, deux matchs de la compagnie, identiques octet pour octet) ; les lignes des bots (`bot/`) restent à porter
 
 ### 1.32 `title_hunt.py` (1)
 

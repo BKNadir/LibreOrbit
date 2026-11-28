@@ -239,6 +239,7 @@ pub struct World<'a> {
     pub bank: &'a crate::bank::Bank,
     pub quests: &'a QuestData,
     pub assembly: &'a crate::assembly::Assembly,
+    pub battle_pass: &'a crate::battle_pass::BattlePass,
     pub shop: &'a crate::shop::Shop,
     pub seed: &'a Value,
     pub now: f64,
@@ -435,9 +436,41 @@ pub fn with_systems(w: &World, p: &mut Profile, quest: &mut Quests, msgs: Vec<Ms
     };
     let mut quests_done = false;
     let mut assembly_done = false;
+    let mut battle_pass_done = false;
+    // game.py `PASS_LOGIN`: the Battle Pass windows come from the profile (none while no event with a pass is open);
+    // `None` when the pass runs and its windows are not ported yet: the recorded ones stay
+    let ticket_group = msgs.iter().any(|(n, _)| {
+        matches!(
+            n.as_str(),
+            "BattlePassInfoCommand"
+                | "BattlePassKeyExchangeInfoCommand"
+                | "BattlePassWindowSettingsModule"
+        )
+    });
+    let ticket = if ticket_group {
+        w.battle_pass.login_msgs(w.cal, p, w.now)
+    } else {
+        Some(Vec::new())
+    };
+    let present: std::collections::BTreeSet<String> = msgs.iter().map(|(n, _)| n.clone()).collect();
     let mut out = Vec::with_capacity(msgs.len());
     for (n, f) in msgs {
         match n.as_str() {
+            "BattlePassInfoCommand"
+            | "BattlePassKeyExchangeInfoCommand"
+            | "BattlePassWindowSettingsModule" => match &ticket {
+                Some(live) => {
+                    if !battle_pass_done {
+                        out.extend(
+                            live.iter()
+                                .filter(|(name, _)| present.contains(name))
+                                .cloned(),
+                        );
+                        battle_pass_done = true;
+                    }
+                }
+                None => out.push((n, f)),
+            },
             "QuestInitializationCommand" | "QuestListCommand" => {
                 if !quests_done {
                     out.extend(quest.login_msgs(&qc, p));

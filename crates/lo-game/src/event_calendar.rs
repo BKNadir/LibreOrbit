@@ -955,6 +955,11 @@ fn format_news(pattern: &str, d: NaiveDate) -> Result<String, String> {
 }
 
 impl Event {
+    /// The event's types (`EventModule.kinds`).
+    pub fn kinds(&self) -> &[String] {
+        &self.kinds
+    }
+
     fn parse(key: &str, v: &Value, clock: Clock) -> Result<Event, String> {
         let e = v
             .as_object()

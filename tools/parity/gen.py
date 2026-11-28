@@ -166,8 +166,12 @@ DONE = {
     'ExpeditionJumpTargetLevelRequest': "`tools/game_diff` exp_jump:6 (saut impossible : `ExpeditionJumpTargetLevelCommand`, texte et information identiques) ; saut réel à comparer avec des niveaux atteints",
     'TeamDeathMatchDetailRequest': "`tools/game_diff` tdm_detail:999 (match inconnu : `TeamDeathMatchErrorCommand` NO_MATCH, identique) ; matchs réels à porter",
     'TeamDeathMatchJoinRequest': "`tools/game_diff` tdm_join:1 (niveau hors bracket : `TeamDeathMatchErrorCommand` ERR_LEVEL, identique) ; file et matchs à porter",
+    'team_deathmatch.py|TeamDeathMatchOverviewInitRequest': "`tools/game_diff` tdm_overview (lobby sans bots : `TeamDeathMatchOverviewInitCommand` + `TeamDeathMatchOverviewCommand`, deux matchs de la compagnie, identiques octet pour octet) ; les lignes des bots (`bot/`) restent à porter",
+    'team_deathmatch.py|TeamDeathMatchLeaveQueueRequest': "`tools/game_diff` tdm_leave (sans file : la fenêtre du lobby, identique octet pour octet) ; file et bots à porter",
     'TeamDeathMatchDraftConfirmationRequest': "`tools/game_diff` tdm_draft (sans file : aucune réponse, comme le fork)",
     'TeamDeathMatchExitRequest': "`tools/game_diff` tdm_exit (sans match : aucune réponse, comme le fork)",
+    'SectorControlMatchOverviewRequest': "`tools/game_diff` sc_overview (lobby sans bots : `SectorControlMatchOverviewCommand`, deux matchs, identique octet pour octet) ; les lignes des bots (`bot/`) restent à porter",
+    'sector_control.py|SectorControlMatchLeaveQueueRequest': "`tools/game_diff` sc_leave (sans file : la fenêtre du lobby, identique octet pour octet) ; file et bots à porter",
     'SectorControlMatchDetailRequest': "`tools/game_diff` sc_detail:999 (match inconnu : aucune réponse, comme le fork) ; matchs réels à porter",
     'SectorControlMatchJoinRequest': "`tools/game_diff` sc_join:1 (niveau hors bracket : `SectorControlErrorCommand` ERR_LEVEL, identique) ; file et matchs à porter",
     'SectorControlDraftConfirmationRequest': "`tools/game_diff` sc_draft (sans file : aucune réponse, comme le fork)",
@@ -306,12 +310,7 @@ DONE = {
 }
 
 # Requests that cannot be finished before another module exists: "module.py|Request" -> reason (marked BLOQUÉ).
-BLOCKED = {
-    'team_deathmatch.py|TeamDeathMatchOverviewInitRequest': "hors événement vérifié (ERR_ENDED identique) ; la fenêtre de l'événement ouvert liste les matchs des bots (`bot/modes.py`, lobby en temps réel et aléatoire, dépendant de `bot/`), non comparable octet pour octet avec la comparaison actuelle",
-    'team_deathmatch.py|TeamDeathMatchLeaveQueueRequest': "hors événement vérifié (ERR_ENDED identique) ; la fenêtre renvoyée ensuite vient du lobby des bots (`bot/`), non comparable octet pour octet",
-    'sector_control.py|SectorControlMatchOverviewRequest': "hors événement vérifié (fenêtre vide identique) ; la fenêtre de l'événement ouvert vient du lobby des bots (`bot/`), non comparable octet pour octet",
-    'sector_control.py|SectorControlMatchLeaveQueueRequest': "hors événement vérifié (aucune réponse, comme le fork) ; la fenêtre renvoyée ensuite vient du lobby des bots (`bot/`), non comparable octet pour octet",
-}
+BLOCKED = {}
 
 # Modules whose behaviour is ported in full (comparison tool in parentheses).
 DONE_MODULES = {

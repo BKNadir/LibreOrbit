@@ -279,7 +279,7 @@ impl Game {
         let event_rankings = event_rankings::EventRankings::load(&data)?;
         let resonator = resonator::Resonator::load(&data)?;
         let synthesis = synthesis::Synthesis::load(&data)?;
-        let battle_pass = battle_pass::BattlePass::new();
+        let battle_pass = battle_pass::BattlePass::load(&data)?;
         let return_pass = return_pass::ReturnPass::load(&data)?;
         let gm_console = gm_console::GmConsole::new();
         let event_requests = event_requests::EventRequests::load(&data)?;
@@ -381,6 +381,7 @@ impl Game {
             bank: &self.bank,
             quests: &self.quests,
             assembly: &self.assembly,
+            battle_pass: &self.battle_pass,
             shop: &self.shop,
             seed,
             now,
