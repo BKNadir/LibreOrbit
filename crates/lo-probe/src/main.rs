@@ -199,6 +199,23 @@ fn main() {
                         .with("shipId", sid),
                 );
             }
+            "buy" => {
+                // buy:<lootId>:<amount>:<category>:<buyCategory>
+                let loot = parts.get(1).copied().unwrap_or("");
+                let amount: i64 = parts.get(2).and_then(|v| v.parse().ok()).unwrap_or(1);
+                let category = parts.get(3).copied().unwrap_or("");
+                let buy_category = parts.get(4).copied().unwrap_or("");
+                p.send(
+                    Struct::new("ShopItemBuyRequest")
+                        .with("action", "")
+                        .with("category", category)
+                        .with("petName", "")
+                        .with("amount", amount)
+                        .with("level", "1")
+                        .with("lootId", loot)
+                        .with("buyCategory", buy_category),
+                );
+            }
             "wait" => {
                 let s: f64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(1.0);
                 p.read(Some(Duration::from_secs_f64(s)));

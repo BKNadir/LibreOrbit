@@ -13,6 +13,7 @@
 
 pub mod hangar;
 mod migrate;
+pub mod mutate;
 
 pub use migrate::{CARGO_ORES, NEW_WINDOWS};
 

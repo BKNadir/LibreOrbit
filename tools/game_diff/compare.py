@@ -13,6 +13,8 @@ STEPS = sys.argv[5] if len(sys.argv) > 5 else 'version,keepalive,version'
 ONLY = {n for a in sys.argv[6:] if a.startswith('--only=') for n in a[7:].split(',') if n}
 # `--keep`: leave the two temp folders in place (save, logs, probe.jsonl) and print their paths
 KEEP = '--keep' in sys.argv[6:]
+# `--money=N`: give the test profile N credits and N uridium (so purchases can be compared)
+MONEY = next((int(a.split('=', 1)[1]) for a in sys.argv[6:] if a.startswith('--money=')), None)
 SERVER = os.path.join(OO, 'server')
 STARTUP = ('settings:', 'world:', 'chat listening', 'gs listening')
 
@@ -110,9 +112,14 @@ def main():
     base = make_save(tempfile.mkdtemp(prefix='lo_game_base_'))
     # `@ship` in the steps: the save's first ship id (they are drawn when the profile is made)
     global STEPS
-    profile = json.load(open(os.path.join(base, 'slots', 'main', 'profile.json'), encoding='utf8'))
+    profile_path = os.path.join(base, 'slots', 'main', 'profile.json')
+    profile = json.load(open(profile_path, encoding='utf8'))
     if '@ship' in STEPS:
         STEPS = STEPS.replace('@ship', next(iter(profile['ships'])))
+    if MONEY is not None:
+        profile['pilot']['credits'] = profile['pilot']['uridium'] = MONEY
+        with open(profile_path, 'w', encoding='utf8') as fh:
+            json.dump(profile, fh)
     py, pyl = run('python', base)
     rs, rsl = run('rust', base)
     # messages aligned (difflib): a missing or extra message counts once instead of shifting everything after it

@@ -52,7 +52,7 @@ DONE_MODULES = {
 # Modules ported for the part the login needs; their requests are still to do.
 PARTIAL_MODULES = {
     'game.py': 'boucle, connexion et chargement de la carte ; les autres requêtes ne répondent pas encore',
-    'shop.py': 'connexion, `ShopItemListRequest` (11 catégories) et `HangarShipFavouriteRequest` ; achats, équipement, vente et labo à faire',
+    'shop.py': 'connexion, `ShopItemListRequest`, `HangarShipFavouriteRequest`, achats de munitions et de ressources ; équipement, vaisseaux, boosters, packages, vente et labo à faire',
     'pet.py': 'connexion (réparation, HEAT) ; requêtes et monde à faire',
     'ship_module.py': 'données, tirage instable et connexion ; requêtes Recycle à faire',
     'quest.py': 'liste et offres à la connexion ; accepter/progresser à faire',

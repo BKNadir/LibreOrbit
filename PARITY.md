@@ -506,7 +506,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [~] | `ship_ability.py` | 781 | partie profil |
 | [~] | `ship_module.py` | 330 | données, tirage instable et connexion ; requêtes Recycle à faire |
 | [ ] | `ship_warp.py` | 126 | à porter |
-| [~] | `shop.py` | 2615 | connexion, `ShopItemListRequest` (11 catégories) et `HangarShipFavouriteRequest` ; achats, équipement, vente et labo à faire |
+| [~] | `shop.py` | 2615 | connexion, `ShopItemListRequest`, `HangarShipFavouriteRequest`, achats de munitions et de ressources ; équipement, vaisseaux, boosters, packages, vente et labo à faire |
 | [~] | `skill_tree.py` | 181 | lecture des compétences |
 | [ ] | `skylab.py` | 623 | à porter |
 | [~] | `social.py` | 150 | connexion (tchat local, bienvenue) ; requêtes à faire |

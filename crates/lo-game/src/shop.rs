@@ -2,10 +2,13 @@
 //! `drone_msgs`, `count_msgs`). The catalogue, the purchases, the hangar and the lab come next; the particle cannons
 //! (`particle.py`) are not ported, so their `star` is 0.
 
+use crate::booster;
 use crate::bundles::Msg;
+use crate::combat_items;
 use crate::event_calendar::EventCalendar;
 use crate::inventory;
 use crate::items::ItemData;
+use crate::ranks;
 use crate::ship_module::ShipModules;
 use crate::skill_tree::SkillTree;
 use crate::upgrades;
@@ -1438,7 +1441,348 @@ impl Shop {
         out
     }
 
-    /// `money_msgs`: the credits/uridium line and the two currency counters.
+    /// `buy_cmd`: the purchase's answer (`ShopItemBuyCommand`), on success and on every refusal.
+    #[allow(clippy::too_many_arguments)]
+    pub fn buy_cmd(
+        &self,
+        items: &ItemData,
+        p: &mut Profile,
+        loot: &str,
+        category: &str,
+        buy_category: &str,
+        result: i64,
+        amount: i64,
+        error: Option<Value>,
+        equip: &[i64],
+        free: i64,
+        now: f64,
+    ) -> Msg {
+        let sub = p.d.get("booster_subscription").and_then(|s| s.get(loot));
+        let running = sub.is_some();
+        let paused = sub.and_then(|s| s.get("state")).and_then(Value::as_str) == Some("paused");
+        let active_config = p
+            .ship(None)
+            .get("active_config")
+            .cloned()
+            .unwrap_or(json!(0));
+        let left = if running {
+            booster::left(p, loot, now).round() as i64
+        } else {
+            0
+        };
+        (
+            "ShopItemBuyCommand".to_string(),
+            json!({
+                "canEquipItemId": equip.iter().map(|&i| json!(i as f64)).collect::<Vec<_>>(),
+                "slotSet": "",
+                "hintEquipTo": if equip.is_empty() { "" } else { "hint_equip_to_ship" },
+                "canBeSubscribedTo": booster::is_booster(items, loot),
+                "userHasBoosterPackage": false,
+                "buyCategory": buy_category,
+                "resultId": result,
+                "configId": if equip.is_empty() { json!(0) } else { active_config },
+                "errorMessage": error,
+                "lootId": loot,
+                "category": category,
+                "hangarId": if equip.is_empty() { 0 } else { self.hangar_id(p) },
+                "realBuyAmount": amount,
+                "isSubscriptionRunning": running,
+                "allowAutoEquip": i64::from(!equip.is_empty()),
+                "sucessMessage": Value::Null,
+                "emptySlotCount": free,
+                "droneId": 0,
+                "isSubscriptionPaused": paused,
+                "secondsLeft": left,
+                "action": if running { "toggleSubscription" } else { "" },
+            }),
+        )
+    }
+
+    /// A refusal: the `ShopItemBuyCommand` with resultId 0 and the error key (`[]` for a quick buy).
+    #[allow(clippy::too_many_arguments)]
+    fn refuse(
+        &self,
+        items: &ItemData,
+        p: &mut Profile,
+        loot: &str,
+        category: &str,
+        buy_category: &str,
+        key: &str,
+        quick: bool,
+        now: f64,
+    ) -> Vec<Msg> {
+        if quick {
+            return Vec::new();
+        }
+        vec![self.buy_cmd(
+            items,
+            p,
+            loot,
+            category,
+            buy_category,
+            0,
+            0,
+            Some(self.stack_msg(key)),
+            &[],
+            0,
+            now,
+        )]
+    }
+
+    /// `buy`: one purchase (`ShopItemBuyRequest`). `log` receives OpenOrbit's gs.log lines. `None`: the product's
+    /// grant path is not ported yet — nothing is charged and the session logs it. Ported: ammunition and the resource
+    /// store's plain resources (`resource_msgs`); ships, equipment, drones, boosters, packages and the P.E.T. follow.
+    #[allow(clippy::too_many_arguments, clippy::too_many_lines)]
+    pub fn buy(
+        &self,
+        items: &ItemData,
+        modules: &ShipModules,
+        settings: &Settings,
+        cal: Option<&EventCalendar>,
+        p: &mut Profile,
+        menu: &Map<String, Value>,
+        rng: &mut Random,
+        f: &Value,
+        quick: bool,
+        now: f64,
+        log: &dyn Fn(&str),
+    ) -> Option<Vec<Msg>> {
+        let loot = f.get("lootId").and_then(Value::as_str).unwrap_or("");
+        let category = f.get("category").and_then(Value::as_str).unwrap_or("");
+        let buy_category = f.get("buyCategory").and_then(Value::as_str).unwrap_or("");
+        let mut amount = f.get("amount").and_then(Value::as_i64).unwrap_or(1).max(1);
+        // the 3X button sends the level as "3X" (levelGrades): 4th tier
+        let level_raw = f.get("level").and_then(Value::as_str).unwrap_or("");
+        let mut level = if level_raw.eq_ignore_ascii_case("3X") {
+            4
+        } else {
+            level_raw.parse::<i64>().unwrap_or(1).max(1)
+        };
+        if let Some(prices) = level_prices(items, loot) {
+            let sold = prices.get((level - 1).max(0) as usize).is_some_and(truthy);
+            if level as usize > prices.len() || !sold {
+                log(&format!(
+                    "   no purchase: {loot} level {level} (not sold in the shop)"
+                ));
+                return Some(self.refuse(
+                    items,
+                    p,
+                    loot,
+                    category,
+                    buy_category,
+                    "pet_gear_shop_limit",
+                    quick,
+                    now,
+                ));
+            }
+            let pet_level =
+                p.d.get("pet")
+                    .filter(|v| truthy(v))
+                    .and_then(|pet| pet.get("level"))
+                    .and_then(Value::as_i64)
+                    .unwrap_or(0);
+            if level > 1 && pet_level < level_need(items, level) {
+                log(&format!(
+                    "   no purchase: {loot} level {level} (P.E.T. level {} required)",
+                    level_need(items, level)
+                ));
+                return Some(self.refuse(
+                    items,
+                    p,
+                    loot,
+                    category,
+                    buy_category,
+                    "pet_gear_shop_limit",
+                    quick,
+                    now,
+                ));
+            }
+        } else {
+            level = 1;
+        }
+        if self.package_done(items, settings, p, loot)
+            && p.d["unique_packages"]
+                .as_array()
+                .is_some_and(|a| a.iter().any(|x| x.as_str() == Some(loot)))
+        {
+            log(&format!(
+                "   no purchase: {loot} (unique package already bought)"
+            ));
+            return Some(self.refuse(
+                items,
+                p,
+                loot,
+                category,
+                buy_category,
+                "shop_item_not_found",
+                quick,
+                now,
+            ));
+        }
+        let gate = match cal {
+            Some(c) => self.gate_ok_at(settings, c, p, loot, now),
+            None => self.gate_ok(settings, loot),
+        };
+        if !gate {
+            log(&format!("   no purchase: {loot} (not sold now)"));
+            return Some(self.refuse(
+                items,
+                p,
+                loot,
+                category,
+                buy_category,
+                "shop_item_not_found",
+                quick,
+                now,
+            ));
+        }
+        if let Some(entry) = self.extra_entry.get(loot) {
+            if entry.get("once").is_some_and(truthy) {
+                amount = 1;
+            } else if let Some(max) = entry.get("max_count").and_then(Value::as_i64) {
+                amount = amount.min(max);
+            }
+        }
+        let fuel = items.e["pet"]["fuel_buy"]["loot"].as_str().unwrap_or("");
+        let pr = match self.buy_price(items, settings, p, loot, level, now) {
+            Some(pr) => pr,
+            None => {
+                log(&format!("   no purchase: {loot} (not in the shop)"));
+                return Some(self.refuse(
+                    items,
+                    p,
+                    loot,
+                    category,
+                    buy_category,
+                    "shop_item_not_found",
+                    quick,
+                    now,
+                ));
+            }
+        };
+        let grants = match self.contents(items, p, loot, amount) {
+            Some(g) => g,
+            None => {
+                log(&format!(
+                    "   no purchase: {loot} (contents not on the server yet)"
+                ));
+                return Some(self.refuse(
+                    items,
+                    p,
+                    loot,
+                    category,
+                    buy_category,
+                    "shop_item_not_found",
+                    quick,
+                    now,
+                ));
+            }
+        };
+        // the grant paths ported so far; anything else is left to OpenOrbit (no answer, no charge)
+        let simple = |g: &str| {
+            (g.starts_with("ammunition_") || g.starts_with("resource_"))
+                && g != fuel
+                && g != "resource_logfile"
+                && g != "resource_wordpuzzle-letter"
+                && g != "resource_collectable_chromin"
+        };
+        if !grants.iter().all(|(g, _)| simple(g)) {
+            return None;
+        }
+        let (cur, unit) = pr;
+        let unit = unit.as_f64().unwrap_or(0.0);
+        let cost = (unit * amount as f64 - 1e-9).ceil() as i64;
+        let have = p.d["pilot"].get(&cur).and_then(num).unwrap_or(0.0) as i64;
+        if have < cost {
+            log(&format!(
+                "   not enough money: {loot} x{amount} = {cost} {cur} (have {have})"
+            ));
+            return Some(self.refuse(
+                items,
+                p,
+                loot,
+                category,
+                buy_category,
+                &format!("not_enough_{cur}"),
+                quick,
+                now,
+            ));
+        }
+        p.d["pilot"][&cur] = json!(have - cost);
+        p.mark_dirty();
+        ranks::money(
+            p,
+            &cur,
+            -cost,
+            ranks::buy_desc(loot),
+            loot,
+            amount,
+            Some(now),
+        );
+        let mut msgs = self.quick_buy_msgs(items, settings, p, menu, Some(&cur), now);
+        msgs.extend(self.money_msgs(items, p));
+        for (g, n) in &grants {
+            let (g, n) = (g.as_str(), *n);
+            if g.starts_with("ammunition_") {
+                let before = p.ammo(g);
+                let total = p.add_ammo(g, n as f64).round() as i64;
+                let iid = self.item_id(p, g);
+                if let Some(st) = ammo_menu_status(items, p, menu, g) {
+                    msgs.push(("MenuItemStatusCommand".to_string(), Value::Object(st)));
+                }
+                if before == 0.0 {
+                    msgs.push(("RefreshSelectedUICategoryCommand".to_string(), json!({})));
+                }
+                msgs.push(self.inv_item(p, iid, g, total, 0, None));
+                msgs.push(Shop::pack(vec![
+                    self.hangar_item(items, modules, p, rng, iid, g, total, 0, None),
+                ]));
+                let (name, line) = loot_line(items, g, n);
+                msgs.push((name.to_string(), line));
+            } else {
+                let total = ranks::add_resource(items, p, g, n);
+                // `resource_msgs`: the inventory counter and the log line (no counter for an item the client
+                // cannot show in the inventory: NO_TRAITS)
+                if !upgrades::no_traits(items).contains(g) {
+                    let iid = self.item_id(p, g);
+                    msgs.push(self.inv_item(p, iid, g, total, 0, None));
+                    msgs.push(Shop::pack(vec![
+                        self.hangar_item(items, modules, p, rng, iid, g, total, 0, None),
+                    ]));
+                }
+                let (name, line) = items.legacy(&format!("0|LM|ST|LOT|{g}|{n}"));
+                msgs.push((name.to_string(), line));
+            }
+        }
+        let after = p.d["pilot"].get(&cur).and_then(num).unwrap_or(0.0) as i64;
+        log(&format!(
+            "   purchased: {loot} x{amount} = {cost} {cur} (remaining {after})"
+        ));
+        if quick {
+            return Some(msgs);
+        }
+        let buy = self.buy_cmd(
+            items,
+            p,
+            loot,
+            category,
+            buy_category,
+            1,
+            amount,
+            None,
+            &[],
+            0,
+            now,
+        );
+        match self.shop_list(items, settings, p, category, now, cal) {
+            Some(list) => {
+                msgs.push(buy);
+                msgs.push(list);
+            }
+            None => msgs.push(buy),
+        }
+        Some(msgs)
+    }
     pub fn money_msgs(&self, items: &ItemData, p: &Profile) -> Vec<Msg> {
         let credits = p.d["pilot"].get("credits").and_then(num).unwrap_or(0.0) as i64;
         let uridium = p.d["pilot"].get("uridium").and_then(num).unwrap_or(0.0) as i64;
@@ -1974,6 +2318,77 @@ fn thousands(n: i64) -> String {
         out.insert(0, '-');
     }
     out
+}
+
+/// `loot_line`: the log line of `n` items received (`legacy_protocol.py`): its own item type (BAT laser, RL launcher, ROK
+/// rocket ammo, LOT otherwise), and the client's text for the two mines that have no category text.
+fn loot_line(items: &ItemData, loot: &str, n: i64) -> (&'static str, Value) {
+    let code = match loot {
+        "ammunition_mine_acm-01" => Some("ACM-1"),
+        "ammunition_mine_empm-01" => Some("EMP-M01"),
+        _ => None,
+    };
+    if let Some(c) = code {
+        return items.legacy(&format!(
+            "0|A|STM|log_msg_gather_mine_{}|%COUNT%|{n}|%TYPE%|{c}",
+            if n == 1 { "s" } else { "p" }
+        ));
+    }
+    let kind = if loot.starts_with("ammunition_laser_") {
+        "BAT"
+    } else if loot.starts_with("ammunition_rocketlauncher_") {
+        "RL"
+    } else if loot.starts_with("ammunition_rocket_") {
+        "ROK"
+    } else {
+        "LOT"
+    };
+    items.legacy(&format!("0|LM|ST|{kind}|{loot}|{n}"))
+}
+
+/// `Profile.menu_status`'s ammunition branch (`combat_items.menu_status` and `technology.menu_status` return `None`
+/// for ammo): the counter, the selection and the tooltip's `%COUNT%`.
+fn ammo_menu_status(
+    items: &ItemData,
+    p: &Profile,
+    menu: &Map<String, Value>,
+    id: &str,
+) -> Option<Map<String, Value>> {
+    let mut st = menu.get(id)?.as_object().cloned()?;
+    let n = p.ammo(id);
+    st.insert("counterValue".into(), json!(n as i64));
+    st.insert("counterStyle".into(), json!(if n > 0.0 { 4 } else { 1 }));
+    st.insert("available".into(), json!(n > 0.0));
+    st.insert("activatable".into(), json!(n > 0.0));
+    let sel = combat_items::ammo_kind(items, id)
+        .is_some_and(|k| p.d["selected"].get(k).and_then(Value::as_str) == Some(id));
+    st.insert("selected".into(), json!(sel));
+    let vis = st.get("visible").is_some_and(truthy) || n > 0.0;
+    st.insert("visible".into(), json!(vis));
+    for tip in ["toolTipSlotBar", "toolTipItemBar"] {
+        let Some(lines) = st
+            .get_mut(tip)
+            .and_then(|t| t.get_mut("commandList"))
+            .and_then(Value::as_array_mut)
+        else {
+            continue;
+        };
+        for line in lines {
+            let Some(reps) = line
+                .get_mut("wildCardReplacements")
+                .and_then(Value::as_array_mut)
+            else {
+                continue;
+            };
+            for rep in reps {
+                if rep.get("wildcard").and_then(Value::as_str) == Some("%COUNT%") {
+                    // Python writes str(n): the field is a string
+                    rep["replacement"] = json!((n as i64).to_string());
+                }
+            }
+        }
+    }
+    Some(st)
 }
 
 /// The P.E.T. gear or protocol level prices (`pet.level_prices`).

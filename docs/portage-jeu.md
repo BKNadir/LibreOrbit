@@ -102,6 +102,32 @@ prennent le calendrier des événements et le profil en argument ; `gate_ok` san
 identiques) et `… favourite:@ship:1,favourite:@ship:0` (0 différence sur les deux réponses). L'outil accepte
 `--only=<Message>` pour n'afficher que les écarts d'un message et `--keep` pour garder les dossiers temporaires.
 
+## Achats de la boutique (`ShopItemBuyRequest`, en cours)
+
+`lo_save::mutate` porte les mutations du profil dont un achat a besoin (`player_profile.py`) : `add_item` /
+`new_item` (un identifiant d'objet au-dessus de 99 000 000, le niveau pour un équipement de P.E.T.), `add_ship`,
+`add_drone`, `add_ammo`, `item_id` (le `crc32` de Python quand l'objet n'est pas dans la sauvegarde). Tests :
+`crates/lo-save/tests/mutate.rs`.
+
+`shop.rs::buy` reprend `Shop.buy` pour les produits dont la livraison est simple :
+
+* munitions (`ammunition_*`) : compteur, `MenuItemStatusCommand` (via `templates::menu_status`), ligne de journal
+  `0|LM|ST|BAT|…` (`loot_line`), `InventoryItemUpdatedCommand`, `InventoryItemPack` ;
+* ressources du magasin (`resource_*` hors P.E.T., disque de journal, lettres et Chromin) : `add_resource`,
+  `resource_msgs` (compteur plus ligne `0|LM|ST|LOT|…`, sauf `NO_TRAITS`).
+
+Sont aussi portés les refus (`pet_gear_shop_limit`, `shop_item_not_found`, `not_enough_<devise>`), la déduction du
+prix, l'historique du compte (`ranks::money`, `buy_desc`), `buy_cmd` et, après un achat, la liste de la catégorie.
+Un produit dont la livraison n'est pas encore portée (`None`) ne répond pas et n'est pas débité — le journal dit
+« this purchase is not ported yet ».
+
+Vérification : `tools/game_diff/compare.py … version,login,ready,buy:<loot>:<n>:<catégorie>:<catégorie>` avec
+`--money=<somme>` (l'outil donne cette somme au profil de test). Pour `ammunition_laser_lcb-10` ×10 et
+`resource_collectable_luminaflux-alloy` ×3, les `ShopItemBuyCommand`, `MenuItemStatusCommand`,
+`InventoryItemUpdatedCommand`, `InventoryItemPack` et `LegacyModule` sont identiques, ainsi que le journal
+(`purchased: …`), en succès comme en refus (`not enough money: …`). Restent : vaisseaux, designs, équipement,
+drones, formations, boosters (avec `apply_stats`), packages (`package_fit`), P.E.T. et hangar/vente/labo.
+
 ## Monde de la carte (premier morceau)
 
 `lo_game::world` reprend le début de `world.py` : à la première `ReadyRequest`, les aliens de la carte (`npc.json`,

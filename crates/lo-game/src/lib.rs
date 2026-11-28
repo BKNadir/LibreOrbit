@@ -558,6 +558,40 @@ impl Session {
                 self.send_bundle(msgs, "shop/hangar: HangarShipFavouriteRequest")
                     .await
             }
+            "ShopItemBuyRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let log = |s: &str| game.log(s);
+                    game.shop.buy(
+                        &game.items,
+                        &game.ship_modules,
+                        &game.settings,
+                        Some(&game.cal),
+                        &mut p,
+                        &self.menu.status_cache,
+                        &mut self.rng,
+                        &f,
+                        false,
+                        lo_core::pytime::now(),
+                        &log,
+                    )
+                };
+                match msgs {
+                    Some(msgs) if !msgs.is_empty() => {
+                        self.send_bundle(msgs, "shop/hangar: ShopItemBuyRequest")
+                            .await
+                    }
+                    Some(_) => Ok(()),
+                    None => {
+                        // the product's grant path is not ported: nothing is charged, as game.py would not answer either
+                        self.game
+                            .log("   LibreOrbit: this purchase is not ported yet, no reply");
+                        Ok(())
+                    }
+                }
+            }
             "MoveRequest" => {
                 let g = |k: &str| d.msg.get(k).and_then(|v| v.as_f64()).unwrap_or(0.0);
                 self.game.log(&format!(

@@ -431,6 +431,56 @@ pub fn stamp(t: Option<f64>) -> String {
 
 const CUR: [(&str, &str); 2] = [("credits", "GOLD"), ("uridium", "PEARL")];
 
+/// `buy_desc`: a purchase's description in the account history (the client's `buy_*` keys).
+pub fn buy_desc(loot: &str) -> &'static str {
+    if loot.starts_with("ammunition_laser_") {
+        return "buy_BATTERY";
+    }
+    if loot.starts_with("ammunition_mine_") {
+        return "buy_MINES";
+    }
+    if loot.starts_with("ammunition_specialammo_emp") {
+        return "buy_EMP";
+    }
+    if loot.starts_with("ammunition_rocket") || loot.starts_with("ammunition_specialammo_") {
+        return "buy_ROCKET";
+    }
+    if loot.starts_with("equipment_weapon_laser_") {
+        return "buy_LASER";
+    }
+    if loot.starts_with("equipment_weapon_rocketlauncher_") {
+        return "buy_ROCKETLAUNCHER";
+    }
+    if loot.starts_with("equipment_generator_") {
+        return "buy_GENERATOR";
+    }
+    if loot.starts_with("equipment_extra_repbot") {
+        return "buy_ROBOT";
+    }
+    if loot.starts_with("equipment_extra_cpu_") {
+        return "buy_CPU";
+    }
+    if loot.starts_with("drone_formation_") {
+        return "buy_SPECIAL";
+    }
+    if loot.starts_with("drone_") {
+        return "buy_DRONE";
+    }
+    if loot.starts_with("booster_") {
+        return "buy_BOOSTER";
+    }
+    if loot.starts_with("resource_ore_") {
+        return "buy_ORE";
+    }
+    if loot.contains("_design_") {
+        return "buy_SHIPMODEL";
+    }
+    if loot.starts_with("ship_") {
+        return "buy_SHIP";
+    }
+    "buy_SPECIAL"
+}
+
 /// `money`: a movement in the account history (spending when negative).
 pub fn money(
     p: &mut Profile,
