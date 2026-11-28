@@ -43,6 +43,66 @@ pub const CLIENT_TYPES: [i64; 39] = [
 /// The sound of the hint in the recording.
 pub const SOUND: i64 = 132;
 
+/// The invitation hints by level (`LEVELS`).
+pub const LEVELS: [(i64, &[i64]); 9] = [
+    (2, &[THE_SHOP, PREPARE_BATTLE]),
+    (3, &[BOOST_YOUR_EQUIP]),
+    (4, &[GALAXY_GATE, PRO_ACTION_BAR_INFO]),
+    (5, &[SECOND_CONFIGURATION, EXTRA_CPU, AUCTION_HOUSE]),
+    (6, &[SKILL_TREE, SKYLAB]),
+    (7, &[ROCKET_LAUNCHER, ITEM_UPGRADE]),
+    (8, &[TECH_FACTORY, ASSEMBLY, ORE_TRANSFER]),
+    (10, &[SHIP_DESIGN]),
+    (12, &[PALLADIUM]),
+];
+
+/// `owned_items`: the lootIds in the inventory.
+fn owned_items(p: &Profile) -> Vec<String> {
+    p.d["items"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter_map(|(_, v)| v.as_str().map(str::to_string))
+        .collect()
+}
+
+/// `used`: whether the feature is already in use (the invitation hint is unnecessary).
+pub fn used(p: &Profile, kind: i64) -> bool {
+    let items = owned_items(p);
+    let any = |f: &dyn Fn(&str) -> bool| items.iter().any(|i| f(i));
+    if kind == EXTRA_CPU {
+        return any(&|i| i.starts_with("equipment_extra_cpu_"));
+    }
+    if kind == ROCKET_LAUNCHER {
+        return any(&|i| i.starts_with("equipment_weapon_rocketlauncher_"));
+    }
+    if kind == SHIP_DESIGN {
+        return p.d["ships"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .any(|(_, s)| {
+                s.get("designs")
+                    .and_then(Value::as_array)
+                    .is_some_and(|d| !d.is_empty())
+            });
+    }
+    if kind == GALAXY_GATE {
+        return p
+            .d
+            .get("gates")
+            .and_then(|g| g.get("gates"))
+            .and_then(Value::as_object)
+            .into_iter()
+            .flatten()
+            .any(|(_, g)| {
+                g.get("parts").is_some_and(lo_core::settings::truthy)
+                    || g.get("done").is_some_and(lo_core::settings::truthy)
+            });
+    }
+    false
+}
+
 /// `for_purchase`: an item bought from the shop -> hint type or `None`.
 pub fn for_purchase(p: &Profile, loot: &str, first_equipment: bool) -> Option<i64> {
     if loot.starts_with("ship_")
@@ -92,4 +152,69 @@ pub fn show(settings: &Settings, p: &mut Profile, kind: i64, log: &dyn Fn(&str))
             "window": {"_": "HintWindowModule", "content": kind},
         }),
     )]
+}
+
+/// `Hints.level`: the first invitation hint up to that level that was not shown (one window at a time).
+pub fn level(settings: &Settings, p: &mut Profile, lv: i64, log: &dyn Fn(&str)) -> Vec<Msg> {
+    for (at, kinds) in LEVELS {
+        if at > lv {
+            break;
+        }
+        for kind in kinds {
+            let shown =
+                p.d.get("tips_shown")
+                    .and_then(Value::as_array)
+                    .is_some_and(|a| a.iter().any(|x| x.as_i64() == Some(*kind)));
+            if shown || used(p, *kind) {
+                continue;
+            }
+            let msgs = show(settings, p, *kind, log);
+            if !msgs.is_empty() {
+                return msgs;
+            }
+        }
+    }
+    Vec::new()
+}
+
+/// `Hints.event_tips`: the running map events' description once per period.
+pub fn event_tips(
+    settings: &Settings,
+    p: &mut Profile,
+    specs: &[(String, Value)],
+    period: &dyn Fn(&str) -> f64,
+    log: &dyn Fn(&str),
+) -> Vec<Msg> {
+    if !settings.switch("hints") {
+        return Vec::new();
+    }
+    if p.d
+        .get("event_notification")
+        .and_then(Value::as_object)
+        .is_none()
+    {
+        p.d["event_notification"] = json!({});
+    }
+    let mut out = Vec::new();
+    for (k, section) in specs {
+        let text = section
+            .get("info")
+            .and_then(|i| i.get("text"))
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        if text.is_empty() {
+            continue;
+        }
+        if p.d["event_notification"].get(k).and_then(Value::as_f64) == Some(period(k)) {
+            continue;
+        }
+        p.d["event_notification"][k] = json!(period(k));
+        p.mark_dirty();
+        out.push((
+            "NormalTipsCommand".to_string(),
+            json!({"messageKey": format!("{text}_event_description")}),
+        ));
+        log(&format!("   event notification: {k}"));
+    }
+    out
 }

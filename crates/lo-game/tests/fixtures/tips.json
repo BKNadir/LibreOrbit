@@ -1,0 +1,358 @@
+{
+ "steps": [
+  {
+   "label": "show15",
+   "msgs": []
+  },
+  {
+   "label": "show3",
+   "msgs": [
+    [
+     "HintWindowAddComand",
+     {
+      "paymentLink": "",
+      "visibility": 0,
+      "addToList": true,
+      "openedFromArchive": false,
+      "soundModule": {
+       "_": "SoundTriggerModule",
+       "playSound": true,
+       "soundId": 132
+      },
+      "window": {
+       "_": "HintWindowModule",
+       "content": 3
+      }
+     }
+    ]
+   ]
+  },
+  {
+   "label": "show3b",
+   "msgs": []
+  },
+  {
+   "label": "show21",
+   "msgs": []
+  },
+  {
+   "label": "level",
+   "msgs": [
+    [],
+    [
+     [
+      "HintWindowAddComand",
+      {
+       "paymentLink": "",
+       "visibility": 0,
+       "addToList": true,
+       "openedFromArchive": false,
+       "soundModule": {
+        "_": "SoundTriggerModule",
+        "playSound": true,
+        "soundId": 132
+       },
+       "window": {
+        "_": "HintWindowModule",
+        "content": 7
+       }
+      }
+     ]
+    ],
+    [
+     [
+      "HintWindowAddComand",
+      {
+       "paymentLink": "",
+       "visibility": 0,
+       "addToList": true,
+       "openedFromArchive": false,
+       "soundModule": {
+        "_": "SoundTriggerModule",
+        "playSound": true,
+        "soundId": 132
+       },
+       "window": {
+        "_": "HintWindowModule",
+        "content": 9
+       }
+      }
+     ]
+    ],
+    [
+     [
+      "HintWindowAddComand",
+      {
+       "paymentLink": "",
+       "visibility": 0,
+       "addToList": true,
+       "openedFromArchive": false,
+       "soundModule": {
+        "_": "SoundTriggerModule",
+        "playSound": true,
+        "soundId": 132
+       },
+       "window": {
+        "_": "HintWindowModule",
+        "content": 24
+       }
+      }
+     ]
+    ],
+    [
+     [
+      "HintWindowAddComand",
+      {
+       "paymentLink": "",
+       "visibility": 0,
+       "addToList": true,
+       "openedFromArchive": false,
+       "soundModule": {
+        "_": "SoundTriggerModule",
+        "playSound": true,
+        "soundId": 132
+       },
+       "window": {
+        "_": "HintWindowModule",
+        "content": 37
+       }
+      }
+     ]
+    ],
+    [
+     [
+      "HintWindowAddComand",
+      {
+       "paymentLink": "",
+       "visibility": 0,
+       "addToList": true,
+       "openedFromArchive": false,
+       "soundModule": {
+        "_": "SoundTriggerModule",
+        "playSound": true,
+        "soundId": 132
+       },
+       "window": {
+        "_": "HintWindowModule",
+        "content": 22
+       }
+      }
+     ]
+    ],
+    [
+     [
+      "HintWindowAddComand",
+      {
+       "paymentLink": "",
+       "visibility": 0,
+       "addToList": true,
+       "openedFromArchive": false,
+       "soundModule": {
+        "_": "SoundTriggerModule",
+        "playSound": true,
+        "soundId": 132
+       },
+       "window": {
+        "_": "HintWindowModule",
+        "content": 31
+       }
+      }
+     ]
+    ],
+    [
+     [
+      "HintWindowAddComand",
+      {
+       "paymentLink": "",
+       "visibility": 0,
+       "addToList": true,
+       "openedFromArchive": false,
+       "soundModule": {
+        "_": "SoundTriggerModule",
+        "playSound": true,
+        "soundId": 132
+       },
+       "window": {
+        "_": "HintWindowModule",
+        "content": 29
+       }
+      }
+     ]
+    ],
+    [
+     [
+      "HintWindowAddComand",
+      {
+       "paymentLink": "",
+       "visibility": 0,
+       "addToList": true,
+       "openedFromArchive": false,
+       "soundModule": {
+        "_": "SoundTriggerModule",
+        "playSound": true,
+        "soundId": 132
+       },
+       "window": {
+        "_": "HintWindowModule",
+        "content": 25
+       }
+      }
+     ]
+    ],
+    [
+     [
+      "HintWindowAddComand",
+      {
+       "paymentLink": "",
+       "visibility": 0,
+       "addToList": true,
+       "openedFromArchive": false,
+       "soundModule": {
+        "_": "SoundTriggerModule",
+        "playSound": true,
+        "soundId": 132
+       },
+       "window": {
+        "_": "HintWindowModule",
+        "content": 1
+       }
+      }
+     ]
+    ],
+    [
+     [
+      "HintWindowAddComand",
+      {
+       "paymentLink": "",
+       "visibility": 0,
+       "addToList": true,
+       "openedFromArchive": false,
+       "soundModule": {
+        "_": "SoundTriggerModule",
+        "playSound": true,
+        "soundId": 132
+       },
+       "window": {
+        "_": "HintWindowModule",
+        "content": 30
+       }
+      }
+     ]
+    ],
+    [
+     [
+      "HintWindowAddComand",
+      {
+       "paymentLink": "",
+       "visibility": 0,
+       "addToList": true,
+       "openedFromArchive": false,
+       "soundModule": {
+        "_": "SoundTriggerModule",
+        "playSound": true,
+        "soundId": 132
+       },
+       "window": {
+        "_": "HintWindowModule",
+        "content": 23
+       }
+      }
+     ]
+    ],
+    [
+     [
+      "HintWindowAddComand",
+      {
+       "paymentLink": "",
+       "visibility": 0,
+       "addToList": true,
+       "openedFromArchive": false,
+       "soundModule": {
+        "_": "SoundTriggerModule",
+        "playSound": true,
+        "soundId": 132
+       },
+       "window": {
+        "_": "HintWindowModule",
+        "content": 26
+       }
+      }
+     ]
+    ]
+   ],
+   "shown": [
+    3,
+    7,
+    9,
+    24,
+    37,
+    22,
+    31,
+    29,
+    25,
+    1,
+    30,
+    23,
+    26
+   ]
+  }
+ ],
+ "logs": [
+  "   hint: 3",
+  "   hint: 7",
+  "   hint: 9",
+  "   hint: 24",
+  "   hint: 37",
+  "   hint: 22",
+  "   hint: 31",
+  "   hint: 29",
+  "   hint: 25",
+  "   hint: 1",
+  "   hint: 30",
+  "   hint: 23",
+  "   hint: 26",
+  "   event notification: ev1",
+  "   event notification: ev3",
+  "   event notification: ev1"
+ ],
+ "used": {
+  "31": true,
+  "30": true,
+  "32": true,
+  "24": true,
+  "99": false
+ },
+ "used_empty": {
+  "31": false,
+  "24": false
+ },
+ "events": {
+  "first": [
+   [
+    "NormalTipsCommand",
+    {
+     "messageKey": "curcubitor_event_description"
+    }
+   ],
+   [
+    "NormalTipsCommand",
+    {
+     "messageKey": "empyrian_event_description"
+    }
+   ]
+  ],
+  "second": [],
+  "third": [
+   [
+    "NormalTipsCommand",
+    {
+     "messageKey": "curcubitor_event_description"
+    }
+   ]
+  ],
+  "state": {
+   "ev1": 150.0,
+   "ev3": 200.0
+  }
+ }
+}

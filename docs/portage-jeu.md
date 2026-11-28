@@ -1496,3 +1496,14 @@ comme `MonthlyRankings.login_msgs`/`tick` ; le gain d'uridium passe par `ranks::
 `crates/lo-game/tests/monthly_rankings.rs` contre `tests/fixtures/monthly_rankings.json` écrit par
 `tools/monthly_diff/gen_fixture.py` (enregistrements, lignes, tableau, titres, paiement de deux mois) — messages,
 journaux, gains et états identiques.
+
+## Astuces (`tips.py`)
+
+`tips.rs` complète les astuces : `owned_items`/`used` (CPU d'emplacement, lance-roquettes, design de vaisseau, porte
+entamée), `for_purchase` (changement de vaisseau, premier équipement), `show` (fenêtre `HintWindowAddComand` une
+seule fois, types connus du client, astuces fermées et réglage `hints`), `level` (première invitation non encore vue
+jusqu'au niveau atteint, une fenêtre à la fois) et `event_tips` (description d'un événement de carte une fois par
+période, `NormalTipsCommand`). Vérification : `crates/lo-game/tests/tips.rs` contre `tests/fixtures/tips.json` écrit
+par `tools/tips_diff/gen_fixture.py` (fenêtres, fermeture, niveaux 1 à 13, fonctions utilisées, notifications) —
+messages, journaux et états identiques. Les appels par la montée de niveau (`world.py`/quêtes) et par les
+notifications d'événement (`event_maps.py`) restent à brancher.

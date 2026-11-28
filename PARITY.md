@@ -13,8 +13,8 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 - Requêtes du protocole : **305 / 308** cases cochées, 3 BLOQUÉES, soit **292 / 295** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
-- Modules Python : **26 complets**, 27 partiels,
-  62 à faire.
+- Modules Python : **27 complets**, 27 partiels,
+  61 à faire.
 
 ## 1. Protocole du serveur de jeu
 
@@ -573,7 +573,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [ ] | `synthesis.py` | 200 | à porter |
 | [ ] | `team_deathmatch.py` | 920 | à porter |
 | [~] | `technology.py` | 378 | partie profil |
-| [ ] | `tips.py` | 118 | à porter |
+| [x] | `tips.py` | 118 | lo-game::tips (`crates/lo-game/tests/tips.rs`, fixture de `tools/tips_diff/gen_fixture.py` : fenêtres uniques, invitations par niveau, fonctions déjà utilisées, notifications d'événement) ; les appels par le niveau et la session (event_maps) restent à brancher |
 | [ ] | `title_hunt.py` | 376 | à porter |
 | [ ] | `upgrades.py` | 438 | à porter |
 | [ ] | `urgent_quests.py` | 282 | à porter |
