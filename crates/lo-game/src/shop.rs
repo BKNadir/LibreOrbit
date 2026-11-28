@@ -3066,6 +3066,132 @@ impl Shop {
         Some(msgs)
     }
 
+    /// `switch_config`: the client's `S|CFG|n` (save: t~591 and 598). The shield belongs to each config, the interface and the
+    /// values (HP, shield, speed) are resent in the save's order. `last` is the session's last switch time.
+    #[allow(clippy::too_many_arguments)]
+    pub fn switch_config(
+        &self,
+        items: &ItemData,
+        modules: &ShipModules,
+        skills: &crate::skill_tree::SkillTree,
+        settings: &Settings,
+        cal: Option<&EventCalendar>,
+        p: &mut Profile,
+        rng: &mut Random,
+        n: i64,
+        now: f64,
+        last: &mut f64,
+        log: &dyn Fn(&str),
+    ) -> Vec<Msg> {
+        const CONFIG_COOLDOWN_SEC: f64 = 5.0;
+        let sid = py_str(&p.d["active_ship"]);
+        let has = p.d["ships"][&sid]["configs"].get(n.to_string()).is_some();
+        if !has {
+            return Vec::new();
+        }
+        if now - *last < CONFIG_COOLDOWN_SEC {
+            log("   config switch waiting");
+            let (nm, m) = items.legacy("0|A|STM|config_change_failed_time");
+            return vec![(nm.to_string(), m)];
+        }
+        *last = now;
+        let cur = p.d["ships"][&sid]["active_config"].as_i64().unwrap_or(1);
+        let shield = p.d["ship"].get("shield").and_then(num).unwrap_or(0.0) as i64;
+        if let Some(ship) = p.d["ships"].get_mut(&sid).and_then(Value::as_object_mut) {
+            let shields = ship
+                .entry("shield_generators".to_string())
+                .or_insert_with(|| json!({}));
+            if let Some(o) = shields.as_object_mut() {
+                o.insert(cur.to_string(), json!(shield));
+            }
+            ship.insert("active_config".into(), json!(n));
+        }
+        p.sync_equipment();
+        p.mark_dirty();
+        let later: Vec<Msg> =
+            crate::stats::apply_stats(items, modules, skills, settings, p, rng, now, cal)
+                .into_iter()
+                .filter(|(nm, _)| {
+                    !matches!(
+                        nm.as_str(),
+                        "AttributeShipSpeedUpdateCommand"
+                            | "HitpointInfoCommand"
+                            | "AttributeShieldUpdateCommand"
+                            | "ShipExtensionsCommand"
+                    )
+                })
+                .collect();
+        let own = p.d["ships"][&sid]["shield_generators"]
+            .get(n.to_string())
+            .and_then(num)
+            .unwrap_or(0.0) as i64;
+        let cap = p.d["ship"].get("shieldMax").and_then(num).unwrap_or(0.0) as i64;
+        let set = own.clamp(0, cap);
+        p.d["ship"]["shield"] = json!(set);
+        p.mark_dirty();
+        let uid = p.user_id().unwrap_or(0);
+        let ext =
+            p.d.get("expansion_stage")
+                .and_then(Value::as_i64)
+                .unwrap_or(1);
+        let stage = || {
+            (
+                "ShipExtensionsCommand".to_string(),
+                json!({"userId": uid, "extensionStage": ext}),
+            )
+        };
+        let g = &p.d["ship"];
+        let mut msgs: Vec<Msg> = vec![
+            ("RefreshSelectedUICategoryCommand".to_string(), json!({})),
+            stage(),
+            (
+                "HitpointInfoCommand".to_string(),
+                json!({
+                    "hitpoints": g.get("hitPoints").and_then(num).unwrap_or(0.0) as i64,
+                    "hitpointsMax": g.get("hitMax").and_then(num).unwrap_or(0.0) as i64,
+                    "nanoHull": g.get("nanoHull").and_then(num).unwrap_or(0.0) as i64,
+                    "nanoHullMax": g.get("maxNanoHull").and_then(num).unwrap_or(0.0) as i64,
+                }),
+            ),
+            (
+                "AttributeShieldUpdateCommand".to_string(),
+                json!({"shieldNow": set, "shieldMax": cap}),
+            ),
+            skills.shield_cmd(p),
+        ];
+        let e = items.legacy(&format!("0|n|e|{uid}|0|0"));
+        msgs.push((e.0.to_string(), e.1));
+        msgs.push(stage());
+        let hidden = if p.d.get("cpu_hidden").is_some_and(truthy) {
+            1
+        } else {
+            0
+        };
+        let i = items.legacy(&format!("0|n|INV|{uid}|{hidden}"));
+        msgs.push((i.0.to_string(), i.1));
+        let c = items.legacy(&format!("0|S|CFG|{n}"));
+        msgs.push((c.0.to_string(), c.1));
+        let s = crate::stats::stats(items, modules, skills, settings, p, rng, None, now, cal);
+        if let (Some(speed), Some(display)) = (s.speed, s.display) {
+            msgs.push((
+                "AttributeShipSpeedUpdateCommand".to_string(),
+                json!({"newSpeed": speed, "displaySpeed": display}),
+            ));
+        }
+        let eq: Vec<String> = p.d["equipment"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .filter(|(_, v)| v.as_array().is_some_and(|a| !a.is_empty()))
+            .map(|(k, v)| format!("{} {}", k, v.as_array().map_or(0, Vec::len)))
+            .collect();
+        log(&format!("   config {n}: {}", eq.join(", ")));
+        msgs.extend(later);
+        msgs.extend(self.drone_msgs(items, p));
+        // pet.refresh: an active P.E.T. resends gears and status; the P.E.T. does not fly in LibreOrbit yet
+        msgs
+    }
+
     /// `change_model`: the ship's appearance (design) from the hangar (`HangarShipChangeShipModelRequest`). Returns the
     /// messages and whether the ship must be reloaded (`active` and the look changed); reloading the client is not
     /// ported yet.

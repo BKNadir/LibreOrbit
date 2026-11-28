@@ -197,6 +197,18 @@ fn main() {
                 let cat = parts.get(1).copied().unwrap_or("");
                 p.send(Struct::new("ShopItemListRequest").with("category", cat));
             }
+            "legacy" => {
+                // legacy:<text> (the old text protocol: "AEQ|1", "LF|c", ...)
+                let text = parts[1..].join(":");
+                p.send(Struct::new("LegacyModule").with("message", text.as_str()));
+            }
+            "cfg" => {
+                // cfg:<n>: the client's old text protocol (LegacyModule "S|CFG|n|<user>|<key>")
+                let n: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(1);
+                p.send(
+                    Struct::new("LegacyModule").with("message", &format!("S|CFG|{n}|1|c") as &str),
+                );
+            }
             "model" => {
                 // model:<shipId>:<lootId>
                 let sid: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);

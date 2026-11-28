@@ -352,6 +352,8 @@ struct Session {
     /// The chat's welcome announcement was sent (`chat_login`'s `welcomed`).
     welcomed: bool,
     ready_n: u32,
+    /// The last config switch (`shop.last_config`, 5 s apart).
+    last_config: f64,
 }
 
 impl Session {
@@ -380,6 +382,7 @@ impl Session {
             map_pending: false,
             welcomed: false,
             ready_n: 0,
+            last_config: 0.0,
         }
     }
 
@@ -1494,6 +1497,53 @@ impl Session {
                     let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
                     p.d["reroll_settings"] = v;
                     p.mark_dirty();
+                }
+                Ok(())
+            }
+            "LegacyModule" => {
+                // the old text protocol (`legacy_protocol.parse`): only the config switch is answered for now
+                let text = d.msg.str("message").unwrap_or("");
+                let parts: Vec<&str> = text.split('|').collect();
+                let key = if parts.first() == Some(&"S") && parts.len() > 1 {
+                    format!("{}|{}", parts[0], parts[1])
+                } else {
+                    parts.first().copied().unwrap_or("").to_string()
+                };
+                if key == "AEQ" && parts.len() > 1 {
+                    // Settings > Gameplay "Auto-equip new items" (the client's AutoEquip patch)
+                    let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    p.d["auto_equip"] = json!(parts[1] == "1");
+                    p.mark_dirty();
+                } else if key == "LF" || key == "JCPU" {
+                    // sent at every login; the real server does not reply either
+                } else if key == "S|CFG" && parts.len() > 2 {
+                    let Some(n) = parts[2].parse::<i64>().ok() else {
+                        return Ok(());
+                    };
+                    let msgs = {
+                        let game = self.game.clone();
+                        let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                        let now = lo_core::pytime::now();
+                        let log = |s: &str| game.log(s);
+                        game.shop.switch_config(
+                            &game.items,
+                            &game.ship_modules,
+                            &game.skill_tree,
+                            &game.settings,
+                            Some(&game.cal),
+                            &mut p,
+                            &mut self.rng,
+                            n,
+                            now,
+                            &mut self.last_config,
+                            &log,
+                        )
+                    };
+                    if !msgs.is_empty() {
+                        self.send_bundle(msgs, "config switch").await?;
+                    }
+                } else if !matches!(key.as_str(), "AEQ" | "LF" | "JCPU" | "i" | "XCP") {
+                    self.game.log(&format!("   unanswered: LegacyModule {key}"));
                 }
                 Ok(())
             }

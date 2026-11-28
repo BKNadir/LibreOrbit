@@ -12,6 +12,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 ## Avancement
 
 - Requêtes du protocole : **31 / 282** cases cochées, soit **27 / 269** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Protocole texte (`LegacyModule`) : **3 / 6** clés faites.
 - Modules Python : **10 complets**, 15 partiels,
   89 à faire.
 
@@ -405,6 +406,15 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 ### 1.35 `world_boss.py` (1)
 
 - [ ] `RankingsEventsInfoRequest`
+
+### 1.36 Protocole texte (`LegacyModule`, `legacy_protocol.py`)
+
+- [x] `S|CFG` — `tools/game_diff` cfg (bascule, refus pendant 5 s)
+- [x] `AEQ` — auto-équipement du profil, aucune réponse (comme le fork)
+- [x] `LF` — aucune réponse, comme le fork
+- [ ] `JCPU` — liste du CPU de saut avancé (AJP-01) ; sans AJP le fork ne répond pas non plus
+- [ ] `i` — renvoi d'une entité inconnue (`world.info_request`)
+- [ ] `XCP` — palladium -> énergie de portail (`world.trade_palladium`)
 
 ## 2. Modules du serveur
 

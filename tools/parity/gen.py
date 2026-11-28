@@ -92,6 +92,16 @@ PARTIAL_MODULES = {
     'skill_tree.py': 'lecture des compétences',
 }
 
+# The old text protocol (`LegacyModule`, legacy_protocol.py): key -> (done, note). Not a `…Request`, so not
+# counted with the protocol requests.
+LEGACY = {
+    'S|CFG': (True, "`tools/game_diff` cfg (bascule, refus pendant 5 s)"),
+    'AEQ': (True, "auto-équipement du profil, aucune réponse (comme le fork)"),
+    'LF': (True, "aucune réponse, comme le fork"),
+    'JCPU': (False, "liste du CPU de saut avancé (AJP-01) ; sans AJP le fork ne répond pas non plus"),
+    'i': (False, "renvoi d'une entité inconnue (`world.info_request`)"),
+    'XCP': (False, "palladium -> énergie de portail (`world.trade_palladium`)"),
+}
 TICK, TODO, PART, BLOCK = '[x]', '[ ]', '[~]', '[!]'
 
 
@@ -210,6 +220,8 @@ def main():
         f'- Requêtes du protocole : **{done_cases} / {total_cases}** cases cochées, '
         f'soit **{distinct_done} / {len(unique)}** requêtes distinctes (une requête traitée par deux modules a deux cases).'
     )
+    legacy_done = sum(1 for d, _ in LEGACY.values() if d)
+    a(f'- Protocole texte (`LegacyModule`) : **{legacy_done} / {len(LEGACY)}** clés faites.')
     a(f'- Modules Python : **{len(DONE_MODULES)} complets**, {len(PARTIAL_MODULES)} partiels,')
     a(f'  {len([f for f in os.listdir(SERVER) if f.endswith(".py") and f not in DONE_MODULES and f not in PARTIAL_MODULES])} à faire.')
     a('')
@@ -232,6 +244,11 @@ def main():
             else:
                 a(f'- {TODO} `{n}`')
         a('')
+    a(f'### 1.{len(reqs) + 1} Protocole texte (`LegacyModule`, `legacy_protocol.py`)')
+    a('')
+    for key, (done, note) in LEGACY.items():
+        a(f'- {TICK if done else TODO} `{key}`' + (f' — {note}' if note else ''))
+    a('')
     a('## 2. Modules du serveur')
     a('')
     a('| Case | Module | Lignes | État |')

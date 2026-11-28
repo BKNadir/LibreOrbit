@@ -213,6 +213,30 @@ identiques (messages et journal). L'étape `@last` du sonde rejoue l'identifiant
 Les trois premières sont refusées hors d'une station (`docked`). Vérification : `tools/game_diff/compare.py …
 equipment,config_save:0,config_clear:0:0,config_load:0,equipment` — messages et journal identiques au fork.
 
+## Protocole texte (`LegacyModule`)
+
+`legacy_protocol.parse` découpe le champ `message` (`S|CFG|2|1|c` → clé `S|CFG`, morceaux) ; la session traite :
+
+* `S|CFG|n` : `shop.rs::switch_config` (voir ci-dessous), réponse « config switch » ;
+* `AEQ|1|0` : `auto_equip` du profil, sans réponse (réglage « Auto-equip new items » du client) ;
+* `LF|c` et `JCPU|GET` : aucune réponse, comme le fork (envoyés à chaque connexion) ;
+* toute autre clé : la ligne `unanswered: LegacyModule <clé>` du fork.
+
+Restent `i|<id>` (`world.info_request`), `XCP|<n>` (`world.trade_palladium`) et `JCPU` avec un AJP-01
+(liste du CPU de saut), qui relèvent du monde/du combat.
+
+## Changement de configuration (`S|CFG|n`)
+
+`shop.rs::switch_config` reprend `Shop.switch_config` : configuration inconnue ignorée, délai de 5 s entre deux
+basculements (`config_change_failed_time`), générateurs de bouclier propres à chaque configuration (celui de la
+configuration quittée est enregistré, celui de la nouvelle restauré, plafonné), `active_config`, `sync_equipment`,
+`apply_stats` (dont les quatre commandes de HP/bouclier/vitesse/extension sont refaites dans l'ordre du relevé),
+puis `RefreshSelectedUICategoryCommand`, `ShipExtensionsCommand`, `HitpointInfoCommand`,
+`AttributeShieldUpdateCommand`, le bouclier de compétence, `0|n|e`, `0|n|INV`, `0|S|CFG|n`, la vitesse si elle est
+connue, les drones de l'espace et le P.E.T. Vérification : `tools/game_diff … "version,login,ready,cfg:2,cfg:1,
+wait:6,cfg:1"` — les trois réponses (10 messages/171 octets, 1/40, 10/171), les lignes `config n: …` et
+`config switch waiting` sont identiques au fork.
+
 ## Hangar : apparence (`HangarShipChangeShipModelRequest`)
 
 `shop.rs::change_model` reprend `Shop.change_model` : le menu de designs du hangar (vaisseau inconnu →
