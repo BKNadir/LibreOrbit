@@ -4,8 +4,8 @@
 use crate::bundles::Msg;
 use crate::event_calendar::EventCalendar;
 use crate::ship_module::ShipModules;
-use lo_core::GameData;
 use lo_core::pyrandom::Random;
+use lo_data::GameData;
 use lo_save::Profile;
 use lo_save::hangar::num;
 use serde_json::{Map, Value, json};

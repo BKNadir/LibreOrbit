@@ -10,8 +10,8 @@
 //! The markers that depend on the save alone are in `lo_save::Profile::generate`.
 
 use crate::event_calendar::EventCalendar;
-use lo_core::GameData;
 use lo_core::settings::{Settings, truthy};
+use lo_data::GameData;
 use lo_save::Profile;
 use serde_json::{Map, Value, json};
 

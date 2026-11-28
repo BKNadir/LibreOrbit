@@ -1,7 +1,7 @@
 //! The auction's virtual rivals against OpenOrbit's `auction.py` (`tests/fixtures/auction_rivals.json`, written by
 //! `tools/auction_diff/gen_fixture.py`): the plans seeded by lot, period and level, and the bids they place.
 
-use lo_core::GameData;
+use lo_data::GameData;
 use lo_game::auction::Auction;
 use serde_json::Value;
 use std::path::Path;

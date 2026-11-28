@@ -6,8 +6,8 @@ use crate::bundles::Msg;
 use crate::event_calendar::EventCalendar;
 use crate::quest;
 use crate::reward_renewal::RewardRenewal;
-use lo_core::GameData;
 use lo_core::pytime;
+use lo_data::GameData;
 use lo_save::Profile;
 use serde_json::{Value, json};
 

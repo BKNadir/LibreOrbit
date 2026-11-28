@@ -6,7 +6,7 @@ use crate::event_calendar::EventCalendar;
 use crate::map_links::MapLinks;
 use crate::rankings::Rankings;
 use crate::shop::Shop;
-use lo_core::GameData;
+use lo_data::GameData;
 use lo_save::Profile;
 use serde_json::{Map, Value, json};
 

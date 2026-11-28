@@ -3,8 +3,9 @@
 //! `profile_query <data dir> <cases.json> <prepared.json>`: `prepared.json` holds each case's profile as OpenOrbit holds it
 //! after loading. Prints one JSON list of answers (see `tools/profile_diff/oracle.py`).
 
+use lo_core::pyjson;
 use lo_core::settings::Settings;
-use lo_core::{GameData, pyjson};
+use lo_data::GameData;
 use lo_game::event_calendar::EventCalendar;
 use lo_game::items::ItemData;
 use lo_game::login_calendar;

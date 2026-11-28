@@ -3,9 +3,10 @@
 //! `map_query <data dir> <scenario.json> <queries.json>`: prints one JSON list of answers. The World Editor world comes
 //! from `OO_WORLD`.
 
+use lo_core::pyjson;
 use lo_core::pyrandom::Random;
 use lo_core::settings::Settings;
-use lo_core::{GameData, pyjson};
+use lo_data::GameData;
 use lo_game::map_links::{MapLinks, asset_available};
 use serde_json::{Map, Value, json};
 

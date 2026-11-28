@@ -7,9 +7,9 @@
 
 use crate::event_calendar::EventCalendar;
 use crate::map_links::{self, MapLinks};
-use lo_core::GameData;
 use lo_core::pyrandom::Random;
 use lo_core::settings::Settings;
+use lo_data::GameData;
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, HashSet};
 use std::f64::consts::PI;

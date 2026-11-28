@@ -2,8 +2,8 @@
 //! `tools/points_diff/gen_fixture.py`): the scoring events, the thresholds and their rewards, kills, gate points, the
 //! participation and the end-of-event rewards.
 
-use lo_core::GameData;
 use lo_core::settings::Settings;
+use lo_data::GameData;
 use lo_game::event_calendar::EventCalendar;
 use lo_game::event_points::EventPoints;
 use lo_game::map_links::MapLinks;

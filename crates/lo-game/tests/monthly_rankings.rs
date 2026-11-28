@@ -1,7 +1,7 @@
 //! The monthly rankings against OpenOrbit's `monthly_rankings.py` (`tests/fixtures/monthly_rankings.json`, written by
 //! `tools/monthly_diff/gen_fixture.py`): the month's record, the rows and the payout of a month that ended.
 
-use lo_core::GameData;
+use lo_data::GameData;
 use lo_game::monthly_rankings::{self as mr, MODES, MonthlyRankings};
 use lo_game::rankings::Rankings;
 use lo_save::Profile;

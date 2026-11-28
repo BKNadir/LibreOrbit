@@ -5,7 +5,8 @@
 
 use lo_core::pyrandom::Random;
 use lo_core::settings::{Settings, truthy};
-use lo_core::{GameData, Layout, LogDir};
+use lo_core::{Layout, LogDir};
+use lo_data::GameData;
 use lo_game::bundles::{Msg, Templates};
 use lo_game::*;
 use lo_protocol::display::{fmt, redact, secrets_of};

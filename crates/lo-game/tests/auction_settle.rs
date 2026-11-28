@@ -2,8 +2,8 @@
 //! written by `tools/auction_diff/gen_settle.py`): won, lost, already owned and removed lots, the outbid refund, and
 //! the end alarms and auto-bid limits.
 
-use lo_core::GameData;
 use lo_core::settings::{Settings, Values};
+use lo_data::GameData;
 use lo_game::auction::Auction;
 use lo_game::items::ItemData;
 use lo_game::shop::Shop;

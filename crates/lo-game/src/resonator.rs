@@ -5,8 +5,8 @@ use crate::bundles::Msg;
 use crate::items::ItemData;
 use crate::ship_module::ShipModules;
 use crate::shop::Shop;
-use lo_core::GameData;
 use lo_core::pyrandom::Random;
+use lo_data::GameData;
 use lo_save::Profile;
 use serde_json::{Value, json};
 

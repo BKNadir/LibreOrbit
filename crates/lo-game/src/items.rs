@@ -2,7 +2,7 @@
 //! event gates' alien CPUs, `ship_abilities.json`, the Galaxy Gate maps (`gates.json` with the world's patches), the
 //! Echoes maps and the client's `flashres` keys (for the old text protocol's messages).
 
-use lo_core::GameData;
+use lo_data::GameData;
 use serde_json::{Map, Value};
 use std::collections::{HashMap, HashSet};
 

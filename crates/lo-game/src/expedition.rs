@@ -5,7 +5,7 @@ use crate::bundles::Msg;
 use crate::items::ItemData;
 use crate::shop::Shop;
 use chrono::Datelike;
-use lo_core::GameData;
+use lo_data::GameData;
 use serde_json::{Value, json};
 
 pub struct Expedition {

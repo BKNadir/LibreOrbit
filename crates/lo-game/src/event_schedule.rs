@@ -3,7 +3,7 @@
 
 use crate::event_calendar::EventCalendar;
 use chrono::{Datelike, NaiveDate, TimeDelta};
-use lo_core::GameData;
+use lo_data::GameData;
 use serde_json::{Map, Value, json};
 
 pub struct EventSchedule {

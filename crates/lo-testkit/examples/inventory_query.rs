@@ -3,8 +3,8 @@
 //!
 //! `inventory_query <data dir> <queries.json>`: prints one JSON list of answers.
 
-use lo_core::GameData;
 use lo_core::settings::Settings;
+use lo_data::GameData;
 use lo_game::event_calendar::EventCalendar;
 use lo_game::inventory;
 use lo_game::items::ItemData;

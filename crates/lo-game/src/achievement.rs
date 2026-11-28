@@ -6,7 +6,7 @@
 
 use crate::bundles::Msg;
 use crate::items::ItemData;
-use lo_core::GameData;
+use lo_data::GameData;
 use lo_save::Profile;
 use serde_json::{Map, Value, json};
 

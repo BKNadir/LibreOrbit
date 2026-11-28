@@ -78,7 +78,7 @@ impl Appearances {
     }
 
     /// Reads `data/event_appearances.json`.
-    pub fn load(data: &lo_core::GameData) -> Result<Appearances, String> {
+    pub fn load(data: &lo_data::GameData) -> Result<Appearances, String> {
         let d = data
             .raw("event_appearances.json")
             .map_err(|e| format!("event_appearances.json: {e}"))?;

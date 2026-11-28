@@ -6,8 +6,8 @@ use crate::bundles::Msg;
 use crate::event_calendar::EventCalendar;
 use crate::login_markers::LoginMarkers;
 use crate::shop::Shop;
-use lo_core::GameData;
 use lo_core::settings::truthy;
+use lo_data::GameData;
 use lo_save::Profile;
 use serde_json::{Value, json};
 

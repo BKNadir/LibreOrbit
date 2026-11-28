@@ -410,7 +410,7 @@ pub fn update_msgs(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use lo_core::GameData;
+    use lo_data::GameData;
     use serde_json::json;
     use std::path::Path;
 

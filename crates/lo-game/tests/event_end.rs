@@ -2,8 +2,8 @@
 //! `tools/eventend_diff/gen_fixture.py`): the currencies turned into honor, the CPUs and the Byte Remnant deleted and
 //! the Frozen Labyrinth title.
 
-use lo_core::GameData;
 use lo_core::settings::Settings;
+use lo_data::GameData;
 use lo_game::event_calendar::EventCalendar;
 use lo_game::event_end::EventEnd;
 use lo_game::items::ItemData;

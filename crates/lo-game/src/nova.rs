@@ -40,7 +40,7 @@ pub struct Nova {
 }
 
 impl Nova {
-    pub fn load(data: &lo_core::GameData) -> Result<Nova, String> {
+    pub fn load(data: &lo_data::GameData) -> Result<Nova, String> {
         let d = data
             .raw("new_systems.json")
             .map_err(|e| format!("new_systems.json: {e}"))?["nova"]

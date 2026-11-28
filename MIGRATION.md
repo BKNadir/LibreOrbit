@@ -14,8 +14,11 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   *Fait* : `lo-net` extrait de `lo-game` (`Config`, `Game`, `Session`, `run`), exemples déplacés dans `lo-testkit`,
   crates cibles `lo-data`, `lo-world`, `lo-store`, `lo-client`, `lo-bots`, `lo-server` créées vides.
   `ship_module_diff` : 869 requêtes, 0 différence.
-- [ ] **2. Types communs** — `lo-core` (ids, `Clock`, `Rng`, `GameEvent`) et `lo-data` (`GameData` immuable) ;
+- [x] **2. Types communs** — `lo-core` (ids, `Clock`, `Rng`, `GameEvent`) et `lo-data` (`GameData` immuable) ;
   remplacer les accès directs aux JSON.
+  *Fait* : `GameData`/`World` déplacés de `lo-core` vers `lo-data`, tous les imports mis à jour ; `lo-core` expose
+  `Clock`, `Rng` (mêmes tirages que `random`), `GameEvent` et les ids (`MapId`, `PlayerId`, `EntityId`, `SaveId`).
+  `ship_module_diff` 0 différence ; `inventory_diff` conserve un écart préexistant (voir « Écarts connus »).
 - [ ] **3. Profil et persistance** — `Profile` + `SaveStore` (`JsonFileStore`), avec `integrity` et journal
   d'interventions présents dès maintenant.
 - [ ] **4. Squelette du monde** — `MapState`, une tâche par carte, tick fixe de 0,1 s (10 Hz, relevé dans `world.py`),
@@ -45,3 +48,10 @@ aléatoires vérifiées par plages) :
 
 Ensuite, hors jalon, dans l'ordre de la note : P.E.T. en jeu, panneau, client, modules restants par famille, tchat
 complet, bots.
+
+## Écarts connus (préexistants à la migration)
+
+- `inventory_diff` — `shop_list` : le fork a fait évoluer `server/shop.py` après le commit de référence
+  (`5511c73`) — vaisseaux admin/modérateur utilisables, audit complet, contenu du client 1.1.119 — sans que
+  `shop.rs` suive. L'écart porte sur l'ordre/les prix d'une catégorie ; il n'est pas causé par la migration et sera
+  traité avec les modules de la boutique.

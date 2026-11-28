@@ -11,8 +11,8 @@ use crate::inventory;
 use crate::items::ItemData;
 use crate::ranks;
 use crate::shop::Shop;
-use lo_core::GameData;
 use lo_core::settings::{Settings, truthy};
+use lo_data::GameData;
 use lo_save::Profile;
 use serde_json::{Map, Value, json};
 

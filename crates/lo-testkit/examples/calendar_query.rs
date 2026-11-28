@@ -4,8 +4,9 @@
 //! settings file, the `--event` arguments and the Battle Pass runs; the World Editor world comes from `OO_WORLD`.
 
 use chrono::NaiveDateTime;
+use lo_core::pyjson;
 use lo_core::settings::Settings;
-use lo_core::{GameData, pyjson};
+use lo_data::GameData;
 use lo_game::event_calendar::{EventCalendar, Interval, chinese_new_year, easter, thanksgiving};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeSet;

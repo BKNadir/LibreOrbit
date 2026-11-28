@@ -2,8 +2,8 @@
 //! `tools/lasers_diff/gen_fixture.py`): hits with the same seed, bonuses, critical hits, overdrive, range, HP, the
 //! Anchorlock slow, the event ammo multipliers and the Fervor tiers.
 
-use lo_core::GameData;
 use lo_core::pyrandom::Random;
+use lo_data::GameData;
 use lo_game::lasers::Lasers;
 use serde_json::Value;
 use std::path::Path;

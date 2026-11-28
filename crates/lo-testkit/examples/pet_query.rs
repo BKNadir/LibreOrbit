@@ -2,8 +2,8 @@
 //!
 //! `pet_query <data dir> <queries.json>`: prints one JSON list of messages per query. The clock is fixed by each query.
 
-use lo_core::GameData;
 use lo_core::settings::Settings;
+use lo_data::GameData;
 use lo_game::items::ItemData;
 use lo_game::pet;
 use lo_save::Profile;

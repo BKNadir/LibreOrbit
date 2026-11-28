@@ -7,9 +7,9 @@
 //! stage 9b) are not ported yet and contribute no module.
 
 use crate::bundles::Msg;
-use lo_core::GameData;
 use lo_core::pyrandom::Random;
 use lo_core::settings::truthy;
+use lo_data::GameData;
 use lo_save::Profile;
 use lo_save::hangar::{num, py_str};
 use serde_json::{Map, Value, json};

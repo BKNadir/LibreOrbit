@@ -4,7 +4,7 @@
 use crate::bundles::Msg;
 use crate::items::ItemData;
 use crate::shop::Shop;
-use lo_core::GameData;
+use lo_data::GameData;
 use lo_save::Profile;
 use lo_save::hangar::num;
 use serde_json::json;

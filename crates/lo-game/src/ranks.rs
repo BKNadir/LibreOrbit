@@ -8,9 +8,9 @@
 use crate::bundles::Msg;
 use crate::items::ItemData;
 use crate::login_markers::{Player, admin_open};
-use lo_core::GameData;
 use lo_core::pytime;
 use lo_core::settings::Settings;
+use lo_data::GameData;
 use lo_save::Profile;
 use lo_save::hangar::num;
 use serde_json::{Map, Value, json};

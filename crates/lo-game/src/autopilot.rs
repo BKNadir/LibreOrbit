@@ -3,8 +3,8 @@
 //! (aliens and boxes) extracted per map.
 
 use crate::bundles::Msg;
-use lo_core::GameData;
 use lo_core::pyjson;
+use lo_data::GameData;
 use lo_save::Profile;
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};

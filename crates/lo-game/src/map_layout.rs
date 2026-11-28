@@ -5,8 +5,8 @@
 //! Obstacles go to the client as `MapAddPOICommand` NO_ACCESS rectangles (or polygons). Randomness takes a
 //! [`Random`] so a comparison can draw the same numbers as OpenOrbit.
 
-use lo_core::GameData;
 use lo_core::pyrandom::Random;
+use lo_data::GameData;
 use serde_json::{Map, Value, json};
 use std::cmp::Ordering;
 use std::collections::{BinaryHeap, HashMap};

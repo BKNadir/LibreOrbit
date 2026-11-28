@@ -3,8 +3,8 @@
 //! `ship_module_query <data dir> <queries.json>`: prints one JSON list of answers. The rolls are seeded so both sides
 //! draw the same numbers (`lo_core::pyrandom`).
 
-use lo_core::GameData;
 use lo_core::pyrandom::Random;
+use lo_data::GameData;
 use lo_game::ship_module::ShipModules;
 use serde_json::Value;
 

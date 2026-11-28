@@ -3,8 +3,8 @@
 //! are compared by `tools/calendar_diff/compare.py`.
 
 use chrono::{NaiveDate, NaiveDateTime};
-use lo_core::GameData;
 use lo_core::settings::Settings;
+use lo_data::GameData;
 use lo_game::event_calendar::{EventCalendar, Interval, chinese_new_year, easter, thanksgiving};
 use serde_json::{Value, json};
 use std::path::Path;

@@ -516,6 +516,9 @@ dependencies = [
 [[package]]
 name = "lo-data"
 version = "0.1.0"
+dependencies = [
+ "serde_json",
+]
 
 [[package]]
 name = "lo-game"
@@ -525,6 +528,7 @@ dependencies = [
  "crc32fast",
  "indexmap",
  "lo-core",
+ "lo-data",
  "lo-protocol",
  "lo-save",
  "regex",
@@ -537,6 +541,7 @@ version = "0.1.0"
 dependencies = [
  "lo-chat",
  "lo-core",
+ "lo-data",
  "lo-game",
  "lo-protocol",
  "lo-save",
@@ -599,6 +604,7 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "lo-core",
+ "lo-data",
  "lo-game",
  "lo-save",
  "serde_json",
@@ -615,6 +621,7 @@ dependencies = [
  "hyper",
  "hyper-util",
  "lo-core",
+ "lo-data",
  "serde_json",
  "tokio",
  "ureq",

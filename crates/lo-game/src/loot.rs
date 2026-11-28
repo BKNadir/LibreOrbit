@@ -3,8 +3,8 @@
 
 use crate::event_appearances::Appearances;
 use crate::event_calendar::EventCalendar;
-use lo_core::GameData;
 use lo_core::pyrandom::Random;
+use lo_data::GameData;
 use lo_save::Profile;
 use serde_json::{Map, Value};
 use std::collections::HashMap;

@@ -2,8 +2,8 @@
 //! written by `tools/save_diff/gen_login_markers.py`): varied profiles, panel settings, guests, stations, session hooks
 //! and moments (only moments that give the same layout in every time zone of the fixture are kept).
 
-use lo_core::GameData;
 use lo_core::settings::{Settings, Values};
+use lo_data::GameData;
 use lo_game::event_calendar::EventCalendar;
 use lo_game::login_markers::{BeaconState, LoginMarkers, Player, Station};
 use lo_save::Profile;

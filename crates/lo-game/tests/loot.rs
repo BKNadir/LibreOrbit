@@ -1,9 +1,9 @@
 //! The loot boxes against OpenOrbit's `loot.py` (`tests/fixtures/loot.json`, written by
 //! `tools/loot_diff/gen_fixture.py`): the spawning boxes, the unique rewards and the reward draws with the same seeds.
 
-use lo_core::GameData;
 use lo_core::pyrandom::Random;
 use lo_core::settings::Settings;
+use lo_data::GameData;
 use lo_game::event_calendar::EventCalendar;
 use lo_game::loot::Loot;
 use lo_save::Profile;

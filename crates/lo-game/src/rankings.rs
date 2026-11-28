@@ -3,8 +3,8 @@
 //! the window.
 
 use crate::bundles::Msg;
-use lo_core::GameData;
 use lo_core::pytime;
+use lo_data::GameData;
 use serde_json::{Map, Value, json};
 use std::collections::HashSet;
 

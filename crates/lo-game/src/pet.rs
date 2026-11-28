@@ -669,7 +669,7 @@ pub fn view(items: &ItemData, settings: &Settings, p: &mut Profile, now: f64) ->
 #[cfg(test)]
 mod tests {
     use super::*;
-    use lo_core::GameData;
+    use lo_data::GameData;
     use std::path::Path;
 
     fn items() -> ItemData {

@@ -2,8 +2,8 @@
 //! storage rows. The action, robot and transport requests come next.
 
 use crate::bundles::Msg;
-use lo_core::GameData;
 use lo_core::settings::Settings;
+use lo_data::GameData;
 use lo_save::Profile;
 use serde_json::{Map, Value, json};
 

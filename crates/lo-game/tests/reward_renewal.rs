@@ -2,7 +2,7 @@
 //! written by `tools/reward_diff/gen_fixture.py`): the Monthly Deluxe months and the Bonus Calendars, including the
 //! event currencies and the events' own recorded lists.
 
-use lo_core::GameData;
+use lo_data::GameData;
 use lo_game::reward_renewal::RewardRenewal;
 use serde_json::Value;
 use std::path::Path;

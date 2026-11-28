@@ -2,9 +2,9 @@
 //! (`tests/fixtures/particle.json`, written by `tools/particle_diff/gen_fixture.py`): the rolls, the instances, the
 //! sub-attributes, the hangar tooltip, the Restabilize rows and rerolls, recycling and the LockAttribute window.
 
-use lo_core::GameData;
 use lo_core::pyrandom::Random;
 use lo_core::settings::Settings;
+use lo_data::GameData;
 use lo_game::items::ItemData;
 use lo_game::particle::Particle;
 use lo_game::ship_module::ShipModules;

@@ -1145,7 +1145,7 @@ impl EventCalendar {
 
     /// `data/events.json` with the world's patches, and the event appearances.
     pub fn load(
-        data: &lo_core::GameData,
+        data: &lo_data::GameData,
         settings: Arc<Settings>,
     ) -> Result<EventCalendar, String> {
         let d = data

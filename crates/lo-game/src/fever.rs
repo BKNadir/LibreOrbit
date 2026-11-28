@@ -4,7 +4,7 @@
 use crate::bundles::Msg;
 use crate::event_calendar::EventCalendar;
 use crate::map_links::MapLinks;
-use lo_core::GameData;
+use lo_data::GameData;
 use lo_save::Profile;
 use serde_json::{Value, json};
 
@@ -380,7 +380,7 @@ impl Fever {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use lo_core::GameData;
+    use lo_data::GameData;
     use serde_json::Value;
     use std::path::Path;
 

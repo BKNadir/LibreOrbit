@@ -6,8 +6,8 @@
 //! event's currency in place of the Halloween currency. Every choice uses `random.Random(zlib.crc32(repr(key)))`,
 //! so the same month or event year always gives the same list.
 
-use lo_core::GameData;
 use lo_core::pyrandom::Random;
+use lo_data::GameData;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 

@@ -1,8 +1,8 @@
 //! Quest progress against OpenOrbit's `quest_tracker.py` (`tests/fixtures/quest_tracker.json`, written by
 //! `tools/quest_tracker_diff/gen_fixture.py`): the event measurement, the ammo types and the advance of a quest.
 
-use lo_core::GameData;
 use lo_core::settings::Settings;
+use lo_data::GameData;
 use lo_game::event_calendar::EventCalendar;
 use lo_game::quest_tracker::{Measure, advance, ammo_kind, measure};
 use lo_save::Profile;

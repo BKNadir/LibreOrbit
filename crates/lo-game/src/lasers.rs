@@ -58,7 +58,7 @@ fn slow_rows(v: &Value) -> Vec<(i64, f64, f64, f64)> {
 }
 
 impl Lasers {
-    pub fn load(data: &lo_core::GameData) -> Result<Lasers, String> {
+    pub fn load(data: &lo_data::GameData) -> Result<Lasers, String> {
         let e = data
             .raw("items.json")
             .map_err(|err| format!("items.json: {err}"))?;

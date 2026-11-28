@@ -6,9 +6,9 @@ use crate::inventory;
 use crate::items::ItemData;
 use crate::ship_module::{ShipModules, py_round2};
 use crate::upgrades;
-use lo_core::GameData;
 use lo_core::pyrandom::Random;
 use lo_core::settings::Settings;
+use lo_data::GameData;
 use lo_save::Profile;
 use serde_json::{Map, Value, json};
 

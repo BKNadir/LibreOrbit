@@ -11,7 +11,8 @@
 mod content;
 mod server;
 
-use lo_core::{GameData, Layout, LogDir};
+use lo_core::{Layout, LogDir};
+use lo_data::GameData;
 use serde_json::{Map, Value};
 use std::collections::HashMap;
 use std::path::PathBuf;

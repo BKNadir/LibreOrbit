@@ -2,8 +2,8 @@
 //! by `tools/schedule_diff/gen_fixture.py`): the events' intervals, the sections' and major contents' sessions, the
 //! manual choices and the next intervals.
 
-use lo_core::GameData;
 use lo_core::settings::Settings;
+use lo_data::GameData;
 use lo_game::event_calendar::EventCalendar;
 use lo_game::event_schedule::EventSchedule;
 use serde_json::{Map, Value};

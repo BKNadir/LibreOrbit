@@ -7,9 +7,9 @@
 //! (`PLAYER_FACTION` in OpenOrbit) is passed explicitly.
 
 use crate::map_layout::MapLayout;
-use lo_core::GameData;
 use lo_core::pyrandom::Random;
 use lo_core::settings::Settings;
+use lo_data::GameData;
 use regex::Regex;
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, HashMap};

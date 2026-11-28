@@ -21,7 +21,7 @@ pub struct Armory {
 }
 
 impl Armory {
-    pub fn load(data: &lo_core::GameData) -> Result<Armory, String> {
+    pub fn load(data: &lo_data::GameData) -> Result<Armory, String> {
         let d = data
             .raw("new_systems.json")
             .map_err(|e| format!("new_systems.json: {e}"))?;
@@ -543,7 +543,7 @@ mod tests {
     use super::*;
 
     fn armory() -> Armory {
-        let data = lo_core::GameData::new(
+        let data = lo_data::GameData::new(
             std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
                 .join("../../data")
                 .canonicalize()
