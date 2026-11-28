@@ -2301,9 +2301,7 @@ impl Shop {
         let known = to_inv || dst == "drone" || dst == "ship" || panels.contains(&dst.as_str());
         // the P.E.T., the resonators and the QFC/particle items are not ported yet
         for iid in &ids {
-            let Some(loot) = p.d["items"].get(iid.to_string()).and_then(Value::as_str) else {
-                return None;
-            };
+            let loot = p.d["items"].get(iid.to_string()).and_then(Value::as_str)?;
             if Shop::pet_only(items, loot)
                 || items.o6["resonator"]["items"].get(loot).is_some()
                 || matches!(
@@ -2365,9 +2363,7 @@ impl Shop {
                 }
             } else if items.e["drone_designs"].get(&loot).is_some() {
                 // a drone design: the drone's design or appearance slot
-                let Some(drone) = p.drone(drone_id).cloned() else {
-                    return None;
-                };
+                let drone = p.drone(drone_id).cloned()?;
                 let slot_key = if items.e["drone_designs"][&loot]["slot"].as_str() == Some("design")
                 {
                     "design"
@@ -2392,9 +2388,7 @@ impl Shop {
                     ));
                 }
             } else if dst == "drone" {
-                let Some(drone) = p.drone(drone_id).cloned() else {
-                    return None;
-                };
+                let drone = p.drone(drone_id).cloned()?;
                 let fits_drone = loot.starts_with("equipment_weapon_laser_")
                     || loot.starts_with("equipment_generator_shield_")
                     || items.client_items["items"][&loot]
@@ -2431,7 +2425,8 @@ impl Shop {
                     p.mark_dirty();
                     moved.push((*iid, loot));
                 }
-            } else if let Some(panel) = Shop::panel_slot(&dst, slot) {
+            } else {
+                let panel = Shop::panel_slot(&dst, slot)?;
                 let lst: Vec<i64> = p
                     .config(Some(&cid), Some(&sid))
                     .get(panel)
@@ -2516,8 +2511,6 @@ impl Shop {
                     p.mark_dirty();
                     moved.push((*iid, loot));
                 }
-            } else {
-                return None;
             }
         }
         p.sync_equipment();
