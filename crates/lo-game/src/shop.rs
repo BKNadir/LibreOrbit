@@ -22,6 +22,10 @@ pub struct Shop {
     pub tpl_ids: HashMap<String, i64>,
     /// The Assembly recipes' materials (`ASM.INGREDIENTS`).
     pub assembly_ingredients: HashSet<String>,
+    /// The shop's categories (`lists`): category -> ShopItemListCommand.
+    lists: Map<String, Value>,
+    /// lootId -> the extra shop row (`extra_entry`).
+    extra_entry: Map<String, Value>,
     /// lootId -> the shop item (`catalog`).
     catalog: Map<String, Value>,
     /// lootId -> uridium price of a "Payment" item (`payment`).
@@ -40,6 +44,8 @@ pub struct Shop {
     appearance_looks: HashSet<String>,
     /// The panel setting that keeps them in the shop (`event_appearances.D['setting']`).
     appearance_setting: Option<String>,
+    /// The keyed boxes' keys (`loot.KEYS`), sold in the shop.
+    loot_keys: HashSet<String>,
 }
 
 impl Shop {
@@ -93,7 +99,7 @@ impl Shop {
                 assembly_ingredients.insert(loot.clone());
             }
         }
-        let (_lists, catalog, payment, _extra_entry, credit) =
+        let (lists, catalog, payment, extra_entry, credit) =
             build_catalog(&responses, &items, &prices);
         let world_shop = world["products"].as_object().cloned().unwrap_or_default();
         let basekeys = data
@@ -109,9 +115,19 @@ impl Shop {
             .map(|(k, _)| k.clone())
             .collect();
         let appearance_setting = appearances["setting"].as_str().map(str::to_string);
+        let loot_keys = data
+            .raw("boxes.json")
+            .ok()
+            .and_then(|b| b["boxes"].as_object().cloned())
+            .into_iter()
+            .flatten()
+            .filter_map(|(_, b)| b["key"].as_str().map(str::to_string))
+            .collect();
         Ok(Shop {
             tpl_ids,
             assembly_ingredients,
+            lists,
+            extra_entry,
             catalog,
             payment,
             credit,
@@ -121,6 +137,7 @@ impl Shop {
             basekeys,
             appearance_looks,
             appearance_setting,
+            loot_keys,
         })
     }
 
@@ -550,6 +567,322 @@ impl Shop {
         self.in_shop(settings, loot)
     }
 
+    /// `fuel_room`: free space in the P.E.T.'s fuel tank.
+    fn fuel_room(&self, items: &ItemData, p: &Profile) -> i64 {
+        if !p.d.get("pet").is_some_and(truthy) {
+            return 0;
+        }
+        let max = items.e["pet"]["max_fuel"].as_i64().unwrap_or(0);
+        (max - p.d["pet"].get("fuel").and_then(num).unwrap_or(0.0) as i64).max(0)
+    }
+
+    /// `shop_list`: a shop category's list (`ShopItemListCommand`), filtered and priced.
+    #[allow(clippy::too_many_lines)]
+    pub fn shop_list(
+        &self,
+        items: &ItemData,
+        settings: &Settings,
+        p: &Profile,
+        category: &str,
+        now: f64,
+    ) -> Option<Msg> {
+        let tpl = self.lists.get(category)?;
+        let mut t = tpl.as_object().cloned().unwrap_or_default();
+        let mut list: Vec<Value> = t
+            .get("itemList")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        let pet_owned = p.d.get("pet").is_some_and(truthy);
+        let current_ship = p.ship(None)["lootId"].as_str().unwrap_or("").to_string();
+        t.insert("currentShipLootId".into(), json!(current_ship));
+        fn loot_of(it: &Value) -> String {
+            it["lootId"].as_str().unwrap_or("").to_string()
+        }
+        if !pet_owned {
+            list.retain(|it| loot_of(it) != PET_FUEL);
+        }
+        list.retain(|it| !self.owned_unique(items, settings, p, &loot_of(it)));
+        list.retain(|it| {
+            let l = loot_of(it);
+            self.contents(items, p, &l, 1).is_some() && self.gate_ok(settings, &l)
+        });
+        if category == "shipdesign" {
+            let owned: HashSet<String> = p.d["ships"]
+                .as_object()
+                .into_iter()
+                .flatten()
+                .filter_map(|(_, s)| s["lootId"].as_str().map(str::to_string))
+                .collect();
+            let extra = |it: &Value| self.extra_entry.contains_key(loot_of(it).as_str());
+            list.retain(|it| {
+                if !extra(it) {
+                    return true;
+                }
+                design_base(&loot_of(it)).is_some_and(|b| owned.contains(&b))
+            });
+            list.sort_by_key(|it| {
+                extra(it) && design_base(&loot_of(it)).as_deref() != Some(current_ship.as_str())
+            });
+        }
+        for it in list.iter_mut() {
+            let l = loot_of(it);
+            if let Some(entry) = self.extra_entry.get(&l) {
+                if entry.get("once").is_some_and(truthy) {
+                    it["maxAmount"] = json!(1);
+                } else if entry.get("max_count").is_some() {
+                    it["maxAmount"] = entry["max_count"].clone();
+                }
+            }
+        }
+        let hull = items.e["pet"]["hp_upgrade"]["loot"]
+            .as_str()
+            .unwrap_or("")
+            .to_string();
+        let hull_price = self.hull_price(items, p);
+        if hull_price.is_none() {
+            list.retain(|it| loot_of(it) != hull);
+        }
+        if let Some(u) = hull_price {
+            let uv = num(&u).unwrap_or(0.0);
+            for it in list.iter_mut().filter(|it| loot_of(it) == hull) {
+                it["price"] = json!([uv]);
+                it["cost"] = json!(format!("{} U.", thousands(uv as i64)));
+            }
+        }
+        for it in list.iter_mut() {
+            let l = loot_of(it);
+            if let Some(u) = self.payment.get(&l) {
+                let uv = num(u).unwrap_or(0.0);
+                it["price"] = json!([uv]);
+                it["currency"] = json!("real");
+                it["cost"] = json!(format!("{} U.", thousands(uv as i64)));
+                it["isPaymentItem"] = json!(0);
+                it["elite"] = json!(1);
+            } else if let Some(c) = self.credit.get(&l) {
+                let cv = num(c).unwrap_or(0.0);
+                it["price"] = json!([cv]);
+                it["currency"] = json!("virtual");
+                it["cost"] = json!(format!("{} C.", thousands(cv as i64)));
+                it["isPaymentItem"] = json!(0);
+                it["elite"] = json!(1);
+            }
+        }
+        for it in list.iter_mut() {
+            let l = loot_of(it);
+            if let Some((cur, price)) = self.world_price(items, &l) {
+                let is_credit = cur == "credits";
+                let pv = num(&price).unwrap_or(0.0);
+                it["price"] = json!([pv]);
+                it["currency"] = json!(if is_credit { "virtual" } else { "real" });
+                it["cost"] = json!(format!(
+                    "{} {}",
+                    thousands(pv as i64),
+                    if is_credit { "C." } else { "U." }
+                ));
+                it["isPaymentItem"] = json!(0);
+            }
+        }
+        for it in list.iter_mut() {
+            let l = loot_of(it);
+            if items.e["drones"].get(&l).is_some()
+                && let Some((cur, u)) = self.drone_price(items, p, &l)
+            {
+                let uv = num(&u).unwrap_or(0.0);
+                it["price"] = json!([uv]);
+                it["cost"] = json!(format!(
+                    "{} {}",
+                    thousands(uv as i64),
+                    if cur == "uridium" { "U." } else { "C." }
+                ));
+            }
+            if let Some(prices) = level_prices(items, &l) {
+                let arr: Vec<Value> = prices
+                    .iter()
+                    .map(|u| json!(num(u).unwrap_or(0.0)))
+                    .collect();
+                it["price"] = Value::Array(arr);
+            }
+        }
+        let credit_mult = settings.multiplier("shop_price", Some("credits"));
+        let uridium_mult = settings.multiplier("shop_price", Some("uridium"));
+        let disc = self.discount(items, p, now);
+        if credit_mult != 1.0 || uridium_mult != 1.0 || disc != 0.0 {
+            for it in list.iter_mut() {
+                let first = it["price"]
+                    .as_array()
+                    .and_then(|a| a.first())
+                    .and_then(num)
+                    .unwrap_or(0.0);
+                if first > 0.0 && it["cost"].as_str() != Some("Payment") {
+                    let real = it["currency"].as_str() == Some("real");
+                    let mult = if real {
+                        uridium_mult * (1.0 - disc)
+                    } else {
+                        credit_mult
+                    };
+                    if it["lootId"].as_str() == Some(PET_FUEL) {
+                        let arr: Vec<Value> = it["price"]
+                            .as_array()
+                            .cloned()
+                            .unwrap_or_default()
+                            .iter()
+                            .map(|u| json!(round4(num(u).unwrap_or(0.0) * mult)))
+                            .collect();
+                        it["price"] = Value::Array(arr);
+                        let f = it["price"]
+                            .as_array()
+                            .and_then(|a| a.first())
+                            .and_then(num)
+                            .unwrap_or(0.0);
+                        it["cost"] = json!(format!("{} U.", fmt_g(round2(f))));
+                        continue;
+                    }
+                    let arr: Vec<Value> = it["price"]
+                        .as_array()
+                        .cloned()
+                        .unwrap_or_default()
+                        .iter()
+                        .map(|u| json!(ceil_i(num(u).unwrap_or(0.0) * mult) as f64))
+                        .collect();
+                    it["price"] = Value::Array(arr);
+                    let f = it["price"]
+                        .as_array()
+                        .and_then(|a| a.first())
+                        .and_then(num)
+                        .unwrap_or(0.0);
+                    it["cost"] = json!(format!(
+                        "{} {}",
+                        thousands(f as i64),
+                        if real { "U." } else { "C." }
+                    ));
+                }
+            }
+        }
+        let pet_level = if pet_owned {
+            p.d["pet"].get("level").and_then(num).unwrap_or(0.0) as i64
+        } else {
+            0
+        };
+        for it in list.iter_mut() {
+            let l = loot_of(it);
+            let prices = level_prices(items, &l).cloned();
+            if let Some(prices) = &prices {
+                let mut grades: Vec<String> = (1..=3.min(prices.len() as i64))
+                    .map(|n| n.to_string())
+                    .collect();
+                if prices.len() > 3
+                    && num(&prices[3]).unwrap_or(0.0) != 0.0
+                    && items.e["pet"]["gears"].get(&l).is_some()
+                {
+                    grades.push("3X".into());
+                }
+                let mut top: i64 = 0;
+                for n in 1..=prices.len() as i64 {
+                    if pet_level >= level_need(items, n) {
+                        top = n;
+                    }
+                }
+                let top = top.min(grades.len() as i64);
+                it["maxAmount"] = json!(top);
+                it["maxlevel"] = json!(top);
+                it["levelGrades"] = json!(format!("[{}]", grades.join(",")));
+                if it.get("LevelDataList").is_some() {
+                    let price_arr = it["price"].as_array().cloned().unwrap_or_default();
+                    if let Some(rows) = it["LevelDataList"].as_array_mut() {
+                        for (i, r) in rows.iter_mut().enumerate() {
+                            let u0 = prices.get(i).and_then(num).unwrap_or(0.0);
+                            if u0 != 0.0 {
+                                let u = price_arr.get(i).and_then(num).unwrap_or(0.0);
+                                r["price"] = json!(u as i64);
+                                r["cost"] = json!(format!("{} U.", thousands(u as i64)));
+                            }
+                        }
+                    }
+                }
+            }
+            if l == hull && it.get("LevelDataList").is_some() {
+                let price = it["price"]
+                    .as_array()
+                    .and_then(|a| a.first())
+                    .and_then(num)
+                    .unwrap_or(0.0) as i64;
+                let cost = it["cost"].clone();
+                if let Some(rows) = it["LevelDataList"].as_array_mut() {
+                    for r in rows.iter_mut() {
+                        r["price"] = json!(price);
+                        r["cost"] = cost.clone();
+                    }
+                }
+            }
+        }
+        for it in list.iter_mut().filter(|it| loot_of(it) == PET_FUEL) {
+            if let Some((cur, price)) = self.buy_price(items, settings, p, PET_FUEL, 1, now) {
+                let pv = num(&price).unwrap_or(0.0);
+                let room = self.fuel_room(items, p);
+                let money = p.d["pilot"].get(&cur).and_then(num).unwrap_or(0.0);
+                let n = if pv > 0.0 {
+                    room.min((money / pv) as i64)
+                } else {
+                    room.min(FREE_COUNT)
+                };
+                it["maxAmount"] = json!(if n >= 1 { n } else { -1 });
+            }
+        }
+        if category == "ammunition" {
+            for it in list.iter_mut() {
+                let l = loot_of(it);
+                if let Some((cur, price)) = self.buy_price(items, settings, p, &l, 1, now) {
+                    let pv = num(&price).unwrap_or(0.0);
+                    if pv > 0.0 {
+                        let money = p.d["pilot"].get(&cur).and_then(num).unwrap_or(0.0);
+                        let n = (money / pv) as i64;
+                        it["maxAmount"] = json!(if n >= 1 { n.min(i32::MAX as i64) } else { -1 });
+                    } else {
+                        it["maxAmount"] = json!(FREE_COUNT);
+                    }
+                }
+            }
+        }
+        for it in list.iter_mut() {
+            if it.get("amountsSelectable").is_some_and(truthy)
+                && it["price"]
+                    .as_array()
+                    .and_then(|a| a.first())
+                    .and_then(num)
+                    .is_some_and(|p| p == 0.0)
+                && let Some(arr) = it["price"].as_array_mut()
+            {
+                arr[0] = json!(FREE_PRICE);
+            }
+        }
+        // `featured` (the payment button) is not ported yet: no product is moved to the top
+        if list.len() > SHOP_MAX {
+            let evt = |it: &Value| {
+                self.extra_entry
+                    .get(&loot_of(it))
+                    .and_then(|e| e.get("calendar"))
+                    .is_some_and(truthy)
+            };
+            let events = list.iter().filter(|it| evt(it)).count();
+            let allowed = SHOP_MAX.saturating_sub(events);
+            let mut kept = 0usize;
+            list.retain(|it| {
+                if evt(it) {
+                    true
+                } else if kept < allowed {
+                    kept += 1;
+                    true
+                } else {
+                    false
+                }
+            });
+            list.truncate(SHOP_MAX);
+        }
+        t.insert("itemList".into(), Value::Array(list));
+        Some(("ShopItemListCommand".to_string(), Value::Object(t)))
+    }
+
     /// `contents`: what is given on purchase, or `None` when the server cannot give it yet.
     pub fn contents(
         &self,
@@ -619,6 +952,7 @@ impl Shop {
             || loot.starts_with("resource_collectable_energy-")
             || (self.assembly_ingredients.contains(loot) && loot.starts_with("resource_"))
             || rs_sources(items).contains(loot)
+            || self.loot_keys.contains(loot)
             || loot.starts_with("ammunition_")
             || slot_of(loot).is_some()
             || items.e["drone_designs"].get(loot).is_some()
@@ -1425,6 +1759,33 @@ fn unique_loot(items: &ItemData, g: &str) -> bool {
             && items.e["drones"][g].get("single").is_some_and(truthy))
 }
 
+/// The shop list counter is one byte (`SHOP_MAX`).
+const SHOP_MAX: usize = 255;
+const FREE_COUNT: i64 = 1_000_000;
+const FREE_PRICE: f64 = 1e-9;
+
+/// `level_need`: the P.E.T. level needed for a gear's/protocol's level.
+fn level_need(items: &ItemData, lv: i64) -> i64 {
+    let req = items.e["pet"]["item_level_req"]
+        .as_array()
+        .map(Vec::as_slice)
+        .unwrap_or(&[]);
+    let idx = (lv.max(1).min(req.len() as i64) - 1).max(0) as usize;
+    req.get(idx).and_then(Value::as_i64).unwrap_or(0)
+}
+
+fn round4(x: f64) -> f64 {
+    format!("{x:.4}").parse().unwrap_or(x)
+}
+
+fn round2(x: f64) -> f64 {
+    format!("{x:.2}").parse().unwrap_or(x)
+}
+
+fn ceil_i(x: f64) -> i64 {
+    (x - 1e-9).ceil() as i64
+}
+
 /// `isPaymentItem`: a product sold for real money (here, for uridium).
 fn is_payment(it: &Value) -> bool {
     it["cost"].as_str() == Some("Payment") || it.get("isPaymentItem").is_some_and(truthy)
@@ -1615,6 +1976,17 @@ fn build_catalog(
                         thousands(price.as_f64().unwrap_or(0.0) as i64)
                     )),
                 );
+            }
+        }
+    }
+    // OpenOrbit's lists and catalog share the same item objects: a price applied to the catalog must show in the lists.
+    for list in lists.values_mut() {
+        if let Some(arr) = list.get_mut("itemList").and_then(Value::as_array_mut) {
+            for it in arr.iter_mut() {
+                let loot = it["lootId"].as_str().unwrap_or("").to_string();
+                if let Some(c) = catalog.get(&loot) {
+                    *it = c.clone();
+                }
             }
         }
     }

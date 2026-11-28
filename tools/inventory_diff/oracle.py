@@ -132,6 +132,9 @@ for q in queries:
         ans = shop(p).drone_slots(q['loot'])
     elif op == 'gate_ok':
         ans = shop(p).gate_ok(q['loot'])
+    elif op == 'shop_list':
+        r = shop(p).shop_list(q['category'])
+        ans = None if r is None else list(r)
     else:
         raise SystemExit('unknown op %r' % op)
     out.append(ans)

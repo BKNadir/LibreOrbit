@@ -255,7 +255,14 @@
    "package_event-deal-stellar2022-1": 400000,
    "package_event-deal-stellar2022-2": 600000,
    "package_event-deal-stellar2022-3": 600000,
-   "package_event-deal-stellar2022-4": 800000
+   "package_event-deal-stellar2022-4": 800000,
+   "package_event-deal-bf26-set-asimov": 80000,
+   "package_event-deal-bf26-set-arios": 120000,
+   "package_event-deal-bf26-set-pros": 120000,
+   "package_event-deal-bfnov2026-set-all": 280000,
+   "package_event-deal-cmnov2026-levelup-s": 20000,
+   "package_event-deal-cmnov2026-levelup-m": 45000,
+   "package_event-deal-cmnov2026-levelup-l": 105000
   }
  },
  "payment_packages": {
@@ -3391,6 +3398,144 @@
     "resource_collectable_energy-helios-venom",
     1
    ]
+  ],
+  "package_event-deal-bf26-set-asimov": [
+   [
+    "ship_solaris_design_solaris-asimov",
+    1
+   ],
+   [
+    "ship_retiarus-plus_design_retiarus-plus-asimov",
+    1
+   ]
+  ],
+  "package_event-deal-bf26-set-arios": [
+   [
+    "ship_spectrum-plus_design_spectrum-plus-arios",
+    1
+   ],
+   [
+    "ship_hecate-plus_design_hecate-plus-arios",
+    1
+   ],
+   [
+    "ship_spearhead-plus_design_spearhead-plus-arios",
+    1
+   ]
+  ],
+  "package_event-deal-bf26-set-pros": [
+   [
+    "ship_paladin_design_paladin-prosperous",
+    1
+   ],
+   [
+    "ship_diminisher_design_diminisher-prosperous",
+    1
+   ],
+   [
+    "ship_sentinel_design_sentinel-prosperous",
+    1
+   ]
+  ],
+  "package_event-deal-bfnov2026-set-all": [
+   [
+    "ship_paladin_design_paladin-prosperous",
+    1
+   ],
+   [
+    "ship_diminisher_design_diminisher-prosperous",
+    1
+   ],
+   [
+    "ship_sentinel_design_sentinel-prosperous",
+    1
+   ],
+   [
+    "ship_spectrum-plus_design_spectrum-plus-arios",
+    1
+   ],
+   [
+    "ship_hecate-plus_design_hecate-plus-arios",
+    1
+   ],
+   [
+    "ship_spearhead-plus_design_spearhead-plus-arios",
+    1
+   ],
+   [
+    "ship_solaris_design_solaris-asimov",
+    1
+   ],
+   [
+    "ship_retiarus-plus_design_retiarus-plus-asimov",
+    1
+   ]
+  ],
+  "package_event-deal-cmnov2026-levelup-s": [
+   [
+    "resource_collectable_axion-beam-regulator",
+    10
+   ],
+   [
+    "resource_collectable_indoctrineoil",
+    5
+   ],
+   [
+    "resource_collectable_diametrion",
+    50
+   ],
+   [
+    "resource_collectable_horizon-shard",
+    500
+   ],
+   [
+    "resource_collectable_containment-node",
+    60
+   ]
+  ],
+  "package_event-deal-cmnov2026-levelup-m": [
+   [
+    "resource_collectable_axion-beam-regulator",
+    20
+   ],
+   [
+    "resource_collectable_indoctrineoil",
+    10
+   ],
+   [
+    "resource_collectable_diametrion",
+    120
+   ],
+   [
+    "resource_collectable_horizon-shard",
+    1200
+   ],
+   [
+    "resource_collectable_containment-node",
+    120
+   ]
+  ],
+  "package_event-deal-cmnov2026-levelup-l": [
+   [
+    "resource_collectable_axion-beam-regulator",
+    50
+   ],
+   [
+    "resource_collectable_indoctrineoil",
+    25
+   ],
+   [
+    "resource_collectable_diametrion",
+    300
+   ],
+   [
+    "resource_collectable_horizon-shard",
+    3000
+   ],
+   [
+    "resource_collectable_containment-node",
+    300
+   ]
   ]
  },
  "laser_ammo": {
@@ -4933,6 +5078,24 @@
    "cargo": 1500,
    "base_speed": 300,
    "source": "client"
+  },
+  "ship_admin": {
+   "hp": 10100000,
+   "laser": 20,
+   "generators": 30,
+   "extra": 30,
+   "rocket": 1,
+   "cargo": 5000,
+   "base_speed": 600
+  },
+  "ship_police": {
+   "hp": 10100000,
+   "laser": 50,
+   "generators": 30,
+   "extra": 30,
+   "rocket": 1,
+   "cargo": 50000,
+   "base_speed": 666
   }
  },
  "_ships_source": "belgeler/wiki/ships.md (wiki): HP, laser/generator/extra slots, cargo, base speed. Design derivatives (G-*, V-*, A-/C-/S-, BB-Solemn, Raven, Ronin, Ignite) with the base ship's values (\"base\"). Liberator base speed from the recording: with 2× G3N-7900 350 is shown, the wiki says 300; 330 was used.",
@@ -7549,6 +7712,10 @@
   "drone_designs_xanthos": {
    "id": 203,
    "slot": "visual"
+  },
+  "drone_designs_drone-orcus-carbonite": {
+   "id": 207,
+   "slot": "visual"
   }
  },
  "_drone_designs_source": "IDs are from the client's game.xml <drones><designs> list (the '0|n|d|…|type|level|design|appearance' fields in space). Slot from the client's DroneItem code: DroneDesignType 'design' (with bonus), DroneCustomizationType 'visual' (appearance only). Bonuses from the wiki (belgeler/wiki/drones_pet.md): per_drone for every drone with the design, set_bonus when all owned drones carry the same design (the client's Havoc text: 'If all of the drones are equipped'; the wiki says 10 drones). npc = damage to NPCs (laser and rocket). Champion country designs (drone-champion-*) and Champion are appearance only (wiki: Visual drone designs are cosmetic; Stage 5). E5: set bonuses from the client's texts: drone_laser applies only to the drones' lasers (Havoc \"all of the drones will profit from a laser cannon efficiency bonus\" 10%, Cerberus 5%, Inferno Cerberus \"Laser Efficiency\" 8%), cooldown is the cooldown of ship abilities (Archeron 8%, Inferno Cerberus 10%, Hermes 10%), Hermes mine, rocket and Hellstorm cooldown -10%, Lepus cannon damage +10% and cannon hit +5% (top, cannon_hit). Hermes's per-drone bonus (the client does not mention it) and the scope of Spartan's \"damage and HP\" (the server covers only lasers) are from the wiki, not verified. EVENT: per_event {event (calendar key), npc_laser}: a temporary NPC laser damage bonus from the appearance design, for each one worn while the event runs (profile.design_mods; darkorbitwiki Apocalypse Booty Box: legendary 0.6%, rare 0.3%, standard 0.2%). Goal Rush's Champion/Eostra bonus is deliberately absent (events.json goal_rush._source).",
@@ -9480,6 +9647,68 @@
     "uridium": 50000,
     "template": "package_event-deal-bp-halloween",
     "_source": "official shop 2026-10-27/28 (ShopItemListCommand special, Payment); contents from the client text"
+   },
+   {
+    "lootId": "package_event-deal-bf26-set-asimov",
+    "uridium": 80000,
+    "template": "package_event-deal-stellar2022-1",
+    "calendar": "black_friday_2026",
+    "once": true,
+    "_tool": "tools/version_119.py"
+   },
+   {
+    "lootId": "package_event-deal-bf26-set-arios",
+    "uridium": 120000,
+    "template": "package_event-deal-stellar2022-1",
+    "calendar": "black_friday_2026",
+    "once": true,
+    "_tool": "tools/version_119.py"
+   },
+   {
+    "lootId": "package_event-deal-bf26-set-pros",
+    "uridium": 120000,
+    "template": "package_event-deal-stellar2022-1",
+    "calendar": "black_friday_2026",
+    "once": true,
+    "_tool": "tools/version_119.py"
+   },
+   {
+    "lootId": "package_event-deal-bfnov2026-set-all",
+    "uridium": 280000,
+    "template": "package_event-deal-stellar2022-1",
+    "calendar": "black_friday_2026",
+    "once": true,
+    "_tool": "tools/version_119.py"
+   },
+   {
+    "lootId": "package_event-deal-cmnov2026-levelup-s",
+    "uridium": 20000,
+    "template": "package_event-deal-stellar2022-1",
+    "calendar": "cyber_monday_2026",
+    "once": false,
+    "_tool": "tools/version_119.py"
+   },
+   {
+    "lootId": "package_event-deal-cmnov2026-levelup-m",
+    "uridium": 45000,
+    "template": "package_event-deal-stellar2022-1",
+    "calendar": "cyber_monday_2026",
+    "once": false,
+    "_tool": "tools/version_119.py"
+   },
+   {
+    "lootId": "package_event-deal-cmnov2026-levelup-l",
+    "uridium": 105000,
+    "template": "package_event-deal-stellar2022-1",
+    "calendar": "cyber_monday_2026",
+    "once": false,
+    "_tool": "tools/version_119.py"
+   },
+   {
+    "lootId": "resource_xeno-tech-fragments",
+    "uridium": 50,
+    "template": "resource_collectable_luminaflux-alloy",
+    "_tool": "tools/version_119.py"
    }
   ],
   "ammunition": [
@@ -11621,6 +11850,18 @@
     "uridium": 100000,
     "template": "ship_pusat_design_pusat-expo2016",
     "_tool": "cosmetic"
+   },
+   {
+    "lootId": "ship_citadel-plus_design_citadel-plus-empyrian",
+    "uridium": 50000,
+    "template": "ship_pusat_design_pusat-expo2016",
+    "_tool": "cosmetic"
+   },
+   {
+    "lootId": "ship_hyperion_design_hyperion-empyrian",
+    "uridium": 50000,
+    "template": "ship_pusat_design_pusat-expo2016",
+    "_tool": "cosmetic"
    }
   ],
   "generator": [
@@ -12320,6 +12561,14 @@
     "hp": 0.2,
     "lifetime_sec": 15,
     "_source": "Curcubitor's Trick mine (the client's curcubitorMine model): official server recording 2026-10-27, 1.4 s after its death a typeId 20 appears where it died, removed after 15 s; effect like DDM-01 (wiki: 20% of HP)"
+   },
+   "ammunition_mine_ice-01": {
+    "tip": 21,
+    "damage_type": "direct",
+    "hp": 0.95,
+    "arm_sec": 2,
+    "_source": "Iceterion's IceMine (Frozen Labyrinth): client item ammunition_mine_ice-01 (Ammunition.cs MINE_ICE), look lib_assets mine_21 \"ICE MINE\" (AddMineCommand typeId 21); darkorbitwiki aliens/iceterion: \"dropping exploding mines\", Max Damage \"95% Your Hitpoints\" (direct hull damage like DD-M01 / Curcubitor's mine); official Turkish forum 158403 (2020 balance): no damage to P.E.T.s, not near portals, Anti-Mine Transmitter stops them",
+    "_adaptation": "arming 2 s, the delay of the other alien mine on the wiki (aliens/curcubitor: the mine \"after 2 seconds\"; the 2020 balance made IceMine's explosion delay longer without a number); lifetime, trigger and blast radius as the other mines (combat_items.mine)"
    },
    "ammunition_mine_sabm-01": {
     "tip": 3,
@@ -13340,6 +13589,12 @@
      "type": 2,
      "capacity": 6,
      "rocket_bonus": 0.05
+    },
+    "equipment_weapon_rocketlauncher_erebus": {
+     "type": 2,
+     "capacity": 5,
+     "blacklight_multiplier": 5.0,
+     "_source": "client 1.1.119 text items_equipment_weapon_rocketlauncher_erebus_description: \"fires up to 5 rockets and deals x5 damage to Blacklight aliens\"; Blacklight aliens = the aliens of the BL maps and of Eternal Black Light (combat_items.blacklight); tools/version_119.py"
     }
    },
    "refill_sec": 1.0,
@@ -13518,6 +13773,7 @@
  "technology": {
   "_source": "belgeler/wiki/extras_cpu_tech.md (wiki: effects); visuals from the client's code (VisualModifierCommand visual, 0|n|A|S|SBU, 0|n|ECI, 0|n|BT, 0|n|NNK). Most durations and cooldowns are neither on the wiki nor in the client: adaptation. Items go into the profile's \"technology\" counter via Assembly (roadmap Stage 5). Cooldown: Backup Shield 2 and Battle Repair Bot 2 600 s, Speed Burst 180 s (darkorbitwiki event pages); for Burning Trail, Explosive Charging Blob and NPC Nuke only the old fandom 20 min exists, the current wiki and client give no number: 120 s adaptation remained (BT/ECB/NNK have \"minutes\" units in the client but no value). Cooldowns also run while offline (the fandom's \"stops while not logged in\" rule is not in a current source: adaptation).",
   "ammo_types": [
+   "ammunition_laser_a-bl",
    "ammunition_laser_lcb-10",
    "ammunition_laser_mcb-25",
    "ammunition_laser_mcb-50",
@@ -13588,7 +13844,7 @@
     "damage": 40000,
     "trigger": 150,
     "lifetime_sec": 30,
-    "_note": "client tf_tech_BT_descr: 10 s fire trail; drops a charge every interval_sec seconds (at most 5: wiki \"at most 200,000\"; interval is an adaptation); 40,000 when an alien approaches (adaptation)",
+    "_note": "client tf_tech_BT_descr: 10 s fire trail; drops a charge every interval_sec seconds (at most 5: wiki \"at most 200,000\"; interval is an adaptation); 40,000 when an alien approaches (adaptation); every charge is drawn as AssetType BURNING_TRAIL 61 (client AssetCreateHelper: burning_trail_entity_<designId>; lib_assets: 1 the user's red, 2 the watchers' orange) and removed when it expires or explodes (one asset per charge: adaptation, no recording)",
     "interval_sec": 2
    },
    "tech_npc-nuke": {
@@ -14055,14 +14311,66 @@
  "_sell_ship": "Ships without a sell value in the client: official forum 160373 (Tartarus 'sell value 500,000 Credits')",
  "favorite_ship_limit": 10,
  "player_kill": {
-  "honor_points": 100,
-  "ep_points": 1000,
+  "destroy_rewards": {
+   "1": [
+    100,
+    0
+   ],
+   "2": [
+    200,
+    2
+   ],
+   "4": [
+    400,
+    4
+   ],
+   "6": [
+    800,
+    8
+   ],
+   "8": [
+    1600,
+    16
+   ],
+   "10": [
+    7500,
+    75
+   ],
+   "12": [
+    6400,
+    64
+   ],
+   "13": [
+    6400,
+    64
+   ],
+   "14": [
+    25600,
+    256
+   ],
+   "16": [
+    12800,
+    128
+   ],
+   "20": [
+    51200,
+    512
+   ],
+   "25": [
+    25000,
+    250
+   ],
+   "40": [
+    120000,
+    1200
+   ]
+  },
+  "_destroy_rewards": "[EP, honor] for destroying a player's ship, by its class (ranks.json ship_points, a class not listed: the next lower one). Source: the wikis' ship template destroy rewards (belgeler/wiki/tam/gemiler/_wiki_varliklari.json): Phoenix 100/0, Yamato 200/2, Leonov 400/4, Liberator 1,600/16, Spearhead 7,500/75, Piranha and Nostromo 6,400/64, Bigboy 25,600/256, Vengeance and its V- designs 12,800/128, Goliath and its designs 51,200/512, Aegis 25,000/250, Citadel 120,000/1,200; Defcom (class 6) has no page: 800/8 from the doubling series Phoenix-Yamato-Leonov-Liberator (adaptation). Before: an adaptation of 1,000 EP / 100 honor x the class points (Goliath 20,000/2,000)",
   "push_threshold": 5,
   "push_step": 0.15,
   "friend_honor": -100,
   "friend_credits": -1000,
-  "_source": "Official Turkish forum 127379 (Pushing): killing the same player more than 5 times a day gives 15% less honor/EP each time, and once it reaches 0 the kill does not count; 127509 and 127321: killing a ship (and P.E.T.) of your own company gives no gain, a compounding negative honor (-100, -200, -400 …) and -1,000 credits",
-  "_adaptation": "the base reward is not in the source: honor 100 x, EP 1,000 x the victim's rank ship points (ranks.json ship_points)"
+  "_source": "Official Turkish forum 127379 (Pushing): killing the same player more than 5 times a day gives 15% less honor/EP each time, and once it reaches 0 the kill does not count; 127509 and 127321: killing a ship (and P.E.T.) of your own company gives no gain, a compounding negative honor (-100, -200, -400 …) and -1,000 credits"
  },
  "_package_levels": "level of P.E.T. gears/protocols given by a package (client text: \"a level 3 G-KK1 P.E.T Gear\"); otherwise 1",
  "package_levels": {

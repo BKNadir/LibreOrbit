@@ -344,6 +344,13 @@ def main():
                      'resource_pet-fuel', 'nope'])
     for loot in gate_loots:
         qs.append({'op': 'gate_ok', 'profile': {}, 'loot': loot})
+    with open(os.path.join(oo, 'server', 'data', 'defaults', 'responses.json'),
+              encoding='utf8') as fh:
+        responses = json.load(fh)
+    categories = sorted({m['category'] for e in responses.get('ShopItemListRequest', [])
+                         for m in e['response'] if m.get('_m') == 'ShopItemListCommand'})
+    for cat in categories:
+        qs.append({'op': 'shop_list', 'profile': pet_doc, 'category': cat, 'now': 1000000.0})
     needs = [
         {'currency_credits': 10},
         {'currency_credits': 1000},

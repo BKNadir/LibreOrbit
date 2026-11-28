@@ -12,7 +12,7 @@ officielles ou modifiées, des transferts entre serveurs et un mode créatif adm
 
 | Étape | État |
 | --- | --- |
-| 1. Protocole : 1 374 messages, décodage, encodage, tramage, compression | ✅ vérifié octet par octet contre OpenOrbit |
+| 1. Protocole : 1 387 messages, décodage, encodage, tramage, compression | ✅ vérifié octet par octet contre OpenOrbit |
 | 2. Connexion du client jusqu'à l'écran de jeu | en cours : serveur web ✅ (identique à `web.py`), serveur de jeu commencé ([plan](docs/portage-jeu.md)) |
 | 3. Outil de comparaison avec le serveur d'OpenOrbit | à faire (le protocole a déjà le sien) |
 | 4 à 15. Systèmes du jeu, panneau, éditeur | à faire (l'interface du panneau est déjà en place) |

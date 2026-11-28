@@ -305,6 +305,15 @@ fn main() {
             }
             "drone_slots" => serde_json::json!(shop.drone_slots(&items, &p, str_of("loot"))),
             "gate_ok" => serde_json::json!(shop.gate_ok(&settings, str_of("loot"))),
+            "shop_list" => shop
+                .shop_list(
+                    &items,
+                    &settings,
+                    &p,
+                    str_of("category"),
+                    q["now"].as_f64().unwrap_or(0.0),
+                )
+                .map_or(Value::Null, |(n, f)| serde_json::json!([n, f])),
             "update_msgs" => {
                 let now = q["now"].as_f64().unwrap_or(0.0);
                 let menu_map = q

@@ -159,7 +159,7 @@ fn matches_openorbit() {
 #[test]
 fn every_class_of_the_spec_is_loaded() {
     let spec = spec();
-    assert_eq!(spec.len(), 1374);
+    assert_eq!(spec.len(), 1387);
     assert_eq!(
         spec.id_of("VersionRequest"),
         Some(lo_protocol::VERSION_REQUEST_ID)
