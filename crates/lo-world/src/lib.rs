@@ -1,1 +1,153 @@
-//! Map simulation: skeleton in migration step 4.
+//! The map simulation: one task per map owns its `MapState` and advances it by fixed ticks; sessions talk to it
+//! only through [`MapCmd`] and receive [`SessionMsg`]s.
+//!
+//! Skeleton (migration step 4): joining, leaving, movement and visibility. Combat, aliens, loot and portals come
+//! next (step 5 and 6); the game rules (shop, quests…) never live here.
+
+pub mod mover;
+pub mod msg;
+pub mod state;
+
+pub use msg::{MapCmd, OutPacket, RewardDelta, SessionMsg, ShipSnapshot};
+pub use state::{MapState, ShipEntity, VIEW_RADIUS};
+
+use lo_core::{Clock, MapId};
+use std::collections::HashMap;
+use std::sync::Mutex;
+use std::time::Duration;
+use tokio::sync::mpsc;
+
+/// The tick cadence of `world.py`: one step every 0.1 s (10 Hz).
+pub const TICK_SECONDS: f64 = 0.1;
+
+/// A position on a map.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Pos {
+    pub x: f64,
+    pub y: f64,
+}
+
+impl Pos {
+    pub fn new(x: f64, y: f64) -> Pos {
+        Pos { x, y }
+    }
+
+    /// The distance to another position.
+    pub fn distance(self, other: Pos) -> f64 {
+        (self.x - other.x).hypot(self.y - other.y)
+    }
+}
+
+/// The sending half of a map's command channel.
+#[derive(Clone, Debug)]
+pub struct MapHandle {
+    tx: mpsc::Sender<MapCmd>,
+}
+
+impl MapHandle {
+    /// Sends a command; `false` when the map's task has stopped.
+    pub async fn send(&self, cmd: MapCmd) -> bool {
+        self.tx.send(cmd).await.is_ok()
+    }
+
+    /// Sends a command without waiting; `false` when the map's queue is full or closed.
+    pub fn try_send(&self, cmd: MapCmd) -> bool {
+        self.tx.try_send(cmd).is_ok()
+    }
+
+    pub fn is_closed(&self) -> bool {
+        self.tx.is_closed()
+    }
+}
+
+/// `MapId` → the map's channel; the only way a session or the panel reaches a map.
+#[derive(Default)]
+pub struct MapRegistry {
+    maps: Mutex<HashMap<MapId, MapHandle>>,
+}
+
+impl MapRegistry {
+    pub fn new() -> MapRegistry {
+        MapRegistry::default()
+    }
+
+    /// The map's handle, starting its task the first time it is asked for.
+    pub fn handle(&self, map_id: MapId, clock: Clock) -> MapHandle {
+        let mut maps = self.maps.lock().expect("map registry");
+        if let Some(h) = maps.get(&map_id) {
+            if !h.is_closed() {
+                return h.clone();
+            }
+        }
+        let (tx, rx) = mpsc::channel(1024);
+        let handle = MapHandle { tx };
+        tokio::spawn(run_map(map_id, clock, rx));
+        maps.insert(map_id, handle.clone());
+        handle
+    }
+
+    /// The map's handle if its task is running.
+    pub fn get(&self, map_id: MapId) -> Option<MapHandle> {
+        let mut maps = self.maps.lock().expect("map registry");
+        match maps.get(&map_id) {
+            Some(h) if !h.is_closed() => Some(h.clone()),
+            Some(_) => {
+                maps.remove(&map_id);
+                None
+            }
+            None => None,
+        }
+    }
+
+    /// Stops a map's task (its handle is dropped, so the task ends).
+    pub fn remove(&self, map_id: MapId) {
+        self.maps.lock().expect("map registry").remove(&map_id);
+    }
+
+    /// How many maps are registered.
+    pub fn len(&self) -> usize {
+        self.maps.lock().expect("map registry").len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+}
+
+/// The task of one map: applies the commands, ticks at [`TICK_SECONDS`], publishes the events.
+pub async fn run_map(map_id: MapId, clock: Clock, mut rx: mpsc::Receiver<MapCmd>) {
+    let mut state = MapState::new(map_id);
+    let mut ticker = tokio::time::interval(Duration::from_secs_f64(TICK_SECONDS));
+    ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    loop {
+        tokio::select! {
+            maybe = rx.recv() => match maybe {
+                Some(MapCmd::Join { ship, out }) => {
+                    state.join(ship, out);
+                }
+                Some(MapCmd::Leave { player }) => state.leave(player),
+                Some(MapCmd::Move { player, to }) => {
+                    state.move_ship(player, to, clock.now());
+                }
+                Some(MapCmd::ReloadShip { ship }) => state.reload(ship),
+                None => break,
+            },
+            _ = ticker.tick() => state.step(clock.now()),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tick_is_ten_hertz() {
+        assert_eq!(TICK_SECONDS, 0.1);
+    }
+
+    #[test]
+    fn distance_is_euclidean() {
+        assert!((Pos::new(0.0, 0.0).distance(Pos::new(300.0, 400.0)) - 500.0).abs() < 1e-9);
+    }
+}

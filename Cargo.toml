@@ -11,6 +11,7 @@ repository = "https://github.com/BKNadir/LibreOrbit"
 rust-version = "1.85"
 
 [workspace.dependencies]
+lo-world = { path = "crates/lo-world" }
 serde = { version = "1", features = ["derive"] }
 async-trait = "0.1"
 lo-data = { path = "crates/lo-data" }

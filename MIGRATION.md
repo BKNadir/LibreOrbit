@@ -24,8 +24,12 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   *Fait* : trait `SaveStore` (`load`/`save`/`append_log`/`log`) et `JsonFileStore` sur `save/slots/<slot>/profile.json`
   (écriture atomique) ; `Profile` porte `integrity: Integrity` et `server_id`, hors du JSON pour garder l'octet-pour-octet ;
   journal d'interventions dans `audit.jsonl` à côté de la sauvegarde.
-- [ ] **4. Squelette du monde** — `MapState`, une tâche par carte, tick fixe de 0,1 s (10 Hz, relevé dans `world.py`),
+- [x] **4. Squelette du monde** — `MapState`, une tâche par carte, tick fixe de 0,1 s (10 Hz, relevé dans `world.py`),
   `MapRegistry`, `Join`/`Leave`, déplacement et visibilité : le joueur entre en carte et voit les autres.
+  *Fait* : crate `lo-world` (`MapState`, `Mover`, `MapCmd`/`SessionMsg`, `MapHandle`, `MapRegistry`, tâche de carte à
+  10 Hz, visibilité à 1 500 unités) ; la session rejoint sa carte au démarrage du monde, lui transmet ses
+  `MoveRequest`, reçoit ses paquets par le canal d'écriture et quitte la carte à la déconnexion. Tests `map_sim`
+  (deux joueurs se voient, les mouvements sont relayés, le départ est annoncé) ; login réel vérifié (285 messages).
 - [ ] **5. Combat et aliens** — lasers, roquettes, dégâts, mort, `alien.py`, butin, boîtes, minerais, `ShipStats`.
 - [ ] **6. Portails et `change_map`** — débloque les trois requêtes BLOQUÉES (`ExpeditionBackRequest`,
   `ApotheosisProgressRequest`, `PublicWorldBossRequest`).

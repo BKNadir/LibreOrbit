@@ -556,6 +556,7 @@ dependencies = [
  "lo-game",
  "lo-protocol",
  "lo-save",
+ "lo-world",
  "serde_json",
  "tokio",
 ]
@@ -650,6 +651,11 @@ dependencies = [
 [[package]]
 name = "lo-world"
 version = "0.1.0"
+dependencies = [
+ "lo-core",
+ "serde_json",
+ "tokio",
+]
 
 [[package]]
 name = "log"

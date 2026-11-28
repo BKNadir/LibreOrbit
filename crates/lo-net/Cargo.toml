@@ -9,6 +9,7 @@ repository.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+lo-world.workspace = true
 lo-data.workspace = true
 lo-chat.workspace = true
 lo-core.workspace = true

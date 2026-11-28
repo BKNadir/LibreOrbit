@@ -188,6 +188,8 @@ pub struct Game {
     pub event_rankings: event_rankings::EventRankings,
     /// The chat server (port 7771), started with the game server (`game.py`).
     pub chat: Mutex<Option<Arc<lo_chat::Chat>>>,
+    /// The maps' tasks (`world.py`): one per map, reached only through their channels.
+    pub maps: lo_world::MapRegistry,
     /// The player's profile (the server's own player).
     pub profile: Mutex<Profile>,
 }
@@ -342,6 +344,7 @@ impl Game {
             shop,
             skill_tree,
             chat: Mutex::new(None),
+            maps: lo_world::MapRegistry::new(),
             profile: Mutex::new(profile),
         })
     }
@@ -511,6 +514,14 @@ struct Session {
     gates_sent: Option<String>,
     /// The R-Zone is queued (`refraction_zone.queued`); the world's start sends it again.
     rzone_queued: bool,
+    /// The map task this session is on (migration step 4).
+    map: Option<MapLink>,
+}
+
+/// The session's link to its map task.
+struct MapLink {
+    player: lo_core::PlayerId,
+    handle: lo_world::MapHandle,
 }
 
 impl Session {
@@ -548,6 +559,7 @@ impl Session {
             play_start: None,
             gates_sent: None,
             rzone_queued: false,
+            map: None,
         }
     }
 
@@ -3662,6 +3674,12 @@ impl Session {
                     p.d["position"]["y"] = Value::from(g("targetY") as i64);
                     p.mark_dirty();
                 }
+                if let Some(link) = &self.map {
+                    let _ = link.handle.try_send(lo_world::MapCmd::Move {
+                        player: link.player,
+                        to: lo_world::Pos::new(g("targetX"), g("targetY")),
+                    });
+                }
                 if let Some(w) = &self.world {
                     let f = serde_json::json!({
                         "positionX": g("positionX"), "positionY": g("positionY"),
@@ -5046,6 +5064,59 @@ impl Session {
         let mut w = world::World::new(&c, map_id, pos, fac, station.as_ref(), &entry, now);
         w.hero_speed = speed;
         w.start(&c, now);
+        // Migration step 4: the session joins its map's task; the map owns the other ships and broadcasts moves.
+        {
+            let (p_name, p_faction, p_hp, p_shield, uid) = {
+                let p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                (
+                    p.d["pilot"]
+                        .get("userName")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string(),
+                    p.d["pilot"]
+                        .get("factionId")
+                        .and_then(Value::as_i64)
+                        .unwrap_or(0) as i32,
+                    p.d["ship"].get("hp").and_then(Value::as_i64).unwrap_or(0),
+                    p.d["ship"]
+                        .get("shield")
+                        .and_then(Value::as_i64)
+                        .unwrap_or(0),
+                    p.user_id().unwrap_or(0).max(0) as u64,
+                )
+            };
+            let player = lo_core::PlayerId(uid);
+            let (out_tx, mut out_rx) = tokio::sync::mpsc::unbounded_channel();
+            let game2 = game.clone();
+            let tx2 = self.tx.clone();
+            tokio::spawn(async move {
+                while let Some(m) = out_rx.recv().await {
+                    if let lo_world::SessionMsg::Packets(packets) = m {
+                        let msgs = packets
+                            .into_iter()
+                            .map(|p| (p.class.to_string(), p.data))
+                            .collect();
+                        if tx2.send(game2.encode_msgs(msgs)).is_err() {
+                            break;
+                        }
+                    }
+                }
+            });
+            let handle = game.maps.handle(map_id as i32, lo_core::Clock::system());
+            let ship = lo_world::ShipSnapshot {
+                player,
+                name: p_name,
+                map: map_id as i32,
+                pos: lo_world::Pos::new(pos.0, pos.1),
+                speed,
+                hp: p_hp,
+                shield: p_shield,
+                faction: p_faction,
+            };
+            let _ = handle.try_send(lo_world::MapCmd::Join { ship, out: out_tx });
+            self.map = Some(MapLink { player, handle });
+        }
         for line in std::mem::take(&mut w.log) {
             game.log(&line);
         }
@@ -5501,5 +5572,15 @@ impl Session {
             }
         }
         Ok(())
+    }
+}
+
+impl Drop for Session {
+    fn drop(&mut self) {
+        if let Some(link) = &self.map {
+            let _ = link.handle.try_send(lo_world::MapCmd::Leave {
+                player: link.player,
+            });
+        }
     }
 }

@@ -34,7 +34,8 @@ crates/lo-testkit    exemples de comparaison (calendar_query, inventory_query, �
 crates/libreorbit    l'exécutable (`libreorbit web …`, `libreorbit game …`)
 crates/lo-data        catalogue immuable des données (GameData)
 crates/lo-store       persistance (SaveStore, JsonFileStore) et journal d'interventions
-crates/lo-world, lo-client, lo-bots, lo-server
+crates/lo-world       simulation d'une carte (MapState, tick, mouvement, visibilité)
+crates/lo-client, lo-bots, lo-server
                      crates de l'architecture cible, encore vides (voir MIGRATION.md)
 frontend/            interface du panneau : copie locale non versionnée (voir docs/frontend.md)
 data/, cdn/          données et fichiers CDN repris d'OpenOrbit (voir NOTICE.md)
