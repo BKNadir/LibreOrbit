@@ -62,6 +62,7 @@ DONE = {
     'ContactListBlockInvitationsModule': "`tools/game_diff` contact_block (module et fenêtre de confirmation identiques)",
     'ContactListRequest': "`tools/game_diff` contact_list (`ContactListCommand` identique)",
     'ContactRequest': "`tools/game_diff` contact_request (demande impossible, blocage puis déblocage : messages et profil identiques)",
+    'ChatAuthenticateUserRequest': "`tools/game_diff` chat_auth (aucune réponse, même ligne `chat: unknown endpoint`) ; codecs et salons couverts par `cargo test -p lo-chat`",
     'UIButtonTriggerRequest': "`tools/game_diff` button (aucune réponse ; sortie : décompte de 5 s, `0|l`, déconnexion) — fenêtres ship_warp/Plutus non portées",
     'LogoutCancelRequest': "`tools/game_diff` logout_cancel (`0|t`, journal `exit cancelled`)",
     'LogbookDataListRequest': "`tools/game_diff` logbook (page 0 identique)",

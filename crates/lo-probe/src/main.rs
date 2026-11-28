@@ -386,6 +386,14 @@ fn main() {
                 let id: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
                 p.send(Struct::new("BlackListDeleteRequest").with("blackUserId", id));
             }
+            "chat_auth" => {
+                // chat_auth:<endpointId>[:<language>]
+                p.send(
+                    Struct::new("ChatAuthenticateUserRequest")
+                        .with("endpointId", parts.get(1).copied().unwrap_or("ep_1"))
+                        .with("language", parts.get(2).copied().unwrap_or("en")),
+                );
+            }
             "contact_list" => {
                 let start: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
                 p.send(Struct::new("ContactListRequest").with("startIndex", start));

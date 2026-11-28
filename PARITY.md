@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **88 / 295** cases cochées, soit **83 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **89 / 295** cases cochées, soit **84 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **3 / 6** clés faites.
 - Modules Python : **12 complets**, 15 partiels,
   88 à faire.
@@ -371,7 +371,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 
 ### 1.28 `social.py` (1)
 
-- [ ] `ChatAuthenticateUserRequest`
+- [x] `ChatAuthenticateUserRequest` — `tools/game_diff` chat_auth (aucune réponse, même ligne `chat: unknown endpoint`) ; codecs et salons couverts par `cargo test -p lo-chat`
 
 ### 1.29 `stores.py` (10)
 

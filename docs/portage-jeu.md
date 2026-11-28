@@ -270,6 +270,13 @@ fenêtre de saut `ship_warp` et à Plutus, non portées ; la notification doubl�
 ready,button:settings,logout_cancel,logout,wait:7"` — mêmes lignes de journal, `0|t` et `0|l` reçus, et déconnexion
 5 s après `logout` des deux côtés.
 
+## Tchat, authentification (`ChatAuthenticateUserRequest`)
+
+La requête transmet l'endpoint et la langue au serveur de tchat (`lo-chat`) ; elle ne reçoit pas de réponse et le
+journal du tchat écrit `chat: unknown endpoint <id>` pour un endpoint que le client n'a pas ouvert, comme le fork.
+Vérification : `tools/game_diff … "version,login,ready,chat_auth:ep_1:en,chat_auth:ep_1:tr"` — aucune réponse et
+mêmes lignes ; les codecs, la poignée de main et les salons sont couverts par `cargo test -p lo-chat`.
+
 ## Contacts (`contacts.py`)
 
 `contacts.rs` reprend la liste des contacts (lignes par nom avec `fake_id` du client, types de contact), les filtres
