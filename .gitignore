@@ -6,3 +6,6 @@ target/
 
 # The front is a local copy of OpenOrbit's (never committed)
 /frontend/
+
+# The game client is proprietary (Bigpoint) and stays local; never committed or pushed.
+/DarkOrbit_Version1.1.119/
