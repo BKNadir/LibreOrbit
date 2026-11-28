@@ -270,6 +270,14 @@ fenêtre de saut `ship_warp` et à Plutus, non portées ; la notification doubl�
 ready,button:settings,logout_cancel,logout,wait:7"` — mêmes lignes de journal, `0|t` et `0|l` reçus, et déconnexion
 5 s après `logout` des deux côtés.
 
+## Fiche du pilote, carte (`InternalPilotBioRequest`)
+
+La carte enregistrée (`Templates.response`) est fusionnée avec les champs enregistrés de `pilot_bio` et le rang du
+pilote (nom, id, rang, points de classement, date d'inscription `created.0`, temps de jeu en heures, clan vide) ;
+le temps passé est reporté dans `play_sec` (`play_time`, une fois par session). Vérification :
+`tools/game_diff … "version,login,ready,bio_card,bio_status:Hello,bio_card"` — deux cartes identiques octet pour
+octet (621 et 626 octets, le statut dans la seconde).
+
 ## Fiche du pilote, champs (`InternalPilotBioUpdateRequest`, `InternalPilotBioUpdateStatusRequest`)
 
 Les champs enregistrés de la fiche (pays, ville, intérêt, contact, sexe, âge, date, réglages de confidentialité) sont

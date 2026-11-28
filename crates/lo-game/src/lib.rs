@@ -379,6 +379,8 @@ struct Session {
     last_window: Option<(String, f64)>,
     /// The contacts the client saw last (`contacts.LAST`).
     contacts_last: Option<contacts::Rows>,
+    /// When the pilot card last accounted for the time played (`play_start`).
+    play_start: Option<f64>,
 }
 
 impl Session {
@@ -413,6 +415,7 @@ impl Session {
             logged_out: Arc::new(tokio::sync::Notify::new()),
             last_window: None,
             contacts_last: Some(contacts::Rows::new()),
+            play_start: None,
         }
     }
 
@@ -1964,6 +1967,63 @@ impl Session {
                     "sosyal: ContactListBlockInvitationsModule",
                 )
                 .await
+            }
+            "InternalPilotBioRequest" => {
+                // the recorded card with the profile's saved fields and the rank; the time played is accounted here
+                let f = d.msg.to_json(true);
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let now = lo_core::pytime::now();
+                    let start = self.play_start.unwrap_or(now);
+                    let played =
+                        p.d.get("play_sec")
+                            .and_then(lo_save::hangar::num)
+                            .unwrap_or(0.0)
+                            + (now - start).max(0.0);
+                    self.play_start = Some(now);
+                    p.d["play_sec"] = json!(played);
+                    p.mark_dirty();
+                    let bio = p.d.get("pilot_bio").cloned().unwrap_or_else(|| json!({}));
+                    let rank = json!({
+                        "rank": p.d["pilot"].get("dailyRank").cloned().unwrap_or(json!(1)),
+                        "playTime": played as i64 / 3600,
+                        "userName": p.d["pilot"].get("userName").cloned().unwrap_or(json!("")),
+                        "userId": p.user_id().unwrap_or(0),
+                        "registrationDate": format!(
+                            "{}.0",
+                            p.d.get("created").and_then(Value::as_str).unwrap_or("")
+                        ),
+                        "ranking": 1,
+                        "clanName": "",
+                        "clanRank": 0,
+                        "clanMemberCount": 0,
+                    });
+                    game.templates
+                        .response("InternalPilotBioRequest", &f)
+                        .unwrap_or_default()
+                        .into_iter()
+                        .map(|(n, m)| {
+                            if n != "InternalPilotBioUserProfileCommand" {
+                                return (n, m);
+                            }
+                            let mut o = m.as_object().cloned().unwrap_or_default();
+                            if let Some(b) = bio.as_object() {
+                                for (k, v) in b {
+                                    o.insert(k.clone(), v.clone());
+                                }
+                            }
+                            if let Some(r) = rank.as_object() {
+                                for (k, v) in r {
+                                    o.insert(k.clone(), v.clone());
+                                }
+                            }
+                            o.retain(|k, _| m.get(k).is_some() || k == "_");
+                            (n, Value::Object(o))
+                        })
+                        .collect::<Vec<Msg>>()
+                };
+                self.send_bundle(msgs, "pilot card").await
             }
             "InternalPilotBioUpdateRequest" => {
                 // the pilot card's saved fields (the status text keeps its own request)

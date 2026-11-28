@@ -65,6 +65,7 @@ DONE = {
     'ChatAuthenticateUserRequest': "`tools/game_diff` chat_auth (aucune réponse, même ligne `chat: unknown endpoint`) ; codecs et salons couverts par `cargo test -p lo-chat`",
     'InternalPilotBioUpdateRequest': "`tools/game_diff` bio_update (`pilot_bio` identique, le texte de statut conservé)",
     'InternalPilotBioUpdateStatusRequest': "`tools/game_diff` bio_status (réponse identique, texte limité à 200)",
+    'InternalPilotBioRequest': "`tools/game_diff` bio_card (carte enregistrée + champs du profil + rang, identique octet pour octet ; `play_sec` mis à jour)",
     'UIButtonTriggerRequest': "`tools/game_diff` button (aucune réponse ; sortie : décompte de 5 s, `0|l`, déconnexion) — fenêtres ship_warp/Plutus non portées",
     'LogoutCancelRequest': "`tools/game_diff` logout_cancel (`0|t`, journal `exit cancelled`)",
     'LogbookDataListRequest': "`tools/game_diff` logbook (page 0 identique)",
