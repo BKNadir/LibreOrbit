@@ -1644,6 +1644,24 @@ impl Session {
                 self.game.log(&format!("   profile written: {name}"));
                 Ok(())
             }
+            "LogbookDataListRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    vec![ranks::logbook(&p, &f)]
+                };
+                self.send_bundle(msgs, "seyir defteri").await
+            }
+            "BalanceInfoListRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    vec![ranks::balance(&p, &f)]
+                };
+                self.send_bundle(msgs, "account history").await
+            }
             "HintWindowClosedRequest" => {
                 // the real server does not reply; a closed hint must not open again (hints_closed)
                 let c = d.msg.module("closedWindow").and_then(|m| m.int("content"));

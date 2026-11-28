@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **50 / 286** cases cochées, soit **45 / 273** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **52 / 286** cases cochées, soit **47 / 273** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **3 / 6** clés faites.
 - Modules Python : **10 complets**, 15 partiels,
   89 à faire.
@@ -150,7 +150,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [ ] `AttackAbortLaserRequest`
 - [ ] `AttackLaserRequest`
 - [ ] `AttackRocketRequest`
-- [ ] `BalanceInfoListRequest`
+- [x] `BalanceInfoListRequest` — `tools/game_diff` balance (après un achat ; même historique, horodatage près)
 - [ ] `ChangeClanFirmaRequest`
 - [ ] `CollectBoxRequest`
 - [ ] `CommandCenterNewsClickedRequest`
@@ -184,7 +184,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [ ] `InternalPilotBioUpdateUserNameRequest`
 - [ ] `JumpRequest`
 - [ ] `KillScreenRepairRequest`
-- [ ] `LogbookDataListRequest`
+- [x] `LogbookDataListRequest` — `tools/game_diff` logbook (page 0 identique)
 - [x] `LoginRequest` — `tools/game_diff` login
 - [x] `LogoutCancelRequest` — `tools/game_diff` logout_cancel (`0|t`, journal `exit cancelled`)
 - [ ] `MapAssetActivationRequest`

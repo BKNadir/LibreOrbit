@@ -36,6 +36,8 @@ DONE = {
     'QuestListRequest': '`tools/game_diff` quest_list (liste identique octet pour octet)',
     'UIButtonTriggerRequest': "`tools/game_diff` button (aucune réponse ; sortie : décompte de 5 s, `0|l`, déconnexion) — fenêtres ship_warp/Plutus non portées",
     'LogoutCancelRequest': "`tools/game_diff` logout_cancel (`0|t`, journal `exit cancelled`)",
+    'LogbookDataListRequest': "`tools/game_diff` logbook (page 0 identique)",
+    'BalanceInfoListRequest': "`tools/game_diff` balance (après un achat ; même historique, horodatage près)",
     'player_profile.py|GameplaySettingsRequest': '`tools/game_diff` settings (profil identique)',
     'player_profile.py|AudioSettingsRequest': '`tools/game_diff` settings (profil identique)',
     'player_profile.py|QualitySettingsRequest': '`tools/game_diff` settings (profil identique)',

@@ -228,6 +228,14 @@ fn main() {
             }
             "logout_cancel" => p.send(Struct::new("LogoutCancelRequest")),
             "logout" => p.send(Struct::new("UIButtonTriggerRequest").with("itemId", "logout")),
+            "logbook" => {
+                let page: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(Struct::new("LogbookDataListRequest").with("startIndex", page));
+            }
+            "balance" => {
+                let page: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(1);
+                p.send(Struct::new("BalanceInfoListRequest").with("page", page));
+            }
             "reset_settings" => p.send(Struct::new("ResetSettingsRequest")),
             "quest_settings" => {
                 p.send(Struct::new("QuestSettingsRequest").with("showFinished", true))

@@ -221,6 +221,14 @@ premier appel de la session (`sent_lists`, par session) avant `HangarShipsComman
 Les trois premières sont refusées hors d'une station (`docked`). Vérification : `tools/game_diff/compare.py …
 equipment,config_save:0,config_clear:0:0,config_load:0,equipment` — messages et journal identiques au fork.
 
+## Carnet de bord et historique (`LogbookDataListRequest`, `BalanceInfoListRequest`)
+
+`ranks::logbook` renvoie les entrées du carnet (`LogbookDataCommand`, 12 par page depuis `startIndex`) et
+`ranks::balance` l'historique du compte (`BalanceInfoCommand`, 50 par page, `pageCount`, descriptions corrigées par
+`DESC_FIX`), comme `ranks.py`. Vérification : `tools/game_diff … "version,login,ready,buy:<munitions>,balance:1,
+logbook:0"` — `LogbookDataListCommand` identique octet pour octet, `BalanceInfoListCommand` identique à
+l'horodatage près.
+
 ## Réinitialisation des touches (`ResetSettingsRequest`)
 
 Settings > Keyboard > Reset : les touches du seed de la connexion (`UserKeyBindingsUpdate.changedKeyBindings`) sont

@@ -482,6 +482,83 @@ pub fn buy_desc(loot: &str) -> &'static str {
 }
 
 /// `note`: a record in the logbook (newest on top; the list keeps `LOGBOOK_LIMIT` entries, like the client's window).
+pub const LOGBOOK_PAGE: usize = 12;
+pub const ACCOUNT_PAGE: usize = 50;
+
+/// `logbook(p, f)`: `LogbookDataListRequest {startIndex}` -> `LogbookDataListCommand` (12 per page).
+pub fn logbook(p: &Profile, f: &Value) -> crate::bundles::Msg {
+    let page = f.get("startIndex").and_then(num).unwrap_or(0.0).max(0.0) as usize;
+    let empty = Vec::new();
+    let lst =
+        p.d.get("logbook")
+            .and_then(Value::as_array)
+            .unwrap_or(&empty);
+    let rows: Vec<Value> = lst
+        .iter()
+        .skip(page * LOGBOOK_PAGE)
+        .take(LOGBOOK_PAGE)
+        .map(|e| {
+            let mut o = e.as_object().cloned().unwrap_or_default();
+            o.insert("_".into(), json!("LogbookDataCommand"));
+            Value::Object(o)
+        })
+        .collect();
+    (
+        "LogbookDataListCommand".to_string(),
+        json!({"startIndex": page, "total": lst.len(), "list": rows}),
+    )
+}
+
+/// `balance(p, f)`: `BalanceInfoListRequest {page}` -> `BalanceInfoListCommand` (50 rows per page).
+pub fn balance(p: &Profile, f: &Value) -> crate::bundles::Msg {
+    let empty = Vec::new();
+    let lst =
+        p.d.get("account_history")
+            .and_then(Value::as_array)
+            .unwrap_or(&empty);
+    let pages = lst.len().div_ceil(ACCOUNT_PAGE).max(1);
+    let page = (f.get("page").and_then(num).unwrap_or(1.0) as i64).clamp(1, pages as i64) as usize;
+    let fix = [
+        ("buy_BATTERY_id", "buy_BATTERY"),
+        ("buy_MINES_id", "buy_MINES"),
+        ("buy_EMP_id", "buy_EMP"),
+        ("buy_ROCKET_id", "buy_ROCKET"),
+        ("buy_LASER_id", "buy_LASER"),
+        ("buy_ROCKETLAUNCHER_id", "buy_ROCKETLAUNCHER"),
+        ("buy_ROBOT_id", "buy_ROBOT"),
+        ("buy_CPU_id", "buy_CPU"),
+        ("log_purchased_drone_formation_id", "buy_SPECIAL"),
+        ("buy_DRONE_id", "buy_DRONE"),
+        ("buy_BOOSTER_id", "buy_BOOSTER"),
+        ("buy_ORE_id", "buy_ORE"),
+        ("buy_SPECIAL_id", "buy_SPECIAL"),
+        ("auction_book_back_money", "auction_bookMoneyBack"),
+        ("uridium_bank", "title_uridium_bank"),
+        ("payout", "clan_hl_auszahlungen"),
+        ("gg_reward", "galaxy_gate_done"),
+        ("captain_roster_full", "aktion_system_back"),
+    ];
+    let rows: Vec<Value> = lst
+        .iter()
+        .skip((page - 1) * ACCOUNT_PAGE)
+        .take(ACCOUNT_PAGE)
+        .map(|e| {
+            let mut o = e.as_object().cloned().unwrap_or_default();
+            o.insert("_".into(), json!("BalanceInfoCommand"));
+            if let Some(desc) = o["description"].as_str().map(str::to_string)
+                && let Some((_, to)) = fix.iter().find(|(from, _)| *from == desc)
+            {
+                o.insert("description".into(), json!(to));
+            }
+            Value::Object(o)
+        })
+        .collect();
+    (
+        "BalanceInfoListCommand".to_string(),
+        json!({"page": page, "pageCount": pages, "list": rows}),
+    )
+}
+
 pub fn note(p: &mut Profile, info_text: &str, info: &str, count: i64, t: Option<f64>) {
     let entry = json!({
         "quest": 0,
