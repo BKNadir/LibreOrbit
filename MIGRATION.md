@@ -30,7 +30,12 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   10 Hz, visibilité à 1 500 unités) ; la session rejoint sa carte au démarrage du monde, lui transmet ses
   `MoveRequest`, reçoit ses paquets par le canal d'écriture et quitte la carte à la déconnexion. Tests `map_sim`
   (deux joueurs se voient, les mouvements sont relayés, le départ est annoncé) ; login réel vérifié (285 messages).
-- [ ] **5. Combat et aliens** — lasers, roquettes, dégâts, mort, `alien.py`, butin, boîtes, minerais, `ShipStats`.
+- [x] **5. Combat et aliens** — lasers, roquettes, dégâts, mort, `alien.py`, butin, boîtes, minerais, `ShipStats`.
+  *Fait* : `lo-world::stats` (`ShipStats::compute`), `alien` (kinds, errance, `think`), `combat` (dégâts, portée,
+  recharge, mort, `GameEvent::Kill`, récompense envoyée à la session), `loot` (boîtes et minerais, `BoxCollected`/
+  `OreMined`) ; `MapCmd::Attack`/`Collect`/`SpawnAlien` traités par la tâche de carte. Tests `map_sim` : alien tué en
+  deux tirs, rechargement, récompense reçue, boîte et minerai collectés. La session de jeu garde sa simulation
+  actuelle jusqu'à sa réécriture (parité) ; la carte est la référence pour le scénario (étape 8).
 - [ ] **6. Portails et `change_map`** — débloque les trois requêtes BLOQUÉES (`ExpeditionBackRequest`,
   `ApotheosisProgressRequest`, `PublicWorldBossRequest`).
 - [ ] **7. Bus d'événements** — brancher en `Progression` les quêtes, succès, passes et astuces déjà portés ; le monde

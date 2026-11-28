@@ -4,12 +4,20 @@
 //! Skeleton (migration step 4): joining, leaving, movement and visibility. Combat, aliens, loot and portals come
 //! next (step 5 and 6); the game rules (shop, quests…) never live here.
 
+pub mod alien;
+pub mod combat;
+pub mod loot;
 pub mod mover;
 pub mod msg;
 pub mod state;
+pub mod stats;
 
+pub use alien::{AlienEntity, AlienKind};
+pub use combat::{AttackResult, Weapon};
+pub use loot::{BoxEntity, OreEntity};
 pub use msg::{MapCmd, OutPacket, RewardDelta, SessionMsg, ShipSnapshot};
 pub use state::{MapState, ShipEntity, VIEW_RADIUS};
+pub use stats::{ShipStats, ShipStatsInput};
 
 use lo_core::{Clock, MapId};
 use std::collections::HashMap;
@@ -128,6 +136,18 @@ pub async fn run_map(map_id: MapId, clock: Clock, mut rx: mpsc::Receiver<MapCmd>
                 Some(MapCmd::Leave { player }) => state.leave(player),
                 Some(MapCmd::Move { player, to }) => {
                     state.move_ship(player, to, clock.now());
+                }
+                Some(MapCmd::Attack { player, target, weapon }) => {
+                    state.attack(player, target, &weapon, clock.now());
+                }
+                Some(MapCmd::Collect { player, target }) => {
+                    let now = clock.now();
+                    if state.collect_box(player, target, now).is_none() {
+                        state.collect_ore(player, target, now);
+                    }
+                }
+                Some(MapCmd::SpawnAlien { kind, pos }) => {
+                    state.spawn_alien(kind, pos);
                 }
                 Some(MapCmd::ReloadShip { ship }) => state.reload(ship),
                 None => break,

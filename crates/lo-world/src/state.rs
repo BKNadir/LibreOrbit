@@ -1,6 +1,8 @@
 //! One map's state, owned by its task: the ships present, their movements and who sees whom.
 
 use crate::Pos;
+use crate::alien::{AlienEntity, AlienKind};
+use crate::loot::{BoxEntity, OreEntity};
 use crate::mover::Mover;
 use crate::msg::{OutPacket, SessionMsg, ShipSnapshot};
 use lo_core::{EntityId, GameEvent, MapId, PlayerId};
@@ -54,8 +56,18 @@ pub struct MapState {
     pub tick: u64,
     /// Events produced since the last tick; the map task publishes them.
     pub events: Vec<GameEvent>,
+    /// The map's random source (aliens, loot).
+    pub rng: lo_core::Rng,
     ships: HashMap<EntityId, ShipEntity>,
     by_player: HashMap<PlayerId, EntityId>,
+    /// The aliens on the map.
+    pub(crate) aliens: HashMap<EntityId, AlienEntity>,
+    /// The boxes to collect.
+    pub(crate) boxes: HashMap<EntityId, BoxEntity>,
+    /// The ore fields.
+    pub(crate) ores: HashMap<EntityId, OreEntity>,
+    /// When each player may fire again.
+    fired: HashMap<PlayerId, f64>,
     /// Ordered pairs `(a, b)`: `a` sees `b`. Kept so only the changes are sent.
     visible: HashSet<(EntityId, EntityId)>,
     next_entity: u64,
@@ -67,8 +79,13 @@ impl MapState {
             map_id,
             tick: 0,
             events: Vec::new(),
+            rng: lo_core::Rng::seeded(0),
             ships: HashMap::new(),
             by_player: HashMap::new(),
+            aliens: HashMap::new(),
+            boxes: HashMap::new(),
+            ores: HashMap::new(),
+            fired: HashMap::new(),
             visible: HashSet::new(),
             next_entity: 1,
         }
@@ -187,9 +204,95 @@ impl MapState {
         Some(ms)
     }
 
-    /// One tick: counts it and updates who sees whom.
+    /// Adds an alien to the map.
+    pub fn spawn_alien(&mut self, kind: AlienKind, pos: Pos) -> EntityId {
+        let id = EntityId(self.next_entity);
+        self.next_entity += 1;
+        self.aliens.insert(
+            id,
+            AlienEntity {
+                id,
+                hp: kind.hp,
+                kind,
+                mover: Mover::new(pos.x, pos.y),
+                next_think: 0.0,
+            },
+        );
+        id
+    }
+
+    /// Adds a box to the map.
+    pub fn spawn_box(&mut self, pos: Pos, reward: crate::msg::RewardDelta) -> EntityId {
+        let id = EntityId(self.next_entity);
+        self.next_entity += 1;
+        self.boxes.insert(
+            id,
+            BoxEntity {
+                id,
+                pos,
+                kind: lo_core::BoxKind::Normal,
+                reward,
+            },
+        );
+        id
+    }
+
+    /// Adds an ore field to the map.
+    pub fn spawn_ore(&mut self, pos: Pos, kind: lo_core::OreKind, amount: u32) -> EntityId {
+        let id = EntityId(self.next_entity);
+        self.next_entity += 1;
+        self.ores.insert(
+            id,
+            OreEntity {
+                id,
+                pos,
+                kind,
+                amount,
+            },
+        );
+        id
+    }
+
+    /// Sends a reward to a player's session (a map never writes the profile itself).
+    pub(crate) fn reward(&mut self, player: PlayerId, delta: crate::msg::RewardDelta) {
+        if let Some(id) = self.by_player.get(&player) {
+            if let Some(ship) = self.ships.get(id) {
+                let _ = ship.out.send(SessionMsg::Reward(delta));
+            }
+        }
+    }
+
+    /// Whether a weapon may fire now.
+    pub(crate) fn cooldown_ready(
+        &self,
+        player: PlayerId,
+        weapon: &crate::combat::Weapon,
+        now: f64,
+    ) -> bool {
+        self.fired
+            .get(&player)
+            .is_none_or(|t| now >= *t + weapon.cooldown)
+    }
+
+    /// Records the shot.
+    pub(crate) fn mark_fired(
+        &mut self,
+        player: PlayerId,
+        _weapon: &crate::combat::Weapon,
+        now: f64,
+    ) {
+        self.fired.insert(player, now);
+    }
+
+    /// One tick: the aliens move, then who sees whom is updated.
     pub fn step(&mut self, now: f64) {
         self.tick += 1;
+        let ids: Vec<EntityId> = self.aliens.keys().copied().collect();
+        for id in ids {
+            if let Some(a) = self.aliens.get_mut(&id) {
+                a.think(now, &mut self.rng, 20000.0, 20000.0);
+            }
+        }
         self.refresh_visibility(now);
     }
 

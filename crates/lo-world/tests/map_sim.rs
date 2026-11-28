@@ -104,3 +104,75 @@ async fn leaving_tells_the_others() {
         Some("ShipRemoveCommand")
     );
 }
+
+#[tokio::test]
+async fn killing_an_alien_rewards_the_killer() {
+    use lo_core::VictimKind;
+    use lo_world::{AlienKind, AttackResult, RewardDelta, Weapon};
+
+    let registry = MapRegistry::new();
+    let mut a = join(&registry, 1, 0.0);
+    let handle = registry.handle(1, Clock::fixed(0.0));
+    assert!(a.try_recv().is_err());
+
+    let mut state = lo_world::MapState::new(1);
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+    state.join(ship(1, 0.0), tx);
+    let reward = RewardDelta {
+        credits: 250,
+        ..RewardDelta::default()
+    };
+    let alien = state.spawn_alien(
+        AlienKind::simple("Streuner", 100, reward.clone()),
+        Pos::new(100.0, 0.0),
+    );
+    let weapon = Weapon {
+        damage: 60,
+        range: 700.0,
+        cooldown: 0.5,
+    };
+
+    assert_eq!(
+        state.attack(PlayerId(1), alien, &weapon, 0.0),
+        AttackResult::Hit {
+            damage: 60,
+            hp_left: 40
+        }
+    );
+    assert_eq!(
+        state.attack(PlayerId(1), alien, &weapon, 0.0),
+        AttackResult::CoolingDown
+    );
+    assert_eq!(
+        state.attack(PlayerId(1), alien, &weapon, 1.0),
+        AttackResult::Killed { damage: 60 }
+    );
+    assert!(
+        matches!(state.events.last(), Some(lo_core::GameEvent::Kill { victim: VictimKind::Alien(n), .. }) if n == "Streuner")
+    );
+    assert!(matches!(rx.try_recv(), Ok(SessionMsg::Reward(r)) if r == reward));
+    assert!(state.aliens_in_view(PlayerId(1), 1.0).is_empty());
+    let _ = handle;
+}
+
+#[test]
+fn collecting_a_box_and_an_ore() {
+    use lo_core::{OreKind, PlayerId};
+    use lo_world::{MapState, ShipSnapshot};
+
+    let mut state = MapState::new(1);
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+    state.join(ship(1, 0.0), tx);
+    let reward = lo_world::RewardDelta {
+        uridium: 10,
+        ..lo_world::RewardDelta::default()
+    };
+    let b = state.spawn_box(Pos::new(50.0, 0.0), reward.clone());
+    let got = state.collect_box(PlayerId(1), b, 0.0).unwrap();
+    assert_eq!(got, reward);
+    assert!(matches!(rx.try_recv(), Ok(SessionMsg::Reward(_))));
+
+    let o = state.spawn_ore(Pos::new(20.0, 0.0), OreKind::Palladium, 50);
+    assert_eq!(state.collect_ore(PlayerId(1), o, 0.0), Some(50));
+    let _ = ShipSnapshot { ..ship(1, 0.0) };
+}

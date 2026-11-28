@@ -57,6 +57,19 @@ pub enum MapCmd {
         player: PlayerId,
         to: Pos,
     },
+    Attack {
+        player: PlayerId,
+        target: EntityId,
+        weapon: crate::combat::Weapon,
+    },
+    Collect {
+        player: PlayerId,
+        target: EntityId,
+    },
+    SpawnAlien {
+        kind: crate::alien::AlienKind,
+        pos: Pos,
+    },
     ReloadShip {
         ship: ShipSnapshot,
     },
