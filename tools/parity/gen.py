@@ -175,6 +175,7 @@ DONE = {
     'SeasonPassLevelPurchaseRequest': "`tools/game_diff` season_level (aucun niveau ou uridium insuffisant : `SeasonPassLevelPurchaseCommand` en échec et journal identiques) ; achat réel et grille à porter",
     'SkylabViewModuleRequest': "`tools/game_diff` skylab_view (BASE, collecteur, stockage, raffinerie, Xeno, transport : `SkylabViewModuleBackCommand` identiques octet pour octet) ; actions et robots à porter",
     'SkylabPurchaseRobotRequest': "`tools/game_diff` skylab_robot (module sans robots ou type invalide : aucune réponse, comme le fork) ; achat réel à porter",
+    'SkylabActionRequest': "`tools/game_diff` skylab_action (rafraîchissement vide et opération inconnue : `SkylabMainViewCommand` et `SkylabUnifiedReceiptCommand` identiques octet pour octet, production hors ligne comprise grâce à `--skylab-last` ; les actions réelles — upgrade, instant, abort, on/off, transport — restent à porter)",
     'GalaxyGateBuilderInfoRequest': "`tools/game_diff` gate_info (fenêtre identique octet pour octet, bonus de la période et pourcentages compris ; `countdown` à la tolérance d'horloge) ; spirales et préparation de porte à faire",
     'ArmoryUnlockInfoRequest': "`tools/game_diff` armory_info (13690 octets identiques : pools, probabilités, groupes, comptes)",
     'ArmoryUnlockSelectGroupRequest': "`tools/game_diff` armory_select (verrou posé, refus de changer de vaisseau avec `armoryunlock_draw_prompt`, groupe hors plage : `ArmoryUnlockInfoCommand` identiques)",
@@ -342,6 +343,7 @@ PARTIAL_MODULES = {
     'ship_ability.py': 'partie profil',
     'combat_items.py': 'partie profil',
     'skill_tree.py': 'lecture des compétences',
+    'skylab.py': 'état et son horloge, production hors ligne, page des modules, rafraîchissement et opération inconnue ; upgrade, robots et transport à faire',
 }
 
 # The old text protocol (`LegacyModule`, legacy_protocol.py): key -> (done, note). Not a `…Request`, so not

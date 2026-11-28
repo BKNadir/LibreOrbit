@@ -1496,11 +1496,15 @@ impl Session {
                     let game = self.game.clone();
                     let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
                     let f = d.msg.to_json(true);
-                    game.skylab.handle(&kind, &f, &game.settings, &mut p)
+                    let now = lo_core::pytime::now();
+                    let log = |s: &str| game.log(s);
+                    game.skylab
+                        .handle(&kind, &f, &game.settings, &mut p, now, &log)
                 };
                 match msgs {
                     Some(msgs) if !msgs.is_empty() => {
-                        let note = name.split("Request").next().unwrap_or(name).to_string();
+                        let note =
+                            format!("{}: {name}", name.split("Request").next().unwrap_or(name));
                         self.send_bundle(msgs, &note).await
                     }
                     Some(_) => Ok(()),
@@ -4394,6 +4398,8 @@ impl Session {
                 sel.entry("gsp").or_insert(json!("ammunition_spool_gsp-30"));
             }
             p.mark_dirty();
+            // game.py: the world's tick reads the Skylab state, which starts the production clock
+            game.skylab.open(&mut p, now);
         }
         let (map_id, pos, fac, speed) = {
             let p = game.profile.lock().unwrap_or_else(|e| e.into_inner());

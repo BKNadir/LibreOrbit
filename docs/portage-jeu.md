@@ -1289,4 +1289,25 @@ efficacité et multiplicateur, raffineries, Xeno), productivité d'un collecteur
 réserve), rangées de stockage (capacité actuelle et suivante, augmentation) et informations Xeno. Sur une sauvegarde
 neuve, six modules comparés (base, collecteur, stockage, raffinerie, Xeno, transport) donnent des
 `SkylabViewModuleBackCommand` identiques octet pour octet. L'achat de robots (`SkylabPurchaseRobotRequest`) ne répond rien pour un module qui n'en prend pas ou un type invalide,
-comme `buy_robot` ; l'achat réel et les actions (`SkylabActionRequest`) restent à porter.
+comme `buy_robot` ; l'achat réel et les actions réelles (`SkylabActionRequest`) restent à porter.
+
+## Skylab, production hors ligne et actions (`SkylabActionRequest`)
+
+`skylab.rs` suit aussi l'horloge du module : l'état est créé à la connexion avec `last` (`game.py` le lit dans la
+première boucle du monde), `advance` produit depuis `last` (collecteurs selon le niveau et l'efficacité, Xeno,
+raffineries dans l'ordre `REFINE_ORDER` avec les entrées du stockage et les plafonds de capacité), puis remet `last`
+à maintenant. Les montants sont des flottants comme dans le fork, et les modules absents du profil sont créés à
+niveau 0 par la page (`Skylab.module`, un `setdefault`). `SkylabActionRequest` avec une sous-action vide renvoie
+`SkylabMainViewCommand` (12 modules, énergie solaire et consommation, huit rangées de stockage) puis
+`SkylabUnifiedReceiptCommand` ; une sous-action inconnue journalise `   Skylab: unknown operation '…'` et répond la
+même fenêtre ; une sous-action connue non vide rend la requête sans réponse (les actions ne sont pas portées). Les
+vues de collecteur, stockage, transport, Xeno et raffinerie utilisent désormais la même production et les robots du
+profil (`robotsLeftTimeList`).
+
+Vérification : `tools/game_diff … skylab_view:…,skylab_action:BASE_MODULE:,skylab_action:BASE_MODULE:bogus,
+skylab_action:PROMETIUM_COLLECTOR:bogus --skylab-last=864000` — vues, fenêtre, reçu et journaux identiques octet pour
+octet (796 et 801 octets). `--skylab-last=N` crée l'état Skylab dans la sauvegarde de test avec `last` N secondes
+plus tôt : la production hors ligne remplit le stockage à sa capacité, donc le montant ne dépend plus du hasard de
+l'horloge entre les deux serveurs (sur une sauvegarde neuve, la première unité produite suit l'heure de connexion).
+Les actions réelles — upgrade, instantUpgrade, instantFinishUpgrade, abortUpgrade, setActive/setInactive,
+startTransport — restent à porter.

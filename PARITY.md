@@ -11,10 +11,10 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **281 / 295** cases cochées, soit **268 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **282 / 295** cases cochées, soit **269 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
-- Modules Python : **14 complets**, 15 partiels,
-  86 à faire.
+- Modules Python : **14 complets**, 16 partiels,
+  85 à faire.
 
 ## 1. Protocole du serveur de jeu
 
@@ -365,7 +365,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 
 ### 1.27 `skylab.py` (3)
 
-- [ ] `SkylabActionRequest`
+- [x] `SkylabActionRequest` — `tools/game_diff` skylab_action (rafraîchissement vide et opération inconnue : `SkylabMainViewCommand` et `SkylabUnifiedReceiptCommand` identiques octet pour octet, production hors ligne comprise grâce à `--skylab-last` ; les actions réelles — upgrade, instant, abort, on/off, transport — restent à porter)
 - [x] `SkylabPurchaseRobotRequest` — `tools/game_diff` skylab_robot (module sans robots ou type invalide : aucune réponse, comme le fork) ; achat réel à porter
 - [x] `SkylabViewModuleRequest` — `tools/game_diff` skylab_view (BASE, collecteur, stockage, raffinerie, Xeno, transport : `SkylabViewModuleBackCommand` identiques octet pour octet) ; actions et robots à porter
 
@@ -531,7 +531,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [ ] | `ship_warp.py` | 126 | à porter |
 | [~] | `shop.py` | 2615 | connexion, `ShopItemListRequest`, étoile et équipement du hangar, détail, achats (munitions, ressources, vaisseaux, drones, formations, équipement, boosters, achat rapide) ; packages, P.E.T., déplacer/vendre/configs et labo à faire |
 | [~] | `skill_tree.py` | 181 | lecture des compétences |
-| [ ] | `skylab.py` | 623 | à porter |
+| [~] | `skylab.py` | 623 | état et son horloge, production hors ligne, page des modules, rafraîchissement et opération inconnue ; upgrade, robots et transport à faire |
 | [~] | `social.py` | 150 | connexion (tchat local, bienvenue) ; requêtes à faire |
 | [ ] | `spaceball.py` | 245 | à porter |
 | [ ] | `status_effects.py` | 126 | à porter |

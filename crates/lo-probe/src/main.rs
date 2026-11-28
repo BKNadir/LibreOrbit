@@ -324,6 +324,15 @@ fn main() {
                         .with("difficulty", lv),
                 );
             }
+            "skylab_action" => {
+                let k = parts.get(1).copied().unwrap_or("BASE_MODULE");
+                let sub = parts.get(2).copied().unwrap_or("");
+                p.send(
+                    Struct::new("SkylabActionRequest")
+                        .with("construction", k)
+                        .with("subaction", sub),
+                );
+            }
             "skylab_robot" => {
                 let k = parts.get(1).copied().unwrap_or("BASE_MODULE");
                 let t: i64 = parts.get(2).and_then(|v| v.parse().ok()).unwrap_or(1);

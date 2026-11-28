@@ -37,6 +37,9 @@ GATE_BUILT = next((a.split('=', 1)[1] for a in sys.argv[6:] if a.startswith('--g
 GATE_DONE = '--gate-done' in sys.argv[6:]
 # `--ajp`: an AJP-01 fitted in the active config (the advanced jump CPU, `JCPU|GET`)
 AJP = '--ajp' in sys.argv[6:]
+# `--skylab-last=N`: the Skylab state started N seconds ago (the test profile has none), so that the offline production
+# fills the storage to its capacity: a deterministic amount (the fresh profile's first units follow the clock)
+SKYLAB_LAST = next((float(a.split('=', 1)[1]) for a in sys.argv[6:] if a.startswith('--skylab-last=')), None)
 SERVER = os.path.join(OO, 'server')
 STARTUP = ('settings:', 'world:', 'chat listening', 'gs listening')
 
@@ -185,7 +188,13 @@ def main():
                     'previous': {'attribute': [['damage', 0.4]]},
                 }
         profile['next_id'] = next_id + len(ITEMS)
-    if ORES is not None or MONEY is not None or LOOT or BANK is not None or ITEMS or ARMORY is not None or ENERGY is not None or GATE_BUILT is not None or AJP or GATE_DONE:
+    if SKYLAB_LAST is not None:
+        # skylab.py's `st`: the start then `last` N seconds ago (the offline production reaches the capacity)
+        start = json.load(open(os.path.join(LO_ROOT, 'data', 'skylab.json'), encoding='utf8'))['start']
+        profile['skylab'] = {'modules': {k: {'level': v[0], 'enabled': v[1], 'upgrade': None} for k, v in start['modules'].items()},
+                             'storage': {k: float(v) for k, v in start['storage'].items()},
+                             'robots': {}, 'backup': {}, 'transport': None, 'last': time.time() - SKYLAB_LAST}
+    if ORES is not None or MONEY is not None or LOOT or BANK is not None or ITEMS or ARMORY is not None or ENERGY is not None or GATE_BUILT is not None or AJP or GATE_DONE or SKYLAB_LAST is not None:
         with open(profile_path, 'w', encoding='utf8') as fh:
             json.dump(profile, fh)
     py, pyl = run('python', base)
