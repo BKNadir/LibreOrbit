@@ -1644,6 +1644,45 @@ impl Session {
                 self.game.log(&format!("   profile written: {name}"));
                 Ok(())
             }
+            "CommandCenterNewsClickedRequest" => {
+                // the news' click counter (`news_read`)
+                if let Some(id) = d.msg.str("newsId") {
+                    let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    if !p.d["news_read"].is_object() {
+                        p.d["news_read"] = json!({});
+                    }
+                    let n = p.d["news_read"][id].as_i64().unwrap_or(0) + 1;
+                    p.d["news_read"][id] = json!(n);
+                    p.mark_dirty();
+                }
+                Ok(())
+            }
+            "CommandCenterNewsInfoRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let items = d.msg.list("newsInfo").unwrap_or(&[]);
+                    let ids: Vec<Value> = items
+                        .iter()
+                        .filter_map(|x| {
+                            let j = x.to_json();
+                            let id = j["newsId"].as_str()?.to_string();
+                            let c = p.d["news_read"].get(&id).and_then(Value::as_i64)?;
+                            Some(json!({
+                                "_": "CommandCenterNewsModule", "eventId": j.get("eventId").cloned().unwrap_or(json!(0)),
+                                "newsId": id, "clickCount": c,
+                            }))
+                        })
+                        .collect();
+                    vec![("CommandCenterInfoCommand".to_string(), json!({"ids": ids}))]
+                };
+                let n = d
+                    .msg
+                    .list("newsInfo")
+                    .map_or(0, <[lo_protocol::Value]>::len);
+                self.send_bundle(msgs, &format!("Command Center: {n} news"))
+                    .await
+            }
             "LogbookDataListRequest" => {
                 let msgs = {
                     let game = self.game.clone();

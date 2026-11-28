@@ -221,6 +221,14 @@ premier appel de la session (`sent_lists`, par session) avant `HangarShipsComman
 Les trois premières sont refusées hors d'une station (`docked`). Vérification : `tools/game_diff/compare.py …
 equipment,config_save:0,config_clear:0:0,config_load:0,equipment` — messages et journal identiques au fork.
 
+## Centre de commandement (`CommandCenterNewsClickedRequest`, `CommandCenterNewsInfoRequest`)
+
+Un clic sur une nouvelle incrémente `news_read` (sans réponse ni journal) ; `CommandCenterNewsInfoRequest` renvoie
+`CommandCenterInfoCommand` avec les compteurs des nouvelles demandées (`CommandCenterNewsModule`), et le journal
+`Command Center: N news` compte les nouvelles de la requête. Vérification : `tools/game_diff … "version,login,
+ready,news_click:1,news_click:1,news_click:abc,news_info:1,news_info:abc,news_info:1:abc"` — trois réponses
+identiques octet pour octet et même `news_read` (`{"1": 2, "abc": 1}`).
+
 ## Carnet de bord et historique (`LogbookDataListRequest`, `BalanceInfoListRequest`)
 
 `ranks::logbook` renvoie les entrées du carnet (`LogbookDataCommand`, 12 par page depuis `startIndex`) et

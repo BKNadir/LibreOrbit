@@ -228,6 +228,32 @@ fn main() {
             }
             "logout_cancel" => p.send(Struct::new("LogoutCancelRequest")),
             "logout" => p.send(Struct::new("UIButtonTriggerRequest").with("itemId", "logout")),
+            "news_click" => {
+                // news_click:<newsId>
+                p.send(
+                    Struct::new("CommandCenterNewsClickedRequest")
+                        .with("newsId", parts.get(1).copied().unwrap_or(""))
+                        .with("eventId", 0i64),
+                );
+            }
+            "news_info" => {
+                // news_info:<newsId>[:<newsId>...]
+                let list: Vec<lo_protocol::Value> = parts[1..]
+                    .iter()
+                    .map(|id| {
+                        lo_protocol::Value::from(
+                            Struct::new("CommandCenterNewsModule")
+                                .with("newsId", *id)
+                                .with("eventId", 0i64)
+                                .with("clickCount", 0i32),
+                        )
+                    })
+                    .collect();
+                p.send(
+                    Struct::new("CommandCenterNewsInfoRequest")
+                        .with("newsInfo", lo_protocol::Value::List(list)),
+                );
+            }
             "logbook" => {
                 let page: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
                 p.send(Struct::new("LogbookDataListRequest").with("startIndex", page));

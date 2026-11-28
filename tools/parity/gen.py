@@ -38,6 +38,8 @@ DONE = {
     'LogoutCancelRequest': "`tools/game_diff` logout_cancel (`0|t`, journal `exit cancelled`)",
     'LogbookDataListRequest': "`tools/game_diff` logbook (page 0 identique)",
     'BalanceInfoListRequest': "`tools/game_diff` balance (après un achat ; même historique, horodatage près)",
+    'CommandCenterNewsClickedRequest': "`tools/game_diff` news_click (`news_read` identique)",
+    'CommandCenterNewsInfoRequest': "`tools/game_diff` news_info (réponses identiques octet pour octet)",
     'player_profile.py|GameplaySettingsRequest': '`tools/game_diff` settings (profil identique)',
     'player_profile.py|AudioSettingsRequest': '`tools/game_diff` settings (profil identique)',
     'player_profile.py|QualitySettingsRequest': '`tools/game_diff` settings (profil identique)',
