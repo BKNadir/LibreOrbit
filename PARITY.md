@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **69 / 292** cases cochées, soit **64 / 279** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **74 / 292** cases cochées, soit **69 / 279** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **3 / 6** clés faites.
 - Modules Python : **10 complets**, 15 partiels,
   89 à faire.
@@ -247,17 +247,17 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 
 - [ ] `BlackListAddRequest`
 - [ ] `BlackListDeleteRequest`
-- [ ] `BlackListGetRequest`
+- [x] `BlackListGetRequest` — `tools/game_diff` blacklist (`BlackListGetCommand` identique)
 - [ ] `UserMessageDeleteRequest`
-- [ ] `UserMessageGetTargetRequest`
-- [ ] `UserMessageInboxListRequest`
-- [ ] `UserMessageInitRequest`
+- [x] `UserMessageGetTargetRequest` — `tools/game_diff` mail_targets (conditions d'envoi identiques)
+- [x] `UserMessageInboxListRequest` — `tools/game_diff` mail_inbox (message de bienvenue identique à l'horodatage près)
+- [x] `UserMessageInitRequest` — `tools/game_diff` mail_init (`UserMessageInitCommand` identique)
 - [ ] `UserMessageLootRequest`
 - [ ] `UserMessageNoteAddRequest`
 - [ ] `UserMessageNoteDeleteRequest`
 - [ ] `UserMessageNoteListRequest`
 - [ ] `UserMessageNoteUpdateRequest`
-- [ ] `UserMessageOutboxListRequest`
+- [x] `UserMessageOutboxListRequest` — `tools/game_diff` mail_outbox (boîte vide identique)
 - [ ] `UserMessageSendRequest`
 - [ ] `UserMessageUpdateStatusRequest`
 

@@ -270,6 +270,15 @@ fenêtre de saut `ship_warp` et à Plutus, non portées ; la notification doubl�
 ready,button:settings,logout_cancel,logout,wait:7"` — mêmes lignes de journal, `0|t` et `0|l` reçus, et déconnexion
 5 s après `logout` des deux côtés.
 
+## Messagerie, lecture (`UserMessageInitRequest`, `UserMessageGetTargetRequest`, `UserMessageInboxListRequest`, `UserMessageOutboxListRequest`, `BlackListGetRequest`)
+
+`mail.rs` reprend `Mail.info` (champs communs, pièces jointes `LootModule`, `isReceived` 0/1/2, les quatre types
+d'expéditeur), `init_cmd` (compteurs, limite de notes Premium), `box` (15 par page depuis `startIndex`), les
+conditions d'envoi (`UserMessageTargetInfoCommand`) et la liste noire (`BlackListGetCommand`). Envoi, suppression,
+statut, récupération des pièces jointes et notes restent à porter. Vérification : `tools/game_diff …
+"version,login,ready,mail_init,mail_targets,mail_inbox:0,mail_inbox:15,mail_outbox:0,blacklist"` — réponses
+identiques (le message de bienvenue à son horodatage près).
+
 ## Blocage des invitations (`GroupInvitationBlockToggleRequest`)
 
 Le profil bascule `invite_block` à chaque requête et la réponse est `InvitationBlockModule {active}`, journal

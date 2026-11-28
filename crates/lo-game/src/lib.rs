@@ -1788,6 +1788,30 @@ impl Session {
                 self.game.log("   profile written: UIWindowUpdateRequest");
                 Ok(())
             }
+            "UserMessageInitRequest"
+            | "UserMessageGetTargetRequest"
+            | "UserMessageInboxListRequest"
+            | "UserMessageOutboxListRequest"
+            | "BlackListGetRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    match name {
+                        "UserMessageInitRequest" => vec![mail::init_cmd(&p)],
+                        "UserMessageGetTargetRequest" => vec![mail::targets()],
+                        "UserMessageInboxListRequest" => {
+                            let f = d.msg.to_json(true);
+                            vec![mail::box_cmd(&p, true, f.get("startIndex"))]
+                        }
+                        "UserMessageOutboxListRequest" => {
+                            let f = d.msg.to_json(true);
+                            vec![mail::box_cmd(&p, false, f.get("startIndex"))]
+                        }
+                        _ => vec![mail::blacklist_get(&p)],
+                    }
+                };
+                self.send_bundle(msgs, &format!("sosyal: {name}")).await
+            }
             "GroupInvitationBlockToggleRequest" => {
                 // group invitations blocked or not (toggled at each request)
                 let active = {

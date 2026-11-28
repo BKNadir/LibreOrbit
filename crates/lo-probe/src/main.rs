@@ -306,6 +306,17 @@ fn main() {
                         .with("maximized", max),
                 );
             }
+            "mail_init" => p.send(Struct::new("UserMessageInitRequest")),
+            "mail_targets" => p.send(Struct::new("UserMessageGetTargetRequest")),
+            "mail_inbox" => {
+                let start: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(Struct::new("UserMessageInboxListRequest").with("startIndex", start));
+            }
+            "mail_outbox" => {
+                let start: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(Struct::new("UserMessageOutboxListRequest").with("startIndex", start));
+            }
+            "blacklist" => p.send(Struct::new("BlackListGetRequest")),
             "invite_block" => p.send(Struct::new("GroupInvitationBlockToggleRequest")),
             "rank_reward" => {
                 // rank_reward:<rankType>:<ranking>
