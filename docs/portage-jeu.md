@@ -226,6 +226,23 @@ ou pièce pleine) sont identiques au fork (messages et journal). **Chemins de su
 n'a pas de minerai et l'outil ne peut pas en ajouter sans que la migration d'OpenOrbit ne les raffine au chargement
 (`refine_ores`) ; à comparer quand un profil réel sera utilisé.
 
+## Assembly (première partie)
+
+`lo_game::assembly` reprend `assembly.py` pour la liste des recettes visibles et leur état (`visible`, `status`,
+`limit_left`, `cost`, `used_today`, `owns_results`), le lancement d'une production (`AssemblyBuildRequest` : matières
+débitées, minuteur, `AssemblyRecipeStatusUpdateCommand`, mises à jour d'inventaire), l'accélération
+(`AssemblySkipRequest`, 1 U la minute), le choix d'une recette (`AssemblyRecipeSelectRequest`, `isNew` effacé) et le
+filtre de la fenêtre (`AssemblySetFilterRequest`). Les achats/collectes ne sont pas encore portés : ils passent par
+`shop.reward`, qui ne l'est pas, et restent sans réponse.
+
+La **liste de connexion** n'est pas encore produite : elle dépend de `season.current_end` (six recettes datées) et de
+l'onglet Upgrade (`upgrades.py`, 27 entrées), non portés ; le `AssemblyRecipeContentModule` enregistré reste donc dans
+le paquet « ready », et les trois `AssemblyWindowSettingsModule` de connexion ne sont pas envoyés.
+
+Vérification : `tools/game_diff/compare.py … asm_build:<recette>:1`, `asm_skip:<recette>`,
+`asm_select:<recette>` — même `AssemblyRecipeStatusUpdateCommand` et même journal que le fork (chemin d'échec faute
+de matières, aucune production en cours).
+
 ## Monde de la carte (premier morceau)
 
 `lo_game::world` reprend le début de `world.py` : à la première `ReadyRequest`, les aliens de la carte (`npc.json`,

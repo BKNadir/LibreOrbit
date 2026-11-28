@@ -42,6 +42,9 @@ DONE = {
     'HangarShipLoadConfigRequest': '`tools/game_diff` config_load (sauver, vider, recharger)',
     'LabUpdateRequest': '`tools/game_diff` lab',
     'HangarShipImportConfigRequest': '`tools/game_diff` config_import (liberator -> defcom)',
+    'AssemblyBuildRequest': '`tools/game_diff` asm_build (chemin d'échec faute de matières)',
+    'AssemblySkipRequest': '`tools/game_diff` asm_skip',
+    'AssemblyRecipeSelectRequest': '`tools/game_diff` asm_select',
     'HangarShipDetailRequest': '`tools/game_diff` detail + `tools/inventory_diff` detail_cmd (tous les vaisseaux)',
 }
 

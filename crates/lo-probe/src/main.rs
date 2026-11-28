@@ -235,6 +235,33 @@ fn main() {
                         .with("sourceType", 0),
                 );
             }
+            "asm_build" => {
+                // asm_build:<recipeLootId>:<amount>
+                let key = parts.get(1).copied().unwrap_or("");
+                let n: i64 = parts.get(2).and_then(|v| v.parse().ok()).unwrap_or(1);
+                p.send(
+                    Struct::new("AssemblyBuildRequest")
+                        .with("recipeLootId", key)
+                        .with("targetItemId", 0)
+                        .with("amount", n),
+                );
+            }
+            "asm_skip" => {
+                let key = parts.get(1).copied().unwrap_or("");
+                p.send(
+                    Struct::new("AssemblySkipRequest")
+                        .with("recipeLootId", key)
+                        .with("targetItemId", 0),
+                );
+            }
+            "asm_select" => {
+                let key = parts.get(1).copied().unwrap_or("");
+                p.send(
+                    Struct::new("AssemblyRecipeSelectRequest")
+                        .with("recipeLootId", key)
+                        .with("targetItemId", 0),
+                );
+            }
             "refine" => {
                 // refine:<oreType>:<count>
                 let t: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);

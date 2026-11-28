@@ -1207,6 +1207,13 @@ impl EventCalendar {
         }
     }
 
+    /// Every event key (the events' order is not kept: sorted).
+    pub fn event_keys(&self) -> Vec<String> {
+        let mut k: Vec<String> = self.events.iter().map(|e| e.key.clone()).collect();
+        k.sort();
+        k
+    }
+
     pub fn event(&self, key: &str) -> Option<&Event> {
         self.index.get(key).map(|&i| &self.events[i])
     }

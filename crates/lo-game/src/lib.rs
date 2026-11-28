@@ -5,6 +5,7 @@
 //! come next (see `docs/portage-jeu.md`). A request the server does not handle yet is logged as such and left unanswered.
 
 pub mod admin_mode;
+pub mod assembly;
 pub mod booster;
 pub mod bundles;
 pub mod combat_items;
@@ -134,6 +135,8 @@ pub struct Game {
     pub world_data: world::WorldData,
     /// The ship module data and the unstable module reads (`ship_module.py`).
     pub ship_modules: ship_module::ShipModules,
+    /// The Assembly's recipes and states (`assembly.py`).
+    pub assembly: assembly::Assembly,
     /// The shop data and the login item builders (`shop.py`).
     pub shop: shop::Shop,
     /// The pilot skill tree's login state (`skill_tree.py`).
@@ -172,6 +175,7 @@ impl Game {
         let world_data = world::WorldData::load(&data)?;
         let ship_modules = ship_module::ShipModules::load(&data)?;
         let shop = shop::Shop::load(&data)?;
+        let assembly = assembly::Assembly::load(&data)?;
         let skill_tree = skill_tree::SkillTree::load(&data)?;
         let mut cal = event_calendar::EventCalendar::load(&data, settings.clone())?;
         cal.configure(args);
@@ -197,6 +201,7 @@ impl Game {
             quests,
             world_data,
             ship_modules,
+            assembly,
             shop,
             skill_tree,
             profile: Mutex::new(profile),
@@ -691,6 +696,122 @@ impl Session {
                         Ok(())
                     }
                 }
+            }
+            "AssemblyBuildRequest" | "AssemblySkipRequest" => {
+                let is_build = name == "AssemblyBuildRequest";
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    let log = |s: &str| game.log(s);
+                    let daily = crate::login_calendar::fields(&mut p, now);
+                    let hook = |_: &str| None;
+                    let ctx = templates::Ctx {
+                        items: &game.items,
+                        maps: &game.links,
+                        markers: &game.markers,
+                        cal: &game.cal,
+                        settings: &game.settings,
+                        now,
+                        hook: &hook,
+                        daily: Some(daily),
+                    };
+                    let menu = &self.menu;
+                    let updates = |p: &mut Profile,
+                                   rng: &mut lo_core::pyrandom::Random,
+                                   loots: &[String],
+                                   removed: &[i64]| {
+                        crate::inventory::update_msgs(
+                            &game.shop,
+                            &game.ship_modules,
+                            &ctx,
+                            menu,
+                            p,
+                            rng,
+                            loots,
+                            removed,
+                        )
+                    };
+                    if is_build {
+                        game.assembly.build(
+                            &game.shop,
+                            &game.items,
+                            &game.settings,
+                            &mut p,
+                            &game.cal,
+                            &f,
+                            now,
+                            &log,
+                            &mut self.rng,
+                            &updates,
+                        )
+                    } else {
+                        game.assembly.skip(
+                            &game.shop,
+                            &game.items,
+                            &game.settings,
+                            &mut p,
+                            &game.cal,
+                            &f,
+                            now,
+                            &log,
+                            &mut self.rng,
+                            &updates,
+                        )
+                    }
+                };
+                match msgs {
+                    Some(msgs) if !msgs.is_empty() => {
+                        let note = if is_build {
+                            "AssemblyBuild: AssemblyBuildRequest"
+                        } else {
+                            "AssemblySkip: AssemblySkipRequest"
+                        };
+                        self.send_bundle(msgs, note).await
+                    }
+                    Some(_) => Ok(()),
+                    None => {
+                        self.game.log(
+                            "   LibreOrbit: this Assembly request is not ported yet, no reply",
+                        );
+                        Ok(())
+                    }
+                }
+            }
+            "AssemblyRecipeSelectRequest" | "AssemblySetFilterRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    if name == "AssemblyRecipeSelectRequest" {
+                        game.assembly.select(
+                            &game.shop,
+                            &game.items,
+                            &game.settings,
+                            &mut p,
+                            &game.cal,
+                            &f,
+                            now,
+                        )
+                    } else {
+                        game.assembly.set_filter(&mut p, &f);
+                        Vec::new()
+                    }
+                };
+                if msgs.is_empty() {
+                    Ok(())
+                } else {
+                    self.send_bundle(msgs, "AssemblyRecipeSelect: AssemblyRecipeSelectRequest")
+                        .await
+                }
+            }
+            "AssemblyCollectRequest" | "AssemblyCollectAllRequest" => {
+                self.game.log(
+                    "   LibreOrbit: collecting an Assembly result needs shop.reward, not ported yet: no reply",
+                );
+                Ok(())
             }
             "LabRefinementRequest" => {
                 let msgs = {
