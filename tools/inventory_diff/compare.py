@@ -367,6 +367,9 @@ def main():
         qs.append({'op': 'stats', 'profile': d, 'now': 1000000.0, 'seed': 42})
         qs.append({'op': 'mods', 'profile': d, 'now': 1000000.0, 'seed': 42})
         qs.append({'op': 'equipment_cmd', 'profile': d, 'now': 1000000.0, 'seed': 42})
+        qs.append({'op': 'detail_cmd', 'profile': d, 'now': 1000000.0, 'seed': 42})
+        for sid in d.get('ships', {}):
+            qs.append({'op': 'detail_cmd', 'profile': d, 'sid': sid, 'now': 1000000.0, 'seed': 42})
     needs = [
         {'currency_credits': 10},
         {'currency_credits': 1000},

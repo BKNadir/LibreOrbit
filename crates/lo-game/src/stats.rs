@@ -565,13 +565,8 @@ pub fn stats(
     now: f64,
     cal: Option<&EventCalendar>,
 ) -> Stats {
-    let active = sid.is_none_or(|s| {
-        p.d["active_ship"]
-            .as_i64()
-            .map(|n| n.to_string())
-            .as_deref()
-            == Some(s)
-    });
+    // the profile keeps the active ship as a text id
+    let active = sid.is_none_or(|s| lo_save::hangar::py_str(&p.d["active_ship"]) == s);
     let eq: Value = if active {
         p.d.get("equipment").cloned().unwrap_or(json!({}))
     } else {

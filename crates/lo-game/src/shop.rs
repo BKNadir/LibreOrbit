@@ -44,6 +44,8 @@ pub struct Shop {
     ships_tpl: Option<Value>,
     /// The recorded hangar equipment message (`equip_tpl`).
     equip_tpl: Option<Value>,
+    /// The recorded ship detail message (`detail_tpl`).
+    detail_tpl: Option<Value>,
     /// The client's message keys (`BASEKEY`, `message_keys.json`).
     basekeys: Map<String, Value>,
     /// The event appearance loots (`event_appearances.ITEMS`).
@@ -75,6 +77,7 @@ impl Shop {
         let mut item_tpl = None;
         let mut ships_tpl = None;
         let mut equip_tpl = None;
+        let mut detail_tpl = None;
         for e in responses["HangarListRequest"]
             .as_array()
             .into_iter()
@@ -109,6 +112,17 @@ impl Shop {
             for m in e["response"].as_array().into_iter().flatten() {
                 if m["_m"] == "HangarShipEquipmentCommand" && equip_tpl.is_none() {
                     equip_tpl = Some(m.clone());
+                }
+            }
+        }
+        for e in responses["HangarShipDetailRequest"]
+            .as_array()
+            .into_iter()
+            .flatten()
+        {
+            for m in e["response"].as_array().into_iter().flatten() {
+                if m["_m"] == "HangarShipDetailCommand" && detail_tpl.is_none() {
+                    detail_tpl = Some(m.clone());
                 }
             }
         }
@@ -195,6 +209,7 @@ impl Shop {
             item_tpl,
             ships_tpl,
             equip_tpl,
+            detail_tpl,
             basekeys,
             appearance_looks,
             appearance_setting,
@@ -1828,6 +1843,122 @@ impl Shop {
             .expect("drone config")
             .insert("_".into(), json!("HangarDroneEquipmentMsg"));
         m
+    }
+
+    /// `detail_cmd`: the hangar's ship detail (`HangarShipDetailCommand`): hull, fittings, design list, speed.
+    #[allow(clippy::too_many_arguments)]
+    pub fn detail_cmd(
+        &self,
+        items: &ItemData,
+        modules: &ShipModules,
+        skills: &crate::skill_tree::SkillTree,
+        settings: &Settings,
+        p: &mut Profile,
+        rng: &mut Random,
+        sid: Option<&str>,
+        now: f64,
+        cal: Option<&EventCalendar>,
+    ) -> Option<Msg> {
+        let mut t = self.detail_tpl.clone()?;
+        if let Some(o) = t.as_object_mut() {
+            o.shift_remove("_m");
+        }
+        let sid = sid.map_or_else(|| py_str(&p.d["active_ship"]), str::to_string);
+        let active = sid == py_str(&p.d["active_ship"]);
+        let s = crate::stats::stats(
+            items,
+            modules,
+            skills,
+            settings,
+            p,
+            rng,
+            Some(&sid),
+            now,
+            cal,
+        );
+        let ship = p.ship(Some(&sid)).clone();
+        let gun = p.d.get("ammunition").cloned().unwrap_or(json!({}));
+        let (hp, max_hp, shield, nano, max_nano) = if active {
+            let g = &p.d["ship"];
+            (
+                g["hitPoints"].as_i64().unwrap_or(0),
+                g["hitMax"].as_i64().unwrap_or(0),
+                g["shield"].as_i64().unwrap_or(0),
+                g["nanoHull"].as_i64().unwrap_or(0),
+                g["maxNanoHull"].as_i64().unwrap_or(0),
+            )
+        } else {
+            let hp = crate::stats::ship_row(items, p, Some(&sid))["hp"]
+                .as_i64()
+                .unwrap_or(0);
+            let hull = ship.get("hull").cloned().unwrap_or(json!({}));
+            (
+                hull.get("hitPoints").and_then(Value::as_i64).unwrap_or(hp),
+                hp,
+                0,
+                hull.get("nanoHull").and_then(Value::as_i64).unwrap_or(0),
+                hp,
+            )
+        };
+        let upgrades = p
+            .loadout(Some(&sid), None)
+            .iter()
+            .find(|(s, _)| *s == "upgrades")
+            .map_or(0, |(_, v)| v.len() as i64);
+        let laser_ammo: i64 = gun
+            .as_object()
+            .into_iter()
+            .flatten()
+            .filter(|(k, _)| k.starts_with("ammunition_laser_"))
+            .filter_map(|(_, v)| num(v))
+            .map(|v| v as i64)
+            .sum();
+        let rockets: i64 = gun
+            .as_object()
+            .into_iter()
+            .flatten()
+            .filter(|(k, _)| k.starts_with("ammunition_rocket_"))
+            .filter_map(|(_, v)| num(v))
+            .map(|v| v as i64)
+            .sum();
+        let design_list = self.designs(p, Some(&sid));
+        let vouchers =
+            p.d.get("gates")
+                .and_then(|g| g.get("voucher"))
+                .and_then(Value::as_i64)
+                .unwrap_or(0);
+        if let Some(o) = t.as_object_mut() {
+            o.insert("hp".into(), json!(hp));
+            o.insert("maxHp".into(), json!(max_hp));
+            o.insert("shield".into(), json!(shield));
+            o.insert("nano".into(), json!(nano));
+            o.insert("maxNano".into(), json!(max_nano));
+            o.insert(
+                "hull".into(),
+                json!((100.0 * hp as f64 / (max_hp.max(1)) as f64).round() as i64),
+            );
+            o.insert("upgradeModuleCount".into(), json!(upgrades));
+            o.insert("laserAmmo".into(), json!(laser_ammo));
+            o.insert("rockets".into(), json!(rockets));
+            o.insert("laserCount".into(), json!(s.lasers));
+            o.insert("speedGenerators".into(), json!(s.speed_gens));
+            o.insert("shieldGenerators".into(), json!(s.shield_gens));
+            o.insert(
+                "shipId".into(),
+                json!(sid.parse::<i64>().unwrap_or_default()),
+            );
+            o.insert("isActive".into(), json!(active));
+            o.insert(
+                "isFavorite".into(),
+                json!(ship.get("favorite").is_some_and(truthy)),
+            );
+            o.insert("lootId".into(), json!(""));
+            o.insert("curDesignLootId".into(), json!(p.ship_look(Some(&sid))));
+            o.insert("designList".into(), Value::Array(design_list));
+            o.insert("repairVouchers".into(), json!(vouchers));
+            o.insert("maxSpeed".into(), json!(s.display.unwrap_or(0)));
+        }
+        Some(("HangarShipDetailCommand".to_string(), t))
     }
 
     /// `buy_cmd`: the purchase's answer (`ShopItemBuyCommand`), on success and on every refusal.

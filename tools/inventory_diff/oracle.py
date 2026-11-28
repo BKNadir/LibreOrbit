@@ -135,6 +135,11 @@ for q in queries:
     elif op == 'shop_list':
         r = shop(p).shop_list(q['category'])
         ans = None if r is None else list(r)
+    elif op == 'detail_cmd':
+        import time as T
+        T.time = lambda: q['now']
+        r = shop(p).detail_cmd(q.get('sid'))
+        ans = None if r is None else list(r)
     elif op == 'equipment_cmd':
         r = shop(p).equipment_cmd(q.get('sid'))
         ans = None if r is None else list(r)
