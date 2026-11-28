@@ -746,6 +746,53 @@ impl Session {
                 self.send_bundle(msgs, "shop/hangar: LabUpdateRequest")
                     .await
             }
+            "HangarShipImportConfigRequest" => {
+                let docked = self.docked();
+                if !docked {
+                    self.game
+                        .log("   hangar: HangarShipImportConfigRequest refused (not at a station)");
+                    let msg = (
+                        "HangarShipImportConfigCommand".to_string(),
+                        json!({
+                            "shipId": d.msg.int("targetShipId").unwrap_or(0),
+                            "errorMessage": self.game.shop.stack_msg("eqt_error_playerMayNotEquip2"),
+                            "resultId": 0,
+                        }),
+                    );
+                    return self
+                        .send_bundle(vec![msg], "shop/hangar: HangarShipImportConfigRequest")
+                        .await;
+                }
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let log = |s: &str| game.log(s);
+                    game.shop.import_config(
+                        &game.items,
+                        &game.ship_modules,
+                        &game.skill_tree,
+                        &game.settings,
+                        Some(&game.cal),
+                        &mut p,
+                        &mut self.rng,
+                        &f,
+                        lo_core::pytime::now(),
+                        &log,
+                    )
+                };
+                match msgs {
+                    Some(msgs) => {
+                        self.send_bundle(msgs, "shop/hangar: HangarShipImportConfigRequest")
+                            .await
+                    }
+                    None => {
+                        self.game
+                            .log("   LibreOrbit: this config import is not ported yet, no reply");
+                        Ok(())
+                    }
+                }
+            }
             "HangarShipLoadConfigRequest" => {
                 let docked = self.docked();
                 if !docked {

@@ -205,7 +205,10 @@ identiques (messages et journal). L'étape `@last` du sonde rejoue l'identifiant
   (`incomplete_load`), drones, designs et P.E.T. compris ; messages `HangarShipLoadConfigCommand`,
   `HangarShipEquipmentCommand`, mises à jour des objets touchés, `apply_stats` et drones de l'espace pour le vaisseau
   actif.
-* `HangarShipImportConfigRequest` (transfert vers un autre vaisseau) n'est pas porté : la requête ne répond pas.
+* `HangarShipImportConfigRequest` : tout ce qui est équipé sur le vaisseau d'origine passe sur le vaisseau cible (les
+  anciens objets de la cible et ceux qui ne peuvent pas s'y monter restent dans l'inventaire), configurations,
+  drones et designs compris ; message `MessageCommand` (`transfer_inventory`) s'il y a des objets écartés. L'import
+  est refusé si un QFC, un objet de `particle.py` ou un P.E.T. est en jeu (ces systèmes ne sont pas portés).
 
 Les trois premières sont refusées hors d'une station (`docked`). Vérification : `tools/game_diff/compare.py …
 equipment,config_save:0,config_clear:0:0,config_load:0,equipment` — messages et journal identiques au fork.

@@ -41,6 +41,7 @@ DONE = {
     'HangarShipSaveConfigRequest': '`tools/game_diff` config_save',
     'HangarShipLoadConfigRequest': '`tools/game_diff` config_load (sauver, vider, recharger)',
     'LabUpdateRequest': '`tools/game_diff` lab',
+    'HangarShipImportConfigRequest': '`tools/game_diff` config_import (liberator -> defcom)',
     'HangarShipDetailRequest': '`tools/game_diff` detail + `tools/inventory_diff` detail_cmd (tous les vaisseaux)',
 }
 

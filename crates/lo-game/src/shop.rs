@@ -2766,6 +2766,199 @@ impl Shop {
         })
     }
 
+    /// `galaxy_gates.screen`: an on-screen message (`MessageCommand`).
+    fn screen(text: &str) -> Msg {
+        (
+            "MessageCommand".to_string(),
+            json!({
+                "displayTarget": 2,
+                "displayStyle": 1,
+                "messageModule": {
+                    "_": "WildcardMessageModule",
+                    "message": {
+                        "_": "MessageKeyListWildcardModule",
+                        "wildCardReplacements": [],
+                        "baseKey": text,
+                        "baseKeyType": {"_": "ReplacementTypeModule", "typeValue": 0},
+                        "textStyle": 0,
+                    },
+                },
+            }),
+        )
+    }
+
+    /// `import_config`: everything fitted on the source ship goes to the target (`HangarShipImportConfigRequest`);
+    /// what cannot be fitted there (and the target's old items) stays in the inventory.
+    #[allow(clippy::too_many_arguments, clippy::too_many_lines)]
+    pub fn import_config(
+        &self,
+        items: &ItemData,
+        modules: &ShipModules,
+        skills: &crate::skill_tree::SkillTree,
+        settings: &Settings,
+        cal: Option<&EventCalendar>,
+        p: &mut Profile,
+        rng: &mut Random,
+        f: &Value,
+        now: f64,
+        log: &dyn Fn(&str),
+    ) -> Option<Vec<Msg>> {
+        let src = py_str(&f["originShipId"]);
+        let dst = py_str(&f["targetShipId"]);
+        let fail = |dst: &str| {
+            vec![(
+                "HangarShipImportConfigCommand".to_string(),
+                json!({
+                    "shipId": dst.parse::<i64>().unwrap_or(0),
+                    "errorMessage": self.stack_msg("error_can_not_equip_to_slot"),
+                    "resultId": 0,
+                }),
+            )]
+        };
+        if src == dst || p.d["ships"].get(&src).is_none() || p.d["ships"].get(&dst).is_none() {
+            return Some(fail(&dst));
+        }
+        if p.d.get("pet").is_some_and(truthy) {
+            // the P.E.T. configs would move too, and `pet.refresh()` is not ported
+            return None;
+        }
+        let a = p.ship(Some(&src)).clone();
+        let b = p.ship(Some(&dst)).clone();
+        let es = p.d["items"].clone();
+        let mut dropped = 0;
+        let mut go: Map<String, Value> = Map::new();
+        for (c, cfg) in a["configs"].as_object().into_iter().flatten() {
+            let mut out: Map<String, Value> = Map::new();
+            for (s, ids) in cfg.as_object().into_iter().flatten() {
+                let mut keep: Vec<Value> = Vec::new();
+                for i in ids.as_array().into_iter().flatten() {
+                    let iid = i.as_i64().unwrap_or(0);
+                    let loot = es.get(py_str(i)).and_then(Value::as_str).unwrap_or("");
+                    if loot.starts_with("equipment_core_")
+                        || matches!(
+                            slot_of(loot),
+                            Some("QuantumFluidCore" | "cannon" | "cannonShield" | "drive" | "lens")
+                        )
+                    {
+                        return None;
+                    }
+                    let drop = s == "upgrades"
+                        && !modules.equip_allowed(
+                            p,
+                            &iid.to_string(),
+                            b["lootId"].as_str().unwrap_or(""),
+                            rng,
+                        );
+                    if drop {
+                        dropped += 1;
+                    } else {
+                        keep.push(i.clone());
+                    }
+                }
+                out.insert(s.clone(), Value::Array(keep));
+            }
+            go.insert(c.clone(), Value::Object(out));
+        }
+        for (c, cfg) in &go {
+            let extras: Vec<String> = cfg["extra"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|i| es.get(py_str(i)).and_then(Value::as_str))
+                .map(str::to_string)
+                .collect();
+            for (s, ids) in cfg.as_object().into_iter().flatten() {
+                let cap = crate::stats::capacity(
+                    items,
+                    modules,
+                    p,
+                    s,
+                    Some(&dst),
+                    Some(c),
+                    Some(&extras),
+                );
+                let n = ids.as_array().map_or(0, Vec::len) as i64;
+                if n > cap {
+                    log(&format!(
+                        "   hangar: no transfer: {} {s} slots {n} > {cap}",
+                        b["lootId"].as_str().unwrap_or("")
+                    ));
+                    return Some(fail(&dst));
+                }
+            }
+        }
+        let mut touched: Vec<i64> = p.ship_items(Some(&src), None);
+        touched.extend(p.ship_items(Some(&dst), None));
+        // apply: the target takes the source's configs, the source is emptied
+        let a_drone = a.get("drone_config").cloned().unwrap_or(json!({}));
+        let a_design = a.get("drone_design").cloned().unwrap_or(json!({}));
+        let empty_cfg: Map<String, Value> = a["configs"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .map(|(c, _)| (c.clone(), json!({})))
+            .collect();
+        for sid in [&src, &dst] {
+            let Some(ship) = p.d["ships"]
+                .as_object_mut()
+                .and_then(|s| s.get_mut(sid))
+                .and_then(Value::as_object_mut)
+            else {
+                continue;
+            };
+            if sid == &dst {
+                ship.insert("configs".into(), Value::Object(go.clone()));
+                ship.insert("drone_config".into(), a_drone.clone());
+                ship.insert("drone_design".into(), a_design.clone());
+                ship.insert("pet_config".into(), json!({}));
+            } else {
+                ship.insert("configs".into(), Value::Object(empty_cfg.clone()));
+                ship.insert("drone_config".into(), Value::Object(empty_cfg.clone()));
+                ship.insert("drone_design".into(), json!({}));
+                ship.insert("pet_config".into(), json!({}));
+            }
+        }
+        p.mark_dirty();
+        p.sync_equipment();
+        log(&format!(
+            "   hangar: config {} -> {} transferred{}",
+            a["lootId"].as_str().unwrap_or(""),
+            b["lootId"].as_str().unwrap_or(""),
+            if dropped > 0 {
+                format!(" ({dropped} items could not be fitted, to the inventory)")
+            } else {
+                String::new()
+            }
+        ));
+        let mut msgs: Vec<Msg> = vec![(
+            "HangarShipImportConfigCommand".to_string(),
+            json!({
+                "shipId": dst.parse::<i64>().unwrap_or(0),
+                "errorMessage": Value::Null,
+                "resultId": 1,
+            }),
+        )];
+        if let Some(eq) = self.equipment_cmd(items, modules, p, Some(&dst)) {
+            msgs.push(eq);
+        }
+        msgs.extend(self.item_updates(items, modules, p, rng, &touched));
+        if dropped > 0 {
+            let (en, tr) = REASONS
+                .iter()
+                .find(|(k, _)| *k == "transfer_inventory")
+                .map_or(("", ""), |(_, v)| *v);
+            msgs.push(Shop::screen(if self.lang == "tr" { tr } else { en }));
+        }
+        let active = p.ship_id(None);
+        if active == src || active == dst {
+            msgs.extend(crate::stats::apply_stats(
+                items, modules, skills, settings, p, rng, now, cal,
+            ));
+            msgs.extend(self.drone_msgs(items, p));
+        }
+        Some(msgs)
+    }
+
     /// `clear_config`: every item of a config goes to the inventory (`HangarShipClearConfigRequest`).
     #[allow(clippy::too_many_arguments)]
     pub fn clear_config(
@@ -4760,7 +4953,7 @@ fn formation_menu_status(
 }
 
 /// The refusal texts that have no key in the client (`REASONS`): English and Turkish.
-pub static REASONS: [(&str, (&str, &str)); 12] = [
+pub static REASONS: [(&str, (&str, &str)); 13] = [
     (
         "equipped_sale",
         (
@@ -4840,6 +5033,13 @@ pub static REASONS: [(&str, (&str, &str)); 12] = [
         (
             "Some equipment were not available to be loaded into the saved configuration.",
             "Kayıtlı config'teki bazı eşyalar yüklenemedi (satılmış ya da başka gemide).",
+        ),
+    ),
+    (
+        "transfer_inventory",
+        (
+            "Some equipment cannot be equipped on the new ship and was moved to your inventory.",
+            "Bazı eşyalar yeni gemiye takılamadığı için envantere kaldırıldı.",
         ),
     ),
 ];

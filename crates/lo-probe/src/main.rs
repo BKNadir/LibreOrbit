@@ -290,6 +290,16 @@ fn main() {
                         .with("configId", cid),
                 );
             }
+            "config_import" => {
+                // config_import:<originShipId>:<targetShipId>
+                let src: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                let dst: i64 = parts.get(2).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(
+                    Struct::new("HangarShipImportConfigRequest")
+                        .with("originShipId", src)
+                        .with("targetShipId", dst),
+                );
+            }
             "config_load" => {
                 // config_load:<shipId>
                 let sid: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
