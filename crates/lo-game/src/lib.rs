@@ -39,6 +39,7 @@ pub mod shop;
 pub mod skill_tree;
 pub mod social;
 pub mod stats;
+pub mod synthesis;
 pub mod technology;
 pub mod templates;
 pub mod tips;
@@ -168,6 +169,8 @@ pub struct Game {
     pub rankings: rankings::Rankings,
     /// `daily_login.json`: the months' rewards of the daily login calendar.
     pub daily_months: Value,
+    /// The Synthesis window (`synthesis.py`).
+    pub synthesis: synthesis::Synthesis,
     /// The Xeno Resonators (`resonator.py`).
     pub resonator: resonator::Resonator,
     /// The Rankings window's Events page (`title_hunt.py`, `world_boss.py`).
@@ -218,6 +221,7 @@ impl Game {
         let dispatch = dispatch::Dispatch::load(&data)?;
         let event_rankings = event_rankings::EventRankings::load(&data)?;
         let resonator = resonator::Resonator::load(&data)?;
+        let synthesis = synthesis::Synthesis::load(&data)?;
         let auction = auction::Auction::load(&data)?;
         let autopilot = autopilot::Autopilot::load(&data)?;
         let gates = gates::Gates::load(&data)?;
@@ -257,6 +261,7 @@ impl Game {
             dispatch,
             event_rankings,
             resonator,
+            synthesis,
             auction,
             autopilot,
             gates,
@@ -1287,6 +1292,28 @@ impl Session {
                         let note =
                             format!("{}: {name}", name.split("Request").next().unwrap_or(name));
                         self.send_bundle(msgs, &note).await
+                    }
+                    Some(_) => Ok(()),
+                    None => {
+                        self.game.log(&format!("   unanswered: {name}"));
+                        Ok(())
+                    }
+                }
+            }
+            "SynthesisInventoryRequest" | "SynthesisItemRequest" => {
+                let kind = name.to_string();
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let log = |s: &str| game.log(s);
+                    game.synthesis
+                        .handle(&kind, &f, &game.items, &game.resonator, &mut p, &log)
+                };
+                match msgs {
+                    Some(msgs) if !msgs.is_empty() => {
+                        self.send_bundle(msgs, &format!("yeni sistem: {name}"))
+                            .await
                     }
                     Some(_) => Ok(()),
                     None => {

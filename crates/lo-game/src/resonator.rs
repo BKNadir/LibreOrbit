@@ -43,7 +43,7 @@ impl Resonator {
             .unwrap_or(0)
     }
 
-    fn loot_of(&self, kind: &str, level: i64) -> Option<String> {
+    pub(crate) fn loot_of(&self, kind: &str, level: i64) -> Option<String> {
         self.d["items"]
             .as_object()?
             .iter()

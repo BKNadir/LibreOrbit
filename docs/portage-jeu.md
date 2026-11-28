@@ -1066,3 +1066,16 @@ refus, identiques au fork : objet principal absent ou non libre, matières inval
 
 Vérification : `tools/game_diff … "version,login,xeno_config,xeno_inventory,xeno_upgrade:999,xeno_effect:999:1"` —
 quatre réponses identiques octet pour octet.
+
+## Synthesis (`SynthesisInventoryRequest`, `SynthesisItemRequest`)
+
+`synthesis.rs` porte la fenêtre : la liste des recettes (`SynthesisListCommand`) avec les onglets canons, drives et
+Star Up (`particle.json` `synthesis` : tables, boutons, vaisseaux concernés, coûts certains et matériaux), l'onglet
+des Assemblages (`items_o6.json` `extra_recipes`) et l'onglet Resonator (`resonator.synthesis_group`, niveaux 2 à 7),
+puis l'inventaire de la fenêtre (`SynthesisInventoryCommand`, vide sur une sauvegarde neuve). La requête d'objet ne
+porte que le refus d'une recette inconnue : journal `Synthesis failed: no recipe (...)`, texte `Synthesis_error` et
+inventaire vide, comme le fork. La synthèse réussie (objets dépensés, remboursement du matériel d'amélioration,
+nouveau canon tiré par `particle.create`, listes renvoyées) viendra avec `particle.py`.
+
+Vérification : `tools/game_diff … "version,login,synthesis_inventory,synthesis_item:nope"` — `SynthesisListCommand`
+(les quatre onglets et toutes leurs lignes), `SynthesisInventoryCommand` et le refus sont identiques octet pour octet.

@@ -266,6 +266,13 @@ fn main() {
                 let slot: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(1);
                 p.send(Struct::new("DispatchInstantCompleteRequest").with("slotId", slot));
             }
+            "synthesis_inventory" => {
+                p.send(Struct::new("SynthesisInventoryRequest"));
+            }
+            "synthesis_item" => {
+                let id = parts.get(1).copied().unwrap_or("nope");
+                p.send(Struct::new("SynthesisItemRequest").with("synthesisId", id));
+            }
             "xeno_config" => {
                 p.send(Struct::new("XenoResonatorConfigRequest"));
             }

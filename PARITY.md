@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **161 / 295** cases cochées, soit **149 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **163 / 295** cases cochées, soit **151 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
 - Modules Python : **14 complets**, 15 partiels,
   86 à faire.
@@ -388,8 +388,8 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 
 ### 1.30 `synthesis.py` (2)
 
-- [ ] `SynthesisInventoryRequest`
-- [ ] `SynthesisItemRequest`
+- [x] `SynthesisInventoryRequest` — `tools/game_diff` synthesis_inventory (`SynthesisListCommand` complet — canons, drives, Star Up, Assemblages, résonateurs — et `SynthesisInventoryCommand` vide identiques octet pour octet)
+- [x] `SynthesisItemRequest` — `tools/game_diff` synthesis_item:nope (recette inconnue : journal, `Synthesis_error` et inventaire vide identiques) ; synthèse réussie non portée (particle.py)
 
 ### 1.31 `team_deathmatch.py` (6)
 

@@ -55,6 +55,8 @@ DONE = {
     'XenoResonatorInventoryRequest': "`tools/game_diff` xeno_inventory (`XenoResonatorInventoryResult` identique : un lot vide sur une sauvegarde neuve)",
     'XenoResonatorUpgradeRequest': "`tools/game_diff` xeno_upgrade (objet principal absent ou non libre, matières invalides : journal et `XenoResonatorUpgradeResult` identiques) ; succès (tirage et effet) non porté",
     'XenoResonatorEffectRequest': "`tools/game_diff` xeno_effect (objet inconnu, niveau non maximal, objet équipé : refus identiques) ; opérations et jetons non portés",
+    'SynthesisInventoryRequest': "`tools/game_diff` synthesis_inventory (`SynthesisListCommand` complet — canons, drives, Star Up, Assemblages, résonateurs — et `SynthesisInventoryCommand` vide identiques octet pour octet)",
+    'SynthesisItemRequest': "`tools/game_diff` synthesis_item:nope (recette inconnue : journal, `Synthesis_error` et inventaire vide identiques) ; synthèse réussie non portée (particle.py)",
     'GalaxyGateBuilderInfoRequest': "`tools/game_diff` gate_info (fenêtre identique octet pour octet, bonus de la période et pourcentages compris ; `countdown` à la tolérance d'horloge) ; spirales et préparation de porte à faire",
     'ArmoryUnlockInfoRequest': "`tools/game_diff` armory_info (13690 octets identiques : pools, probabilités, groupes, comptes)",
     'ArmoryUnlockSelectGroupRequest': "`tools/game_diff` armory_select (verrou posé, refus de changer de vaisseau avec `armoryunlock_draw_prompt`, groupe hors plage : `ArmoryUnlockInfoCommand` identiques)",
