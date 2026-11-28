@@ -74,6 +74,9 @@ for q in queries:
         ans = [[n, f] for n, f in shop(p).drone_msgs()]
     elif op == 'count_msgs':
         ans = [[n, f] for n, f in shop(p).count_msgs()]
+    elif op == 'discount':
+        SHP.time.time = lambda now=q['now']: now
+        ans = shop(p).discount()
     else:
         raise SystemExit('unknown op %r' % op)
     out.append(ans)

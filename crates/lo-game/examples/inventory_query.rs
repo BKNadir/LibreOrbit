@@ -124,6 +124,9 @@ fn main() {
                     .map(|(n, f)| serde_json::json!([n, f]))
                     .collect(),
             ),
+            "discount" => {
+                serde_json::json!(shop.discount(&items, &p, q["now"].as_f64().unwrap_or(0.0)))
+            }
             other => {
                 eprintln!("unknown op {other:?}");
                 std::process::exit(2);

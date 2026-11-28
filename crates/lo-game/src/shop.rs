@@ -81,6 +81,21 @@ impl Shop {
         p.ship(None).get("hangarId").and_then(num).unwrap_or(0.0) as i64
     }
 
+    /// `discount()`: the uridium discount (Premium 5% for everyone, plus Shop Discount while it runs), rounded to 4 places.
+    pub fn discount(&self, items: &ItemData, p: &Profile, now: f64) -> f64 {
+        let m = &items.e["shop_discount"];
+        let premium = m["premium_rate"].as_f64().unwrap_or(0.0);
+        let running = p.d.get("shop_discount").and_then(num).unwrap_or(0.0) > now;
+        let ratio = if running {
+            m["ratio"].as_f64().unwrap_or(0.0)
+        } else {
+            0.0
+        };
+        format!("{:.4}", premium + ratio)
+            .parse::<f64>()
+            .unwrap_or(premium + ratio)
+    }
+
     /// `inv_item`: an inventory item update (`InventoryItemUpdatedCommand`).
     pub fn inv_item(
         &self,

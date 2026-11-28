@@ -187,6 +187,7 @@ def main():
                    'loot': 'resource_collectable_unstable-shard', 'amount': 3, 'hangar': 0})
         qs.append({'op': 'drone_msgs', 'profile': doc})
         qs.append({'op': 'count_msgs', 'profile': doc})
+        qs.append({'op': 'discount', 'profile': doc, 'now': 1000000.0})
         if '1' in doc.get('ships', {}):
             qs.append({'op': 'drone_item', 'profile': doc,
                        'drone': {'uid': 9, 'lootId': 'drone_flax', 'level': 2}})
