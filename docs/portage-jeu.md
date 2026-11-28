@@ -287,9 +287,9 @@ entre deux changements lue dans `cooldown_groups` du profil, puis `DroneFormatio
 formations sur la barre, les drones de l'espace et `apply_stats`. `MenuActionRequest` route les identifiants de
 formation vers lui.
 
-Limite : le minuteur de 2 s entre deux changements est démarré par `world.py` (items) ; la simulation ne le gère pas
-encore, donc un changement n'arme pas l'attente et les messages du minuteur manquent. Le refus (drones insuffisants)
-est identique au fork ; le succès reste à comparer quand les minuteurs d'objets du monde seront portés.
+Le minuteur de 2 s entre deux changements est armé comme `combat_items.Items.cooldown` : le groupe d'attente du profil
+et `MenuItemCooldownGroupTimerCommand` (état 2) partent avec le changement. Le refus (drones insuffisants) et le
+**succès** (formation achetée puis choisie) sont identiques au fork, minuteur compris.
 
 ## Restabilize (`ship_module.py`, requêtes)
 

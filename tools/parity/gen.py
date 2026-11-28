@@ -46,6 +46,7 @@ DONE = {
     'UnstableModuleRecycleRequest': '`tools/game_diff` restab_recycle (refus ; succès à comparer)',
     'HangarShipRenamePetRequest': '`tools/game_diff` pet_rename (sans P.E.T. ; succès à comparer)',
     'HangarShipUnlockSlotRequest': '`tools/game_diff` pet_unlock (sans P.E.T. vérifié ; achat à comparer)',
+    'MenuActionRequest': '`tools/game_diff` menu (achat rapide, formation de drones avec son minuteur)',
     'HangarShipImportConfigRequest': '`tools/game_diff` config_import (liberator -> defcom)',
     # a request handled by several modules is ticked by "module.py|Request"
     'assembly.py|AssemblyBuildRequest': "`tools/game_diff` asm_build (chemin d'échec faute de matières)",

@@ -647,10 +647,35 @@ impl Shop {
         }
         p.d["formation"] = json!(new);
         p.mark_dirty();
-        let mut msgs: Vec<Msg> = vec![(
-            "DroneFormationChangeCommand".to_string(),
-            json!({"uid": p.user_id().unwrap_or(0), "selectedFormationId": new}),
-        )];
+        // `formation_wait` with a world: the item's shared cooldown group, its timer message
+        let fdata = &items.e["combat_items"]["formation"];
+        let secs = fdata["cooldown_sec"].as_f64().unwrap_or(0.0)
+            * settings.multiplier("skill_cooldown", Some("item"));
+        let ms = (secs * 1000.0) as i64;
+        if p.d
+            .get("cooldown_groups")
+            .and_then(Value::as_object)
+            .is_none()
+        {
+            p.d["cooldown_groups"] = json!({});
+        }
+        p.d["cooldown_groups"][&group] = json!([now + secs, ms]);
+        p.mark_dirty();
+        let mut msgs: Vec<Msg> = vec![
+            (
+                "DroneFormationChangeCommand".to_string(),
+                json!({"uid": p.user_id().unwrap_or(0), "selectedFormationId": new}),
+            ),
+            (
+                "MenuItemCooldownGroupTimerCommand".to_string(),
+                json!({
+                    "timerState": {"_": "TimerStateModule", "timerStateValue": 2},
+                    "cooldownType": {"_": "CooldownTypeModule", "typeValue": group},
+                    "maxTime": ms,
+                    "time": ms,
+                }),
+            ),
+        ];
         for (k, v) in items.e["formations"].as_object().into_iter().flatten() {
             if v["id"].as_i64() == Some(old) || v["id"].as_i64() == Some(new) {
                 if let Some(st) = formation_menu_status(items, p, menu, k) {
