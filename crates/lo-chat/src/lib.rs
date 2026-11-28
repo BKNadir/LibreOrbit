@@ -239,24 +239,325 @@ impl FrameDecoder {
 struct Conn {
     tx: tokio::sync::mpsc::UnboundedSender<Vec<u8>>,
     handlers: std::collections::HashSet<String>,
+    joined: std::collections::HashSet<String>,
+    user: Option<Value>,
+    lang: Option<String>,
+    history: Vec<f64>,
 }
 
 type Log = Arc<dyn Fn(&str) + Send + Sync>;
 
-struct Server {
+/// The chat server (`Chat` in `chat.py`): the connections, the rooms and the messages.
+pub struct Chat {
     conns: Mutex<std::collections::HashMap<String, Conn>>,
     seq: AtomicI64,
     log: Log,
+    /// The client's language (set by the game server's authentication), used by the system announcements' texts.
+    pub lang: Mutex<Option<String>>,
 }
 
-impl Server {
+impl Chat {
     fn log(&self, text: &str) {
         (self.log)(text);
     }
+
+    fn path(ep: &str) -> String {
+        format!("/endpoint/{ep}/")
+    }
+
+    async fn send(&self, ep: &str, obj: &Value) {
+        let conns = self.conns.lock().await;
+        if let Some(c) = conns.get(ep) {
+            let _ = c.tx.send(frame(obj));
+        }
+    }
+
+    /// `authenticate`: this player owns the endpoint -> `loggedIn` and the rooms.
+    pub async fn authenticate(
+        &self,
+        ep: &str,
+        user: &Value,
+        rooms: &[(String, String, String)],
+        lang: Option<&str>,
+    ) -> bool {
+        {
+            let mut conns = self.conns.lock().await;
+            let Some(c) = conns.get_mut(ep) else {
+                self.log(&format!("chat: unknown endpoint {ep}"));
+                return false;
+            };
+            if let Some(u) = &c.user
+                && u["id"] != user["id"]
+            {
+                self.log(&format!(
+                    "chat: endpoint {ep} belongs to {}, refused for {}",
+                    u["userId"], user["userId"]
+                ));
+                return false;
+            }
+            c.user = Some(user.clone());
+            c.lang = lang.map(str::to_string);
+        }
+        *self.lang.lock().await = lang.map(str::to_string);
+        let path = Chat::path(ep);
+        self.send(
+            ep,
+            &json!({
+                "t": T_MESSAGE,
+                "path": format!("{path}serverStatus/"),
+                "data": {"type": "loggedIn", "wordFilter": []},
+                "endpointObject": {"path": path, "endpoint": ep, "data": {}},
+            }),
+        )
+        .await;
+        for (rt, rc, name) in rooms {
+            self.join(ep, rt, rc, name).await;
+        }
+        let list: Vec<&String> = rooms.iter().map(|r| &r.0).collect();
+        self.log(&format!(
+            "chat: login {} ({ep}), rooms {list:?}",
+            user["userId"]
+        ));
+        true
+    }
+
+    /// `join`: the room to the client (`changePredefinedRoom`).
+    pub async fn join(&self, ep: &str, room_type: &str, room_class: &str, name: &str) {
+        let path = format!("/room/{room_class}/{name}/");
+        {
+            let mut conns = self.conns.lock().await;
+            if let Some(c) = conns.get_mut(ep) {
+                c.joined.insert(path.clone());
+            }
+        }
+        let epaths = Chat::path(ep);
+        self.send(
+            ep,
+            &json!({
+                "t": T_MESSAGE,
+                "path": format!("{epaths}changePredefinedRoom/"),
+                "data": {"roomType": room_type, "roomClass": room_class, "newRoomName": name},
+                "endpointObject": {"path": epaths, "endpoint": ep, "data": {}},
+            }),
+        )
+        .await;
+    }
+
+    /// `broadcast`: the message to those listening to the room (the sender included).
+    async fn broadcast(&self, path: &str, msg: &str, ep: &str, user: &Value) -> usize {
+        let out = json!({
+            "t": T_MESSAGE,
+            "path": path,
+            "data": {"msg": msg, "sentAt": format!("{}", (lo_core::pytime::now() * 1000.0) as i64)},
+            "endpointObject": {"path": Chat::path(ep), "endpoint": ep, "data": user},
+        });
+        let conns = self.conns.lock().await;
+        let mut n = 0;
+        for c in conns
+            .values()
+            .filter(|c| c.user.is_some() && c.handlers.contains(path))
+        {
+            let _ = c.tx.send(frame(&out));
+            n += 1;
+        }
+        n
+    }
+
+    /// `relay`: a player's room message.
+    pub async fn relay(&self, ep: &str, path: &str, data: &Value) {
+        let (user, member, flood) = {
+            let mut conns = self.conns.lock().await;
+            let Some(c) = conns.get_mut(ep) else {
+                return;
+            };
+            let member = c.joined.iter().any(|p| path.starts_with(p.as_str()));
+            let now = lo_core::pytime::now();
+            c.history.retain(|t| now - t < 10.0);
+            c.history.push(now);
+            (c.user.clone(), member, c.history.len() > 8)
+        };
+        let Some(user) = user else {
+            return;
+        };
+        if !path.starts_with("/room/") || !member {
+            return;
+        }
+        let msg: String = data["msg"]
+            .as_str()
+            .unwrap_or("")
+            .chars()
+            .take(500)
+            .collect();
+        if msg.is_empty() {
+            return;
+        }
+        if flood {
+            self.log(&format!(
+                "chat: flood, dropped {}: {}",
+                user["userId"],
+                &msg[..msg.len().min(60)]
+            ));
+            return;
+        }
+        self.log(&format!("chat: {path}: {msg}"));
+        let n = self.broadcast(path, &msg, ep, &user).await;
+        self.log(&format!("chat: relayed to {n}"));
+    }
+
+    /// `whisper`: to the recipient's own `/whisper/<instance>_<name>/` path (case-insensitive).
+    pub async fn whisper(&self, ep: &str, path: &str, data: &Value, rid: Option<Value>) {
+        let msg: String = data["msg"]
+            .as_str()
+            .unwrap_or("")
+            .chars()
+            .take(500)
+            .collect();
+        let want = path.to_lowercase();
+        let conns = self.conns.lock().await;
+        let mut hits: Vec<(String, String)> = Vec::new();
+        for (sep, c) in &*conns {
+            if c.user.is_none() || sep == ep {
+                continue;
+            }
+            for p in &c.handlers {
+                if p.to_lowercase() == want {
+                    hits.push((sep.clone(), p.clone()));
+                }
+            }
+        }
+        if hits.is_empty() {
+            let room = want
+                .trim_start_matches("/whisper/")
+                .split_once('_')
+                .map_or("", |x| x.1);
+            for (sep, c) in &*conns {
+                if c.user.is_none() || sep == ep {
+                    continue;
+                }
+                for p in &c.handlers {
+                    if p.starts_with("/whisper/")
+                        && p.to_lowercase()
+                            .trim_start_matches("/whisper/")
+                            .split_once('_')
+                            .map_or("", |x| x.1)
+                            == room
+                    {
+                        hits.push((sep.clone(), p.clone()));
+                    }
+                }
+            }
+        }
+        let user = conns.get(ep).and_then(|c| c.user.clone());
+        drop(conns);
+        let Some(user) = user else {
+            self.log(&format!(
+                "chat: whisper did not reach its destination {path}"
+            ));
+            if let Some(rid) = rid {
+                self.send(
+                    ep,
+                    &json!({"t": T_RESPONSE, "requestId": rid, "errorReason": "notFound", "errorMsg": "no listener", "errorPath": path}),
+                )
+                .await;
+            }
+            return;
+        };
+        if msg.is_empty() || hits.is_empty() {
+            self.log(&format!(
+                "chat: whisper did not reach its destination {path}"
+            ));
+            if let Some(rid) = rid {
+                self.send(
+                    ep,
+                    &json!({"t": T_RESPONSE, "requestId": rid, "errorReason": "notFound", "errorMsg": "no listener", "errorPath": path}),
+                )
+                .await;
+            }
+            return;
+        }
+        self.log(&format!(
+            "chat: whisper {} -> {path}: {msg}",
+            user["userId"]
+        ));
+        let out = json!({
+            "t": T_MESSAGE,
+            "path": path,
+            "data": {"msg": msg, "sentAt": format!("{}", (lo_core::pytime::now() * 1000.0) as i64)},
+            "endpointObject": {"path": Chat::path(ep), "endpoint": ep, "data": user},
+        });
+        for (sep, p) in &hits {
+            let mut o = out.clone();
+            o["path"] = json!(p);
+            let _ = sep;
+            self.send(sep, &o).await;
+        }
+        if let Some(rid) = rid {
+            self.send(ep, &json!({"t": T_RESPONSE, "requestId": rid}))
+                .await;
+        }
+    }
+
+    /// `announcement`: a system message to the rooms of a type (`who`: the player's id, or everyone logged in).
+    pub async fn announcement(&self, text: &str, room_type: &str, who: Option<&str>) {
+        let text = text.replace('|', "/");
+        let conns = self.conns.lock().await;
+        let targets: Vec<(String, String)> = conns
+            .iter()
+            .filter(|(_, c)| {
+                c.user.is_some()
+                    && who.is_none_or(|w| c.user.as_ref().is_some_and(|u| u["id"] == json!(w)))
+            })
+            .flat_map(|(ep, c)| {
+                c.joined
+                    .iter()
+                    .filter(|p| p.starts_with(&format!("/room/{room_type}/")))
+                    .map(|p| (ep.clone(), p.clone()))
+                    .collect::<Vec<_>>()
+            })
+            .collect();
+        drop(conns);
+        let lang = self.lang.lock().await.clone();
+        for (ep, path) in targets {
+            let payload = json!({
+                "t": T_MESSAGE,
+                "path": path,
+                "data": {
+                    "msg": system_message(&text, lang.as_deref()),
+                    "sentAt": format!("{}", (lo_core::pytime::now() * 1000.0) as i64),
+                },
+                "endpointObject": {"path": Chat::path(&ep), "endpoint": ep, "data": system_user()},
+            });
+            self.send(&ep, &payload).await;
+        }
+    }
 }
 
-/// Starts the chat server on `address:port` (0 chooses the port) -> the port, or `None` if it cannot listen.
-pub async fn serve(address: &str, port: u16, log: Arc<dyn Fn(&str) + Send + Sync>) -> Option<u16> {
+/// The system message's text: the client translates the "dochat.chat.system" key, so the text is put where the key's
+/// translation is ("key|old|new|...").
+fn system_message(text: &str, lang: Option<&str>) -> String {
+    let key = if lang == Some("tr") {
+        "Sistem"
+    } else {
+        "System"
+    };
+    format!("dochat.chat.system|{key}|{text}")
+}
+
+/// The system sender info (`role: system`).
+fn system_user() -> Value {
+    json!({
+        "userId": "System",
+        "id": "system",
+        "globalId": "system",
+        "role": "system",
+        "clanTag": "",
+        "factionId": "0",
+        "instanceId": "1",
+    })
+}
+
+/// Starts the chat server on `address:port` (0 chooses the port) -> the port and the server, or `None`.
+pub async fn start(address: &str, port: u16, log: Log) -> Option<(u16, Arc<Chat>)> {
     let listener = match TcpListener::bind((address, port)).await {
         Ok(l) => l,
         Err(e) => {
@@ -265,17 +566,18 @@ pub async fn serve(address: &str, port: u16, log: Arc<dyn Fn(&str) + Send + Sync
         }
     };
     let real = listener.local_addr().ok().map(|a| a.port()).unwrap_or(port);
-    let server = Arc::new(Server {
+    let chat = Arc::new(Chat {
         conns: Mutex::new(std::collections::HashMap::new()),
         seq: AtomicI64::new(0),
         log: log.clone(),
+        lang: Mutex::new(None),
     });
     log(&format!("chat listening {real}"));
-    let pinger = server.clone();
+    let pinger = chat.clone();
     tokio::spawn(async move {
-        let mut tick = tokio::time::interval(std::time::Duration::from_secs(PING_SEC));
+        // chat.py's ping_loop sleeps first (the interval's first tick is immediate)
         loop {
-            tick.tick().await;
+            tokio::time::sleep(std::time::Duration::from_secs(PING_SEC)).await;
             let ms = lo_core::pytime::now() as i64 * 1000;
             let conns = pinger.conns.lock().await;
             for c in conns.values() {
@@ -283,7 +585,7 @@ pub async fn serve(address: &str, port: u16, log: Arc<dyn Fn(&str) + Send + Sync
             }
         }
     });
-    let s = server.clone();
+    let s = chat.clone();
     tokio::spawn(async move {
         loop {
             let Ok((sock, addr)) = listener.accept().await else {
@@ -304,6 +606,10 @@ pub async fn serve(address: &str, port: u16, log: Arc<dyn Fn(&str) + Send + Sync
                     Conn {
                         tx: tx.clone(),
                         handlers: std::collections::HashSet::new(),
+                        joined: std::collections::HashSet::new(),
+                        user: None,
+                        lang: None,
+                        history: Vec::new(),
                     },
                 );
             }
@@ -313,7 +619,7 @@ pub async fn serve(address: &str, port: u16, log: Arc<dyn Fn(&str) + Send + Sync
             tokio::spawn(reader(s2, rd, ep, tx));
         }
     });
-    Some(real)
+    Some((real, chat))
 }
 
 async fn writer(
@@ -328,7 +634,7 @@ async fn writer(
 }
 
 async fn reader(
-    s: Arc<Server>,
+    s: Arc<Chat>,
     mut rd: tokio::net::tcp::OwnedReadHalf,
     ep: String,
     tx: tokio::sync::mpsc::UnboundedSender<Vec<u8>>,
@@ -354,39 +660,52 @@ async fn reader(
 }
 
 async fn on_message(
-    s: &Server,
+    s: &Arc<Chat>,
     ep: &str,
     tx: &tokio::sync::mpsc::UnboundedSender<Vec<u8>>,
     m: Value,
 ) {
     let t = m["t"].as_i64().unwrap_or(0);
-    let rid = m.get("requestId").cloned();
+    let mut rid = m.get("requestId").cloned();
     let path = m["path"].as_str().unwrap_or("").to_string();
-    let _ = ep;
     match t {
         T_INIT => {
             let _ = tx.send(frame(&json!({
                 "t": T_INIT,
-                "endpointObject": {"path": format!("/endpoint/{ep}/"), "endpoint": ep},
+                "endpointObject": {"path": Chat::path(ep), "endpoint": ep},
                 "requestId": rid.unwrap_or(json!(0)),
             })));
             return;
         }
         T_REGISTER => {
-            let mut conns = s.conns.lock().await;
-            if let Some(c) = conns.get_mut(ep)
-                && m.get("handlerType")
-                    .and_then(Value::as_str)
-                    .unwrap_or("Message")
-                    == "Message"
+            let member = {
+                let conns = s.conns.lock().await;
+                conns
+                    .get(ep)
+                    .is_some_and(|c| c.joined.iter().any(|p| path.starts_with(p.as_str())))
+            };
+            let room = path.starts_with("/room/");
+            if m.get("handlerType")
+                .and_then(Value::as_str)
+                .unwrap_or("Message")
+                == "Message"
                 && !path.is_empty()
             {
-                c.handlers.insert(path.clone());
+                if room && !member {
+                    s.log(&format!(
+                        "chat: room not joined, registration ignored {path}"
+                    ));
+                } else {
+                    let mut conns = s.conns.lock().await;
+                    if let Some(c) = conns.get_mut(ep) {
+                        c.handlers.insert(path.clone());
+                    }
+                    s.log(&format!("chat: handler {path} on {ep}"));
+                }
             }
-            drop(conns);
-            if path.starts_with("/room/") && rid.is_some() {
-                let _ = tx.send(frame(&json!({"t": T_RESPONSE, "requestId": rid})));
-                return;
+            if room && rid.is_some() {
+                let _ = tx.send(frame(&json!({"t": T_RESPONSE, "requestId": rid.clone()})));
+                rid = None;
             }
         }
         T_REMOVE => {
@@ -396,25 +715,44 @@ async fn on_message(
             }
         }
         T_MESSAGE => {
-            // relaying needs the sender's user info (the game server's authentication): not ported yet
-            s.log(&format!("chat: message without a logged-in user ({path})"));
+            if path.starts_with("/whisper/") {
+                s.whisper(ep, &path, &m["data"], rid).await;
+                return;
+            }
+            s.relay(ep, &path, &m["data"]).await;
         }
         T_REQUEST => {
+            let logged = s
+                .conns
+                .lock()
+                .await
+                .get(ep)
+                .is_some_and(|c| c.user.is_some());
             let rid = rid.unwrap_or(json!(0));
-            let _ = tx.send(frame(&json!({
-                "t": T_RESPONSE,
-                "requestId": rid,
-                "errorReason": "invalid",
-                "errorMsg": "user no longer logged in",
-                "errorPath": path,
-            })));
+            if logged {
+                // the room service's private rooms are not ported yet
+                let _ = tx.send(frame(&json!({
+                    "t": T_RESPONSE, "requestId": rid, "errorReason": "invalid",
+                    "errorMsg": "unknown request", "errorPath": path,
+                })));
+            } else {
+                let _ = tx.send(frame(&json!({
+                    "t": T_RESPONSE, "requestId": rid, "errorReason": "invalid",
+                    "errorMsg": "user no longer logged in", "errorPath": path,
+                })));
+            }
             return;
         }
         T_LISTENING_LIST if rid.is_some() => {
+            let conns = s.conns.lock().await;
+            let list: Vec<Value> = conns
+                .values()
+                .filter(|c| c.user.is_some() && c.handlers.contains(&path))
+                .map(|c| json!({"path": path, "endpoint": "", "data": c.user}))
+                .collect();
+            drop(conns);
             let _ = tx.send(frame(&json!({
-                "t": T_RESPONSE,
-                "requestId": rid,
-                "data": {"list": []},
+                "t": T_RESPONSE, "requestId": rid, "data": {"list": list},
             })));
             return;
         }

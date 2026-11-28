@@ -18,6 +18,18 @@ pub const SHIPS: [Option<&str>; 5] = [
 pub const MOD_SHIPS: [&str; 2] = ["ship_admin", "ship_police"];
 
 /// `is_open`: admin mode is on for the server's player.
+/// `CHAT_ROLE`: the role the client draws in the admin colour.
+pub const CHAT_ROLE: &str = "admin";
+
+/// `chat_role`: "admin" in the admin mode with the panel's `admin_chat`, otherwise "chatter".
+pub fn chat_role(settings: &Settings) -> &'static str {
+    if is_open(settings) && settings.switch("admin_chat") {
+        CHAT_ROLE
+    } else {
+        "chatter"
+    }
+}
+
 pub fn is_open(settings: &Settings) -> bool {
     settings.switch("admin_mode")
 }

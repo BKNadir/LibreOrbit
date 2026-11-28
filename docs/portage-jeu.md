@@ -254,10 +254,18 @@ handlers (`RegisterHandler`/`RemoveHandlers`), réponses `RequestResponse` (le c
 (liste vide), ping toutes les 15 s. Les codecs sont comparés octet pour octet à ceux de Python (trois tests) et une
 connexion réelle fait le tour complet (test socket : introduction, poignée de main, `InitConnector`).
 
-Pas encore porté : l'authentification venue du serveur de jeu (`ChatAuthenticateUserRequest`), les salons
-(global/faction/clan/groupe), les messages relayés, les chuchotements, les salons privés (`/roomSvc/usr/...`), les
-signalements et la modération. Tant qu'ils manquent, une connexion est traitée comme non connectée et les
-`Request` répondent « user no longer logged in », comme `chat.py` le fait pour une session qui n'est pas liée.
+Puis, comme `social.py` : l'authentification venue du serveur de jeu (`ChatAuthenticateUserRequest` : endpoint,
+langue, infos du pilote, salons global et faction), les messages des salons (`/room/...`) relayés aux auditeurs avec
+les infos de l'expéditeur, les chuchotements (`/whisper/...`, erreur « no listener » comme OpenOrbit), et
+l'annonce système de bienvenue (une par session, texte `dochat.chat.system`).
+
+Pas encore porté : les salons de clan et de groupe, les salons privés (`/roomSvc/usr/createRoom`, `inviteUser`,
+`acceptInvite`, `close`, `removeUser`), les signalements (`chat_reports.jsonl`), la modération (mots bloqués) et les
+robots.
+
+Tests : trois tests de codecs contre les octets de Python, un test de poignée de main sur socket, et un test à deux
+clients (authentification, enregistrement du salon, relais d'un message aux deux, annonce système). Démarrage réel :
+`chat listening 7771` puis `gs listening` dans `gs.log`.
 
 ## Monde de la carte (premier morceau)
 

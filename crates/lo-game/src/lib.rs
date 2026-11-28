@@ -141,8 +141,14 @@ pub struct Game {
     pub shop: shop::Shop,
     /// The pilot skill tree's login state (`skill_tree.py`).
     pub skill_tree: skill_tree::SkillTree,
+    /// The chat server (port 7771), started with the game server (`game.py`).
+    pub chat: Mutex<Option<Arc<lo_chat::Chat>>>,
     /// The player's profile (the server's own player).
     pub profile: Mutex<Profile>,
+}
+
+fn self_chat(game: &Arc<Game>) -> &Mutex<Option<Arc<lo_chat::Chat>>> {
+    &game.chat
 }
 
 fn read_json(p: Option<PathBuf>) -> Value {
@@ -204,6 +210,7 @@ impl Game {
             assembly,
             shop,
             skill_tree,
+            chat: Mutex::new(None),
             profile: Mutex::new(profile),
         })
     }
@@ -281,9 +288,9 @@ pub async fn run(game: Game) -> std::io::Result<()> {
     let chat_game = game.clone();
     let chat_log: Arc<dyn Fn(&str) + Send + Sync> = Arc::new(move |s: &str| chat_game.log(s));
     let chat_addr = game.cfg.address.clone();
-    tokio::spawn(async move {
-        lo_chat::serve(&chat_addr, lo_chat::PORT, chat_log).await;
-    });
+    if let Some((_, chat)) = lo_chat::start(&chat_addr, lo_chat::PORT, chat_log).await {
+        *self_chat(&game).lock().unwrap_or_else(|e| e.into_inner()) = Some(chat);
+    }
     let listener = TcpListener::bind((game.cfg.address.as_str(), game.cfg.port)).await?;
     game.log(&format!(
         "gs listening {}:{} | LibreOrbit {} (game in progress: login, map world without combat)",
@@ -340,6 +347,8 @@ struct Session {
     rng: Random,
     /// The login bundle was sent; the ready bundle answers the next `ReadyRequest`.
     map_pending: bool,
+    /// The chat's welcome announcement was sent (`chat_login`'s `welcomed`).
+    welcomed: bool,
     ready_n: u32,
 }
 
@@ -367,6 +376,7 @@ impl Session {
             quest: quest::Quests::default(),
             rng: Random::default(),
             map_pending: false,
+            welcomed: false,
             ready_n: 0,
         }
     }
@@ -614,6 +624,68 @@ impl Session {
                 }
             }
             // game.py: `handles` -> quick buy (`buy_<loot>` on the shortcut bar) or a formation change
+            // social.py: `chat_login` — the player's endpoint and rooms to the chat server, and the welcome once
+            "ChatAuthenticateUserRequest" => {
+                let chat = self
+                    .game
+                    .chat
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .clone();
+                if let Some(chat) = chat {
+                    let ep = d.msg.str("endpointId").unwrap_or_default().to_string();
+                    let lang = d.msg.str("language").map(str::to_string);
+                    let (user, rooms, uid, name) = {
+                        let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                        let pl = &p.d["pilot"];
+                        let fac = pl.get("factionId").and_then(Value::as_i64).unwrap_or(0);
+                        let uid = p.user_id().unwrap_or(0);
+                        (
+                            json!({
+                                "userId": pl.get("userName").and_then(Value::as_str).unwrap_or(""),
+                                "id": uid.to_string(),
+                                "globalId": uid.to_string(),
+                                "role": admin_mode::chat_role(&self.game.settings),
+                                "clanTag": pl.get("clanTag").and_then(Value::as_str).unwrap_or(""),
+                                "factionId": fac.to_string(),
+                                "instanceId": "1",
+                            }),
+                            vec![
+                                (
+                                    "global".to_string(),
+                                    "global".to_string(),
+                                    "local".to_string(),
+                                ),
+                                (
+                                    "faction".to_string(),
+                                    "faction".to_string(),
+                                    fac.to_string(),
+                                ),
+                            ],
+                            uid.to_string(),
+                            pl.get("userName")
+                                .and_then(Value::as_str)
+                                .unwrap_or("")
+                                .to_string(),
+                        )
+                    };
+                    let ok = chat.authenticate(&ep, &user, &rooms, lang.as_deref()).await;
+                    if ok && !self.welcomed {
+                        self.welcomed = true;
+                        let tr = lang.as_deref() == Some("tr");
+                        let text = if tr {
+                            "%s, yerel sunucuya hoş geldin. Burada sohbet, posta, klan ve müzayede tek oyunculudur."
+                        } else {
+                            "%s, welcome to your local server. Chat, mail, clan and auction are single-player here."
+                        };
+                        chat.announcement(&text.replace("%s", &name), "global", Some(&uid))
+                            .await;
+                    }
+                } else {
+                    self.game.log("   no chat server");
+                }
+                Ok(())
+            }
             "MenuActionRequest" => {
                 let mid = d.msg.str("menuItemId").unwrap_or_default().to_string();
                 let action_type = d.msg.int("actionType").unwrap_or(0);
