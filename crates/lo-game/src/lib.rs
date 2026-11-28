@@ -173,6 +173,7 @@ impl Game {
         let templates = Templates::new(
             read_json(layout.template("login.json")),
             read_json(layout.template("maps.json")),
+            read_json(layout.template("responses.json")),
             &links,
         );
         let items = items::ItemData::load(&data)?;
@@ -1643,6 +1644,23 @@ impl Session {
                 }
                 self.game.log(&format!("   profile written: {name}"));
                 Ok(())
+            }
+            "CommandCenterGetDontShowRequest" => {
+                // the recorded reply, filtered like `no_popups`: the Command Center module always says inspected
+                let f = d.msg.to_json(true);
+                let mut msgs = self
+                    .game
+                    .templates
+                    .response("CommandCenterGetDontShowRequest", &f)
+                    .unwrap_or_default();
+                if let Some(i) = msgs
+                    .iter_mut()
+                    .position(|(n, _)| n == "CommandCenterDontShowInfoCommand")
+                {
+                    msgs[i].1["inspected"] = json!(true);
+                }
+                self.send_bundle(msgs, "recorded reply: CommandCenterGetDontShowRequest")
+                    .await
             }
             // `SILENT`: the fork answers nothing and does not mark them unanswered
             "TrackVariableRequest"

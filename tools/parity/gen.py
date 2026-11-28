@@ -42,6 +42,7 @@ DONE = {
     'CommandCenterNewsInfoRequest': "`tools/game_diff` news_info (réponses identiques octet pour octet)",
     'TrackVariableRequest': "aucune réponse ni journal, comme le fork (requête silencieuse)",
     'CommandCenterUpdateDontShowRequest': "aucune réponse ni journal, comme le fork",
+    'CommandCenterGetDontShowRequest': "`tools/game_diff` dontshow_get (réponse enregistrée, `inspected` forcé à vrai ; 6 octets)",
     'PerformanceTrackingSendInfoRequest': "aucune réponse ni journal, comme le fork",
     'ProActionBarOpenStateChangeRequest': "aucune réponse ni journal, comme le fork",
     'QuestGiverWindowClosedRequest': "aucune réponse ni journal, comme le fork",
@@ -168,7 +169,7 @@ IN_TUPLE = re.compile(r"name\s+in\s*\(([^)]*)\)")
 # Requests dispatched through a set rather than a literal tuple in a dispatch (`name in SILENT`).
 EXTRA = {
     'game.py': ['TrackVariableRequest', 'CommandCenterUpdateDontShowRequest', 'PerformanceTrackingSendInfoRequest',
-                'ProActionBarOpenStateChangeRequest', 'QuestGiverWindowClosedRequest'],
+                'ProActionBarOpenStateChangeRequest', 'QuestGiverWindowClosedRequest', 'CommandCenterGetDontShowRequest'],
 }
 
 

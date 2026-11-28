@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **59 / 291** cases cochées, soit **54 / 278** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **60 / 292** cases cochées, soit **55 / 279** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **3 / 6** clés faites.
 - Modules Python : **10 complets**, 15 partiels,
   89 à faire.
@@ -144,7 +144,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 
 - [ ] `RewardContentRequest`
 
-### 1.13 `game.py` (72)
+### 1.13 `game.py` (73)
 
 - [ ] `AchievementListRequest`
 - [ ] `AttackAbortLaserRequest`
@@ -153,6 +153,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `BalanceInfoListRequest` — `tools/game_diff` balance (après un achat ; même historique, horodatage près)
 - [ ] `ChangeClanFirmaRequest`
 - [ ] `CollectBoxRequest`
+- [x] `CommandCenterGetDontShowRequest` — `tools/game_diff` dontshow_get (réponse enregistrée, `inspected` forcé à vrai ; 6 octets)
 - [x] `CommandCenterNewsClickedRequest` — `tools/game_diff` news_click (`news_read` identique)
 - [x] `CommandCenterNewsInfoRequest` — `tools/game_diff` news_info (réponses identiques octet pour octet)
 - [x] `CommandCenterUpdateDontShowRequest` — aucune réponse ni journal, comme le fork

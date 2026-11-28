@@ -221,6 +221,15 @@ premier appel de la session (`sent_lists`, par session) avant `HangarShipsComman
 Les trois premières sont refusées hors d'une station (`docked`). Vérification : `tools/game_diff/compare.py …
 equipment,config_save:0,config_clear:0:0,config_load:0,equipment` — messages et journal identiques au fork.
 
+## Réponses enregistrées (`TEMPLATE.response`)
+
+`Templates::response` reprend `TEMPLATE.response` : parmi les réponses enregistrées de `data/defaults/responses.json`
+(seulement les huit requêtes de `USED_RESPONSES`), la plus proche de la requête est choisie ; si les champs qui
+diffèrent ne sont pas uniquement de pagination (`startIndex`, `page`, `start`, `newsInfo`), il n'y a pas de réponse.
+`CommandCenterGetDontShowRequest` l'utilise : `CommandCenterDontShowInfoCommand` avec `inspected` forcé à vrai
+(`no_popups`). Vérification : `tools/game_diff … "version,login,ready,dontshow_get"` — réponse identique (6 octets,
+`{"inspected": true}`) et même ligne `recorded reply: …`.
+
 ## Requêtes silencieuses (`SILENT`)
 
 `TrackVariableRequest`, `PerformanceTrackingSendInfoRequest`, `ProActionBarOpenStateChangeRequest`,

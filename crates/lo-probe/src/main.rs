@@ -238,6 +238,7 @@ fn main() {
             "quest_closed" => {
                 p.send(Struct::new("QuestGiverWindowClosedRequest").with("questGiverId", 1i32))
             }
+            "dontshow_get" => p.send(Struct::new("CommandCenterGetDontShowRequest")),
             "dontshow" => {
                 p.send(Struct::new("CommandCenterUpdateDontShowRequest").with("inspected", true))
             }

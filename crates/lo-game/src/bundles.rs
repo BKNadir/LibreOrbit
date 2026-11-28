@@ -45,18 +45,34 @@ pub const PAYMENT_POPUPS: [&str; 2] = ["EventPaymentActorCommand", "DisplayOffer
 /// A message: its name and fields.
 pub type Msg = (String, Value);
 
+/// Read-only requests whose recorded replies the server uses (`USED_RESPONSES`).
+const USED_RESPONSES: [&str; 8] = [
+    "CommandCenterGetDontShowRequest",
+    "CommandCenterNewsInfoRequest",
+    "InternalPilotBioRequest",
+    "ShopItemListRequest",
+    "HangarShipEquipmentRequest",
+    "HangarListRequest",
+    "HangarShipDetailRequest",
+    "GalaxyGateBuilderInfoRequest",
+];
+/// Request fields that may differ between a record and the request (`LOOSE_FIELDS`).
+const LOOSE_FIELDS: [&str; 4] = ["startIndex", "page", "start", "newsInfo"];
+
 /// The recorded templates.
 pub struct Templates {
     /// `login.json`: `entry`, `ready`, `seed`, `source`.
     pub entry: Value,
     /// `maps.json`: map id -> `{entry, ready}`.
     pub maps: Map<String, Value>,
+    /// `responses.json`: the recorded replies to read-only requests (`TEMPLATE.replies`).
+    pub replies: Map<String, Value>,
     produced: Mutex<HashMap<(i64, Option<i64>), Value>>,
 }
 
 impl Templates {
     /// From the two templates (`{}` when missing), the portals cleaned like OpenOrbit.
-    pub fn new(entry: Value, maps: Value, links: &MapLinks) -> Templates {
+    pub fn new(entry: Value, maps: Value, responses: Value, links: &MapLinks) -> Templates {
         let mut maps = maps.as_object().cloned().unwrap_or_default();
         for (map_id, w) in maps.iter_mut() {
             let mid: i64 = map_id.parse().unwrap_or(0);
@@ -91,11 +107,55 @@ impl Templates {
                 o.insert("ready".into(), Value::Array(out));
             }
         }
+        let replies: Map<String, Value> = responses
+            .as_object()
+            .map(|o| {
+                o.iter()
+                    .filter(|(k, _)| USED_RESPONSES.contains(&k.as_str()))
+                    .map(|(k, v)| (k.clone(), v.clone()))
+                    .collect()
+            })
+            .unwrap_or_default();
         Templates {
             entry,
             maps,
+            replies,
             produced: Mutex::new(HashMap::new()),
         }
+    }
+
+    /// `TEMPLATE.response`: the recorded reply closest to the request, unless the fields that differ are not just
+    /// paging ones. None when nothing was recorded (or the closest record is another kind of list).
+    pub fn response(&self, name: &str, fields: &Value) -> Option<Vec<Msg>> {
+        let entries = self.replies.get(name)?.as_array()?;
+        let mut best: Option<(&Value, usize, Vec<String>)> = None;
+        for e in entries {
+            let req = e.get("request").unwrap_or(&Value::Null);
+            let mut diff = Vec::new();
+            if let Some(o) = fields.as_object() {
+                for (k, v) in o {
+                    if k != "_" && req.get(k) != Some(v) {
+                        diff.push(k.clone());
+                    }
+                }
+            }
+            if best.as_ref().is_none_or(|(_, n, _)| diff.len() < *n) {
+                best = Some((e, diff.len(), diff));
+            }
+        }
+        let (e, _, diff) = best?;
+        if diff.iter().any(|k| !LOOSE_FIELDS.contains(&k.as_str())) {
+            return None;
+        }
+        let resp = e.get("response")?.as_array()?;
+        Some(
+            resp.iter()
+                .filter_map(|m| {
+                    let n = m.get("_m")?.as_str()?.to_string();
+                    Some((n, m.clone()))
+                })
+                .collect(),
+        )
     }
 
     /// The map's world `{entry, ready}`: the recorded one, otherwise produced from the client's data (`map_world`).
