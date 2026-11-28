@@ -725,7 +725,7 @@ CORS `OPTIONS`, journal `http.log` / `unknown.log`.
 les autres points répondent 404 tant qu'ils ne sont pas portés. Les interfaces statiques sont dans
 `frontend/openorbit/` (copie locale non versionnée).
 
-- [ ] `/api/about`
+- [x] `/api/about` — mêmes clés et mêmes version, discord, langue et `old_shortcut` que `panel.py` ; les chemins, le port et le champ python diffèrent par nature (installation Rust)
 - [ ] `/api/backups`
 - [ ] `/api/backups/buy`
 - [ ] `/api/backups/delete`
@@ -808,7 +808,7 @@ les autres points répondent 404 tant qu'ils ne sont pas portés. Les interfaces
 - [ ] `/api/multi/close_all`
 - [ ] `/api/multi/open`
 - [ ] `/api/open_folder`
-- [ ] `/api/panel_settings`
+- [x] `/api/panel_settings` — mêmes réglages que `panel.py` (38 clés, valeurs par défaut et nettoyage de `panel.json`), comparé sur un dossier de sauvegarde vide
 - [ ] `/api/patch`
 - [ ] `/api/patch/install`
 - [ ] `/api/patch/stop`

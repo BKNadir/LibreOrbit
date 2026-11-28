@@ -19,6 +19,11 @@ pub const VERSION: &str = "1.0";
 #[derive(Clone)]
 pub struct Panel {
     front: Arc<PathBuf>,
+    /// The save folder (`OO_SAVE_DIR`, otherwise `<root>/save`) and the installation root.
+    save: Arc<PathBuf>,
+    root: Arc<PathBuf>,
+    /// The real port, once bound (`/api/about`).
+    port: Arc<std::sync::atomic::AtomicU16>,
     /// The page's token (`panel.py`'s `TOKEN`), put into `index.html` in place of `{{BELIRTEC}}`.
     token: Arc<String>,
 }
@@ -71,8 +76,19 @@ impl Panel {
             bytes.copy_from_slice(&now.to_le_bytes()[..16]);
         }
         let token = bytes.iter().map(|b| format!("{b:02x}")).collect();
+        let front = front.into();
+        let root = std::env::var_os("LO_ROOT")
+            .map(PathBuf::from)
+            .or_else(|| front.parent().and_then(|p| p.parent()).map(PathBuf::from))
+            .unwrap_or_else(|| front.clone());
+        let save = std::env::var_os("OO_SAVE_DIR")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| root.join("save"));
         Panel {
-            front: Arc::new(front.into()),
+            front: Arc::new(front),
+            save: Arc::new(save),
+            root: Arc::new(root),
+            port: Arc::new(std::sync::atomic::AtomicU16::new(0)),
             token: Arc::new(token),
         }
     }
@@ -120,6 +136,20 @@ impl Panel {
                         .into_bytes(),
                 );
             }
+            if path == "/api/panel_settings" {
+                return reply(
+                    StatusCode::OK,
+                    "application/json; charset=utf-8",
+                    serde_json::to_vec(&panel_settings(&self.save)).unwrap_or_default(),
+                );
+            }
+            if path == "/api/about" {
+                return reply(
+                    StatusCode::OK,
+                    "application/json; charset=utf-8",
+                    serde_json::to_vec(&about(self)).unwrap_or_default(),
+                );
+            }
             if path == "/api/languages" {
                 return reply(
                     StatusCode::OK,
@@ -147,6 +177,137 @@ impl Panel {
             Err(_) => reply(StatusCode::NOT_FOUND, "text/plain", Vec::new()),
         }
     }
+}
+
+/// `config.DEFAULTS` (`panel.py`'s `config.py`).
+fn defaults() -> serde_json::Map<String, serde_json::Value> {
+    let v = serde_json::json!({
+        "lang": null, "setup_done": false, "active_save": null, "client_folder": null,
+        "window_mode": "windowed", "width": 1440, "height": 900, "monitor": 0,
+        "extra_args": "", "backup_on_launch": true, "backup_count": 10,
+        "backup_interval_min": 30, "when_client_closes": "close", "rotate_logs": true,
+        "when_window_closes": "wait", "update": "auto", "fast_download": false,
+        "friend_password": "", "friend_max": 4, "friend_world": "",
+        "friend_last_address": "", "multi_client": true, "multi_client_max": 3,
+        "runner": "auto", "runner_path": "", "wine_prefix": "", "discord_rp": true,
+        "rp_pilot": false, "rp_clan": true, "rp_ship": true, "rp_level": true,
+        "rp_map": true, "rp_state": true, "rp_company": true, "rp_duration": true,
+        "rp_group": true, "rp_buttons": true, "rp_in_panel": true
+    });
+    v.as_object().cloned().unwrap_or_default()
+}
+
+/// `config.clean`: a value of the panel settings.
+fn clean(key: &str, v: &serde_json::Value) -> serde_json::Value {
+    const LANGS: [&str; 8] = ["tr", "en", "de", "es", "fr", "pl", "pt", "ru"];
+    const LIMITS: [(&str, i64, i64); 7] = [
+        ("width", 640, 7680),
+        ("height", 480, 4320),
+        ("monitor", 0, 8),
+        ("backup_count", 1, 200),
+        ("backup_interval_min", 0, 600),
+        ("friend_max", 1, 16),
+        ("multi_client_max", 1, 8),
+    ];
+    let choices = |k: &str| -> Option<&'static [&'static str]> {
+        Some(match k {
+            "window_mode" => &["windowed", "fullscreen", "borderless"],
+            "when_client_closes" => &["close", "on"],
+            "when_window_closes" => &["wait", "close"],
+            "update" => &["auto", "notify", "off"],
+            "runner" => &["auto", "engine", "wine", "proton", "special"],
+            _ => return None,
+        })
+    };
+    if key == "lang" {
+        return match v.as_str() {
+            Some(s) if LANGS.contains(&s) => v.clone(),
+            _ => serde_json::Value::Null,
+        };
+    }
+    if let Some(list) = choices(key) {
+        return match v.as_str() {
+            Some(s) if list.contains(&s) => v.clone(),
+            _ => v.clone(),
+        };
+    }
+    if key == "active_save" || key == "client_folder" {
+        return match v.as_str() {
+            Some(s) if !s.is_empty() => v.clone(),
+            _ => serde_json::Value::Null,
+        };
+    }
+    let default = defaults()
+        .get(key)
+        .cloned()
+        .unwrap_or(serde_json::Value::Null);
+    match default {
+        serde_json::Value::Bool(_) => serde_json::json!(match v {
+            serde_json::Value::Bool(b) => *b,
+            serde_json::Value::Number(n) => n.as_f64().unwrap_or(0.0) != 0.0,
+            serde_json::Value::String(s) => !s.is_empty(),
+            _ => false,
+        }),
+        serde_json::Value::Number(_) => {
+            let n = v
+                .as_i64()
+                .or_else(|| v.as_str().and_then(|s| s.parse().ok()))
+                .unwrap_or_else(|| default.as_i64().unwrap_or(0));
+            let (lo, hi) = LIMITS
+                .iter()
+                .find(|(k, _, _)| *k == key)
+                .map(|(_, a, b)| (*a, *b))
+                .unwrap_or((n, n));
+            serde_json::json!(hi.min(lo.max(n)))
+        }
+        serde_json::Value::String(_) => serde_json::json!(match v {
+            serde_json::Value::String(s) => s.clone(),
+            serde_json::Value::Null => String::new(),
+            other => other.to_string(),
+        }),
+        _ => v.clone(),
+    }
+}
+
+/// `config.PanelConfig.all`: the defaults and the save's `panel.json`.
+fn panel_settings(save: &Path) -> serde_json::Value {
+    let file = std::fs::read_to_string(save.join("panel.json"))
+        .ok()
+        .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
+        .unwrap_or(serde_json::Value::Null);
+    let file = file.as_object().cloned().unwrap_or_default();
+    let out: serde_json::Map<String, serde_json::Value> = defaults()
+        .iter()
+        .map(|(k, d)| {
+            let v = file.get(k).unwrap_or(d);
+            (k.clone(), clean(k, v))
+        })
+        .collect();
+    serde_json::Value::Object(out)
+}
+
+/// `h_get('/api/about')`: this installation's paths and version.
+fn about(p: &Panel) -> serde_json::Value {
+    let s = |v: &serde_json::Value| v.as_str().unwrap_or("").to_string();
+    let cfg = panel_settings(&p.save);
+    let lang = {
+        let l = s(cfg.get("lang").unwrap_or(&serde_json::Value::Null));
+        if l.is_empty() { "tr".to_string() } else { l }
+    };
+    serde_json::json!({
+        "version": VERSION,
+        "python": format!("rust {}", env!("CARGO_PKG_VERSION")),
+        "root": p.root.display().to_string(),
+        "server": p.root.display().to_string(),
+        "saves": p.save.display().to_string(),
+        "logs": std::env::var("OO_LOG_DIR").unwrap_or_else(|_| p.root.join("logs").display().to_string()),
+        "settings": p.save.join("settings.json").display().to_string(),
+        "panel": p.save.join("panel.json").display().to_string(),
+        "port": p.port.load(std::sync::atomic::Ordering::SeqCst),
+        "lang": lang,
+        "discord": "https://discord.com/invite/openorbit",
+        "old_shortcut": false,
+    })
 }
 
 /// The page's token in place of `{{BELIRTEC}}`.
@@ -210,6 +371,7 @@ pub async fn start(front: impl Into<PathBuf>, port: u16) -> Option<u16> {
         Err(_) => return None,
     };
     let real = listener.local_addr().ok().map(|a| a.port()).unwrap_or(port);
+    panel.port.store(real, std::sync::atomic::Ordering::SeqCst);
     tokio::spawn(async move {
         loop {
             let Ok((stream, _)) = listener.accept().await else {
