@@ -267,6 +267,15 @@ Tests : trois tests de codecs contre les octets de Python, un test de poignée d
 clients (authentification, enregistrement du salon, relais d'un message aux deux, annonce système). Démarrage réel :
 `chat listening 7771` puis `gs listening` dans `gs.log`.
 
+## Démarrage d'ensemble (`libreorbit serve`)
+
+`libreorbit serve <dossier de journaux>` lance dans un seul processus le panneau (interface copiée + `/api/ping`,
+port 8077), la connexion web (lo-web), le jeu (lo-game) et son tchat (port 7771) — le tout sans Python. Vérifié : les
+ports 8077, 8090, 8081 et 7771 écoutent ensemble, `/api/ping` répond, `gs.log` montre `chat listening 7771` puis
+`gs listening`. Les autres options de chaque service se passent en `--…` (`--http-ports=`, `--tcp-ports=`,
+`--profile=`, `--settings=`…). Le panneau n'ouvre pas encore la fenêtre du navigateur et ne pilote pas les services
+(ses points d'accès restent à porter).
+
 ## Monde de la carte (premier morceau)
 
 `lo_game::world` reprend le début de `world.py` : à la première `ReadyRequest`, les aliens de la carte (`npc.json`,
