@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **23 / 282** cases cochées, soit **20 / 269** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **26 / 282** cases cochées, soit **23 / 269** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Modules Python : **10 complets**, 15 partiels,
   89 à faire.
 
@@ -324,9 +324,9 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 ### 1.25 `ship_module.py` (4)
 
 - [x] `RerollWindowSettingsRequest` — `tools/game_diff`
-- [ ] `UnstableModuleRecycleRequest`
-- [ ] `UnstableModuleRerollRequest`
-- [ ] `UnstableModuleRestabiliseRequest`
+- [x] `UnstableModuleRecycleRequest` — `tools/game_diff` restab_recycle (refus ; succès à comparer)
+- [x] `UnstableModuleRerollRequest` — `tools/game_diff` restab_reroll (refus sans module instable ; succès à comparer)
+- [x] `UnstableModuleRestabiliseRequest` — `tools/game_diff` restab_salvage (refus ; succès à comparer)
 
 ### 1.26 `shop.py` (19)
 

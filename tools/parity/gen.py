@@ -41,6 +41,9 @@ DONE = {
     'HangarShipSaveConfigRequest': '`tools/game_diff` config_save',
     'HangarShipLoadConfigRequest': '`tools/game_diff` config_load (sauver, vider, recharger)',
     'LabUpdateRequest': '`tools/game_diff` lab',
+    'UnstableModuleRerollRequest': '`tools/game_diff` restab_reroll (refus sans module instable ; succès à comparer)',
+    'UnstableModuleRestabiliseRequest': '`tools/game_diff` restab_salvage (refus ; succès à comparer)',
+    'UnstableModuleRecycleRequest': '`tools/game_diff` restab_recycle (refus ; succès à comparer)',
     'HangarShipImportConfigRequest': '`tools/game_diff` config_import (liberator -> defcom)',
     # a request handled by several modules is ticked by "module.py|Request"
     'assembly.py|AssemblyBuildRequest': "`tools/game_diff` asm_build (chemin d'échec faute de matières)",

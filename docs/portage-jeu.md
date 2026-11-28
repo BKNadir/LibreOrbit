@@ -291,6 +291,17 @@ Limite : le minuteur de 2 s entre deux changements est démarré par `world.py` 
 encore, donc un changement n'arme pas l'attente et les messages du minuteur manquent. Le refus (drones insuffisants)
 est identique au fork ; le succès reste à comparer quand les minuteurs d'objets du monde seront portés.
 
+## Restabilize (`ship_module.py`, requêtes)
+
+`ship_module.rs` porte `UnstableModuleRerollRequest` (un Éclat instable dépensé, les attributs retirés et les
+vaisseaux conservés), `UnstableModuleRestabiliseRequest` (garder les nouveaux attributs ou payer le coût de Salvage
+pour revenir aux précédents) et `UnstableModuleRecycleRequest` (le module démonté, retiré de sa configuration, l'Éclat
+rendu), avec la liste renvoyée à chaque fois et, si le module est équipé, l'équipement et `apply_stats`. La branche des
+canons de `particle.py` n'est pas portée : elle ne répond pas.
+
+Vérifié : les chemins de refus (objet inconnu ou non instable) donnent le même message et le même journal que le fork.
+Les chemins de succès (Éclat, Salvage, recyclage) restent à comparer sur une sauvegarde avec un module instable.
+
 ## Monde de la carte (premier morceau)
 
 `lo_game::world` reprend le début de `world.py` : à la première `ReadyRequest`, les aliens de la carte (`npc.json`,
