@@ -13,8 +13,8 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 - Requêtes du protocole : **305 / 308** cases cochées, 3 BLOQUÉES, soit **292 / 295** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
-- Modules Python : **19 complets**, 29 partiels,
-  67 à faire.
+- Modules Python : **20 complets**, 29 partiels,
+  66 à faire.
 
 ## 1. Protocole du serveur de jeu
 
@@ -499,7 +499,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [ ] | `event_gate.py` | 644 | à porter |
 | [ ] | `event_maps.py` | 449 | à porter |
 | [ ] | `event_points.py` | 165 | à porter |
-| [ ] | `event_schedule.py` | 121 | à porter |
+| [x] | `event_schedule.py` | 121 | lo-game::event_schedule (`crates/lo-game/tests/event_schedule.rs`, fixture de `tools/schedule_diff/gen_fixture.py` : intervalles, sections, sessions des contenus majeurs, choix manuels, prochains intervalles) |
 | [~] | `extra_events.py` | 186 | Fiesta, Vortex, boutiques d'événement, Galactic Trek et missions urgentes hors état, TDM/Sector Control ; événements ouverts et runs à faire |
 | [~] | `extras.py` | 127 | partie profil (CPU, utilisations) |
 | [ ] | `fever.py` | 177 | à porter |

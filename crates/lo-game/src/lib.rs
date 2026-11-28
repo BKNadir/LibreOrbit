@@ -27,6 +27,7 @@ pub mod event_appearances;
 pub mod event_calendar;
 pub mod event_rankings;
 pub mod event_requests;
+pub mod event_schedule;
 pub mod event_systems;
 pub mod expedition;
 pub mod extras;

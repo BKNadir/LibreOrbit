@@ -1438,3 +1438,15 @@ Pass sans événement qui rend la clé) et le compteur HUD `key_line`. Vérifica
 contre `tests/fixtures/loot.json` écrit par `tools/loot_diff/gen_fixture.py` (apparitions, délais, objets uniques,
 tirages avec le même germe, compteurs). La collecte réelle par le monde (`CollectBoxRequest` avec clés, achat
 automatique) reste à faire avec `world.py`.
+
+## Calendrier du panneau (`event_schedule.py`)
+
+`event_schedule.rs` porte le calendrier du panneau : intervalles des événements (`event_calendar.intervals`), choix
+manuel de l'état (`on` ouvre tout l'intervalle, `off` le vide), sessions des sections de carte (celles qui ont leurs
+propres horaires ou périodes, avec leur type `map`/`alien`/`box` et leurs cartes), et sessions des contenus majeurs
+(`major_content.json` : Vortex et sa session à double récompense, World Boss, Kristallon Apotheosis, Mimesis et son
+délai d'entrée, `extra_events.json` : Title Frenzy), découpées par les intervalles ouverts de l'événement.
+`next` rend le prochain intervalle d'un événement. Vérification : `crates/lo-game/tests/event_schedule.rs` contre
+`tests/fixtures/event_schedule.json` écrit par `tools/schedule_diff/gen_fixture.py` (trois fenêtres dont une avec
+choix manuels et une toujours ouverte, sept « prochains intervalles ») — identiques. L'endpoint `/api/calendar` du
+panneau reste à porter avec les autres.
