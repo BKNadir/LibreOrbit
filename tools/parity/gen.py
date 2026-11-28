@@ -42,9 +42,10 @@ DONE = {
     'HangarShipLoadConfigRequest': '`tools/game_diff` config_load (sauver, vider, recharger)',
     'LabUpdateRequest': '`tools/game_diff` lab',
     'HangarShipImportConfigRequest': '`tools/game_diff` config_import (liberator -> defcom)',
-    'AssemblyBuildRequest': "`tools/game_diff` asm_build (chemin d'échec faute de matières)",
-    'AssemblySkipRequest': '`tools/game_diff` asm_skip',
-    'AssemblyRecipeSelectRequest': '`tools/game_diff` asm_select',
+    # a request handled by several modules is ticked by "module.py|Request"
+    'assembly.py|AssemblyBuildRequest': "`tools/game_diff` asm_build (chemin d'échec faute de matières)",
+    'assembly.py|AssemblySkipRequest': '`tools/game_diff` asm_skip',
+    'assembly.py|AssemblyRecipeSelectRequest': '`tools/game_diff` asm_select',
     'HangarShipDetailRequest': '`tools/game_diff` detail + `tools/inventory_diff` detail_cmd (tous les vaisseaux)',
 }
 
@@ -167,7 +168,12 @@ def git_commit(folder):
 def main():
     reqs = requests_by_module()
     unique = sorted({n for v in reqs.values() for n in v})
-    done_n = sum(1 for n in unique if n in DONE)
+    done_cases = sum(
+        1
+        for module, names in reqs.items()
+        for n in names
+        if f'{module}|{n}' in DONE or n in DONE
+    )
     L = []
     a = L.append
 
@@ -184,7 +190,16 @@ def main():
     a('')
     a('## Avancement')
     a('')
-    a(f'- Requêtes du protocole : **{done_n} / {len(unique)}** identiques.')
+    total_cases = sum(len(v) for v in reqs.values())
+    distinct_done = sum(
+        1
+        for n in unique
+        if any(f'{module}|{n}' in DONE or n in DONE for module, names in reqs.items() if n in names)
+    )
+    a(
+        f'- Requêtes du protocole : **{done_cases} / {total_cases}** cases cochées, '
+        f'soit **{distinct_done} / {len(unique)}** requêtes distinctes (une requête traitée par deux modules a deux cases).'
+    )
     a(f'- Modules Python : **{len(DONE_MODULES)} complets**, {len(PARTIAL_MODULES)} partiels,')
     a(f'  {len([f for f in os.listdir(SERVER) if f.endswith(".py") and f not in DONE_MODULES and f not in PARTIAL_MODULES])} à faire.')
     a('')
@@ -196,7 +211,9 @@ def main():
         a(f'### 1.{list(reqs).index(module) + 1} `{module}` ({len(names)})')
         a('')
         for n in names:
-            if n in DONE:
+            if f'{module}|{n}' in DONE:
+                a(f'- {TICK} `{n}` — {DONE[f"{module}|{n}"]}')
+            elif n in DONE:
                 a(f'- {TICK} `{n}` — {DONE[n]}')
             elif module in PARTIAL_MODULES:
                 a(f'- {TODO} `{n}`')
