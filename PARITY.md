@@ -275,7 +275,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 
 ### 1.20 `new_systems.py` (1)
 
-- [x] `LockAttributeItemRerollRequest` — `tools/game_diff` lock_reroll:0 (aucun drive/lens : `LockAttributeItemRerollCommand` en échec, liste vide, journal `Singularity Drive re-roll: None failed`, identiques) ; drive réel et verrous à porter
+- [x] `LockAttributeItemRerollRequest` — `tools/game_diff` lock_reroll:0 (aucun drive/lens : `LockAttributeItemRerollCommand` en échec, liste vide, journal identiques) et lock_reroll:@item0 avec `--item=equipment_weapon_drive_igd-l01 --item-level=5 --loot=...horizon-shard:100` (succès : `result` vrai, liste des drives, 2 messages de ressources, journal ; seules les valeurs tirées diffèrent, `random` global non semé) ; tirages semés couverts par la fixture `particle`
 
 ### 1.21 `nova.py` (1)
 
@@ -532,7 +532,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [x] | `monthly_rankings.py` | 144 | lo-game::monthly_rankings (`crates/lo-game/tests/monthly_rankings.rs`, fixture de `tools/monthly_diff/gen_fixture.py` : enregistrement du mois, lignes et tableau, paiement d'un mois fini, titres de set) ; login et tick d'une minute branchés (sans bots, le joueur seul est classé) |
 | [ ] | `multiplayer.py` | 677 | à porter |
 | [ ] | `name_log.py` | 225 | à porter |
-| [~] | `new_systems.py` | 115 | Armory Unlock, Hyperforge (liste et refus), roster/ressources N.O.V.A., verrous sans drive ; QFC réel, capitaines et autopilote de carte à faire |
+| [~] | `new_systems.py` | 115 | Armory Unlock, Hyperforge (liste et refus), roster/ressources N.O.V.A., verrous du Singularity Drive (reroll réel, fixture `particle` et `tools/game_diff`) ; QFC réel, capitaines et autopilote de carte à faire |
 | [ ] | `nova.py` | 297 | à porter |
 | [ ] | `panel_channel.py` | 593 | à porter |
 | [~] | `particle.py` | 650 | partie profil : rangs et qualité, tirage des attributs (`random.sample`/`uniform`), instances, sous-attributs des drives et lentilles, outil de hangar, Restabilize (liste, reroll, retour, recyclage), verrous du Singularity Drive (liste, reroll) ; fixture `particle` ; vol (`Shot` : slugs, GSP, effets visuels) à faire avec le monde |

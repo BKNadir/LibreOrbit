@@ -52,7 +52,6 @@ impl EventSystems {
                 | "ShipWarpRequest"
                 | "CaptainActionRequest"
                 | "QuantumFluidCoreRequest"
-                | "LockAttributeItemRerollRequest"
         )
     }
 

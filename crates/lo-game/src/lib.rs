@@ -177,6 +177,8 @@ pub struct Game {
     pub world_data: world::WorldData,
     /// The ship module data and the unstable module reads (`ship_module.py`).
     pub ship_modules: ship_module::ShipModules,
+    /// The particle cannons, breakers, drives and lenses (`particle.py`).
+    pub particle: particle::Particle,
     /// The Assembly's recipes and states (`assembly.py`).
     pub assembly: assembly::Assembly,
     /// The Armory Unlock's pools and draws (`armory.py`).
@@ -293,6 +295,7 @@ impl Game {
         let quests = quest::QuestData::load(&data)?;
         let world_data = world::WorldData::load(&data)?;
         let ship_modules = ship_module::ShipModules::load(&data)?;
+        let particle = particle::Particle::load(&data)?;
         let shop = shop::Shop::load(&data)?;
         let assembly = assembly::Assembly::load(&data)?;
         let armory = armory::Armory::load(&data)?;
@@ -358,6 +361,7 @@ impl Game {
             quests,
             world_data,
             ship_modules,
+            particle,
             assembly,
             armory,
             dispatch,
@@ -2020,6 +2024,81 @@ impl Session {
                         Ok(())
                     }
                 }
+            }
+            "LockAttributeItemRerollRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    let log = |s: &str| game.log(s);
+                    let iid = f.get("targetItemId").map_or(0, |v| match v {
+                        Value::String(s) => s.parse().unwrap_or(0),
+                        other => other.as_i64().unwrap_or(0),
+                    });
+                    let locks: Vec<i64> = f
+                        .get("lockIndexList")
+                        .and_then(Value::as_array)
+                        .into_iter()
+                        .flatten()
+                        .filter_map(Value::as_i64)
+                        .collect();
+                    let ok =
+                        game.particle
+                            .lock_reroll(&game.items, &mut p, iid, &locks, &mut self.rng);
+                    let loot = p.d["items"]
+                        .get(iid.to_string())
+                        .and_then(Value::as_str)
+                        .unwrap_or("None")
+                        .to_string();
+                    log(&format!(
+                        "   Singularity Drive re-roll: {loot} {}",
+                        if ok { "done" } else { "failed" }
+                    ));
+                    let mut msgs = vec![
+                        (
+                            "LockAttributeItemRerollCommand".to_string(),
+                            json!({"result": ok}),
+                        ),
+                        game.particle.lock_list_cmd(&mut p, &mut self.rng),
+                    ];
+                    if ok {
+                        let daily = crate::login_calendar::fields(&mut p, now);
+                        let hook = |_: &str| None;
+                        let ctx = templates::Ctx {
+                            items: &game.items,
+                            maps: &game.links,
+                            markers: &game.markers,
+                            cal: &game.cal,
+                            settings: &game.settings,
+                            now,
+                            hook: &hook,
+                            daily: Some(daily),
+                        };
+                        let menu = &self.menu;
+                        let renewal = game.particle.d["lock"]["renewal_item"]
+                            .as_str()
+                            .unwrap_or("")
+                            .to_string();
+                        let node = game.particle.d["lock"]["lock_item"]
+                            .as_str()
+                            .unwrap_or("")
+                            .to_string();
+                        msgs.extend(crate::inventory::update_msgs(
+                            &game.shop,
+                            &game.ship_modules,
+                            &ctx,
+                            menu,
+                            &mut p,
+                            &mut self.rng,
+                            &[renewal, node],
+                            &[],
+                        ));
+                    }
+                    msgs
+                };
+                self.send_bundle(msgs, "yeni sistem: LockAttributeItemRerollRequest")
+                    .await
             }
             _ if event_systems::EventSystems::handles(name) => {
                 let kind = name.to_string();
