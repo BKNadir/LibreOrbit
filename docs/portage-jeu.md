@@ -595,6 +595,16 @@ connue, les drones de l'espace et le P.E.T. Vérification : `tools/game_diff …
 wait:6,cfg:1"` — les trois réponses (10 messages/171 octets, 1/40, 10/171), les lignes `config n: …` et
 `config switch waiting` sont identiques au fork.
 
+## Hall of Fame (`HallOfFameTopRequest`, `HallOfFamePagesRequest`, `HallOfFameDataListRequest`)
+
+`ranks.rs` reprend les classements : points « Top user » (`user_score`), gains des 7/30 derniers jours (`_since` sur
+l'historique du profil), page principale (type 18), classements EP/honneur/points (types 1-11, 16), pages paginées
+(50 par page, `HallOfFamePages`) et classements d'événements (`HallOfFameDataListCommand` : Labyrinthe, Eternal Black
+Light avec son heure, Mimesis Mutiny sur les 10 meilleurs runs, Payload Escort, World Boss). Non portés : la page des
+PNJ (type 17, compteurs de `galaxy_gates.py`) et les classements de clans. Vérification : `tools/game_diff …
+"version,login,ready,hof_top:18,hof_top:1,hof_top:2,hof_pages:1:1,hof_pages:2:1,hof_events:0,hof_events:2,
+hof_events:4"` — huit réponses identiques octet pour octet.
+
 ## Portes galactiques, parties et montant (`GalaxyGateBuilderGetGatePartsRequest`, `GalaxyGateBuilderSaveSpinAmountRequest`)
 
 `gates.rs` crée les enregistrements de portes du profil (`gates.d`, `fresh`) et répond aux parties collectées

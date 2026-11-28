@@ -152,6 +152,9 @@ DONE = {
     'AutopilotInfoSaveRequest': "`tools/game_diff` autopilot_save (JSON invalide refusé, JSON valide enregistré ; info suivante identique)",
     'GalaxyGateBuilderGetGatePartsRequest': "`tools/game_diff` gate_parts (portes connues : liste vide et code 0, porte inconnue : code 2, identiques octet pour octet) ; parties réelles et spirales à porter",
     'GalaxyGateBuilderSaveSpinAmountRequest': "`tools/game_diff` gate_spin (montant retenu ou ignoré, sans réponse) ; fenêtre du constructeur à porter",
+    'HallOfFameTopRequest': "`tools/game_diff` hof_top (pages 18, 1, 2 : identiques octet pour octet) ; page des PNJ et clans non portée",
+    'HallOfFamePagesRequest': "`tools/game_diff` hof_pages (types 1 et 2 : identiques octet pour octet)",
+    'HallOfFameDataListRequest': "`tools/game_diff` hof_events (types 0, 2, 4 : identiques octet pour octet)",
     'HangarShipChangeShipModelRequest': '`tools/game_diff` model (refus vaisseau inconnu, refus design inconnu, apparence inchangée ; rechargement du vaisseau à faire)',
 }
 

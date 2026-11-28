@@ -1748,6 +1748,48 @@ impl Session {
                 };
                 self.send_bundle(msgs, "quest giver").await
             }
+            "HallOfFameTopRequest" => {
+                // the ranking's main page (the NPC page and the clans are not ported)
+                let f = d.msg.to_json(true);
+                let msg = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    ranks::hof_top(&game.ranks, &mut p, &f, lo_core::pytime::now())
+                };
+                match msg {
+                    Some(m) => {
+                        let shown = f
+                            .get("type")
+                            .map_or_else(|| "None".to_string(), Value::to_string);
+                        self.send_bundle(vec![m], &format!("Hall of Fame: {shown}"))
+                            .await
+                    }
+                    None => {
+                        self.game.log(
+                            "   LibreOrbit: Hall of Fame page not ported yet (NPC points, clans), no reply",
+                        );
+                        Ok(())
+                    }
+                }
+            }
+            "HallOfFamePagesRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    vec![ranks::hof_pages(&mut p, &f)]
+                };
+                self.send_bundle(msgs, "Hall of Fame page").await
+            }
+            "HallOfFameDataListRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    vec![ranks::hof_events(&mut p, &f)]
+                };
+                self.send_bundle(msgs, "Hall of Fame etkinlikleri").await
+            }
             "GalaxyGateBuilderGetGatePartsRequest" => {
                 // the parts collected for a gate (none while the builder is not played)
                 let msg = {

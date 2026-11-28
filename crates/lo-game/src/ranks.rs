@@ -5,6 +5,7 @@
 //! The company ranking with bot players, the Hall of Fame, the logbook and the account history come later; without bots
 //! OpenOrbit also uses the thresholds alone.
 
+use crate::bundles::Msg;
 use crate::items::ItemData;
 use crate::login_markers::{Player, admin_open};
 use lo_core::GameData;
@@ -420,6 +421,215 @@ pub fn add_resource(items: &ItemData, p: &mut Profile, loot: &str, n: i64) -> i6
 
 /// Account history entries kept in the profile (`LOG_LIMIT`).
 pub const LOG_LIMIT: usize = 500;
+
+/// `user_score`: Hall of Fame "Top user" points (EP / 1000 + Honor / 100).
+pub fn user_score(p: &Profile) -> i64 {
+    let pl = &p.d["pilot"];
+    let ep = pl.get("ep").and_then(num).unwrap_or(0.0);
+    let honor = pl.get("honourPoints").and_then(num).unwrap_or(0.0);
+    (ep / 1000.0 + honor / 100.0) as i64
+}
+
+/// `_since`: the gain of the last `days` days from the daily records (or from the oldest one).
+pub fn since(r: &Ranks, p: &mut Profile, field: &str, days: i64, now: f64) -> i64 {
+    let hist = p.d["rank"]["history"]
+        .as_object()
+        .cloned()
+        .unwrap_or_default();
+    let cur = if field == "points" {
+        r.breakdown(p, now)["rankPoints"].as_i64().unwrap_or(0)
+    } else {
+        let key = if field == "ep" { "ep" } else { "honourPoints" };
+        p.d["pilot"].get(key).and_then(num).unwrap_or(0.0) as i64
+    };
+    let limit = today(now - days as f64 * 86400.0);
+    let mut days_sorted: Vec<String> = hist.keys().cloned().collect();
+    days_sorted.sort();
+    let olds: Vec<String> = days_sorted
+        .iter()
+        .filter(|d| **d <= limit)
+        .cloned()
+        .collect();
+    let olds = if olds.is_empty() {
+        days_sorted.into_iter().take(1).collect::<Vec<_>>()
+    } else {
+        olds
+    };
+    match olds.last() {
+        Some(d) => {
+            let old = hist[d][field].as_i64().unwrap_or(0);
+            0.max(cur - old)
+        }
+        None => cur,
+    }
+}
+
+fn zero_points() -> Value {
+    let mut m = Map::new();
+    m.insert("_".into(), json!("HallOfFameRankingPoints"));
+    for k in [
+        "honorPoints",
+        "belowRanking",
+        "belowPoints",
+        "missionsCompleted",
+        "friendlyPlayersDestroyed",
+        "ExperiencePoints",
+        "aboveRanking",
+        "DestroyedByEnemies",
+        "npcShotPoints",
+        "DestroyedByRadiationZone",
+        "yourRanking",
+        "yourLevel",
+        "daysSinceRegistration",
+        "yourShipType",
+        "rankPoints",
+        "playerShotPoints",
+        "abovePoints",
+        "phoenixDestroyed",
+    ] {
+        m.insert(k.into(), json!(0));
+    }
+    m.insert("shipsCategoryName".into(), json!(""));
+    Value::Object(m)
+}
+
+/// One row of the Hall of Fame (`_row`).
+fn hof_row(p: &Profile, rank: i64, points: i64, value: i64) -> Value {
+    json!({"_": "HallOfFameDataCommand", "userId": p.user_id().unwrap_or(0), "rank": rank,
+           "time": "", "points": points, "value": value,
+           "userName": p.d["pilot"].get("userName").cloned().unwrap_or(json!(""))})
+}
+
+/// The player's row and its rank (`_ranked` with a single player).
+fn hof_mine(p: &Profile, points: i64, value: i64) -> Value {
+    hof_row(p, 1, points, value)
+}
+
+/// `hof_top`: `HallOfFameTopRequest`.
+pub fn hof_top(r: &Ranks, p: &mut Profile, f: &Value, now: f64) -> Option<Msg> {
+    let t = f.get("type").and_then(num).unwrap_or(0.0) as i64;
+    if t == 17 || matches!(t, 12..=15 | 19) {
+        // the NPC/monster pages and the clans need galaxy_gates' counters and clan.py
+        return None;
+    }
+    let mine: Value = if t == 18 {
+        let value = p.d["pilot"].get("factionId").and_then(num).unwrap_or(0.0) as i64;
+        let points = user_score(p);
+        hof_mine(p, points, value)
+    } else {
+        let field = if matches!(t, 4..=7) {
+            "ep"
+        } else if matches!(t, 8..=11) {
+            "honor"
+        } else {
+            "points"
+        };
+        let days = if matches!(t, 2 | 6 | 10) {
+            Some(7)
+        } else if t == 16 {
+            Some(30)
+        } else {
+            None
+        };
+        let value = if field == "points" {
+            match days {
+                Some(d) => {
+                    let ep = since(r, p, "ep", d, now);
+                    let honor = since(r, p, "honor", d, now);
+                    ep / 1000 + honor / 100
+                }
+                None => user_score(p),
+            }
+        } else {
+            match days {
+                Some(d) => since(r, p, field, d, now),
+                None => {
+                    let key = if field == "ep" { "ep" } else { "honourPoints" };
+                    p.d["pilot"].get(key).and_then(num).unwrap_or(0.0) as i64
+                }
+            }
+        };
+        hof_mine(p, value, value)
+    };
+    let rows = vec![mine.clone()];
+    Some((
+        "HallOfFameTopDataListCommand".to_string(),
+        json!({
+            "myRankingPoints": zero_points(), "type": t,
+            "allRankList": rows, "pages": [], "myRankList": [mine],
+        }),
+    ))
+}
+
+/// `hof_pages`: `HallOfFamePagesRequest`.
+pub fn hof_pages(p: &mut Profile, f: &Value) -> Msg {
+    let t = f.get("type").and_then(num).unwrap_or(1.0) as i64;
+    let value = match t {
+        2 => p.d["pilot"].get("ep").and_then(num).unwrap_or(0.0) as i64,
+        3 => p.d["pilot"]
+            .get("honourPoints")
+            .and_then(num)
+            .unwrap_or(0.0) as i64,
+        _ => user_score(p),
+    };
+    let daily = p.d["pilot"].get("dailyRank").and_then(num).unwrap_or(1.0) as i64;
+    let row = hof_row(p, 1, value, daily);
+    let page = f.get("page").and_then(num).unwrap_or(1.0).max(1.0) as i64;
+    let page = page.min(1);
+    (
+        "HallOfFamePages".to_string(),
+        json!({"pageType": "", "myList": [row.clone()], "dataList": [row], "type": t,
+               "pageSize": 50, "currentPage": page, "totalPage": 1}),
+    )
+}
+
+/// `hof_events`: `HallOfFameDataListRequest`.
+pub fn hof_events(p: &mut Profile, f: &Value) -> Msg {
+    let t = f.get("requested").and_then(num).unwrap_or(0.0) as i64;
+    let v = match t {
+        2 => p.d["labyrinth"].get("hunts").and_then(num).unwrap_or(0.0) as i64,
+        3 => p.d["pve"]["ebl"].get("best").and_then(num).unwrap_or(0.0) as i64,
+        4 | 5 => {
+            let trips = p.d["mimesis"]["trips"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default();
+            let mut vals: Vec<i64> = trips.iter().filter_map(num).map(|x| x as i64).collect();
+            vals.sort_unstable_by(|a, b| b.cmp(a));
+            vals.iter().take(if t == 4 { 10 } else { 1 }).sum()
+        }
+        6 => (p.d["world_boss"]["event"]
+            .get("damage")
+            .and_then(num)
+            .unwrap_or(0.0) as i64)
+            .min(i32::MAX as i64),
+        _ => 0,
+    };
+    let mut rows: Vec<Value> = Vec::new();
+    let mut mine: Vec<Value> = Vec::new();
+    if v != 0 {
+        let time = if t == 3 {
+            p.d["pve"]["ebl"]
+                .get("best_at")
+                .and_then(num)
+                .and_then(|ms| {
+                    pytime::localtime((ms / 1000.0) as i64)
+                        .map(|x| x.at.format("%Y-%m-%d %H:%M").to_string())
+                })
+                .unwrap_or_default()
+        } else {
+            String::new()
+        };
+        let mut row = hof_row(p, 1, v, v);
+        row["time"] = json!(time);
+        mine.push(row.clone());
+        rows.push(row);
+    }
+    (
+        "HallOfFameDataListCommand".to_string(),
+        json!({"dataList": rows, "type": t, "pages": [], "myList": mine}),
+    )
+}
 
 /// `stamp(t)`: Python's `%Y-%m-%d %H:%M:%S` in local time, with the trailing `.0`.
 pub fn stamp(t: Option<f64>) -> String {

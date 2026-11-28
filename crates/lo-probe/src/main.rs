@@ -229,6 +229,23 @@ fn main() {
                 p.send(Struct::new("UpLevelSkillTreeRequest").with("id", id));
             }
             "skill_reset" => p.send(Struct::new("ResetSkillTreeRequest")),
+            "hof_top" => {
+                let t: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(Struct::new("HallOfFameTopRequest").with("type", t));
+            }
+            "hof_pages" => {
+                let t: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(1);
+                let page: i64 = parts.get(2).and_then(|v| v.parse().ok()).unwrap_or(1);
+                p.send(
+                    Struct::new("HallOfFamePagesRequest")
+                        .with("type", t)
+                        .with("page", page),
+                );
+            }
+            "hof_events" => {
+                let t: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(Struct::new("HallOfFameDataListRequest").with("requested", t));
+            }
             "gate_parts" => {
                 let id: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
                 p.send(Struct::new("GalaxyGateBuilderGetGatePartsRequest").with("gateId", id));
