@@ -38,6 +38,26 @@ impl Client {
         }
     }
 
+    async fn wait_rid(&mut self, rid: i64) -> Value {
+        for _ in 0..20 {
+            let v = self.read().await;
+            if v["requestId"].as_i64() == Some(rid) && v["t"] == json!(2) {
+                return v;
+            }
+        }
+        Value::Null
+    }
+
+    async fn till_terminate(&mut self) -> Value {
+        for _ in 0..20 {
+            let v = self.read().await;
+            if v["t"] == json!(43) {
+                return v;
+            }
+        }
+        Value::Null
+    }
+
     async fn till(&mut self, path_ends: &str) -> Value {
         for _ in 0..20 {
             let v = self.read().await;
@@ -75,9 +95,94 @@ async fn connect(port: u16) -> Client {
 }
 
 #[tokio::test]
+async fn a_private_room_is_created_invited_and_closed() {
+    let log: Arc<dyn Fn(&str) + Send + Sync> = Arc::new(|s: &str| eprintln!("LOG {s}"));
+    let (port, chat) = start("127.0.0.1", 0, log, None).await.expect("listen");
+    let mut a = connect(port).await;
+    let mut b = connect(port).await;
+    let ua = json!({"userId": "Alice", "id": "1", "globalId": "1", "role": "chatter", "clanTag": "", "factionId": "1", "instanceId": "1"});
+    let ub = json!({"userId": "Bob", "id": "2", "globalId": "2", "role": "chatter", "clanTag": "", "factionId": "1", "instanceId": "1"});
+    let rooms = vec![(
+        "global".to_string(),
+        "global".to_string(),
+        "local".to_string(),
+    )];
+    assert!(chat.authenticate(&a.ep, &ua, &rooms, None).await);
+    assert!(chat.authenticate(&b.ep, &ub, &rooms, None).await);
+    // Bob listens for invitations under his whisper id
+    let mut o = Map::new();
+    o.insert("t".into(), json!(T_REGISTER));
+    o.insert("path".into(), json!("/userRoomInvite/123_2/"));
+    o.insert("handlerType".into(), json!("Message"));
+    o.insert("requestId".into(), json!(10));
+    b.send(o).await;
+    // Alice creates the room
+    let mut o = Map::new();
+    o.insert("t".into(), json!(1));
+    o.insert("requestId".into(), json!(11));
+    o.insert("path".into(), json!("/roomSvc/usr/createRoom/"));
+    o.insert("data".into(), json!({"roomName": "private_test"}));
+    a.send(o).await;
+    let resp = a.wait_rid(11).await;
+    assert_eq!(resp["data"]["success"], true, "{resp}");
+    // and invites Bob
+    let mut o = Map::new();
+    o.insert("t".into(), json!(1));
+    o.insert("requestId".into(), json!(12));
+    o.insert("path".into(), json!("/roomSvc/usr/inviteUser/"));
+    o.insert(
+        "data".into(),
+        json!({"roomName": "private_test", "whisperId": "123_2"}),
+    );
+    a.send(o).await;
+    let invite = b.till("/userRoomInvite/123_2/").await;
+    assert_eq!(invite["data"]["roomName"], "private_test", "{invite}");
+    // Bob accepts, then both register the room and talk
+    let mut o = Map::new();
+    o.insert("t".into(), json!(1));
+    o.insert("requestId".into(), json!(13));
+    o.insert("path".into(), json!("/roomSvc/usr/acceptInvite/"));
+    o.insert("data".into(), json!({"roomName": "private_test"}));
+    b.send(o).await;
+    assert_eq!(b.wait_rid(13).await["data"]["success"], true);
+    for c in [&mut a, &mut b] {
+        let mut o = Map::new();
+        o.insert("t".into(), json!(T_REGISTER));
+        o.insert("path".into(), json!("/room/usr/private_test/"));
+        o.insert("handlerType".into(), json!("Message"));
+        o.insert("requestId".into(), json!(14));
+        c.send(o).await;
+    }
+    let _ = a.wait_rid(14).await;
+    let _ = b.wait_rid(14).await;
+    let mut o = Map::new();
+    o.insert("t".into(), json!(8));
+    o.insert("path".into(), json!("/room/usr/private_test/"));
+    o.insert("data".into(), json!({"msg": "secret"}));
+    a.send(o).await;
+    assert_eq!(
+        a.till("/room/usr/private_test/").await["data"]["msg"],
+        "secret"
+    );
+    assert_eq!(
+        b.till("/room/usr/private_test/").await["data"]["msg"],
+        "secret"
+    );
+    // Alice closes it: both get ListenTerminate
+    let mut o = Map::new();
+    o.insert("t".into(), json!(1));
+    o.insert("requestId".into(), json!(15));
+    o.insert("path".into(), json!("/roomSvc/usr/close/"));
+    o.insert("data".into(), json!({"roomName": "private_test"}));
+    a.send(o).await;
+    let term = b.till_terminate().await;
+    assert_eq!(term["t"], 43, "{term}");
+}
+
+#[tokio::test]
 async fn two_players_talk_in_the_global_room() {
     let log: Arc<dyn Fn(&str) + Send + Sync> = Arc::new(|s: &str| eprintln!("LOG {s}"));
-    let (port, chat) = start("127.0.0.1", 0, log).await.expect("listen");
+    let (port, chat) = start("127.0.0.1", 0, log, None).await.expect("listen");
     let mut a = connect(port).await;
     let mut b = connect(port).await;
     let ua = json!({"userId": "Alice", "id": "1", "globalId": "1", "role": "chatter", "clanTag": "", "factionId": "1", "instanceId": "1"});

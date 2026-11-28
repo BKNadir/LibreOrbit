@@ -20,7 +20,7 @@ async fn read_frame(s: &mut TcpStream) -> (u8, Value) {
 #[tokio::test]
 async fn the_client_gets_an_endpoint() {
     let log: Arc<dyn Fn(&str) + Send + Sync> = Arc::new(|_: &str| {});
-    let (port, _chat) = start("127.0.0.1", 0, log).await.expect("listen");
+    let (port, _chat) = start("127.0.0.1", 0, log, None).await.expect("listen");
     let mut s = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
     let mut head = [0u8; 5];
     s.read_exact(&mut head).await.expect("intro head");

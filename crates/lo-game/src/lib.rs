@@ -288,7 +288,9 @@ pub async fn run(game: Game) -> std::io::Result<()> {
     let chat_game = game.clone();
     let chat_log: Arc<dyn Fn(&str) + Send + Sync> = Arc::new(move |s: &str| chat_game.log(s));
     let chat_addr = game.cfg.address.clone();
-    if let Some((_, chat)) = lo_chat::start(&chat_addr, lo_chat::PORT, chat_log).await {
+    let report = game.logs.dir().join("chat_reports.jsonl");
+    if let Some((_, chat)) = lo_chat::start(&chat_addr, lo_chat::PORT, chat_log, Some(report)).await
+    {
         *self_chat(&game).lock().unwrap_or_else(|e| e.into_inner()) = Some(chat);
     }
     let listener = TcpListener::bind((game.cfg.address.as_str(), game.cfg.port)).await?;

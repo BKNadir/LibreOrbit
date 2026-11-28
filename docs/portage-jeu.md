@@ -259,9 +259,13 @@ langue, infos du pilote, salons global et faction), les messages des salons (`/r
 les infos de l'expéditeur, les chuchotements (`/whisper/...`, erreur « no listener » comme OpenOrbit), et
 l'annonce système de bienvenue (une par session, texte `dochat.chat.system`).
 
-Pas encore porté : les salons de clan et de groupe, les salons privés (`/roomSvc/usr/createRoom`, `inviteUser`,
-`acceptInvite`, `close`, `removeUser`), les signalements (`chat_reports.jsonl`), la modération (mots bloqués) et les
-robots.
+Puis les **salons privés** (`/roomSvc/usr/createRoom`, `inviteUser`, `acceptInvite`, `close`, `removeUser`) :
+noms `private_` validés, trois salons par joueur, invitation par `whisperId` (chemin `/userRoomInvite/.../`), un seul
+créateur, fermeture notifiée par `ListenTerminate` (43, `PathDeleted`/`UserRemoved`), et les **signalements**
+(`chat_reports.jsonl`, une ligne JSON par signalement). Les appels de service inconnus répondent « unknown request ».
+
+Pas encore porté : les salons de clan et de groupe (aucun clan ni groupe n'existe encore), la modération (mots
+bloqués) et les robots.
 
 Tests : trois tests de codecs contre les octets de Python, un test de poignée de main sur socket, et un test à deux
 clients (authentification, enregistrement du salon, relais d'un message aux deux, annonce système). Démarrage réel :

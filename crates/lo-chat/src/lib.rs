@@ -23,6 +23,9 @@ pub const T_MESSAGE: i64 = 8;
 pub const T_REMOVE: i64 = 14;
 pub const T_REGISTER: i64 = 15;
 pub const T_LISTENING_LIST: i64 = 30;
+pub const T_LISTEN_TERMINATE: i64 = 43;
+/// At most this many private rooms per player (`ROOM_LIMIT`).
+pub const ROOM_LIMIT: usize = 3;
 pub const PING_SEC: u64 = 15;
 /// The client's bytes at the start of a connection (protocol marker + version).
 pub const HANDSHAKE: [u8; 2] = [b'*', 0x01];
@@ -254,6 +257,16 @@ pub struct Chat {
     log: Log,
     /// The client's language (set by the game server's authentication), used by the system announcements' texts.
     pub lang: Mutex<Option<String>>,
+    /// Private rooms: 'private_<name>' -> creator, members and invited players (`rooms`).
+    rooms: Mutex<std::collections::HashMap<String, Room>>,
+    /// Where the reports go (`chat_reports.jsonl`), when the server binds one.
+    report: Option<std::path::PathBuf>,
+}
+
+struct Room {
+    creator: String,
+    members: std::collections::HashSet<String>,
+    invited: std::collections::HashSet<String>,
 }
 
 impl Chat {
@@ -497,6 +510,274 @@ impl Chat {
         }
     }
 
+    // ---------------------------------------------------------------- private rooms and reports
+
+    async fn user_of(&self, ep: &str) -> Option<Value> {
+        self.conns.lock().await.get(ep).and_then(|c| c.user.clone())
+    }
+
+    async fn logged(&self, ep: &str) -> bool {
+        self.conns
+            .lock()
+            .await
+            .get(ep)
+            .and_then(|c| c.user.as_ref())
+            .is_some()
+    }
+
+    /// `request`: the room service (`/roomSvc/usr/...`) and the reports (`<room>/reportUser`).
+    pub async fn request(&self, ep: &str, m: &Value) {
+        let path = m["path"].as_str().unwrap_or("").to_string();
+        let d = m["data"].clone();
+        let rid = m.get("requestId").cloned().unwrap_or(json!(0));
+        let err: Option<String> = if !self.logged(ep).await {
+            Some("user no longer logged in".into())
+        } else if path.trim_end_matches('/').ends_with("/reportUser") {
+            self.report(ep, &path, &d).await;
+            None
+        } else {
+            let name = d["roomName"].as_str().unwrap_or("").to_string();
+            self.log(&format!(
+                "chat: request {path} {}",
+                &d.to_string()[..d.to_string().len().min(200)]
+            ));
+            match path.as_str() {
+                "/roomSvc/usr/createRoom/" => self.room_create(ep, &name).await,
+                "/roomSvc/usr/inviteUser/" => self.room_invite(ep, &name, &d).await,
+                "/roomSvc/usr/acceptInvite/" => self.room_join(ep, &name).await,
+                "/roomSvc/usr/close/" => self.room_close(ep, &name).await,
+                "/roomSvc/usr/removeUser/" => self.room_leave(ep, &name).await,
+                _ => Some("unknown request".into()),
+            }
+        };
+        let out = match err {
+            Some(e) => json!({
+                "t": T_RESPONSE, "requestId": rid, "errorReason": "invalid",
+                "errorMsg": e, "errorPath": path,
+            }),
+            None => json!({"t": T_RESPONSE, "requestId": rid, "data": {"success": true}}),
+        };
+        self.send(ep, &out).await;
+    }
+
+    fn room_path(name: &str) -> String {
+        format!("/room/usr/{name}/")
+    }
+
+    async fn room_create(&self, ep: &str, name: &str) -> Option<String> {
+        let me = self.user_of(ep).await?.get("id")?.as_str()?.to_string();
+        if !name.starts_with("private_")
+            || name.len() <= "private_".len()
+            || name.contains('/')
+            || name.contains('<')
+            || name.contains('>')
+        {
+            return Some("invalid room name".into());
+        }
+        {
+            let mut rooms = self.rooms.lock().await;
+            if rooms.contains_key(name) {
+                return Some("room already exists".into());
+            }
+            if rooms.values().filter(|r| r.creator == me).count() >= ROOM_LIMIT {
+                return Some("no more private rooms allowed".into());
+            }
+            rooms.insert(
+                name.to_string(),
+                Room {
+                    creator: me.clone(),
+                    members: [me].into_iter().collect(),
+                    invited: Default::default(),
+                },
+            );
+        }
+        self.join(ep, name, "usr", name).await;
+        None
+    }
+
+    /// Those listening to a path (case-insensitive), with the path they registered.
+    async fn listeners_of(&self, ep: &str, want: &str) -> Vec<(String, String)> {
+        let conns = self.conns.lock().await;
+        let mut hits = Vec::new();
+        for (sep, c) in conns.iter() {
+            if c.user.is_none() || sep == ep {
+                continue;
+            }
+            for p in &c.handlers {
+                if p.eq_ignore_ascii_case(want) {
+                    hits.push((sep.clone(), p.clone()));
+                }
+            }
+        }
+        if hits.is_empty() {
+            // listening under another instance id: the name itself
+            let name = want.rsplit_once('_').map_or(want, |x| x.1);
+            for (sep, c) in conns.iter() {
+                if c.user.is_none() || sep == ep {
+                    continue;
+                }
+                for p in &c.handlers {
+                    if p.to_lowercase().starts_with("/userroominvite/")
+                        && p.to_lowercase().rsplit_once('_').map_or("", |x| x.1) == name
+                    {
+                        hits.push((sep.clone(), p.clone()));
+                    }
+                }
+            }
+        }
+        hits
+    }
+
+    async fn room_invite(&self, ep: &str, name: &str, d: &Value) -> Option<String> {
+        let me = self.user_of(ep).await?.get("id")?.as_str()?.to_string();
+        {
+            let rooms = self.rooms.lock().await;
+            match rooms.get(name) {
+                Some(r) if r.creator == me => {}
+                _ => return Some("Not creator of this channel".into()),
+            }
+        }
+        let want = format!(
+            "/userroominvite/{}/",
+            d["whisperId"].as_str().unwrap_or("").to_lowercase()
+        );
+        let hits = self.listeners_of(ep, &want).await;
+        if hits.is_empty() {
+            return Some("user no longer logged in".into());
+        }
+        let sender = self.user_of(ep).await?;
+        for (sep, p) in hits {
+            if let Some(uid) = self
+                .user_of(&sep)
+                .await
+                .and_then(|u| u["id"].as_str().map(str::to_string))
+                && let Some(r) = self.rooms.lock().await.get_mut(name)
+            {
+                r.invited.insert(uid);
+            }
+            let out = json!({
+                "t": T_MESSAGE,
+                "path": p,
+                "data": {"roomName": name, "invitingUserData": sender},
+                "endpointObject": {"path": Chat::path(ep), "endpoint": ep, "data": sender},
+            });
+            self.send(&sep, &out).await;
+        }
+        None
+    }
+
+    async fn room_join(&self, ep: &str, name: &str) -> Option<String> {
+        let me = self.user_of(ep).await?.get("id")?.as_str()?.to_string();
+        {
+            let mut rooms = self.rooms.lock().await;
+            let Some(r) = rooms.get_mut(name) else {
+                return Some("no playerId found".into());
+            };
+            if !r.members.contains(&me) && !r.invited.contains(&me) {
+                return Some("no playerId found".into());
+            }
+            r.members.insert(me);
+        }
+        self.join(ep, name, "usr", name).await;
+        None
+    }
+
+    async fn room_close(&self, ep: &str, name: &str) -> Option<String> {
+        let me = self.user_of(ep).await?.get("id")?.as_str()?.to_string();
+        {
+            let mut rooms = self.rooms.lock().await;
+            match rooms.get(name) {
+                Some(r) if r.creator == me => {}
+                _ => return Some("Not creator of this channel".into()),
+            }
+            rooms.remove(name);
+        }
+        let path = Chat::room_path(name);
+        let targets: Vec<String> = {
+            let mut conns = self.conns.lock().await;
+            let mut t = Vec::new();
+            for (sep, c) in conns.iter_mut() {
+                if c.handlers.contains(&path) || c.joined.contains(&path) {
+                    t.push(sep.clone());
+                }
+                c.handlers.remove(&path);
+                c.joined.remove(&path);
+            }
+            t
+        };
+        for sep in targets {
+            self.terminate(&sep, &path, "PathDeleted").await;
+        }
+        None
+    }
+
+    async fn room_leave(&self, ep: &str, name: &str) -> Option<String> {
+        let me = self.user_of(ep).await?.get("id")?.as_str()?.to_string();
+        if let Some(r) = self.rooms.lock().await.get_mut(name) {
+            r.members.remove(&me);
+        }
+        let path = Chat::room_path(name);
+        let listening = {
+            let mut conns = self.conns.lock().await;
+            let listening = conns.get(ep).is_some_and(|c| c.handlers.contains(&path));
+            if let Some(c) = conns.get_mut(ep) {
+                c.handlers.remove(&path);
+                c.joined.remove(&path);
+            }
+            listening
+        };
+        if listening {
+            self.terminate(ep, &path, "UserRemoved").await;
+        }
+        None
+    }
+
+    /// `terminate`: the room's listening ends (`ListenTerminate`, 43).
+    async fn terminate(&self, ep: &str, path: &str, reason: &str) {
+        let out = json!({
+            "t": T_LISTEN_TERMINATE,
+            "data": {"paths": [path], "handlerType": "Message", "reason": reason},
+        });
+        self.send(ep, &out).await;
+    }
+
+    /// `report`: one line in `chat_reports.jsonl`.
+    async fn report(&self, ep: &str, path: &str, d: &Value) {
+        let Some(file) = &self.report else {
+            return;
+        };
+        let reporter = self
+            .user_of(ep)
+            .await
+            .and_then(|u| u["userId"].as_str().map(str::to_string))
+            .unwrap_or_default();
+        if let Some(dir) = file.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        let row = json!({
+            "time": lo_core::pytime::localtime(lo_core::pytime::now() as i64)
+                .map_or_else(String::new, |t| t.at.format("%Y-%m-%d %H:%M:%S").to_string()),
+            "reporter": reporter,
+            "room": path.rsplit_once("/reportUser").map_or(path, |x| x.0),
+            "targetUserId": d["targetUserId"].clone(),
+            "targetGlobalId": d["targetGlobalId"].clone(),
+            "reason": d["reason"].clone(),
+            "reasonKey": d["reasonKey"].clone(),
+            "message": d["message"].clone(),
+        });
+        if let Ok(mut f) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(file)
+            && std::io::Write::write_all(&mut f, format!("{row}\n").as_bytes()).is_ok()
+        {
+            self.log(&format!(
+                "chat: report {} -> {} ({})",
+                d["targetUserId"], d["reasonKey"], d["reason"]
+            ));
+        }
+    }
+
     /// `announcement`: a system message to the rooms of a type (`who`: the player's id, or everyone logged in).
     pub async fn announcement(&self, text: &str, room_type: &str, who: Option<&str>) {
         let text = text.replace('|', "/");
@@ -557,7 +838,12 @@ fn system_user() -> Value {
 }
 
 /// Starts the chat server on `address:port` (0 chooses the port) -> the port and the server, or `None`.
-pub async fn start(address: &str, port: u16, log: Log) -> Option<(u16, Arc<Chat>)> {
+pub async fn start(
+    address: &str,
+    port: u16,
+    log: Log,
+    report: Option<std::path::PathBuf>,
+) -> Option<(u16, Arc<Chat>)> {
     let listener = match TcpListener::bind((address, port)).await {
         Ok(l) => l,
         Err(e) => {
@@ -571,6 +857,8 @@ pub async fn start(address: &str, port: u16, log: Log) -> Option<(u16, Arc<Chat>
         seq: AtomicI64::new(0),
         log: log.clone(),
         lang: Mutex::new(None),
+        rooms: Mutex::new(std::collections::HashMap::new()),
+        report,
     });
     log(&format!("chat listening {real}"));
     let pinger = chat.clone();
@@ -722,25 +1010,7 @@ async fn on_message(
             s.relay(ep, &path, &m["data"]).await;
         }
         T_REQUEST => {
-            let logged = s
-                .conns
-                .lock()
-                .await
-                .get(ep)
-                .is_some_and(|c| c.user.is_some());
-            let rid = rid.unwrap_or(json!(0));
-            if logged {
-                // the room service's private rooms are not ported yet
-                let _ = tx.send(frame(&json!({
-                    "t": T_RESPONSE, "requestId": rid, "errorReason": "invalid",
-                    "errorMsg": "unknown request", "errorPath": path,
-                })));
-            } else {
-                let _ = tx.send(frame(&json!({
-                    "t": T_RESPONSE, "requestId": rid, "errorReason": "invalid",
-                    "errorMsg": "user no longer logged in", "errorPath": path,
-                })));
-            }
+            s.request(ep, &m).await;
             return;
         }
         T_LISTENING_LIST if rid.is_some() => {
