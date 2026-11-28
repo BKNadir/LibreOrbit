@@ -811,7 +811,7 @@ aucune case cochée. Les interfaces statiques sont dans `frontend/openorbit/` (c
 - [ ] `/api/patch`
 - [ ] `/api/patch/install`
 - [ ] `/api/patch/stop`
-- [ ] `/api/ping`
+- [x] `/api/ping` — `lo-panel` : même JSON que `panel.py` (panel/version/pid, pid masqué), le front local est servi
 - [ ] `/api/play`
 - [ ] `/api/ports`
 - [ ] `/api/ports/close`

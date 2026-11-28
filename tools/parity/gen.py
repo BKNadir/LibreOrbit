@@ -631,8 +631,10 @@ def main():
     a(f'{len(panel_endpoints())} points d\'accès. Le panneau Rust (`lo-panel`) n\'existe pas encore :')
     a('aucune case cochée. Les interfaces statiques sont dans `frontend/openorbit/` (copie locale non versionnée).')
     a('')
+    done_panel = {'/api/ping': "`lo-panel` : même JSON que `panel.py` (panel/version/pid, pid masqué), le front local est servi"}
     for e in panel_endpoints():
-        a(f'- {TODO} `{e}`')
+        note = done_panel.get(e)
+        a(f'- {TICK if note else TODO} `{e}`' + (f' — {note}' if note else ''))
     a('')
     a('## 5. Tchat (`chat.py`)')
     a('')
