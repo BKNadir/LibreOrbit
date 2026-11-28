@@ -11,9 +11,17 @@ OO = os.path.abspath(sys.argv[1])
 sys.path.insert(0, os.path.join(OO, 'server'))
 os.chdir(os.path.join(OO, 'server'))
 import inventory as INV          # noqa: E402
+import shop as SHP               # noqa: E402
 import skill_tree as SKL         # noqa: E402
 import upgrades as UPG           # noqa: E402
 from player_profile import Profile  # noqa: E402
+
+DATA = os.path.join(OO, 'server', 'data')
+REPLIES = json.load(open(os.path.join(DATA, 'defaults', 'responses.json'), encoding='utf8'))
+
+
+def shop(p):
+    return SHP.Shop(p, REPLIES, lambda *a, **k: None)
 
 
 def profile(doc):
@@ -56,6 +64,16 @@ for q in queries:
     elif op == 'spend':
         need = {k: int(v) for k, v in (q.get('need') or {}).items()}
         ans = [INV.spend(p, need, q.get('reason', 'buy_SPECIAL'), q.get('detail', '')), p.d]
+    elif op == 'item_id':
+        ans = shop(p).item_id(q['loot'])
+    elif op == 'inv_item':
+        ans = list(shop(p).inv_item(q['iid'], q['loot'], q['amount'], q.get('hangar', 0), q.get('level')))
+    elif op == 'drone_item':
+        ans = list(shop(p).drone_item(q['drone']))
+    elif op == 'drone_msgs':
+        ans = [[n, f] for n, f in shop(p).drone_msgs()]
+    elif op == 'count_msgs':
+        ans = [[n, f] for n, f in shop(p).count_msgs()]
     else:
         raise SystemExit('unknown op %r' % op)
     out.append(ans)

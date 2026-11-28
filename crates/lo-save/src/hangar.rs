@@ -224,4 +224,16 @@ impl Profile {
     pub fn equipped_ids(&self) -> HashSet<i64> {
         self.hangar_map().keys().copied().collect()
     }
+
+    /// The drone's design or appearance loot in the active config (`drone_design`).
+    pub fn drone_design(&self, x: &Value, slot: &str) -> Option<String> {
+        let key = if slot == "visual" { "appearance" } else { slot };
+        let s = self.ship(None);
+        let cfg = s.get("drone_design")?.get(py_str(&s["active_config"]))?;
+        let iid = cfg.get(py_str(&x["uid"]))?.get(key)?;
+        self.d["items"]
+            .get(py_str(iid))
+            .and_then(Value::as_str)
+            .map(str::to_string)
+    }
 }

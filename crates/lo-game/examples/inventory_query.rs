@@ -4,8 +4,10 @@
 //! `inventory_query <data dir> <queries.json>`: prints one JSON list of answers.
 
 use lo_core::GameData;
+use lo_core::settings::Settings;
 use lo_game::inventory;
 use lo_game::items::ItemData;
+use lo_game::shop::Shop;
 use lo_game::skill_tree::SkillTree;
 use lo_game::upgrades;
 use lo_save::Profile;
@@ -28,6 +30,11 @@ fn main() {
         eprintln!("{e}");
         std::process::exit(1)
     });
+    let shop = Shop::load(&data).unwrap_or_else(|e| {
+        eprintln!("{e}");
+        std::process::exit(1)
+    });
+    let settings = Settings::unbound();
     let mut out = Vec::new();
     for q in qs.as_array().cloned().unwrap_or_default() {
         let mut p = Profile::from_value("x.json", q["profile"].clone());
@@ -88,6 +95,35 @@ fn main() {
                 let removed = inventory::spend(&items, &mut p, &need, reason, detail);
                 serde_json::json!([removed, p.d])
             }
+            "item_id" => serde_json::json!(shop.item_id(&p, str_of("loot"))),
+            "inv_item" => {
+                let (name, f) = shop.inv_item(
+                    &p,
+                    q["iid"].as_i64().unwrap_or(0),
+                    str_of("loot"),
+                    q["amount"].as_i64().unwrap_or(0),
+                    q["hangar"].as_i64().unwrap_or(0),
+                    q.get("level").and_then(Value::as_i64),
+                );
+                serde_json::json!([name, f])
+            }
+            "drone_item" => {
+                let drone = q.get("drone").cloned().unwrap_or(Value::Null);
+                let (name, f) = shop.drone_item(&p, &drone);
+                serde_json::json!([name, f])
+            }
+            "drone_msgs" => Value::Array(
+                shop.drone_msgs(&items, &p)
+                    .into_iter()
+                    .map(|(n, f)| serde_json::json!([n, f]))
+                    .collect(),
+            ),
+            "count_msgs" => Value::Array(
+                shop.count_msgs(&items, &settings, &p)
+                    .into_iter()
+                    .map(|(n, f)| serde_json::json!([n, f]))
+                    .collect(),
+            ),
             other => {
                 eprintln!("unknown op {other:?}");
                 std::process::exit(2);

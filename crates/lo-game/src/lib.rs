@@ -22,6 +22,7 @@ pub mod quest;
 pub mod ranks;
 pub mod ship_ability;
 pub mod ship_module;
+pub mod shop;
 pub mod skill_tree;
 pub mod social;
 pub mod technology;
@@ -127,6 +128,8 @@ pub struct Game {
     pub world_data: world::WorldData,
     /// The ship module data and the unstable module reads (`ship_module.py`).
     pub ship_modules: ship_module::ShipModules,
+    /// The shop data and the login item builders (`shop.py`).
+    pub shop: shop::Shop,
     /// The player's profile (the server's own player).
     pub profile: Mutex<Profile>,
 }
@@ -159,6 +162,7 @@ impl Game {
         let quests = quest::QuestData::load(&data)?;
         let world_data = world::WorldData::load(&data)?;
         let ship_modules = ship_module::ShipModules::load(&data)?;
+        let shop = shop::Shop::load(&data)?;
         let mut cal = event_calendar::EventCalendar::load(&data, settings.clone())?;
         cal.configure(args);
         let profile_path = cfg
@@ -182,6 +186,7 @@ impl Game {
             quests,
             world_data,
             ship_modules,
+            shop,
             profile: Mutex::new(profile),
         })
     }

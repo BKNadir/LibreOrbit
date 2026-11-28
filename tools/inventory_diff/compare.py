@@ -99,9 +99,21 @@ def profiles(ore0):
         {'pilot': {'credits': 0, 'uridium': 0}, 'items': {}, 'ships': {}, 'active_ship': '1',
          'skills': {'level': {'17': 99}},
          'ores': [], 'ammunition': {}, 'other_items': {}, 'technology': {}},
+        {'pilot': {'userId': 7}, 'formation': 0,
+         'drones': [{'uid': 9, 'lootId': 'drone_flax', 'level': 2}],
+         'items': {'5': 'drone_designs_havoc', '10': 'equipment_weapon_laser_lf-3'},
+         'ships': {'1': {'lootId': 'ship_goliath', 'active_config': '1', 'hangarId': 1,
+                         'configs': {'1': {'laser': [10], 'upgrades': []}},
+                         'drone_design': {'1': {'9': {'design': 5}}}}},
+         'active_ship': '1', 'upgrade_level': {'10': 2},
+         'ores': [], 'ammunition': {}, 'technology': {},
+         'other_items': {'resource_collectable_unstable-shard': 4}},
     ]
     for doc in docs:
         doc.setdefault('ship', {'cargoSpaceMax': 1500})
+        doc.setdefault('item_id', {})
+        doc.setdefault('drones', [])
+        doc.setdefault('formations', [])
     return docs
 
 
@@ -163,6 +175,21 @@ def main():
     qs = queries(oo)
     items = json.load(open(os.path.join(oo, 'server', 'data', 'items.json')))
     ore0 = items['ores']['kinds']['0']
+    for doc in profiles(ore0):
+        for loot in ('currency_credits', 'resource_collectable_unstable-shard',
+                     'equipment_weapon_laser_lf-3'):
+            qs.append({'op': 'item_id', 'profile': doc, 'loot': loot})
+        qs.append({'op': 'inv_item', 'profile': doc, 'iid': 10,
+                   'loot': 'equipment_weapon_laser_lf-3', 'amount': 1, 'hangar': 0})
+        qs.append({'op': 'inv_item', 'profile': doc, 'iid': 10,
+                   'loot': 'equipment_weapon_laser_lf-3', 'amount': 2, 'hangar': 5, 'level': 7})
+        qs.append({'op': 'inv_item', 'profile': doc, 'iid': 99,
+                   'loot': 'resource_collectable_unstable-shard', 'amount': 3, 'hangar': 0})
+        qs.append({'op': 'drone_msgs', 'profile': doc})
+        qs.append({'op': 'count_msgs', 'profile': doc})
+        if '1' in doc.get('ships', {}):
+            qs.append({'op': 'drone_item', 'profile': doc,
+                       'drone': {'uid': 9, 'lootId': 'drone_flax', 'level': 2}})
     needs = [
         {'currency_credits': 10},
         {'currency_credits': 1000},

@@ -10,6 +10,7 @@ rust-version.workspace = true
 
 [dependencies]
 chrono.workspace = true
+crc32fast.workspace = true
 lo-core.workspace = true
 lo-protocol.workspace = true
 lo-save.workspace = true
