@@ -17,6 +17,7 @@ pub mod contacts;
 pub mod dispatch;
 pub mod event_appearances;
 pub mod event_calendar;
+pub mod event_rankings;
 pub mod extras;
 pub mod gates;
 pub mod inventory;
@@ -166,6 +167,8 @@ pub struct Game {
     pub rankings: rankings::Rankings,
     /// `daily_login.json`: the months' rewards of the daily login calendar.
     pub daily_months: Value,
+    /// The Rankings window's Events page (`title_hunt.py`, `world_boss.py`).
+    pub event_rankings: event_rankings::EventRankings,
     /// The chat server (port 7771), started with the game server (`game.py`).
     pub chat: Mutex<Option<Arc<lo_chat::Chat>>>,
     /// The player's profile (the server's own player).
@@ -210,6 +213,7 @@ impl Game {
         let assembly = assembly::Assembly::load(&data)?;
         let armory = armory::Armory::load(&data)?;
         let dispatch = dispatch::Dispatch::load(&data)?;
+        let event_rankings = event_rankings::EventRankings::load(&data)?;
         let auction = auction::Auction::load(&data)?;
         let autopilot = autopilot::Autopilot::load(&data)?;
         let gates = gates::Gates::load(&data)?;
@@ -247,6 +251,7 @@ impl Game {
             assembly,
             armory,
             dispatch,
+            event_rankings,
             auction,
             autopilot,
             gates,
@@ -1251,6 +1256,21 @@ impl Session {
                         self.game.log(&format!("   unanswered: {name}"));
                         Ok(())
                     }
+                }
+            }
+            "RankingsEventsInfoRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    game.event_rankings.handle(&mut p, &game.cal, &f, now)
+                };
+                if msgs.is_empty() {
+                    Ok(())
+                } else {
+                    self.send_bundle(msgs, "event: RankingsEventsInfoRequest")
+                        .await
                 }
             }
             "ArmoryUnlockInfoRequest"

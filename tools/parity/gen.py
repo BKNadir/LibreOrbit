@@ -47,6 +47,8 @@ DONE = {
     'DispatchGetRetrieverListRequest': "`tools/game_diff` dispatch_retrievers (statuts 0 et 1 : `DispatchGetRetrieverListCommand` et `DispatchActiveEventCommand` identiques octet pour octet)",
     'DispatchGetGateListRequest': "`tools/game_diff` dispatch_gates (les dix portes, états et durées identiques octet pour octet)",
     'DispatchGetRewardPackageRequest': "`tools/game_diff` dispatch_package (paquet de récompenses des collecteurs 1 et 2 identique octet pour octet : fixes, chances, événements)",
+    'title_hunt.py|RankingsEventsInfoRequest': "`tools/game_diff` rankings_events:3 (`TitleFrenzyRankingInfoCommand` identique octet pour octet : rang, score arrondi, rivaux, actif)",
+    'world_boss.py|RankingsEventsInfoRequest': "`tools/game_diff` rankings_events:0/1/2 (`WorldBossRankingInfoCommand` identique : rang virtuel, dégâts, temps ; type 4 sans réponse comme le fork)",
     'GalaxyGateBuilderInfoRequest': "`tools/game_diff` gate_info (fenêtre identique octet pour octet, bonus de la période et pourcentages compris ; `countdown` à la tolérance d'horloge) ; spirales et préparation de porte à faire",
     'ArmoryUnlockInfoRequest': "`tools/game_diff` armory_info (13690 octets identiques : pools, probabilités, groupes, comptes)",
     'ArmoryUnlockSelectGroupRequest': "`tools/game_diff` armory_select (verrou posé, refus de changer de vaisseau avec `armoryunlock_draw_prompt`, groupe hors plage : `ArmoryUnlockInfoCommand` identiques)",

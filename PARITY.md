@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **153 / 295** cases cochées, soit **142 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **155 / 295** cases cochées, soit **143 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
 - Modules Python : **14 complets**, 15 partiels,
   86 à faire.
@@ -402,7 +402,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 
 ### 1.32 `title_hunt.py` (1)
 
-- [ ] `RankingsEventsInfoRequest`
+- [x] `RankingsEventsInfoRequest` — `tools/game_diff` rankings_events:3 (`TitleFrenzyRankingInfoCommand` identique octet pour octet : rang, score arrondi, rivaux, actif)
 
 ### 1.33 `upgrades.py` (4)
 
@@ -418,7 +418,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 
 ### 1.35 `world_boss.py` (1)
 
-- [ ] `RankingsEventsInfoRequest`
+- [x] `RankingsEventsInfoRequest` — `tools/game_diff` rankings_events:0/1/2 (`WorldBossRankingInfoCommand` identique : rang virtuel, dégâts, temps ; type 4 sans réponse comme le fork)
 
 ### 1.36 Protocole texte (`LegacyModule`, `legacy_protocol.py`)
 

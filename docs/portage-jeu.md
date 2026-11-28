@@ -1037,3 +1037,17 @@ dispatch_gates,dispatch_package:1,dispatch_package:2"` — quatre commandes iden
 trois achats de slot puis refus maximum identiques (le moteur de quêtes du fork ajoute ses messages de dépense) ;
 `dispatch_collect:1` (slot inconnu) et après un envoi (pas encore prêt) donnent les mêmes refus ; la collecte réussie
 tire au sort et n'est donc pas comparable octet pour octet.
+
+## Page « Événements » des classements (`RankingsEventsInfoRequest`)
+
+`event_rankings.rs` reprend les deux réponses de la page : Title Frenzy (`rankType` 3, `title_hunt.py`) et World Boss
+(0 aujourd'hui, 1 hier, 2 l'événement, `world_boss.py`), réunies par `extra_events` dans l'ordre des systèmes
+(Title Frenzy d'abord). Title Frenzy classe le joueur (points du profil + minutes de titre tenues), les autres
+joueurs (aucun en solo) et les rivaux virtuels, arrondit les scores au dixième (demi-pair), borne la liste à `entries`
+(10) et marque l'activité quand `title_hunt` et `hitac` sont ouverts. World Boss lit les dégâts du jour, de la veille
+ou de l'événement, le rang (virtuel par défaut), le temps passé et l'activité de l'événement. Les autres `rankType`
+ne répondent rien, comme le fork.
+
+Vérification : `tools/game_diff … "version,login,rankings_events:0,rankings_events:1,rankings_events:2,
+rankings_events:3,rankings_events:4"` — `WorldBossRankingInfoCommand` (types 0-2) et
+`TitleFrenzyRankingInfoCommand` (type 3) identiques octet pour octet, aucune réponse pour le type 4.
