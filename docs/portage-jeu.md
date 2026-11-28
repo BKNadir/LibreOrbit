@@ -1288,5 +1288,5 @@ prix de l'amélioration suivante (groupe, `costs`, frais de service du panneau),
 efficacité et multiplicateur, raffineries, Xeno), productivité d'un collecteur (prix des robots, robots actifs et en
 réserve), rangées de stockage (capacité actuelle et suivante, augmentation) et informations Xeno. Sur une sauvegarde
 neuve, six modules comparés (base, collecteur, stockage, raffinerie, Xeno, transport) donnent des
-`SkylabViewModuleBackCommand` identiques octet pour octet. Les actions (`SkylabActionRequest`) et l'achat de robots
-(`SkylabPurchaseRobotRequest`) restent à porter.
+`SkylabViewModuleBackCommand` identiques octet pour octet. L'achat de robots (`SkylabPurchaseRobotRequest`) ne répond rien pour un module qui n'en prend pas ou un type invalide,
+comme `buy_robot` ; l'achat réel et les actions (`SkylabActionRequest`) restent à porter.

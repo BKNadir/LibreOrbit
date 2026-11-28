@@ -174,6 +174,7 @@ DONE = {
     'SectorControlMatchExitRequest': "`tools/game_diff` sc_exit (sans match : aucune réponse, comme le fork)",
     'SeasonPassLevelPurchaseRequest': "`tools/game_diff` season_level (aucun niveau ou uridium insuffisant : `SeasonPassLevelPurchaseCommand` en échec et journal identiques) ; achat réel et grille à porter",
     'SkylabViewModuleRequest': "`tools/game_diff` skylab_view (BASE, collecteur, stockage, raffinerie, Xeno, transport : `SkylabViewModuleBackCommand` identiques octet pour octet) ; actions et robots à porter",
+    'SkylabPurchaseRobotRequest': "`tools/game_diff` skylab_robot (module sans robots ou type invalide : aucune réponse, comme le fork) ; achat réel à porter",
     'GalaxyGateBuilderInfoRequest': "`tools/game_diff` gate_info (fenêtre identique octet pour octet, bonus de la période et pourcentages compris ; `countdown` à la tolérance d'horloge) ; spirales et préparation de porte à faire",
     'ArmoryUnlockInfoRequest': "`tools/game_diff` armory_info (13690 octets identiques : pools, probabilités, groupes, comptes)",
     'ArmoryUnlockSelectGroupRequest': "`tools/game_diff` armory_select (verrou posé, refus de changer de vaisseau avec `armoryunlock_draw_prompt`, groupe hors plage : `ArmoryUnlockInfoCommand` identiques)",

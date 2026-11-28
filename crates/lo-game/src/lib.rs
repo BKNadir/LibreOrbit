@@ -1499,10 +1499,11 @@ impl Session {
                     game.skylab.handle(&kind, &f, &game.settings, &mut p)
                 };
                 match msgs {
-                    Some(msgs) => {
+                    Some(msgs) if !msgs.is_empty() => {
                         let note = name.split("Request").next().unwrap_or(name).to_string();
                         self.send_bundle(msgs, &note).await
                     }
+                    Some(_) => Ok(()),
                     None => {
                         self.game.log(&format!("   unanswered: {name}"));
                         Ok(())

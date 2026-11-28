@@ -243,7 +243,10 @@ impl Skylab {
     }
 
     pub fn handles(name: &str) -> bool {
-        name == "SkylabViewModuleRequest"
+        matches!(
+            name,
+            "SkylabViewModuleRequest" | "SkylabPurchaseRobotRequest"
+        )
     }
 
     pub fn handle(
@@ -253,7 +256,13 @@ impl Skylab {
         settings: &Settings,
         p: &mut Profile,
     ) -> Option<Vec<Msg>> {
-        if name != "SkylabViewModuleRequest" {
+        if name == "SkylabPurchaseRobotRequest" {
+            let key = f.get("construction").and_then(Value::as_str).unwrap_or("");
+            let kind = f.get("robotType").and_then(Value::as_i64).unwrap_or(1);
+            if self.d["collectors"].get(key).is_none() || !(1..=2).contains(&kind) {
+                // `buy_robot` answers nothing for a module that takes no robots
+                return Some(Vec::new());
+            }
             return None;
         }
         let key = f.get("moduleName").and_then(Value::as_str).unwrap_or("");
