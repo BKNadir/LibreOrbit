@@ -299,6 +299,20 @@ def main():
                     'ammunition_rocketlauncher_ubr-100', tech0]
     qs.append({'op': 'update_msgs', 'profile': update_doc, 'menu': update_menu,
                'loots': update_loots, 'removed': [99], 'now': 1000000.0, 'seed': 42})
+    fav_doc = json.loads(json.dumps(profiles(ore0)[1]))
+    qs.append({'op': 'favourite', 'profile': fav_doc, 'f': {'shipId': 1, 'favourite': True},
+               'now': 1000000.0, 'seed': 42})
+    qs.append({'op': 'favourite', 'profile': fav_doc, 'f': {'shipId': 99, 'favourite': True},
+               'now': 1000000.0, 'seed': 42})
+    limit_doc = json.loads(json.dumps(profiles(ore0)[1]))
+    limit_doc['ships'] = {str(i): {'lootId': 'ship_goliath', 'hangarId': i,
+                                   'configs': {}, 'favorite': True}
+                          for i in range(1, 12)}
+    limit_doc['active_ship'] = '1'
+    qs.append({'op': 'favourite', 'profile': limit_doc, 'f': {'shipId': 1, 'favourite': True},
+               'now': 1000000.0, 'seed': 42})
+    qs.append({'op': 'favourite', 'profile': limit_doc, 'f': {'shipId': 12, 'favourite': True},
+               'now': 1000000.0, 'seed': 42})
     needs = [
         {'currency_credits': 10},
         {'currency_credits': 1000},

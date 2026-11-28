@@ -34,6 +34,8 @@ pub struct Shop {
     item_tpl: Option<Value>,
     /// The recorded hangar list message (`ships_tpl`).
     ships_tpl: Option<Value>,
+    /// The client's message keys (`BASEKEY`, `message_keys.json`).
+    basekeys: Map<String, Value>,
 }
 
 impl Shop {
@@ -90,6 +92,11 @@ impl Shop {
         let (_lists, catalog, payment, _extra_entry, credit) =
             build_catalog(&responses, &items, &prices);
         let world_shop = world["products"].as_object().cloned().unwrap_or_default();
+        let basekeys = data
+            .raw("message_keys.json")
+            .ok()
+            .and_then(|m| m["keys"].as_object().cloned())
+            .unwrap_or_default();
         Ok(Shop {
             tpl_ids,
             assembly_ingredients,
@@ -99,6 +106,7 @@ impl Shop {
             world_shop,
             item_tpl,
             ships_tpl,
+            basekeys,
         })
     }
 
@@ -448,6 +456,66 @@ impl Shop {
             out.push(self.hangar_item(items, modules, p, rng, iid, &loot, count, 0, None));
         }
         Shop::pack(out)
+    }
+
+    /// `stack_msg(key)` without placeholders: `BaseStackCommand` with the client's key.
+    pub fn stack_msg(&self, key: &str) -> Value {
+        json!({
+            "type": 0,
+            "enumBaseKey": self.basekeys.get(key).cloned().unwrap_or(json!(0)),
+            "stringBasekey": "",
+            "argsList": [],
+            "_": "BaseStackCommand",
+        })
+    }
+
+    /// `favourite`: a star in the hangar (`HangarShipFavouriteRequest`); the hangar list follows a success.
+    #[allow(clippy::too_many_arguments)]
+    pub fn favourite(
+        &self,
+        items: &ItemData,
+        modules: &ShipModules,
+        settings: &Settings,
+        p: &mut Profile,
+        rng: &mut Random,
+        f: &Value,
+        now: f64,
+    ) -> Vec<Msg> {
+        let sid = py_str(f.get("shipId").unwrap_or(&Value::Null));
+        if p.d["ships"].get(&sid).is_none() {
+            return vec![(
+                "HangarShipFavouriteCommand".to_string(),
+                json!({"resultId": 0, "errorMessage": self.stack_msg("eqt_error_generic")}),
+            )];
+        }
+        let limit = items.e["favorite_ship_limit"].as_i64().unwrap_or(10);
+        let favs = p.d["ships"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .filter(|(k, s)| **k != sid && s.get("favorite").is_some_and(truthy))
+            .count() as i64;
+        let wanted = f.get("favourite").is_some_and(truthy);
+        if wanted && favs >= limit {
+            return vec![(
+                "HangarShipFavouriteCommand".to_string(),
+                json!({
+                    "resultId": 0,
+                    "errorMessage": self.stack_msg("items_hangarSlot_max_favs"),
+                }),
+            )];
+        }
+        if let Some(s) = p.d["ships"].get_mut(&sid).and_then(Value::as_object_mut) {
+            s.insert("favorite".into(), json!(wanted));
+        }
+        p.mark_dirty();
+        vec![
+            (
+                "HangarShipFavouriteCommand".to_string(),
+                json!({"resultId": 1, "errorMessage": null}),
+            ),
+            self.ships_cmd(items, modules, settings, p, rng, now),
+        ]
     }
 
     /// `ships_cmd`: the hangar list (`HangarShipsCommand`) with the ships, designs, inventory, drones and P.E.T. panel.

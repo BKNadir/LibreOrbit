@@ -267,6 +267,24 @@ fn main() {
                 );
                 serde_json::json!([name, f])
             }
+            "favourite" => {
+                let f = q.get("f").cloned().unwrap_or(Value::Null);
+                let mut rng = lo_core::pyrandom::Random::new(q["seed"].as_i64().unwrap_or(0));
+                Value::Array(
+                    shop.favourite(
+                        &items,
+                        &modules,
+                        &settings,
+                        &mut p,
+                        &mut rng,
+                        &f,
+                        q["now"].as_f64().unwrap_or(0.0),
+                    )
+                    .into_iter()
+                    .map(|(n, f)| serde_json::json!([n, f]))
+                    .collect(),
+                )
+            }
             "update_msgs" => {
                 let now = q["now"].as_f64().unwrap_or(0.0);
                 let menu_map = q
