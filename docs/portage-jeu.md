@@ -270,6 +270,14 @@ fenêtre de saut `ship_warp` et à Plutus, non portées ; la notification doubl�
 ready,button:settings,logout_cancel,logout,wait:7"` — mêmes lignes de journal, `0|t` et `0|l` reçus, et déconnexion
 5 s après `logout` des deux côtés.
 
+## Détail d'une quête (`QuestInfoRequest`)
+
+`Quests::info` reprend `quest.info` : la définition de la quête (`QuestDefinitionModule` avec l'état des conditions)
+et le meilleur temps du défi (`QuestChallengeRatingModule` : une seule ligne, première place, nom du pilote), ou une
+liste vide pour un identifiant inconnu ; envoi silencieux. Vérification : `tools/game_diff … "version,login,ready,
+quest_info:2,quest_info:20000,quest_info:999999"` — deux `QuestInfoCommand` identiques octet pour octet, aucune
+réponse pour l'identifiant inconnu.
+
 ## Liste des quêtes (`QuestSettingsRequest`, `QuestListRequest`)
 
 `QuestSettingsRequest` écrit le module `questSettingsModule` du profil (comme les autres réglages) puis envoie

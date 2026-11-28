@@ -621,6 +621,35 @@ impl Quests {
         0.max(max - Self::running(c, p, event))
     }
 
+    /// `QuestInfoCommand` (`info`): the quest's definition and the challenge's best time (unranked: a single row).
+    pub fn info(c: &QuestCtx, p: &Profile, qid: i64) -> Vec<crate::bundles::Msg> {
+        if !c.data.quests.contains_key(&qid) {
+            return Vec::new();
+        }
+        let best = p.d["quests"]["score"].get(qid.to_string()).and_then(num);
+        let name = if best.is_some() {
+            p.d["pilot"]["userName"].as_str().unwrap_or("").to_string()
+        } else {
+            String::new()
+        };
+        let me = serde_json::json!({
+            "_": "QuestChallengeRatingModule", "name": name, "epppLink": "",
+            "rank": if best.is_some() { 1 } else { 0 },
+            "rating": best.unwrap_or(0.0), "diffToFirst": 0,
+        });
+        let ratings = if best.is_some() {
+            vec![me.clone()]
+        } else {
+            Vec::new()
+        };
+        vec![(
+            "QuestInfoCommand".to_string(),
+            serde_json::json!({
+                "definition": Self::definition(c, p, qid), "ratings": ratings, "playersRating": me,
+            }),
+        )]
+    }
+
     /// `QuestListCommand` (`list_cmd`).
     pub fn list_cmd(&mut self, c: &QuestCtx, p: &Profile) -> Msg {
         let offer = c.data.offered(c.now);

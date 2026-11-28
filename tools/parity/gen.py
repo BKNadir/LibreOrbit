@@ -34,6 +34,7 @@ DONE = {
     'HintWindowClosedRequest': '`tools/game_diff` hint (aucune réponse ; `hints_closed` identique dans les deux profils)',
     'QuestSettingsRequest': '`tools/game_diff` quest_settings (profil identique, liste des quêtes silencieuse)',
     'QuestListRequest': '`tools/game_diff` quest_list (liste identique octet pour octet)',
+    'QuestInfoRequest': '`tools/game_diff` quest_info (définitions identiques octet pour octet, envoi silencieux)',
     'UIButtonTriggerRequest': "`tools/game_diff` button (aucune réponse ; sortie : décompte de 5 s, `0|l`, déconnexion) — fenêtres ship_warp/Plutus non portées",
     'LogoutCancelRequest': "`tools/game_diff` logout_cancel (`0|t`, journal `exit cancelled`)",
     'LogbookDataListRequest': "`tools/game_diff` logbook (page 0 identique)",

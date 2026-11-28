@@ -1610,6 +1610,24 @@ impl Session {
                 self.game.log("   profile written: ResetSettingsRequest");
                 Ok(())
             }
+            "QuestInfoRequest" => {
+                // the quest window's definition, quietly (no log line in the fork)
+                let msgs = {
+                    let game = self.game.clone();
+                    let p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let qid = d.msg.int("questId").unwrap_or(0);
+                    let now = lo_core::pytime::now();
+                    let ctx = quest::QuestCtx {
+                        data: &game.quests,
+                        links: &game.links,
+                        cal: &game.cal,
+                        settings: &game.settings,
+                        now,
+                    };
+                    quest::Quests::info(&ctx, &p, qid)
+                };
+                self.send_quiet(msgs)
+            }
             "QuestSettingsRequest" | "QuestListRequest" => {
                 // the quest window's filter is written, then the list goes quietly (no log line in the fork)
                 let msgs = {

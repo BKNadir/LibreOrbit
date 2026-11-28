@@ -280,7 +280,10 @@ fn main() {
             "quest_settings" => {
                 p.send(Struct::new("QuestSettingsRequest").with("showFinished", true))
             }
-            "quest_list" => p.send(Struct::new("QuestListRequest")),
+            "quest_info" => {
+                let qid: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(Struct::new("QuestInfoRequest").with("questId", qid));
+            }
             "settings" => {
                 // settings:<Gameplay|Audio|Quality|Window>
                 let kind = parts.get(1).copied().unwrap_or("Gameplay");
