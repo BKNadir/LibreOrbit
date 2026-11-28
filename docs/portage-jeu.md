@@ -19,6 +19,7 @@
 | Calendrier de connexion (`login_calendar.py` → `lo_game::login_calendar` : état du mois, `DailyLoginRewardDayCommand`, listes renouvelées chaque année) ; la réclamation viendra avec la boutique | ✅ identique (`tools/profile_diff`) |
 | Calendrier des événements (`event_calendar.py`, avec `event_appearances.py` et la partie événements de `settings.py`) | ✅ identique (`tools/calendar_diff`, voir ci-dessous) |
 | Modules de vaisseau (`ship_module.py` → `lo_game::ship_module` : données, modules instables tirés au hasard comme OpenOrbit, liste et choix de connexion, effets lus par l'équipement) | ✅ identique (`tools/ship_module_diff`) ; les requêtes du module viendront avec la boutique, les canons instables (`particle.py`) avec l'étape 9b |
+| P.E.T. à la connexion (`pet.py` → `lo_game::pet` : bouton de réparation, jauge HEAT et son refroidissement) | ✅ identique (`tools/pet_diff`) ; lancer, gears, escorte et hangar viendront avec la boutique et le monde |
 | Connexion (`LoginRequest`) et chargement de la carte (`ReadyRequest`) : paquets de connexion (`lo_game::bundles`) avec les systèmes déjà portés | ✅ branché ; il reste les systèmes non portés (ci-dessous) |
 | Simulation de la carte, combat, systèmes du jeu | à faire |
 
@@ -124,6 +125,21 @@ Vérification : `tools/ship_module_diff/compare.py` pose les mêmes questions à
 `ship_module_query` : emplacements de chaque vaisseau, nature et type de chaque module, listes d'identifiants, et le
 tirage de chacun des 80 modules instables avec 6 graines identiques des deux côtés. Résultat : 869 requêtes,
 2 929 valeurs, **aucune différence**.
+
+## P.E.T.
+
+`lo_game::pet` reprend la partie connexion de `pet.py` : la présence du P.E.T. dans la sauvegarde, le bouton de
+réparation quand il a été détruit, et la jauge HEAT (`PetHeatUpdateCommand`) avec le refroidissement calculé par `cool()`
+(délai de cooldown par palier, temps hors du jeu compris). Comme OpenOrbit, tous les joueurs sont Premium (règle du
+solo) : la réparation ne coûte rien. Les messages sont ajoutés au paquet « ready » juste avant la liste des modules
+instables, dans l'ordre de `game.py`.
+
+Pas encore porté : achat, lancer et arrêt, gears, escorte et combat dans l'espace, carburant, niveaux, hangar
+(`PetRequest`, `PetGearActivationRequest`, `HangarShipsCommand.petView`), qui viendront avec la boutique et le monde.
+
+Vérification : `tools/pet_diff/compare.py` fait répondre `pet.py` et l'exemple `pet_query` à 675 cas (avec ou sans
+P.E.T., niveaux 1/2/5/20, HEAT de 0 à 451, âge de la dernière mise à jour, cooldown absent, passé ou futur, détruit ou
+non) à horloge fixe. Résultat : 4 375 valeurs, **aucune différence**.
 
 ## Calendrier des événements
 

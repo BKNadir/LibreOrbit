@@ -55,6 +55,7 @@ python3 -I tools/calendar_diff/compare.py ../OpenOrbit [--quick]                
 python3 -I tools/map_diff/compare.py ../OpenOrbit                                   # cartes et portails
 python3 -I tools/settings_diff/compare.py ../OpenOrbit                              # réglages du jeu
 python3 -I tools/ship_module_diff/compare.py ../OpenOrbit                           # modules de vaisseau
+python3 -I tools/pet_diff/compare.py ../OpenOrbit                                   # P.E.T. (connexion)
 python3 -I tools/profile_diff/compare.py ../OpenOrbit                               # modèle de connexion et équipement
 ```
 

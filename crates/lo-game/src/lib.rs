@@ -16,6 +16,7 @@ pub mod login_markers;
 pub mod mail;
 pub mod map_layout;
 pub mod map_links;
+pub mod pet;
 pub mod quest;
 pub mod ranks;
 pub mod ship_ability;
@@ -460,6 +461,9 @@ impl Session {
                         .unwrap_or(Value::Null);
                     let w = game.world(&seed, lo_core::pytime::now());
                     let mut msgs = bundles::login_batch(&w, &mut p, &mut self.menu, "ready", true);
+                    // game.py ReadyRequest: the P.E.T. messages come before the Restabilize list
+                    let now = lo_core::pytime::now();
+                    msgs.extend(pet::login_msgs(&game.items, &game.settings, &mut p, now));
                     // game.py ReadyRequest: the Restabilize list and the Recycle "don't show again" choice (`unstable`)
                     let (name, list) = game.ship_modules.list_cmd(&mut p, &mut self.rng);
                     msgs.push((name, list));
