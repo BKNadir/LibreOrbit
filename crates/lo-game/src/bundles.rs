@@ -465,7 +465,10 @@ pub fn with_systems(
         )
     });
     let ticket = if ticket_group {
-        w.battle_pass.login_msgs(w.cal, p, w.now)
+        Some(
+            w.battle_pass
+                .login_msgs(w.cal, w.settings, w.items, p, w.now, &mut *grant, log),
+        )
     } else {
         Some(Vec::new())
     };

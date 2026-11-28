@@ -57,9 +57,9 @@ DONE = {
     'XenoResonatorEffectRequest': "`tools/game_diff` xeno_effect (refus identiques ; Select déterministe : 0 différence ; Activate/Calibrate : mêmes messages, attribut tiré non semé excepté ; jetons dépensés)",
     'SynthesisInventoryRequest': "`tools/game_diff` synthesis_inventory (`SynthesisListCommand` complet — canons, drives, Star Up, Assemblages, résonateurs — et `SynthesisInventoryCommand` vide identiques octet pour octet)",
     'SynthesisItemRequest': "`tools/game_diff` synthesis_item (recette inconnue : `Synthesis_error` et inventaire identiques ; succès : canon (`--item` ×5, attributs tirés non semés exceptés), munitions et design de drone de l'onglet Assembly, design de vaisseau non possédé — messages, journal et listes identiques)",
-    'BattlePassCollectRequest': "`tools/game_diff` battle_pass_collect (sans passe en cours : aucune réponse ni journal, comme le fork) ; passe en cours, collecte et clés à porter",
-    'BattlePassKeyExchangeRequest': "`tools/game_diff` battle_pass_exchange (sans passe : silence identique ; échange réel à porter)",
-    'BattlePassSetFilterRequest': "`tools/game_diff` battle_pass_filter (sans passe : rien n'est enregistré, aucune réponse, comme le fork)",
+    'BattlePassCollectRequest': "`tools/game_diff` battle_pass_collect (passe en cours : `BattlePassInfoCommand` et journal identiques, 0 différence ; sans passe en cours : aucune réponse ni journal, comme le fork)",
+    'BattlePassKeyExchangeRequest': "`tools/game_diff` battle_pass_exchange (passe en cours : refus faute de clés, `BattlePassKeyExchangeUpdateCommand` et journal identiques ; sans passe : silence identique)",
+    'BattlePassSetFilterRequest': "`tools/game_diff` battle_pass_filter (aucune réponse, comme le fork ; les filtres sont enregistrés quand une passe tourne)",
     'RecallBattlePassActionRequest': "`tools/game_diff` recall_action (hors événement : `RecallBattlePassActionResultCommand` result 0, identique)",
     'RecallBattlePassRewardClaimRequest': "`tools/game_diff` recall_claim (hors événement : aucune réponse, comme le fork)",
     'RecallBattlePassRewardClaimAllRequest': "`tools/game_diff` recall_claimall (hors événement : silence identique)",
@@ -406,6 +406,7 @@ PARTIAL_MODULES = {
     'admin_mode.py': "rang admin, apparence et filtres de vaisseau, rôle de tchat ; panneau à faire",
     "daily_rewards.py": "fenêtres, connexion et réclamations (Mini Client, Monthly Deluxe, Unity) ; progression des quêtes Unity (`quest_tracker`) et achat de l'abonnement à faire",
     'achievement.py': "état, synchronisation (niveau, P.E.T., vue 3D, équipement), niveaux, titres et liste ; les autres événements de jeu (combat, boîtes, portes, quêtes) viendront avec le monde",
+    'battle_pass.py': "connexion (fenêtres de la passe, état et quêtes, échange de clés), collecte et paiement des récompenses, échange de clés et filtres ; progression des quêtes par les événements du monde, achat dans la boutique et condition de la Passe Saison à faire",
     'season.py': "liste de connexion (état, missions tirées par `random.Random` semé, points, récompenses), réclamations, tout réclamer, rafraîchissement et achat de niveaux ; progression des quêtes par les événements, succès de niveau, `grant` de la boutique et panneau (`catalog`/`switch_state`) à faire",
 }
 

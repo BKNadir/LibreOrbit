@@ -13,8 +13,8 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 - Requêtes du protocole : **305 / 308** cases cochées, 3 BLOQUÉES, soit **292 / 295** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
-- Modules Python : **40 complets**, 26 partiels,
-  49 à faire.
+- Modules Python : **40 complets**, 27 partiels,
+  48 à faire.
 
 ## 1. Protocole du serveur de jeu
 
@@ -56,9 +56,9 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 
 ### 1.6 `battle_pass.py` (3)
 
-- [x] `BattlePassCollectRequest` — `tools/game_diff` battle_pass_collect (sans passe en cours : aucune réponse ni journal, comme le fork) ; passe en cours, collecte et clés à porter
-- [x] `BattlePassKeyExchangeRequest` — `tools/game_diff` battle_pass_exchange (sans passe : silence identique ; échange réel à porter)
-- [x] `BattlePassSetFilterRequest` — `tools/game_diff` battle_pass_filter (sans passe : rien n'est enregistré, aucune réponse, comme le fork)
+- [x] `BattlePassCollectRequest` — `tools/game_diff` battle_pass_collect (passe en cours : `BattlePassInfoCommand` et journal identiques, 0 différence ; sans passe en cours : aucune réponse ni journal, comme le fork)
+- [x] `BattlePassKeyExchangeRequest` — `tools/game_diff` battle_pass_exchange (passe en cours : refus faute de clés, `BattlePassKeyExchangeUpdateCommand` et journal identiques ; sans passe : silence identique)
+- [x] `BattlePassSetFilterRequest` — `tools/game_diff` battle_pass_filter (aucune réponse, comme le fork ; les filtres sont enregistrés quand une passe tourne)
 
 ### 1.7 `cbs.py` (7)
 
@@ -478,7 +478,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [~] | `auction.py` | 487 | listes, offres, achat immédiat, drapeau de courrier, rivaux virtuels, règlement de fin de période (gagné, perdu, déjà possédé, lot retiré), remboursement d'offre dépassée, courrier de confirmation, auto-enchères et alarmes (fixture `auction_settle`) ; reste `refresh` (rechargement par l'éditeur de monde) et les offres des autres joueurs (serveur mono-joueur) |
 | [~] | `autopilot.py` | 181 | info et sauvegarde du pilote automatique ; vol automatique à faire |
 | [x] | `bank.py` | 48 | lo-game::bank (`tools/game_diff` bank_claim ; l'accumulation des gains d'uridium de la boutique est portée) |
-| [ ] | `battle_pass.py` | 309 | à porter |
+| [~] | `battle_pass.py` | 309 | connexion (fenêtres de la passe, état et quêtes, échange de clés), collecte et paiement des récompenses, échange de clés et filtres ; progression des quêtes par les événements du monde, achat dans la boutique et condition de la Passe Saison à faire |
 | [~] | `booster.py` | 136 | partie profil |
 | [ ] | `capture_beacon.py` | 306 | à porter |
 | [ ] | `cbs.py` | 2101 | à porter |
