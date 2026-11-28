@@ -13,7 +13,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 - Requêtes du protocole : **305 / 308** cases cochées, 3 BLOQUÉES, soit **292 / 295** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
-- Modules Python : **20 complets**, 29 partiels,
+- Modules Python : **22 complets**, 27 partiels,
   66 à faire.
 
 ## 1. Protocole du serveur de jeu
@@ -518,7 +518,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [ ] | `labyrinth.py` | 321 | à porter |
 | [x] | `lasers.py` | 151 | lo-game::lasers (`crates/lo-game/tests/lasers.rs`, fixture de `tools/lasers_diff/gen_fixture.py` : tirs semés, bonus, critiques, overdrive, portée, PV, ralentissement, munitions d'événement, Fervor) |
 | [ ] | `launcher.py` | 115 | à porter |
-| [~] | `legacy_protocol.py` | 88 | réponses aux clés `S|CFG`, `AEQ`, `LF` et `JCPU` ; `i` et `XCP` à faire |
+| [x] | `legacy_protocol.py` | 88 | lo-game::items (`legacy`, `loot_line`, `stm`, `parse`) et lo-protocol ; les clés `i` et `XCP` relèvent de `world.py` |
 | [ ] | `live_status.py` | 105 | à porter |
 | [x] | `login_calendar.py` | 79 | lo-game::login_calendar (`tools/profile_diff`) |
 | [x] | `loot.py` | 123 | lo-game::loot (`crates/lo-game/tests/loot.rs`, fixture de `tools/loot_diff/gen_fixture.py` : apparitions, délais, objets uniques, tirages semés, compteurs de clés) ; la collecte par le monde reste à faire |
@@ -536,7 +536,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [ ] | `nova.py` | 297 | à porter |
 | [ ] | `panel_channel.py` | 593 | à porter |
 | [ ] | `particle.py` | 650 | à porter |
-| [~] | `paths.py` | 77 | chemins de sauvegarde et de données par `lo_core::Layout` ; corbeille, panneau et templates à vérifier |
+| [x] | `paths.py` | 77 | lo-core::Layout (`save`, `slots`, `slot_dir`, `panel.json`, `profile_path`, `settings_path`, `trash`, `legacy_profile`, templates) |
 | [ ] | `payment.py` | 190 | à porter |
 | [~] | `pet.py` | 1879 | connexion (réparation, HEAT) ; requêtes et monde à faire |
 | [ ] | `platform_compat.py` | 45 | à porter |

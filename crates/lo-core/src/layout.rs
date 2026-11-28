@@ -117,6 +117,26 @@ impl Layout {
         self.save.join("settings.json")
     }
 
+    /// The old save's `profile.json` (without slots).
+    pub fn legacy_profile(&self) -> PathBuf {
+        self.save.join("profile.json")
+    }
+
+    /// The folder of the deleted saves and backups.
+    pub fn trash(&self) -> PathBuf {
+        self.save.join("trash")
+    }
+
+    /// `save/settings.json` (the fallback settings).
+    pub fn settings_file(&self) -> PathBuf {
+        self.save.join("settings.json")
+    }
+
+    /// A login template of `data/defaults/`.
+    pub fn default_template(&self, name: &str) -> PathBuf {
+        self.data.join("defaults").join(name)
+    }
+
     /// A login template: `data/<name>` (your own record) or `data/defaults/<name>`.
     pub fn template(&self, name: &str) -> Option<PathBuf> {
         [self.data.join(name), self.data.join("defaults").join(name)]
