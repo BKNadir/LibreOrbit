@@ -9,6 +9,7 @@ repository.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+getrandom = "0.2"
 bytes.workspace = true
 http-body-util.workspace = true
 hyper.workspace = true

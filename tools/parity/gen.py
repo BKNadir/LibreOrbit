@@ -632,7 +632,10 @@ def main():
     a("les autres points répondent 404 tant qu'ils ne sont pas portés. Les interfaces statiques sont dans")
     a("`frontend/openorbit/` (copie locale non versionnée).")
     a('')
-    done_panel = {'/api/ping': "`lo-panel` : même JSON que `panel.py` (panel/version/pid, pid masqué), le front local est servi"}
+    done_panel = {
+        '/api/ping': "`lo-panel` : même JSON que `panel.py` (panel/version/pid, pid masqué), le front local est servi",
+        '/api/languages': "même JSON que `panel.py` (codes, noms, locales et couverture des dictionnaires), jeton `X-Panel-Token` et substitution dans `index.html` compris ; comparé en lançant les deux panneaux",
+    }
     for e in panel_endpoints():
         note = done_panel.get(e)
         a(f'- {TICK if note else TODO} `{e}`' + (f' — {note}' if note else ''))

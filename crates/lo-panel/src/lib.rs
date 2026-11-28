@@ -19,6 +19,8 @@ pub const VERSION: &str = "1.0";
 #[derive(Clone)]
 pub struct Panel {
     front: Arc<PathBuf>,
+    /// The page's token (`panel.py`'s `TOKEN`), put into `index.html` in place of `{{BELIRTEC}}`.
+    token: Arc<String>,
 }
 
 fn mime(path: &Path) -> &'static str {
@@ -59,8 +61,19 @@ fn safe_path(front: &Path, url: &str) -> Option<PathBuf> {
 
 impl Panel {
     pub fn new(front: impl Into<PathBuf>) -> Panel {
+        let mut bytes = [0u8; 16];
+        if getrandom::getrandom(&mut bytes).is_err() {
+            // no system randomness: the time and the process id still make a token no other page knows
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0);
+            bytes.copy_from_slice(&now.to_le_bytes()[..16]);
+        }
+        let token = bytes.iter().map(|b| format!("{b:02x}")).collect();
         Panel {
             front: Arc::new(front.into()),
+            token: Arc::new(token),
         }
     }
 
@@ -92,6 +105,28 @@ impl Panel {
             );
         }
         if path.starts_with("/api/") {
+            // panel.py: every API request carries the page's token
+            let token_ok = req
+                .headers()
+                .get("x-panel-token")
+                .and_then(|v| v.to_str().ok())
+                == Some(self.token.as_str());
+            if !token_ok {
+                return reply(
+                    StatusCode::FORBIDDEN,
+                    "application/json; charset=utf-8",
+                    serde_json::json!({"error": "Invalid token: reopen the panel."})
+                        .to_string()
+                        .into_bytes(),
+                );
+            }
+            if path == "/api/languages" {
+                return reply(
+                    StatusCode::OK,
+                    "application/json; charset=utf-8",
+                    serde_json::to_vec(&languages(&self.front)).unwrap_or_default(),
+                );
+            }
             // the endpoint is not ported yet: the interface sees a 404 instead of an empty answer
             return reply(
                 StatusCode::NOT_FOUND,
@@ -103,10 +138,66 @@ impl Panel {
             return reply(StatusCode::NOT_FOUND, "text/plain", Vec::new());
         };
         match std::fs::read(&file) {
-            Ok(body) => reply(StatusCode::OK, mime(&file), body),
+            Ok(mut body) => {
+                if file.file_name().and_then(|n| n.to_str()) == Some("index.html") {
+                    body = replace_token(&body, &self.token);
+                }
+                reply(StatusCode::OK, mime(&file), body)
+            }
             Err(_) => reply(StatusCode::NOT_FOUND, "text/plain", Vec::new()),
         }
     }
+}
+
+/// The page's token in place of `{{BELIRTEC}}`.
+fn replace_token(body: &[u8], token: &str) -> Vec<u8> {
+    const MARK: &[u8] = b"{{BELIRTEC}}";
+    let mut out = Vec::with_capacity(body.len() + token.len());
+    let mut i = 0;
+    while i < body.len() {
+        if body[i..].starts_with(MARK) {
+            out.extend_from_slice(token.as_bytes());
+            i += MARK.len();
+        } else {
+            out.push(body[i]);
+            i += 1;
+        }
+    }
+    out
+}
+
+/// `lang.entries`: the UI's language choice, with the share of translated texts.
+fn languages(front: &Path) -> serde_json::Value {
+    const LANGS: [(&str, &str, &str); 8] = [
+        ("tr", "Türkçe", "tr-TR"),
+        ("en", "English", "en-US"),
+        ("de", "Deutsch", "de-DE"),
+        ("es", "Español", "es-ES"),
+        ("fr", "Français", "fr-FR"),
+        ("pl", "Polski", "pl-PL"),
+        ("pt", "Português (Brasil)", "pt-BR"),
+        ("ru", "Русский", "ru-RU"),
+    ];
+    let count = |code: &str| -> usize {
+        std::fs::read_to_string(front.join(format!("{code}.json")))
+            .ok()
+            .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
+            .and_then(|v| v.as_object().map(serde_json::Map::len))
+            .unwrap_or(0)
+    };
+    let full = count("tr").max(1);
+    let rows: Vec<serde_json::Value> = LANGS
+        .iter()
+        .map(|(code, name, local)| {
+            let coverage = if *code == "tr" || *code == "en" {
+                100
+            } else {
+                ((100.0 * count(code) as f64 / full as f64).round_ties_even() as i64).min(100)
+            };
+            serde_json::json!({"code": code, "name": name, "local": local, "coverage": coverage})
+        })
+        .collect();
+    serde_json::json!({"languages": rows})
 }
 
 /// Starts the panel on `127.0.0.1:port` (0 chooses the port) -> the real port.

@@ -800,7 +800,7 @@ les autres points répondent 404 tant qu'ils ne sont pas portés. Les interfaces
 - [ ] `/api/images/prepare`
 - [ ] `/api/images/stop`
 - [ ] `/api/item_info`
-- [ ] `/api/languages`
+- [x] `/api/languages` — même JSON que `panel.py` (codes, noms, locales et couverture des dictionnaires), jeton `X-Panel-Token` et substitution dans `index.html` compris ; comparé en lançant les deux panneaux
 - [ ] `/api/live`
 - [ ] `/api/log`
 - [ ] `/api/log/clear`
