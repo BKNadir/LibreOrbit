@@ -239,6 +239,7 @@ pub struct World<'a> {
     pub bank: &'a crate::bank::Bank,
     pub quests: &'a QuestData,
     pub assembly: &'a crate::assembly::Assembly,
+    pub dispatch: &'a crate::dispatch::Dispatch,
     pub battle_pass: &'a crate::battle_pass::BattlePass,
     pub daily_rewards: &'a crate::daily_rewards::DailyRewards,
     pub season: &'a crate::season::Season,
@@ -604,6 +605,8 @@ pub fn with_systems(
             "RogueLiteRankEventInfoCommand" => out.push(w.astral.rank_cmd(p, w.rankings, w.now)),
             // the contacts window's list from the profile (contacts.py)
             "ContactListInitializationCommand" => out.push(contacts::login_cmd(p)),
+            // Dispatch's slots from the profile (`dispatch.slot_info`)
+            "DispatchSlotInfoCommand" => out.push(w.dispatch.slot_info(p)),
             // the bank's accumulated uridium (bank.py)
             "UridiumBankInfoCommand" => out.push(w.bank.info_cmd(p)),
             _ => match social::login_replace(&n, &f, p, social::CHAT_PORT, None) {

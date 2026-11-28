@@ -364,6 +364,7 @@ DONE_MODULES = {
     'reward_renewal.py': 'lo-game::reward_renewal (`crates/lo-game/tests/reward_renewal.rs`, fixture de `tools/reward_diff/gen_fixture.py`)',
     'bank.py': "lo-game::bank (`tools/game_diff` bank_claim ; l'accumulation des gains d'uridium de la boutique est portée)",
     'rankings.py': "lo-game::rankings (`tools/game_diff` rank_reward ; plages et titres de set dans les fenêtres EBL/Astral) — `confirmation` portée, exercée par les portes d'événement à venir", 
+    'dispatch.py': "lo-game::dispatch (`tools/game_diff` dispatch_*, liste, envoi, accélération, coupon, slot, collecte et paquet, portes) ; `slot_info` remplace le message enregistré de la connexion",
     'ship_module.py': "lo-game::ship_module (`tools/game_diff` restab_* sur les modules instables et les canons/briseurs ; fixtures `particle` et `tools/game_diff` : listes, reroll, retour, recyclage, équipement et effets)",
 }
 

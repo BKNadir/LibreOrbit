@@ -416,6 +416,7 @@ impl Game {
             bank: &self.bank,
             quests: &self.quests,
             assembly: &self.assembly,
+            dispatch: &self.dispatch,
             battle_pass: &self.battle_pass,
             daily_rewards: &self.daily_rewards,
             season: &self.season,

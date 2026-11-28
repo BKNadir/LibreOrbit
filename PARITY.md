@@ -13,8 +13,8 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 - Requêtes du protocole : **305 / 308** cases cochées, 3 BLOQUÉES, soit **292 / 295** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
-- Modules Python : **28 complets**, 28 partiels,
-  59 à faire.
+- Modules Python : **29 complets**, 28 partiels,
+  58 à faire.
 
 ## 1. Protocole du serveur de jeu
 
@@ -490,7 +490,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [x] | `contacts.py` | 269 | lo-game::contacts (`tools/game_diff` contact_list/contact_request) — en solo ; le serveur d'amis reste à faire |
 | [ ] | `control.py` | 310 | à porter |
 | [~] | `daily_rewards.py` | 266 | fenêtres, connexion et réclamations (Mini Client, Monthly Deluxe, Unity) ; progression des quêtes Unity (`quest_tracker`) et achat de l'abonnement à faire |
-| [ ] | `dispatch.py` | 308 | à porter |
+| [x] | `dispatch.py` | 308 | lo-game::dispatch (`tools/game_diff` dispatch_*, liste, envoi, accélération, coupon, slot, collecte et paquet, portes) ; `slot_info` remplace le message enregistré de la connexion |
 | [ ] | `ebl.py` | 302 | à porter |
 | [ ] | `echoes.py` | 482 | à porter |
 | [x] | `event_appearances.py` | 92 | lo-game::event_appearances (`tools/calendar_diff`) |
