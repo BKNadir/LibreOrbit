@@ -73,6 +73,21 @@ fn main() {
                 let (name, f) = tree.shield_cmd(&mut p);
                 serde_json::json!([name, f])
             }
+            "spend" => {
+                let need: Vec<(String, i64)> = q["need"]
+                    .as_object()
+                    .into_iter()
+                    .flatten()
+                    .map(|(k, v)| (k.clone(), v.as_i64().unwrap_or(0)))
+                    .collect();
+                let reason = q
+                    .get("reason")
+                    .and_then(Value::as_str)
+                    .unwrap_or("buy_SPECIAL");
+                let detail = q.get("detail").and_then(Value::as_str).unwrap_or("");
+                let removed = inventory::spend(&items, &mut p, &need, reason, detail);
+                serde_json::json!([removed, p.d])
+            }
             other => {
                 eprintln!("unknown op {other:?}");
                 std::process::exit(2);

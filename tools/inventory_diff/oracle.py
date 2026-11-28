@@ -53,6 +53,9 @@ for q in queries:
         ans = UPG.busy(p, q['tid'], q['drone'])
     elif op == 'shield':
         ans = list(SKL.shield_cmd(p))
+    elif op == 'spend':
+        need = {k: int(v) for k, v in (q.get('need') or {}).items()}
+        ans = [INV.spend(p, need, q.get('reason', 'buy_SPECIAL'), q.get('detail', '')), p.d]
     else:
         raise SystemExit('unknown op %r' % op)
     out.append(ans)

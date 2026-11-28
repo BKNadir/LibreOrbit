@@ -417,3 +417,67 @@ pub fn add_resource(items: &ItemData, p: &mut Profile, loot: &str, n: i64) -> i6
     p.mark_dirty();
     v
 }
+
+/// Account history entries kept in the profile (`LOG_LIMIT`).
+pub const LOG_LIMIT: usize = 500;
+
+/// `stamp(t)`: Python's `%Y-%m-%d %H:%M:%S` in local time, with the trailing `.0`.
+pub fn stamp(t: Option<f64>) -> String {
+    let u = t.unwrap_or_else(pytime::now);
+    pytime::localtime(u.floor() as i64).map_or_else(String::new, |tm| {
+        format!("{}.0", tm.at.format("%Y-%m-%d %H:%M:%S"))
+    })
+}
+
+const CUR: [(&str, &str); 2] = [("credits", "GOLD"), ("uridium", "PEARL")];
+
+/// `money`: a movement in the account history (spending when negative).
+pub fn money(
+    p: &mut Profile,
+    cur: &str,
+    amount: i64,
+    description: &str,
+    internal: &str,
+    qty: i64,
+    t: Option<f64>,
+) {
+    if amount == 0 {
+        return;
+    }
+    let Some(kind) = CUR.iter().find(|(c, _)| *c == cur).map(|(_, k)| *k) else {
+        return;
+    };
+    let entry = json!({
+        "internalInfo": internal,
+        "insertDate": stamp(t),
+        "amountType": format!("{kind}_{}", if amount > 0 { "PLUS" } else { "MINUS" }),
+        "amount": amount.abs(),
+        "infoText": qty,
+        "description": description,
+        "userId": p.d["pilot"].get("userId").cloned().unwrap_or(json!(0)),
+    });
+    let d = p.d.as_object_mut().expect("profile");
+    let list = d
+        .entry("account_history")
+        .or_insert_with(|| json!([]))
+        .as_array_mut()
+        .expect("account_history");
+    list.insert(0, entry);
+    list.truncate(LOG_LIMIT);
+    p.mark_dirty();
+}
+
+/// The part of `gain` a purchase spends (`inventory.spend`): credits/uridium and the history entry.
+pub fn gain_currency(p: &mut Profile, field: &str, n: i64, reason: Option<&str>, detail: &str) {
+    if let Some(pilot) = p.d["pilot"].as_object_mut() {
+        let cur = pilot.get(field).and_then(num).unwrap_or(0.0) as i64;
+        pilot.insert(field.to_string(), json!(cur + n));
+        pilot.entry("ep").or_insert(json!(0));
+        pilot.entry("honourPoints").or_insert(json!(0));
+        pilot.entry("level").or_insert(json!(1));
+    }
+    p.mark_dirty();
+    if let Some(reason) = reason {
+        money(p, field, n, reason, detail, 0, None);
+    }
+}

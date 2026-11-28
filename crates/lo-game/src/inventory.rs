@@ -7,7 +7,7 @@ use crate::items::ItemData;
 use lo_core::settings::truthy;
 use lo_save::Profile;
 use lo_save::hangar::{num, py_str};
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashSet};
 
 /// `currency_credits` / `currency_uridium` -> the pilot field (`CURRENCY`).
@@ -191,6 +191,134 @@ pub fn missing(
             (have < *n).then_some((loot.clone(), *n - have))
         })
         .collect()
+}
+
+/// The records removed with an item instance (`ITEM_RECORDS`).
+pub const ITEM_RECORDS: [&str; 7] = [
+    "item_level",
+    "upgrade_level",
+    "upgrade_paid",
+    "unstable",
+    "particle",
+    "qfc",
+    "resonators",
+];
+
+fn forget(p: &mut Profile, iid: i64) {
+    for k in ITEM_RECORDS {
+        if let Some(m) = p.d.get_mut(k).and_then(Value::as_object_mut) {
+            m.shift_remove(&iid.to_string());
+        }
+    }
+}
+
+/// `add_ores`: the rebuilt ore list (sorted, zeroes dropped) and the cargo space (`sync_cargo`).
+fn add_ores(p: &mut Profile, ores: &[(i64, i64)]) {
+    let mut cur: BTreeMap<i64, i64> = p.d["ores"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|m| Some((m["oreType"]["typeValue"].as_i64()?, m["count"].as_i64()?)))
+        .collect();
+    for (t, n) in ores {
+        *cur.entry(*t).or_insert(0) += n;
+    }
+    let list: Vec<Value> = cur
+        .iter()
+        .filter(|(_, n)| **n > 0)
+        .map(|(t, n)| {
+            json!({"_": "OreCountModule", "oreType": {"_": "OreTypeModule", "typeValue": t}, "count": n})
+        })
+        .collect();
+    p.d["ores"] = Value::Array(list);
+    const CARGO_ORES: [i64; 9] = [0, 1, 2, 4, 5, 6, 7, 8, 28];
+    let used: i64 = cur
+        .iter()
+        .filter(|(t, _)| CARGO_ORES.contains(t))
+        .map(|(_, n)| *n)
+        .sum();
+    let max = p.d["ship"]
+        .get("cargoSpaceMax")
+        .and_then(num)
+        .unwrap_or(0.0) as i64;
+    if let Some(ship) = p.d["ship"].as_object_mut() {
+        ship.insert("cargoSpace".into(), json!(0.max(max - used)));
+    }
+    p.mark_dirty();
+}
+
+fn use_ammo(p: &mut Profile, loot: &str, n: i64) {
+    if let Some(d) = p.d.get_mut("ammunition").and_then(Value::as_object_mut) {
+        let cur = d.get(loot).and_then(num).unwrap_or(0.0) as i64;
+        d.insert(loot.to_string(), json!(cur - n));
+    }
+    p.mark_dirty();
+}
+
+/// `spend`: all together if all are present (`None` if one is short) -> the removed item ids.
+pub fn spend(
+    items: &ItemData,
+    p: &mut Profile,
+    need: &[(String, i64)],
+    reason: &str,
+    detail: &str,
+) -> Option<Vec<i64>> {
+    if need
+        .iter()
+        .any(|(loot, n)| *n > 0 && count(items, p, loot) < *n)
+    {
+        return None;
+    }
+    let mut removed = Vec::new();
+    for (loot, n) in need {
+        if *n <= 0 {
+            continue;
+        }
+        if let Some((_, field)) = CURRENCY.iter().find(|(k, _)| *k == loot.as_str()) {
+            crate::ranks::gain_currency(p, field, -*n, Some(reason), detail);
+        } else if let Some(t) = items.ores.get(loot) {
+            add_ores(p, &[(*t, -*n)]);
+        } else if loot == "resource_logfile" {
+            if let Some(g) = p.d.get_mut("gates").and_then(Value::as_object_mut) {
+                let cur = g.get("log_disk").and_then(num).unwrap_or(0.0) as i64;
+                g.insert("log_disk".into(), json!(cur - *n));
+            }
+            p.mark_dirty();
+        } else if loot.starts_with("ammunition_") {
+            use_ammo(p, loot, *n);
+        } else if loot.starts_with("tech_") {
+            if let Some(d) =
+                p.d.as_object_mut()
+                    .expect("profile")
+                    .entry("technology")
+                    .or_insert_with(|| json!({}))
+                    .as_object_mut()
+            {
+                let cur = d.get(loot).and_then(num).unwrap_or(0.0) as i64;
+                d.insert(loot.clone(), json!(0.max(cur - *n)));
+            }
+            p.mark_dirty();
+        } else if loot.starts_with("ship_") {
+            for sid in spare_ships(p, loot).into_iter().take(*n as usize) {
+                if let Some(m) = p.d["ships"].as_object_mut() {
+                    m.shift_remove(&sid);
+                }
+                p.mark_dirty();
+            }
+        } else if ITEM_PREFIXES.iter().any(|pre| loot.starts_with(pre)) {
+            for iid in free_items(p, loot).into_iter().take(*n as usize) {
+                if let Some(m) = p.d["items"].as_object_mut() {
+                    m.shift_remove(&iid.to_string());
+                }
+                forget(p, iid);
+                p.mark_dirty();
+                removed.push(iid);
+            }
+        } else {
+            crate::ranks::add_resource(items, p, loot, -*n);
+        }
+    }
+    Some(removed)
 }
 
 #[cfg(test)]

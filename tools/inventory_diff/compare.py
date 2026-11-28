@@ -67,7 +67,7 @@ def leaves(x):
 
 
 def profiles(ore0):
-    return [
+    docs = [
         {'pilot': {'credits': 100, 'uridium': 5},
          'ores': [{'oreType': {'typeValue': 0}, 'count': 7}],
          'ammunition': {'ammunition_rocketlauncher_ubr-100': 3},
@@ -100,6 +100,9 @@ def profiles(ore0):
          'skills': {'level': {'17': 99}},
          'ores': [], 'ammunition': {}, 'other_items': {}, 'technology': {}},
     ]
+    for doc in docs:
+        doc.setdefault('ship', {'cargoSpaceMax': 1500})
+    return docs
 
 
 def queries(oo):
@@ -142,6 +145,15 @@ def queries(oo):
     return qs
 
 
+def mask(x):
+    """The account history's stamps are the current time: compared as a placeholder."""
+    if isinstance(x, dict):
+        return {k: ('<stamp>' if k == 'insertDate' else mask(v)) for k, v in x.items()}
+    if isinstance(x, list):
+        return [mask(v) for v in x]
+    return x
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('openorbit')
@@ -149,6 +161,24 @@ def main():
     a = ap.parse_args()
     oo = os.path.abspath(a.openorbit)
     qs = queries(oo)
+    items = json.load(open(os.path.join(oo, 'server', 'data', 'items.json')))
+    ore0 = items['ores']['kinds']['0']
+    needs = [
+        {'currency_credits': 10},
+        {'currency_credits': 1000},
+        {'currency_uridium': 5},
+        {ore0: 2},
+        {'ammunition_rocketlauncher_ubr-100': 1},
+        {'tech_test': 1},
+        {'resource_collectable_unstable-shard': 2},
+        {'equipment_weapon_laser_lf-3': 1},
+        {'ship_goliath': 1},
+        {'resource_collectable_unstable-shard': 1, 'equipment_weapon_laser_lf-3': 1},
+    ]
+    for doc in profiles(ore0):
+        for need in needs:
+            qs.append({'op': 'spend', 'profile': doc, 'need': need,
+                       'reason': 'buy_SPECIAL', 'detail': 'test'})
     tmp = a.keep or tempfile.mkdtemp(prefix='inventory_diff_')
     os.makedirs(tmp, exist_ok=True)
     qf = os.path.join(tmp, 'queries.json')
@@ -157,6 +187,7 @@ def main():
              os.path.join(tmp, 'python.json'))
     rs = run(['cargo', 'run', '--quiet', '-p', 'lo-game', '--example', 'inventory_query', '--',
               os.path.join(ROOT, 'data'), qf], os.path.join(tmp, 'rust.json'))
+    py, rs = mask(py), mask(rs)
     if len(py) != len(rs):
         raise SystemExit('answer count: Python %d, Rust %d' % (len(py), len(rs)))
     bad = []
