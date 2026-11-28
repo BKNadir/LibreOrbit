@@ -384,6 +384,7 @@ impl Game {
             assembly: &self.assembly,
             battle_pass: &self.battle_pass,
             daily_rewards: &self.daily_rewards,
+            season: &self.season,
             rankings: &self.rankings,
             ebl: &self.ebl,
             astral: &self.astral,
@@ -678,7 +679,30 @@ impl Session {
                         .unwrap_or(Value::Null);
                     let w = game.world(&seed, lo_core::pytime::now());
                     let msgs = bundles::login_batch(&w, &mut p, &mut self.menu, "entry", true);
-                    bundles::with_systems(&w, &mut p, &mut self.quest, msgs)
+                    let log = |s: &str| game.log(s);
+                    let rng = &mut self.rng;
+                    let menu = &mut self.menu.status_cache;
+                    let quest = &mut self.quest;
+                    let mut grant = |p: &mut Profile, loot: &str, n: i64| {
+                        game.shop
+                            .reward(
+                                &game.items,
+                                &game.ship_modules,
+                                &game.skill_tree,
+                                &game.settings,
+                                Some(&game.cal),
+                                p,
+                                rng,
+                                menu,
+                                loot,
+                                n,
+                                1,
+                                now,
+                                &log,
+                            )
+                            .unwrap_or_default()
+                    };
+                    bundles::with_systems(&w, &mut p, quest, msgs, &mut grant, &log)
                 };
                 self.send_bundle(msgs, "login bundle").await?;
                 self.map_pending = true;
@@ -1526,8 +1550,38 @@ impl Session {
                     let game = self.game.clone();
                     let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
                     let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
                     let log = |s: &str| game.log(s);
-                    game.season.handle(&kind, &mut p, &f, &log)
+                    let mut grant = |p: &mut Profile, loot: &str, n: i64| {
+                        game.shop
+                            .reward(
+                                &game.items,
+                                &game.ship_modules,
+                                &game.skill_tree,
+                                &game.settings,
+                                Some(&game.cal),
+                                p,
+                                &mut self.rng,
+                                &self.menu.status_cache,
+                                loot,
+                                n,
+                                1,
+                                now,
+                                &log,
+                            )
+                            .unwrap_or_default()
+                    };
+                    game.season.handle(
+                        &kind,
+                        &f,
+                        &game.settings,
+                        &game.items,
+                        &game.shop,
+                        &mut p,
+                        now,
+                        &mut grant,
+                        &log,
+                    )
                 };
                 match msgs {
                     Some(msgs) => {

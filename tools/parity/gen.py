@@ -179,7 +179,10 @@ DONE = {
     'SectorControlMatchJoinRequest': "`tools/game_diff` sc_join:1 (niveau hors bracket : `SectorControlErrorCommand` ERR_LEVEL, identique) ; file et matchs à porter",
     'SectorControlDraftConfirmationRequest': "`tools/game_diff` sc_draft (sans file : aucune réponse, comme le fork)",
     'SectorControlMatchExitRequest': "`tools/game_diff` sc_exit (sans match : aucune réponse, comme le fork)",
-    'SeasonPassLevelPurchaseRequest': "`tools/game_diff` season_level (aucun niveau ou uridium insuffisant : `SeasonPassLevelPurchaseCommand` en échec et journal identiques) ; achat réel et grille à porter",
+    'SeasonPassLevelPurchaseRequest': "`tools/game_diff` season_level (aucun niveau ou uridium insuffisant : `SeasonPassLevelPurchaseCommand` en échec et journal identiques) ; l'achat réussi (points, grille, argent) est porté mais reste à comparer",
+    'SeasonPassRewardClaimRequest': "`tools/game_diff` season_claim:1 (niveau non atteint : `0|A|STM|sp_error_no-claimable-rewards`, identique) et season_claim:0 (niveau 0 réclamé : récompense, `SeasonPassRewardClaimCommand` et fenêtre d'inventaire identiques)",
+    'SeasonPassRewardClaimAllRequest': "`tools/game_diff` season_claim_all (tout ce qui est réclamable au niveau 0 : récompenses, `SeasonPassRewardClaimCommand` par piste et `SeasonPassRewardInfoCommand` identiques)",
+    'SeasonPassRefreshRequest': "`tools/game_diff` season_refresh:999999 (quête hors des listes : `SeasonPassMissionInfoCommand` inchangée, identique) ; le tirage de la quête suivante vient du `random` global non semé du fork, non comparable octet pour octet",
     'SkylabViewModuleRequest': "`tools/game_diff` skylab_view (BASE, collecteur, stockage, raffinerie, Xeno, transport : `SkylabViewModuleBackCommand` identiques octet pour octet) ; actions et robots à porter",
     'SkylabPurchaseRobotRequest': "`tools/game_diff` skylab_robot (module sans robots ou type invalide : aucune réponse, comme le fork) ; achat réel à porter",
     'SkylabActionRequest': "`tools/game_diff` skylab_action (rafraîchissement vide et opération inconnue : `SkylabMainViewCommand` et `SkylabUnifiedReceiptCommand` identiques octet pour octet, production hors ligne comprise grâce à `--skylab-last` ; les actions réelles — upgrade, instant, abort, on/off, transport — restent à porter)",
@@ -353,6 +356,7 @@ PARTIAL_MODULES = {
     'skill_tree.py': 'lecture des compétences',
     "daily_rewards.py": "fenêtres, connexion et réclamations (Mini Client, Monthly Deluxe, Unity) ; progression des quêtes Unity (`quest_tracker`) et achat de l'abonnement à faire",
     'skylab.py': 'état et son horloge, production hors ligne, page des modules, rafraîchissement et opération inconnue ; upgrade, robots et transport à faire',
+    'season.py': "liste de connexion (état, missions tirées par `random.Random` semé, points, récompenses), réclamations, tout réclamer, rafraîchissement et achat de niveaux ; progression des quêtes par les événements, succès de niveau, `grant` de la boutique et panneau (`catalog`/`switch_state`) à faire",
 }
 
 # The old text protocol (`LegacyModule`, legacy_protocol.py): key -> (done, note). Not a `…Request`, so not

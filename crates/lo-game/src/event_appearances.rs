@@ -241,6 +241,14 @@ impl Appearances {
         &self.seasons[n.rem_euclid(self.seasons.len() as i64) as usize]
     }
 
+    /// The known seasons' ids (`SEASONS[*]["season"]`), oldest first.
+    pub fn season_ids(&self) -> Vec<String> {
+        self.seasons
+            .iter()
+            .filter_map(|s| s["season"].as_str().map(str::to_string))
+            .collect()
+    }
+
     /// A reward track (`ucretsiz` | `gold` | `ext`: `[[level, lootId, count]]`) with the season's designs.
     pub fn season_track(&self, key: &str, rows: &[Value], sid: &str) -> Vec<Value> {
         let s = self.season(sid);

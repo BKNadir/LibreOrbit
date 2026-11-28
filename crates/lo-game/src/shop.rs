@@ -22,8 +22,6 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 
 /// The shop data the login counters and the prices read.
 pub struct Shop {
-    /// lootId -> itemid of the recorded hangar list (`tpl_ids`).
-    pub tpl_ids: HashMap<String, i64>,
     /// The Assembly recipes' materials (`ASM.INGREDIENTS`).
     pub assembly_ingredients: HashSet<String>,
     /// The shop's categories (`lists`): category -> ShopItemListCommand.
@@ -75,7 +73,6 @@ impl Shop {
             .map_err(|e| format!("items.json: {e}"))?;
         let prices = data.raw("prices.json").unwrap_or(Value::Null);
         let world = data.load("shop").unwrap_or(Value::Null);
-        let mut tpl_ids = HashMap::new();
         let mut item_tpl = None;
         let mut ships_tpl = None;
         let mut equip_tpl = None;
@@ -94,11 +91,6 @@ impl Shop {
                 }
                 for pack in m["items"].as_array().into_iter().flatten() {
                     for it in pack["items"].as_array().into_iter().flatten() {
-                        if let (Some(loot), Some(id)) =
-                            (it["lootId"].as_str(), it["itemid"].as_i64())
-                        {
-                            tpl_ids.entry(loot.to_string()).or_insert(id);
-                        }
                         if item_tpl.is_none() {
                             item_tpl = Some(it.clone());
                         }
@@ -200,7 +192,6 @@ impl Shop {
             .cloned()
             .unwrap_or_default();
         Ok(Shop {
-            tpl_ids,
             assembly_ingredients,
             lists,
             extra_entry,
@@ -229,9 +220,6 @@ impl Shop {
     pub fn item_id(&self, p: &Profile, loot: &str) -> i64 {
         if let Some(id) = p.d.get("item_id").and_then(|m| m.get(loot)).and_then(num) {
             return id as i64;
-        }
-        if let Some(id) = self.tpl_ids.get(loot) {
-            return *id;
         }
         900_000_000 + (crc32fast::hash(loot.as_bytes()) as i64 % 90_000_000)
     }

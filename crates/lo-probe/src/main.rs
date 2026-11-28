@@ -346,6 +346,23 @@ fn main() {
                 let k = parts.get(1).copied().unwrap_or("BASE_MODULE");
                 p.send(Struct::new("SkylabViewModuleRequest").with("moduleName", k));
             }
+            "season_claim" => {
+                let lv: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                let mut s = Struct::new("SeasonPassRewardClaimRequest").with("level", lv);
+                match parts.get(2).copied() {
+                    Some("gold") => s = s.with("goldPass", true).with("extGoldPass", false),
+                    Some("ext") => s = s.with("goldPass", false).with("extGoldPass", true),
+                    _ => s = s.with("goldPass", false).with("extGoldPass", false),
+                }
+                p.send(s);
+            }
+            "season_claim_all" => {
+                p.send(Struct::new("SeasonPassRewardClaimAllRequest"));
+            }
+            "season_refresh" => {
+                let q: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(Struct::new("SeasonPassRefreshRequest").with("questId", q));
+            }
             "season_level" => {
                 let n: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
                 p.send(Struct::new("SeasonPassLevelPurchaseRequest").with("amount", n));

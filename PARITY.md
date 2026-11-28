@@ -11,10 +11,10 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **289 / 295** cases cochées, 0 BLOQUÉES, soit **276 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **292 / 295** cases cochées, 0 BLOQUÉES, soit **279 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
-- Modules Python : **15 complets**, 17 partiels,
-  83 à faire.
+- Modules Python : **15 complets**, 18 partiels,
+  82 à faire.
 
 ## 1. Protocole du serveur de jeu
 
@@ -320,10 +320,10 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 
 ### 1.23 `season.py` (4)
 
-- [x] `SeasonPassLevelPurchaseRequest` — `tools/game_diff` season_level (aucun niveau ou uridium insuffisant : `SeasonPassLevelPurchaseCommand` en échec et journal identiques) ; achat réel et grille à porter
-- [ ] `SeasonPassRefreshRequest`
-- [ ] `SeasonPassRewardClaimAllRequest`
-- [ ] `SeasonPassRewardClaimRequest`
+- [x] `SeasonPassLevelPurchaseRequest` — `tools/game_diff` season_level (aucun niveau ou uridium insuffisant : `SeasonPassLevelPurchaseCommand` en échec et journal identiques) ; l'achat réussi (points, grille, argent) est porté mais reste à comparer
+- [x] `SeasonPassRefreshRequest` — `tools/game_diff` season_refresh:999999 (quête hors des listes : `SeasonPassMissionInfoCommand` inchangée, identique) ; le tirage de la quête suivante vient du `random` global non semé du fork, non comparable octet pour octet
+- [x] `SeasonPassRewardClaimAllRequest` — `tools/game_diff` season_claim_all (tout ce qui est réclamable au niveau 0 : récompenses, `SeasonPassRewardClaimCommand` par piste et `SeasonPassRewardInfoCommand` identiques)
+- [x] `SeasonPassRewardClaimRequest` — `tools/game_diff` season_claim:1 (niveau non atteint : `0|A|STM|sp_error_no-claimable-rewards`, identique) et season_claim:0 (niveau 0 réclamé : récompense, `SeasonPassRewardClaimCommand` et fenêtre d'inventaire identiques)
 
 ### 1.24 `sector_control.py` (6)
 
@@ -522,7 +522,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [ ] | `return_pass.py` | 412 | à porter |
 | [x] | `reward_renewal.py` | 166 | lo-game::reward_renewal (`crates/lo-game/tests/reward_renewal.rs`, fixture de `tools/reward_diff/gen_fixture.py`) |
 | [ ] | `save_migration.py` | 457 | à porter |
-| [ ] | `season.py` | 721 | à porter |
+| [~] | `season.py` | 721 | liste de connexion (état, missions tirées par `random.Random` semé, points, récompenses), réclamations, tout réclamer, rafraîchissement et achat de niveaux ; progression des quêtes par les événements, succès de niveau, `grant` de la boutique et panneau (`catalog`/`switch_state`) à faire |
 | [ ] | `sector_control.py` | 854 | à porter |
 | [x] | `settings.py` | 561 | lo-core::settings (`tools/settings_diff`) |
 | [ ] | `shared_maps.py` | 232 | à porter |

@@ -1315,13 +1315,29 @@ sc_detail:999,sc_join:1,sc_draft,sc_exit` — fenêtres, erreurs et silences ide
 Limite : les lignes des joueurs bots (`bot/modes.py`, `bot/manager.py`) ne sont pas portées ; la comparaison tourne
 sans bots, comme le serveur seul. Quand `bot/` sera porté, l'aperçu devra lire leur lobby.
 
-## Season Pass, achat de niveaux refusé (`SeasonPassLevelPurchaseRequest`)
+## Season Pass (`season.py`)
 
-`season.rs` calcule l'achat comme `buy_levels` : nombre de niveaux borné au maximum, coût en uridium des niveaux
-suivants (`tickets.json` `season.uridium_cost`), et refuse un achat de zéro niveau ou sans uridium suffisant par
-`SeasonPassLevelPurchaseCommand` `success` faux, avec le journal `Season Pass level could not be bought: N levels, C U`.
-La note est `SeasonPassLevelPurchase` (nom de la commande). Un achat réel (points, grille, argent) n'est pas porté.
-Vérification : `tools/game_diff … season_level:0,season_level:1` — commandes et journaux identiques octet pour octet.
+`season.rs` porte le Season Pass de la sauvegarde : la saison choisie parmi `tickets.json season.calendar` et les
+saisons connues d'`event_appearances` (la plus récente qui n'est pas finie, ou la plus ancienne en mode progressif),
+`begin` (état du profil, récompenses réclamées, valeur, quêtes saisonnières), les listes quotidiennes et
+hebdomadaires tirées par `random.Random('<période>|<jour>').sample` (`lo_core::pyrandom`), la fermeture d'une saison
+finie (récompenses des niveaux atteints, capitaines N.O.V.A. en attente), l'activation des Gold Pass en réserve, et
+les fenêtres `SeasonPassStatusCommand` (coûts des points et de l'uridium, image et nom de la saison, temps restant),
+`SeasonPassMissionInfoCommand` (états des conditions par `quest::with_state`, info de rafraîchissement),
+`SeasonPointsInfoCommand` et `SeasonPassRewardInfoCommand` (trois pistes, niveaux réclamés). Le groupe `PASS_LOGIN`
+« season » de la connexion vient de `login_msgs` (statut, missions, points, récompenses, capitaines en attente),
+filtré par les messages présents dans l'enregistrement ; le journal `   Season Pass season started: …` suit `ensure`.
+Les requêtes : `SeasonPassRewardClaimRequest` (récompense d'un niveau atteint, refus `sp_error_no-claimable-rewards`,
+`SeasonPassRewardClaimCommand`, limite N.O.V.A.), `SeasonPassRewardClaimAllRequest` (tout ce qui est réclamable par
+piste, capitaines en attente, `SeasonPassRewardInfoCommand`), `SeasonPassRefreshRequest` (quête journalière ou
+hebdomadaire non terminée remplacée depuis le pool, première gratuite puis `refresh_ladder`, journal
+`   Season Pass quest refreshed: …`) et `SeasonPassLevelPurchaseRequest` (achat borné au niveau maximum, coût en
+uridium, refus ou succès avec points, grille et argent). Vérification : `tools/game_diff … version,login,
+season_claim:1,season_claim:0,season_claim_all,season_refresh:999999,season_level:0,season_level:1` — fenêtres de
+connexion, réclamations, refus et journaux identiques octet pour octet. Le tirage de la quête remplacée vient du
+`random` global non semé du fork (non comparable octet pour octet). Restent à porter : la progression des quêtes par
+les événements (`event`/`_event`, `quest_tracker.advance`), l'événement de niveau (succès), le `grant` de la boutique
+(points achetés, Gold Pass) et le panneau (`catalog`, `switch_state`).
 
 ## Skylab, page d'un module (`SkylabViewModuleRequest`)
 

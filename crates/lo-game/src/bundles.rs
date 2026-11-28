@@ -241,6 +241,7 @@ pub struct World<'a> {
     pub assembly: &'a crate::assembly::Assembly,
     pub battle_pass: &'a crate::battle_pass::BattlePass,
     pub daily_rewards: &'a crate::daily_rewards::DailyRewards,
+    pub season: &'a crate::season::Season,
     pub rankings: &'a crate::rankings::Rankings,
     pub ebl: &'a crate::ebl::Ebl,
     pub astral: &'a crate::astral::Astral,
@@ -425,7 +426,14 @@ pub fn login_batch(
 }
 
 /// The systems' replacements in the login bundle (`with_quests`), for the systems ported so far: the event calendar.
-pub fn with_systems(w: &World, p: &mut Profile, quest: &mut Quests, msgs: Vec<Msg>) -> Vec<Msg> {
+pub fn with_systems(
+    w: &World,
+    p: &mut Profile,
+    quest: &mut Quests,
+    msgs: Vec<Msg>,
+    grant: &mut dyn FnMut(&mut Profile, &str, i64) -> Vec<Msg>,
+    log: &dyn Fn(&str),
+) -> Vec<Msg> {
     let map_id = p.d["position"]["mapId"].as_i64().unwrap_or(0);
     quest.set_map(
         map_id,
@@ -471,10 +479,45 @@ pub fn with_systems(w: &World, p: &mut Profile, quest: &mut Quests, msgs: Vec<Ms
         None
     };
     let mut reward_done = false;
+    // game.py `PASS_LOGIN`, the Season Pass group: the status, mission, points and reward windows
+    let season_group = msgs.iter().any(|(n, _)| {
+        matches!(
+            n.as_str(),
+            "SeasonPassStatusCommand"
+                | "SeasonPassMissionInfoCommand"
+                | "SeasonPointsInfoCommand"
+                | "SeasonPassRewardInfoCommand"
+        )
+    });
+    let season = if season_group {
+        Some(
+            w.season
+                .login_msgs(w.settings, w.items, p, w.now, grant, log),
+        )
+    } else {
+        None
+    };
+    let mut season_done = false;
     let present: std::collections::BTreeSet<String> = msgs.iter().map(|(n, _)| n.clone()).collect();
     let mut out = Vec::with_capacity(msgs.len());
     for (n, f) in msgs {
         match n.as_str() {
+            "SeasonPassStatusCommand"
+            | "SeasonPassMissionInfoCommand"
+            | "SeasonPointsInfoCommand"
+            | "SeasonPassRewardInfoCommand" => match &season {
+                Some(live) => {
+                    if !season_done {
+                        out.extend(
+                            live.iter()
+                                .filter(|(name, _)| present.contains(name))
+                                .cloned(),
+                        );
+                        season_done = true;
+                    }
+                }
+                None => out.push((n, f)),
+            },
             "MonthlyDeluxeInfoCommand"
             | "MiniClientRewardInfoCommand"
             | "EventUnityClientRewardQuestCommand" => match &reward {
