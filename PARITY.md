@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **61 / 292** cases cochées, soit **56 / 279** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **63 / 292** cases cochées, soit **58 / 279** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **3 / 6** clés faites.
 - Modules Python : **10 complets**, 15 partiels,
   89 à faire.
@@ -158,8 +158,8 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `CommandCenterNewsInfoRequest` — `tools/game_diff` news_info (réponses identiques octet pour octet)
 - [x] `CommandCenterUpdateDontShowRequest` — aucune réponse ni journal, comme le fork
 - [ ] `ConvertResearchPointsRequest`
-- [ ] `DailyLoginClaimTodayRequest`
-- [ ] `DailyLoginRewardDayRequest`
+- [x] `DailyLoginClaimTodayRequest` — `tools/game_diff` daily_claim (récompense du jour, `DailyLoginClaimTodayCommand` identique, profil identique ; 2e appel refusé)
+- [x] `DailyLoginRewardDayRequest` — `tools/game_diff` daily_info (calendrier du jour ; `nextMonthSeconds` dépend de l'heure)
 - [ ] `DisplaySettingsRequest`
 - [ ] `EggTriggerRequest`
 - [ ] `EvoucherHistoryListRequest`

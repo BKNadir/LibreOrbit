@@ -35,6 +35,8 @@ DONE = {
     'QuestSettingsRequest': '`tools/game_diff` quest_settings (profil identique, liste des quêtes silencieuse)',
     'QuestListRequest': '`tools/game_diff` quest_list (liste identique octet pour octet)',
     'QuestInfoRequest': '`tools/game_diff` quest_info (définitions identiques octet pour octet, envoi silencieux)',
+    'DailyLoginRewardDayRequest': "`tools/game_diff` daily_info (calendrier du jour ; `nextMonthSeconds` dépend de l'heure)",
+    'DailyLoginClaimTodayRequest': "`tools/game_diff` daily_claim (récompense du jour, `DailyLoginClaimTodayCommand` identique, profil identique ; 2e appel refusé)",
     'UIButtonTriggerRequest': "`tools/game_diff` button (aucune réponse ; sortie : décompte de 5 s, `0|l`, déconnexion) — fenêtres ship_warp/Plutus non portées",
     'LogoutCancelRequest': "`tools/game_diff` logout_cancel (`0|t`, journal `exit cancelled`)",
     'LogbookDataListRequest': "`tools/game_diff` logbook (page 0 identique)",

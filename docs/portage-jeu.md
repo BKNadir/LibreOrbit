@@ -270,6 +270,17 @@ fenêtre de saut `ship_warp` et à Plutus, non portées ; la notification doubl�
 ready,button:settings,logout_cancel,logout,wait:7"` — mêmes lignes de journal, `0|t` et `0|l` reçus, et déconnexion
 5 s après `logout` des deux côtés.
 
+## Calendrier de connexion (`DailyLoginRewardDayRequest`, `DailyLoginClaimTodayRequest`)
+
+`DailyLoginRewardDayRequest` renvoie l'état du calendrier (`DailyLoginRewardDayCommand`, `login_calendar::fields`) ;
+`DailyLoginClaimTodayRequest` donne la récompense du jour (`data/daily_login.json`, mois de `login_set`) par
+`shop.reward` (plus la récompense Premium le dernier jour), avance `daily_login`, journalise
+`daily login: day N reward …` et renvoie `DailyLoginClaimTodayCommand {err, claimed, day}` suivi des messages de la
+récompense et du nouvel état ; un second appel le même jour répond `already_claimed`. Vérification :
+`tools/game_diff … "version,login,ready,daily_info,daily_claim,daily_claim,daily_info"` — mêmes
+`DailyLoginClaimTodayCommand`, mêmes mises à jour d'inventaire et même ligne `0|LM|ST|LOT|resource_collectable_
+darksilver-coin|3`, même `daily_login` ; `nextMonthSeconds` suit l'heure de l'exécution.
+
 ## Détail d'une quête (`QuestInfoRequest`)
 
 `Quests::info` reprend `quest.info` : la définition de la quête (`QuestDefinitionModule` avec l'état des conditions)

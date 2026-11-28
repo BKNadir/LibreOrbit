@@ -142,6 +142,8 @@ pub struct Game {
     pub shop: shop::Shop,
     /// The pilot skill tree's login state (`skill_tree.py`).
     pub skill_tree: skill_tree::SkillTree,
+    /// `daily_login.json`: the months' rewards of the daily login calendar.
+    pub daily_months: Value,
     /// The chat server (port 7771), started with the game server (`game.py`).
     pub chat: Mutex<Option<Arc<lo_chat::Chat>>>,
     /// The player's profile (the server's own player).
@@ -184,6 +186,10 @@ impl Game {
         let ship_modules = ship_module::ShipModules::load(&data)?;
         let shop = shop::Shop::load(&data)?;
         let assembly = assembly::Assembly::load(&data)?;
+        let daily_months = data
+            .raw("daily_login.json")
+            .map(|v| v["months"].clone())
+            .unwrap_or_else(|_| json!({}));
         let skill_tree = skill_tree::SkillTree::load(&data)?;
         let mut cal = event_calendar::EventCalendar::load(&data, settings.clone())?;
         cal.configure(args);
@@ -210,6 +216,7 @@ impl Game {
             world_data,
             ship_modules,
             assembly,
+            daily_months,
             shop,
             skill_tree,
             chat: Mutex::new(None),
@@ -1609,6 +1616,118 @@ impl Session {
                 }
                 self.game.log("   profile written: ResetSettingsRequest");
                 Ok(())
+            }
+            "DailyLoginRewardDayRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let now = lo_core::pytime::now();
+                    vec![(
+                        "DailyLoginRewardDayCommand".to_string(),
+                        Value::Object(login_calendar::fields(&mut p, now)),
+                    )]
+                };
+                self.send_bundle(msgs, "daily login: info").await
+            }
+            "DailyLoginClaimTodayRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let now = lo_core::pytime::now();
+                    let d = login_calendar::state(&mut p, now)
+                        .get("day")
+                        .and_then(Value::as_i64)
+                        .unwrap_or(0);
+                    if login_calendar::claimed_today(&mut p, now) || d >= login_calendar::DAYS {
+                        let day = login_calendar::today_index(&mut p, now);
+                        game.log(&format!(
+                            "   daily login: claimed today or calendar finished (day {d})"
+                        ));
+                        vec![(
+                            "DailyLoginClaimTodayCommand".to_string(),
+                            json!({"err": "already_claimed", "claimed": false, "day": day}),
+                        )]
+                    } else {
+                        let month = login_calendar::fields(&mut p, now)["month"]
+                            .as_i64()
+                            .unwrap_or(0);
+                        let reward = game.daily_months[month.to_string()][d as usize].clone();
+                        let loot = reward["item"].as_str().unwrap_or("").to_string();
+                        let count = reward["count"].as_i64().unwrap_or(0);
+                        let premium = reward["premium"].clone();
+                        {
+                            let today = lo_core::pytime::from_timestamp(now)
+                                .map(|t| t.date().format("%Y-%m-%d").to_string())
+                                .unwrap_or_default();
+                            let o = p.d["daily_login"].as_object_mut().expect("daily_login");
+                            o.insert("day".into(), json!(d + 1));
+                            o.insert("last".into(), json!(today));
+                            p.mark_dirty();
+                        }
+                        let log = |s: &str| game.log(s);
+                        let mut msgs = game
+                            .shop
+                            .reward(
+                                &game.items,
+                                &game.ship_modules,
+                                &game.skill_tree,
+                                &game.settings,
+                                Some(&game.cal),
+                                &mut p,
+                                &mut self.rng,
+                                &self.menu.status_cache,
+                                &loot,
+                                count,
+                                1,
+                                now,
+                                &log,
+                            )
+                            .unwrap_or_default();
+                        let mut extra = String::new();
+                        if premium.get("item").is_some() {
+                            let pl = premium["item"].as_str().unwrap_or("");
+                            let pn = premium["count"].as_i64().unwrap_or(0);
+                            msgs.extend(
+                                game.shop
+                                    .reward(
+                                        &game.items,
+                                        &game.ship_modules,
+                                        &game.skill_tree,
+                                        &game.settings,
+                                        Some(&game.cal),
+                                        &mut p,
+                                        &mut self.rng,
+                                        &self.menu.status_cache,
+                                        pl,
+                                        pn,
+                                        1,
+                                        now,
+                                        &log,
+                                    )
+                                    .unwrap_or_default(),
+                            );
+                            extra = format!(" + {pl}");
+                        }
+                        game.log(&format!(
+                            "   daily login: day {} reward {loot} x{count}{extra}",
+                            d + 1
+                        ));
+                        let day = login_calendar::today_index(&mut p, now);
+                        msgs.insert(
+                            0,
+                            (
+                                "DailyLoginClaimTodayCommand".to_string(),
+                                json!({"err": "", "claimed": true, "day": day}),
+                            ),
+                        );
+                        msgs.push((
+                            "DailyLoginRewardDayCommand".to_string(),
+                            Value::Object(login_calendar::fields(&mut p, now)),
+                        ));
+                        msgs
+                    }
+                };
+                self.send_bundle(msgs, "daily login: reward").await
             }
             "QuestInfoRequest" => {
                 // the quest window's definition, quietly (no log line in the fork)

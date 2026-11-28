@@ -280,6 +280,8 @@ fn main() {
             "quest_settings" => {
                 p.send(Struct::new("QuestSettingsRequest").with("showFinished", true))
             }
+            "daily_info" => p.send(Struct::new("DailyLoginRewardDayRequest")),
+            "daily_claim" => p.send(Struct::new("DailyLoginClaimTodayRequest")),
             "quest_info" => {
                 let qid: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
                 p.send(Struct::new("QuestInfoRequest").with("questId", qid));
