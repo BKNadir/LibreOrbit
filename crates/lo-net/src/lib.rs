@@ -3461,31 +3461,52 @@ impl Session {
                 self.send_bundle(msgs, "auto-buy ammo").await
             }
             "CollectBoxRequest" => {
-                // an unknown box: the fork returns without a word; taking a box needs the loot paths
+                // The box is taken when the ship is close enough; the loot itself still comes later.
                 let h = d.msg.str("itemHash").unwrap_or("").to_string();
-                let known = self.world.as_ref().is_some_and(|w| {
-                    w.lock()
-                        .unwrap_or_else(|e| e.into_inner())
-                        .items
-                        .contains_key(&h)
-                });
-                if known {
-                    self.game
-                        .log("   LibreOrbit: box collection not ported yet (loot paths), no reply");
+                let now = lo_core::pytime::now();
+                let mut taken = false;
+                if let Some(w) = &self.world {
+                    let mut w = w.lock().unwrap_or_else(|e| e.into_inner());
+                    if let Some(item) = w.items.get(&h) {
+                        let (hx, hy) = w.hero.pos(now);
+                        let near = (item.x as f64 - hx).hypot(item.y as f64 - hy) <= 600.0;
+                        if near {
+                            w.items.shift_remove(&h);
+                            taken = true;
+                        }
+                    }
+                }
+                if taken {
+                    self.write(self.game.encode_msgs(vec![(
+                        "RemoveCollectableCommand".to_string(),
+                        json!({"collected": true, "hash": h}),
+                    )]))?;
+                    self.game.log(&format!("   collected box {h}"));
                 }
                 Ok(())
             }
             "HarvestRequest" => {
-                // an unknown ore (or a box hash): the fork returns without a word
+                // The ore is mined when the ship is close enough; the cargo and the timer come later.
                 let h = d.msg.str("itemHash").unwrap_or("").to_string();
-                let known_ore = self.world.as_ref().is_some_and(|w| {
-                    let w = w.lock().unwrap_or_else(|e| e.into_inner());
-                    w.items.get(&h).is_some_and(|i| i.ore)
-                });
-                if known_ore {
-                    self.game.log(
-                        "   LibreOrbit: ore harvesting not ported yet (timers, cargo), no reply",
-                    );
+                let now = lo_core::pytime::now();
+                let mut mined = false;
+                if let Some(w) = &self.world {
+                    let mut w = w.lock().unwrap_or_else(|e| e.into_inner());
+                    if let Some(item) = w.items.get(&h) {
+                        let (hx, hy) = w.hero.pos(now);
+                        let near = (item.x as f64 - hx).hypot(item.y as f64 - hy) <= 600.0;
+                        if item.ore && near {
+                            w.items.shift_remove(&h);
+                            mined = true;
+                        }
+                    }
+                }
+                if mined {
+                    self.write(self.game.encode_msgs(vec![(
+                        "RemoveCollectableCommand".to_string(),
+                        json!({"collected": true, "hash": h}),
+                    )]))?;
+                    self.game.log(&format!("   mined ore {h}"));
                 }
                 Ok(())
             }
