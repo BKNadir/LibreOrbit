@@ -15,6 +15,10 @@ use lo_core::settings::{Settings, truthy};
 use lo_save::Profile;
 use serde_json::{Map, Value, json};
 
+/// The inventory updates a build or a skip needs (the session's `inventory.update_msgs`).
+pub type Updates<'a> =
+    dyn Fn(&mut Profile, &mut lo_core::pyrandom::Random, &[String], &[i64]) -> Vec<Msg> + 'a;
+
 /// `NO_LIMIT`: the recipe can be built without a usage limit.
 pub const NO_LIMIT: &str = "ALWAYS_USABLE";
 /// Recipes that give a leveled P.E.T. gear or protocol give level 4 (`PET_LEVEL`).
@@ -97,12 +101,12 @@ impl Assembly {
         let mut extra: Vec<String> = self
             .recipes()
             .iter()
-            .filter_map(|(k, r)| {
-                (r.get("recorded").is_none()
+            .filter(|(_, r)| {
+                r.get("recorded").is_none()
                     && r.get("visibility").and_then(Value::as_str) == Some("ONLY_WHEN_OWNED")
-                    && p.resource(k) > 0.0)
-                    .then(|| k.clone())
             })
+            .filter(|(k, _)| p.resource(k) > 0.0)
+            .map(|(k, _)| k.clone())
             .collect();
         out.append(&mut extra);
         for k in UNLOCK_TRUE {
@@ -333,6 +337,7 @@ impl Assembly {
     }
 
     /// `status` (the `AssemblyRecipe*StatusModule` of the recipe).
+    #[allow(clippy::too_many_arguments)]
     pub fn status(
         &self,
         shop: &Shop,
@@ -438,6 +443,7 @@ impl Assembly {
     }
 
     /// `update`: `AssemblyRecipeStatusUpdateCommand`.
+    #[allow(clippy::too_many_arguments)]
     pub fn update(
         &self,
         shop: &Shop,
@@ -461,6 +467,7 @@ impl Assembly {
 
     /// `build`: the materials are spent and the timer started.
     #[allow(clippy::too_many_arguments)]
+    #[allow(clippy::too_many_arguments)]
     pub fn build(
         &self,
         shop: &Shop,
@@ -472,12 +479,7 @@ impl Assembly {
         now: f64,
         log: &dyn Fn(&str),
         rng: &mut lo_core::pyrandom::Random,
-        updates: &dyn Fn(
-            &mut Profile,
-            &mut lo_core::pyrandom::Random,
-            &[String],
-            &[i64],
-        ) -> Vec<Msg>,
+        updates: &Updates<'_>,
     ) -> Option<Vec<Msg>> {
         let key = f["recipeLootId"].as_str().unwrap_or("").to_string();
         let mut amount = f["amount"].as_i64().unwrap_or(1).max(1);
@@ -594,6 +596,7 @@ impl Assembly {
     }
 
     /// `skip`: the remaining time paid in uridium.
+    #[allow(clippy::too_many_arguments)]
     pub fn skip(
         &self,
         shop: &Shop,
@@ -605,12 +608,7 @@ impl Assembly {
         now: f64,
         log: &dyn Fn(&str),
         rng: &mut lo_core::pyrandom::Random,
-        updates: &dyn Fn(
-            &mut Profile,
-            &mut lo_core::pyrandom::Random,
-            &[String],
-            &[i64],
-        ) -> Vec<Msg>,
+        updates: &Updates<'_>,
     ) -> Option<Vec<Msg>> {
         let key = f["recipeLootId"].as_str().unwrap_or("").to_string();
         let b = self.state(p)["production"].get(&key).cloned();
@@ -649,6 +647,7 @@ impl Assembly {
     }
 
     /// `select`: the recipe is seen (isNew cleared).
+    #[allow(clippy::too_many_arguments)]
     pub fn select(
         &self,
         shop: &Shop,

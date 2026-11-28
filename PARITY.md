@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **17 / 269** identiques.
+- Requêtes du protocole : **20 / 269** identiques.
 - Modules Python : **10 complets**, 15 partiels,
   89 à faire.
 
@@ -28,12 +28,12 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 
 ### 1.2 `assembly.py` (6)
 
-- [ ] `AssemblyBuildRequest`
+- [x] `AssemblyBuildRequest` — `tools/game_diff` asm_build (chemin d'échec faute de matières)
 - [ ] `AssemblyCollectAllRequest`
 - [ ] `AssemblyCollectRequest`
-- [ ] `AssemblyRecipeSelectRequest`
+- [x] `AssemblyRecipeSelectRequest` — `tools/game_diff` asm_select
 - [ ] `AssemblySetFilterRequest`
-- [ ] `AssemblySkipRequest`
+- [x] `AssemblySkipRequest` — `tools/game_diff` asm_skip
 
 ### 1.3 `auction.py` (6)
 
@@ -392,9 +392,9 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 
 ### 1.33 `upgrades.py` (4)
 
-- [ ] `AssemblyBuildRequest`
+- [x] `AssemblyBuildRequest` — `tools/game_diff` asm_build (chemin d'échec faute de matières)
 - [ ] `AssemblyCollectRequest`
-- [ ] `AssemblySkipRequest`
+- [x] `AssemblySkipRequest` — `tools/game_diff` asm_skip
 - [ ] `DisassemblyRequest`
 
 ### 1.34 `vortex.py` (2)
