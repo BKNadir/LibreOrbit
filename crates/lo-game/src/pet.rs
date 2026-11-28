@@ -88,6 +88,7 @@ pub fn rename(
 /// request is refused; the purchase itself needs the P.E.T.'s slot counts, which are not ported yet (`None` then).
 pub fn unlock(
     items: &ItemData,
+    settings: &Settings,
     p: &mut Profile,
     f: &Value,
     log: &dyn Fn(&str),
@@ -133,7 +134,92 @@ pub fn unlock(
         log(&format!("   P.E.T. slot not unlocked: '{slot}'"));
         return Some(vec![reply(items, p, 0, None)]);
     }
-    None
+    let open = |items: &ItemData, p: &Profile, slot: &str| -> i64 {
+        if slot == "visual" {
+            return 1;
+        }
+        let owned_slots =
+            p.d.get("pet")
+                .and_then(|pet| pet.get("slot"))
+                .and_then(|s| s.get(slot))
+                .and_then(Value::as_i64)
+                .unwrap_or(0);
+        if slot == "generators" {
+            let worn = p.d["ships"]
+                .as_object()
+                .into_iter()
+                .flatten()
+                .flat_map(|(_, s)| {
+                    s.get("pet_config")
+                        .and_then(Value::as_object)
+                        .into_iter()
+                        .flatten()
+                })
+                .flat_map(|(_, c)| {
+                    c.get("generators")
+                        .and_then(Value::as_array)
+                        .into_iter()
+                        .flatten()
+                })
+                .map(|_| 1)
+                .sum::<i64>();
+            return owned_slots.max(worn);
+        }
+        let level =
+            p.d.get("pet")
+                .and_then(|pet| pet.get("level"))
+                .and_then(Value::as_i64)
+                .unwrap_or(1)
+                .max(0) as usize;
+        let by_level = pet(items)["levels"]
+            .get(level)
+            .and_then(|r| r.get("slot"))
+            .and_then(|s| s.get(slot))
+            .and_then(Value::as_i64)
+            .unwrap_or(0);
+        owned_slots.max(by_level)
+    };
+    let n = open(items, p, &slot);
+    let prices = pet(items)["slot_prices"][&slot]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    let max_slots = pet(items)["max_slots"][&slot].as_i64().unwrap_or(0);
+    let price = if n < max_slots.min(prices.len() as i64) {
+        settings_price(settings, &prices, n)
+    } else {
+        0
+    };
+    let have = p.d["pilot"].get("uridium").and_then(num).unwrap_or(0.0) as i64;
+    if price <= 0 || have < price {
+        log(&format!(
+            "   P.E.T. slot not unlocked: {slot} (price {price}, uridium {have})"
+        ));
+        return Some(vec![reply(items, p, 0, None)]);
+    }
+    p.d["pilot"]["uridium"] = json!(have - price);
+    let opened = open(items, p, &slot) + 1;
+    if p.d
+        .get("pet")
+        .and_then(|pet| pet.get("slot"))
+        .and_then(Value::as_object)
+        .is_none()
+    {
+        p.d["pet"]["slot"] = json!({});
+    }
+    p.d["pet"]["slot"][&slot] = json!(opened);
+    p.mark_dirty();
+    crate::ranks::money(p, "uridium", -price, "buy_SPECIAL", "", 0, None);
+    log(&format!(
+        "   P.E.T. slot unlocked: {slot} {opened} ({price} U)"
+    ));
+    Some(vec![reply(items, p, 1, None)])
+}
+
+fn settings_price(settings: &Settings, prices: &[Value], n: i64) -> i64 {
+    // `SET.price('service_price', prices[n], 'pet')`: the panel's service fees, at least 1
+    let base = prices.get(n.max(0) as usize).and_then(num).unwrap_or(0.0) as i64;
+    settings.price("service_price", base, Some("pet")).max(1)
 }
 
 /// `heat_level(points)`: the HEAT level, the largest threshold reached.

@@ -1309,10 +1309,12 @@ impl Session {
                     let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
                     let f = d.msg.to_json(true);
                     let log = |s: &str| game.log(s);
-                    crate::pet::unlock(&game.items, &mut p, &f, &log).map(|mut msgs| {
-                        msgs.extend(game.shop.money_msgs(&game.items, &p));
-                        msgs
-                    })
+                    crate::pet::unlock(&game.items, &game.settings, &mut p, &f, &log).map(
+                        |mut msgs| {
+                            msgs.extend(game.shop.money_msgs(&game.items, &p));
+                            msgs
+                        },
+                    )
                 };
                 match msgs {
                     Some(msgs) => {
