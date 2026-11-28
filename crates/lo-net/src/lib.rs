@@ -3540,7 +3540,66 @@ impl Session {
                 Ok(())
             }
             "KillScreenRepairRequest" => {
-                // the ship is not dead (no combat yet): the fork returns without a word
+                // The station's free repair: full HP and shield, then back to the home map.
+                let now = lo_core::pytime::now();
+                let (dead, faction, level, map_id, hp_max, shield_max) = {
+                    let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    (
+                        p.d["ship"]
+                            .get("hitPoints")
+                            .and_then(Value::as_i64)
+                            .unwrap_or(1)
+                            <= 0,
+                        p.d["pilot"].get("factionId").and_then(Value::as_i64),
+                        p.d["pilot"]
+                            .get("level")
+                            .and_then(Value::as_i64)
+                            .unwrap_or(1),
+                        p.d["position"]["mapId"].as_i64().unwrap_or(1),
+                        p.d["ship"]
+                            .get("hitMax")
+                            .and_then(Value::as_i64)
+                            .unwrap_or(0),
+                        p.d["ship"]
+                            .get("shieldMax")
+                            .and_then(Value::as_i64)
+                            .unwrap_or(0),
+                    )
+                };
+                if !dead {
+                    return Ok(());
+                }
+                let msgs = {
+                    let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    p.d["ship"]["hitPoints"] = json!(hp_max);
+                    p.d["ship"]["shield"] = json!(shield_max);
+                    p.mark_dirty();
+                    vec![
+                        (
+                            "HitpointInfoCommand".to_string(),
+                            json!({
+                                "hitpoints": hp_max,
+                                "hitpointsMax": hp_max,
+                                "nanoHull": p.d["ship"].get("nanoHull").and_then(Value::as_i64).unwrap_or(0),
+                                "nanoHullMax": p.d["ship"].get("maxNanoHull").and_then(Value::as_i64).unwrap_or(0),
+                            }),
+                        ),
+                        (
+                            "AttributeShieldUpdateCommand".to_string(),
+                            json!({"shieldNow": shield_max, "shieldMax": shield_max}),
+                        ),
+                    ]
+                };
+                self.write(self.game.encode_msgs(msgs))?;
+                if let Some(home) = self.game.links.x8_home(faction.unwrap_or(1), level, map_id) {
+                    let (x, y) = self.game.links.arrival(map_id, home, faction);
+                    self.change_map(
+                        home,
+                        x.as_f64().unwrap_or(0.0),
+                        y.as_f64().unwrap_or(0.0),
+                        now,
+                    );
+                }
                 Ok(())
             }
             "JumpRequest" => {
@@ -5184,6 +5243,38 @@ impl Session {
                                 break;
                             }
                         }
+                        lo_world::SessionMsg::Damaged { hp, shield } => {
+                            let mut p = game2.profile.lock().unwrap_or_else(|e| e.into_inner());
+                            p.d["ship"]["hitPoints"] = json!(hp);
+                            p.d["ship"]["shield"] = json!(shield);
+                            p.mark_dirty();
+                        }
+                        lo_world::SessionMsg::Died { .. } => {
+                            // game.py's death screen: the free repair at the station is the option it shows.
+                            let msgs = vec![(
+                                "KillScreenPostCommand".to_string(),
+                                json!({
+                                    "killerName": "",
+                                    "killerEpppLink": "",
+                                    "playerShipAlias": "",
+                                    "cause": {"_": "DestructionTypeModule", "cause": 0},
+                                    "options": [{
+                                        "_": "KillScreenOptionModule",
+                                        "repairType": {"_": "KillScreenOptionTypeModule", "repairTypeValue": 1},
+                                        "price": {"_": "PriceModule", "type": 1, "amount": 0},
+                                        "affordableForPlayer": true,
+                                        "cooldownTime": 0,
+                                        "descriptionKey": {"_": "MessageLocalizedWildcardCommand", "baseKey": "desc_killscreen_free_repair_cause_unknown", "baseKeyType": {"_": "ReplacementTypeModule", "typeValue": 5}, "wildCardReplacements": []},
+                                        "descriptionKeyAddon": {"_": "MessageLocalizedWildcardCommand", "baseKey": "", "baseKeyType": {"_": "ReplacementTypeModule", "typeValue": 5}, "wildCardReplacements": []},
+                                        "toolTipKey": {"_": "MessageLocalizedWildcardCommand", "baseKey": "ttip_killscreen_basic_repair", "baseKeyType": {"_": "ReplacementTypeModule", "typeValue": 5}, "wildCardReplacements": []},
+                                        "buttonKey": {"_": "MessageLocalizedWildcardCommand", "baseKey": "btn_killscreen_repair_for_free", "baseKeyType": {"_": "ReplacementTypeModule", "typeValue": 5}, "wildCardReplacements": []},
+                                    }],
+                                }),
+                            )];
+                            if tx2.send(game2.encode_msgs(msgs)).is_err() {
+                                break;
+                            }
+                        }
                         lo_world::SessionMsg::Reward(d) => {
                             let mut p = game2.profile.lock().unwrap_or_else(|e| e.into_inner());
                             lo_game::ranks::gain_currency(&mut p, "credits", d.credits, None, "");
@@ -5228,8 +5319,34 @@ impl Session {
                         .to_string(),
                     hp: n.d.get("hp").and_then(Value::as_i64).unwrap_or(100),
                     speed: n.d.get("speed").and_then(Value::as_f64).unwrap_or(0.0),
-                    damage: 0,
-                    reward: lo_world::RewardDelta::default(),
+                    damage: n.d.get("damage").and_then(Value::as_i64).unwrap_or(0),
+                    reward: lo_world::RewardDelta {
+                        credits: n
+                            .d
+                            .get("reward")
+                            .and_then(|r| r.get("credits"))
+                            .and_then(Value::as_i64)
+                            .unwrap_or(0),
+                        uridium: n
+                            .d
+                            .get("reward")
+                            .and_then(|r| r.get("uridium"))
+                            .and_then(Value::as_i64)
+                            .unwrap_or(0),
+                        experience: n
+                            .d
+                            .get("reward")
+                            .and_then(|r| r.get("ep"))
+                            .and_then(Value::as_i64)
+                            .unwrap_or(0),
+                        honor: n
+                            .d
+                            .get("reward")
+                            .and_then(|r| r.get("honor"))
+                            .and_then(Value::as_i64)
+                            .unwrap_or(0),
+                        items: Vec::new(),
+                    },
                 };
                 let (x, y) = n.mover.pos(now);
                 let _ = handle.try_send(lo_world::MapCmd::AddAlien {
@@ -5569,7 +5686,7 @@ impl Session {
                         target: lo_core::EntityId(target as u64),
                         weapon: lo_world::Weapon {
                             damage: 100,
-                            range: 20_000.0,
+                            range: 700.0,
                             cooldown: 1.1,
                         },
                     });

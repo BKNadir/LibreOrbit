@@ -222,7 +222,12 @@ async fn a_portal_asks_for_a_map_change_and_a_dead_ship_can_be_repaired() {
     ));
 
     assert!(!state.damage(PlayerId(1), 500));
+    assert!(matches!(rx.try_recv(), Ok(SessionMsg::Damaged { .. })));
     assert!(state.damage(PlayerId(1), 10_000));
+    assert!(matches!(
+        rx.try_recv(),
+        Ok(SessionMsg::Damaged { hp: 0, .. })
+    ));
     assert!(matches!(rx.try_recv(), Ok(SessionMsg::Died { .. })));
     assert!(matches!(
         state.events.last(),

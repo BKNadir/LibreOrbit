@@ -35,6 +35,11 @@ pub enum SessionMsg {
     Died {
         killer: Option<EntityId>,
     },
+    /// The ship's values after an alien's hit; the session writes them to the profile.
+    Damaged {
+        hp: i64,
+        shield: i64,
+    },
 }
 
 /// The state of a ship as a session hands it to a map (entering or after an equipment change).

@@ -37,6 +37,8 @@ pub struct AlienEntity {
     pub mover: Mover,
     /// When the alien chooses its next destination (`next_think`, in seconds).
     pub next_think: f64,
+    /// When the alien may fire again.
+    pub next_shot: f64,
 }
 
 impl AlienEntity {

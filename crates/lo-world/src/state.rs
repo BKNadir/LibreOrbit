@@ -13,6 +13,10 @@ use tokio::sync::mpsc::UnboundedSender;
 /// How far a ship sees another one (the client's view distance, in map units).
 pub const VIEW_RADIUS: f64 = 1500.0;
 
+/// The aliens' firing range and cadence (the real values come from `npc.json` / the combat settings).
+pub const ALIEN_RANGE: f64 = 700.0;
+pub const ALIEN_PERIOD: f64 = 2.0;
+
 /// A ship on the map.
 pub struct ShipEntity {
     pub id: EntityId,
@@ -226,6 +230,7 @@ impl MapState {
                 kind,
                 mover: Mover::new(pos.x, pos.y),
                 next_think: 0.0,
+                next_shot: 0.0,
             },
         );
         id
@@ -242,6 +247,7 @@ impl MapState {
                 kind,
                 mover: Mover::new(pos.x, pos.y),
                 next_think: 0.0,
+                next_shot: 0.0,
             },
         );
     }
@@ -321,27 +327,35 @@ impl MapState {
 
     /// Applies damage (shield first); at zero HP the player dies and `Died` is emitted.
     pub fn damage(&mut self, player: PlayerId, amount: i64) -> bool {
+        self.hit(player, amount).0
+    }
+
+    /// Applies damage and returns `(died, hp left, shield left)`; the session keeps the profile in step.
+    pub(crate) fn hit(&mut self, player: PlayerId, amount: i64) -> (bool, i64, i64) {
         let Some(id) = self.by_player.get(&player).copied() else {
-            return false;
+            return (false, 0, 0);
         };
         let Some(ship) = self.ships.get_mut(&id) else {
-            return false;
+            return (false, 0, 0);
         };
         if !ship.alive {
-            return true;
+            return (true, ship.hp, ship.shield);
         }
         let mut left = amount.max(0);
         let absorbed = ship.shield.min(left);
         ship.shield -= absorbed;
         left -= absorbed;
         ship.hp = (ship.hp - left).max(0);
-        if ship.hp == 0 {
-            ship.alive = false;
-            let _ = ship.out.send(SessionMsg::Died { killer: None });
-            self.events.push(GameEvent::Died { player, by: None });
-            return true;
+        let (hp, shield) = (ship.hp, ship.shield);
+        if hp > 0 {
+            let _ = ship.out.send(SessionMsg::Damaged { hp, shield });
+            return (false, hp, shield);
         }
-        false
+        ship.alive = false;
+        let _ = ship.out.send(SessionMsg::Damaged { hp, shield });
+        let _ = ship.out.send(SessionMsg::Died { killer: None });
+        self.events.push(GameEvent::Died { player, by: None });
+        (true, hp, shield)
     }
 
     /// Repairs a destroyed ship at full values.
@@ -427,13 +441,65 @@ impl MapState {
         }
     }
 
-    /// One tick: the aliens move, then who sees whom is updated.
+    /// One tick: the aliens move and fire at the ships in range, then who sees whom is updated.
     pub fn step(&mut self, now: f64) {
         self.tick += 1;
         let ids: Vec<EntityId> = self.aliens.keys().copied().collect();
-        for id in ids {
-            if let Some(a) = self.aliens.get_mut(&id) {
+        for id in &ids {
+            if let Some(a) = self.aliens.get_mut(id) {
                 a.think(now, &mut self.rng, 20000.0, 20000.0);
+            }
+        }
+        let ships: Vec<(PlayerId, EntityId, Pos)> = self
+            .ships
+            .values()
+            .filter(|s| s.alive)
+            .map(|s| (s.player, s.id, s.pos(now)))
+            .collect();
+        for id in ids {
+            let Some(alien) = self.aliens.get(&id) else {
+                continue;
+            };
+            if now < alien.next_shot {
+                continue;
+            }
+            let apos = alien.pos(now);
+            let Some((player, ship_id, _)) = ships.iter().find(|(_, id, p)| {
+                self.ships.get(id).is_some_and(|s| s.alive) && p.distance(apos) <= ALIEN_RANGE
+            }) else {
+                continue;
+            };
+            let damage = alien.kind.damage.max(0);
+            if let Some(a) = self.aliens.get_mut(&id) {
+                a.next_shot = now + ALIEN_PERIOD;
+            }
+            let (died, hp, shield) = self.hit(*player, damage);
+            self.send_packets(
+                *player,
+                vec![OutPacket {
+                    class: "AttackHitCommand",
+                    data: json!({
+                        "attackType": {"_": "AttackTypeModule", "attackTypeValue": 1},
+                        "attackerId": id.0,
+                        "victimId": ship_id.0,
+                        "victimHitpoints": hp,
+                        "victimShield": shield,
+                        "victimNanoHull": 0,
+                        "damage": damage,
+                        "skilled": false,
+                        "strike": false,
+                        "cannonType": 0,
+                    }),
+                }],
+            );
+            if died {
+                self.send_packets(
+                    *player,
+                    vec![OutPacket {
+                        class: "ShipDestroyedCommand",
+                        data: json!({"destroyedUserId": ship_id.0, "explosionTypeId": 0}),
+                    }],
+                );
             }
         }
         self.refresh_visibility(now);
