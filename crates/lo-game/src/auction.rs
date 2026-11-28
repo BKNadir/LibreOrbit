@@ -74,6 +74,11 @@ impl Auction {
     }
 
     /// `unit_price`: the instant-buy price (a drone's rises with the ones owned).
+    /// `rival_level`: the level of the virtual rivals (the panel's `auction_rivals`; no bots on this server).
+    pub fn rival_level(settings: &lo_core::settings::Settings) -> i64 {
+        settings.get("auction_rivals").as_f64().unwrap_or(0.0) as i64
+    }
+
     /// `plan`: the virtual rival's plan for this period (`None` when there is none).
     pub fn plan(
         &self,
@@ -256,27 +261,31 @@ impl Auction {
         &self,
         shop: &Shop,
         items: &ItemData,
+        settings: &lo_core::settings::Settings,
         p: &Profile,
         lot: &(String, String, String, i64, bool, i64),
         now: f64,
     ) -> Value {
         let (loot, group, kind, count, instant, price) = lot;
-        let mine = self.bid_of(p, kind, loot, now);
-        let lead = mine > 0;
+        let rec = self.bid_time(p, kind, loot, now);
+        let mine = rec.map_or(0, |r| r.0);
+        let end = self.period_end(kind, now);
+        let (riv, rname, rid) = self.rival(lot, end, now, rec, Self::rival_level(settings));
+        let lead = mine > 0 && mine > riv;
         let name = if lead {
             p.d["pilot"].get("userName").cloned().unwrap_or(json!(""))
         } else {
-            json!("")
+            json!(rname)
         };
         let uid = if lead {
             json!(p.user_id().unwrap_or(0))
         } else {
-            json!(0)
+            json!(rid)
         };
         json!({
             "_": "AuctionDataCommand", "instantBuy": instant,
             "price": self.unit_price(shop, items, p, loot, *price),
-            "highestBid": mine, "highestBidderName": name, "id": loot, "myBid": mine,
+            "highestBid": mine.max(riv), "highestBidderName": name, "id": loot, "myBid": mine,
             "type": kind, "highestBidderId": uid, "group": group, "amount": count,
         })
     }
@@ -424,7 +433,11 @@ impl Auction {
         let mine = rec.map_or(0, |r| r.0);
         let min_bid = self.d["min_bid"].as_i64().unwrap_or(0);
         let increase = self.d["increase"].as_i64().unwrap_or(0);
-        let top = mine;
+        let end = self.period_end(kind, now);
+        let top = mine.max(
+            self.rival(&lot, end, now, rec, Self::rival_level(settings))
+                .0,
+        );
         if price < min_bid || price <= top || (mine > 0 && price < mine + increase) {
             let shown = thousands(increase);
             let stack = shop.stack_msg_args(
@@ -450,7 +463,7 @@ impl Auction {
             p.mark_dirty();
         }
         log(&format!("   auction bid: {kind} {loot} {price} credits"));
-        let cur = self.data(shop, items, p, &lot, now);
+        let cur = self.data(shop, items, settings, p, &lot, now);
         let mut out = vec![(
             "AuctionBidCommand".to_string(),
             json!({"success": true, "myBid": cur, "curBid": cur,
@@ -458,6 +471,54 @@ impl Auction {
         )];
         out.extend(self.list_cmd(shop, items, settings, p, now));
         out.extend(shop.money_msgs(items, p));
+        out
+    }
+
+    /// `history`: what was won and lost, then (rivals on) the rival winners of the last ended periods.
+    fn history(&self, settings: &lo_core::settings::Settings, p: &Profile, now: f64) -> Vec<Value> {
+        let mut out: Vec<Value> = p.d["auction"]
+            .get("history")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        let mut seen: std::collections::HashSet<(String, String, String)> = out
+            .iter()
+            .filter_map(|h| {
+                Some((
+                    h["type"].as_str()?.to_string(),
+                    h["loot"].as_str()?.to_string(),
+                    h["date"].as_str()?.to_string(),
+                ))
+            })
+            .collect();
+        let level = Self::rival_level(settings);
+        if level > 0 {
+            for (kind, span) in [("hour", 3600_i64), ("day", 86400), ("week", 7 * 86400)] {
+                let end = self.period_end(kind, now) - span;
+                let date = stamp(end - span);
+                for lot in self.lots() {
+                    if lot.2 != kind
+                        || seen.contains(&(kind.to_string(), lot.0.clone(), date.clone()))
+                    {
+                        continue;
+                    }
+                    let (v, name, rid) = self.rival(&lot, end, end as f64, None, level);
+                    if v > 0 {
+                        seen.insert((kind.to_string(), lot.0.clone(), date.clone()));
+                        out.push(json!({"group": lot.1, "who": rid, "bid": v, "date": date,
+                                        "loot": lot.0, "type": kind, "name": name}));
+                    }
+                }
+            }
+        }
+        out.sort_by(|a, b| {
+            b["date"]
+                .as_str()
+                .unwrap_or("")
+                .cmp(a["date"].as_str().unwrap_or(""))
+        });
+        let limit = self.d["history_limit"].as_i64().unwrap_or(20) as usize;
+        out.truncate(limit);
         out
     }
 
@@ -474,16 +535,26 @@ impl Auction {
         let list: Vec<Value> = lots
             .iter()
             .filter(|l| !self.owned(shop, items, settings, p, &l.0))
-            .map(|l| self.data(shop, items, p, l, now))
+            .map(|l| self.data(shop, items, settings, p, l, now))
             .collect();
         let my_bids: Vec<Value> = lots
             .iter()
             .filter(|l| self.bid_of(p, &l.2, &l.0, now) > 0)
-            .map(|l| self.data(shop, items, p, l, now))
+            .map(|l| self.data(shop, items, settings, p, l, now))
             .collect();
         let flag = p.d["auction"]
             .get("confirm_mail")
             .is_some_and(lo_core::settings::truthy);
+        let history: Vec<Value> = self
+            .history(settings, p, now)
+            .iter()
+            .map(|h| {
+                json!({"_": "AuctionHistoryCommand", "group": h["group"],
+                       "winnerId": h["who"], "currendBid": h["bid"],
+                       "auctionStartTime": h["date"], "lootId": h["loot"],
+                       "type": h["type"], "winnerName": h["name"]})
+            })
+            .collect();
         vec![
             (
                 "AuctionListCommand".to_string(),
@@ -491,7 +562,7 @@ impl Auction {
                     "weekSubSec": self.period_end("week", now) - now as i64,
                     "hourSubSec": self.period_end("hour", now) - now as i64,
                     "daySubSec": self.period_end("day", now) - now as i64,
-                    "historyList": [],
+                    "historyList": history,
                     "myBidList": my_bids,
                     "auctionList": list,
                 }),
@@ -542,4 +613,11 @@ const LAST_SEC: i64 = 5;
 /// Python's `round(v, -4)`: to the nearest ten thousand (ties to even).
 fn round4(v: f64) -> i64 {
     (v / 10000.0).round_ties_even() as i64 * 10000
+}
+
+/// `stamp`: the UTC time text of the history (`time.gmtime`).
+fn stamp(t: i64) -> String {
+    chrono::DateTime::from_timestamp(t, 0)
+        .map(|d| d.format("%Y-%m-%d %H:%M:%S").to_string())
+        .unwrap_or_default()
 }

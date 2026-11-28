@@ -1514,7 +1514,8 @@ notifications d'événement (`event_maps.py`) restent à brancher.
 moment des mises, nom et identifiant, tous tirés par `random.Random('<type>|<loot>|<fin>|<niveau>')`), `rival`
 (mises du plan jusqu'à `now`, blocage des Timid/Moderate sur la mise du joueur, réponse des Competitive/Aggressive
 après un délai de réaction tiré par `random.Random('<graine>|<instant>')`, au plus tard 5 s avant la fin), et
-l'intégration au calcul des fenêtres (`highestBid`, nom et identifiant du plus offrant). Vérification :
+l'intégration au calcul des fenêtres (`highestBid`, nom et identifiant du plus offrant, minimum d'offre) et
+l'historique (gagnés et perdus du profil, puis les gagnants rivaux des périodes terminées). Vérification :
 `crates/lo-game/tests/auction_rivals.rs` contre `tests/fixtures/auction_rivals.json` écrit par
 `tools/auction_diff/gen_fixture.py` (trois lots heure/jour/semaine × quatre niveaux, plans et mises à trois instants
 avec et sans mise du joueur) — identiques. Restent le règlement de fin de période (récompense, courrier), les
