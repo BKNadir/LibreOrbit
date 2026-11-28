@@ -302,6 +302,16 @@ canons de `particle.py` n'est pas portée : elle ne répond pas.
 Vérifié : les chemins de refus (objet inconnu ou non instable) donnent le même message et le même journal que le fork.
 Les chemins de succès (Éclat, Salvage, recyclage) restent à comparer sur une sauvegarde avec un module instable.
 
+## P.E.T. : renommer et débloquer un emplacement
+
+`pet.rs::rename` reprend `Pet.rename` : 1 à 24 lettres ou chiffres, prix en uridium multiplié par les frais de service
+du panneau, historique du compte, `HangarShipRenamePetCommand` (`resultId`, `newName`). `pet.rs::unlock` répond comme
+`Pet.unlock` : les cinq prix du prochain emplacement (0 sans P.E.T.) et le refus ; **l'achat lui-même n'est pas porté**
+(il faut les emplacements ouverts par le niveau du P.E.T.) et la requête ne répond pas dans ce cas.
+
+Vérifié : sans P.E.T., le renommage (`resultId 0`, nom vide) et le déblocage (prix à 0, refus, journal) sont identiques
+au fork. Les chemins avec P.E.T. restent à comparer.
+
 ## Monde de la carte (premier morceau)
 
 `lo_game::world` reprend le début de `world.py` : à la première `ReadyRequest`, les aliens de la carte (`npc.json`,
