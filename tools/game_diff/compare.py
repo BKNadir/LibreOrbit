@@ -22,6 +22,11 @@ MONEY = next((int(a.split('=', 1)[1]) for a in sys.argv[6:] if a.startswith('--m
 LOOT = [(l, int(n)) for a in sys.argv[6:] if a.startswith('--loot=') for l, n in [a.split('=', 1)[1].rsplit(':', 1)]]
 # `--bank=N`: accumulated uridium in the test profile (so the Uridium Bank claim can be compared)
 BANK = next((int(a.split('=', 1)[1]) for a in sys.argv[6:] if a.startswith('--bank=')), None)
+# `--item=<lootId>` (repeatable): an item put in the test profile with the next id (`@item0`, `@item1` ... in the steps)
+ITEMS = [a.split('=', 1)[1] for a in sys.argv[6:] if a.startswith('--item=')]
+# `--unstable`: give the `--item`s a fixed unstable record (the module's attributes and a previous roll), so that the
+# Restabilize paths that do not draw new attributes can be compared byte for byte
+UNSTABLE = '--unstable' in sys.argv[6:]
 SERVER = os.path.join(OO, 'server')
 STARTUP = ('settings:', 'world:', 'chat listening', 'gs listening')
 
@@ -132,7 +137,21 @@ def main():
         profile.setdefault('other_items', {})[loot] = n
     if BANK is not None:
         profile['bank'] = BANK
-    if ORES is not None or MONEY is not None or LOOT or BANK is not None:
+    if ITEMS:
+        next_id = int(profile.get('next_id') or 1)
+        for n, loot in enumerate(ITEMS):
+            profile['items'][str(next_id + n)] = loot
+            STEPS = STEPS.replace('@item%d' % n, str(next_id + n))
+        if UNSTABLE:
+            ship = next(iter(profile['ships'].values()))['lootId']
+            unstable = profile.setdefault('unstable', {})
+            for n in range(len(ITEMS)):
+                unstable[str(next_id + n)] = {
+                    'attribute': [['damage', 0.5], ['hitpoints', 0.25]], 'ships': [ship], 'right': 2,
+                    'previous': {'attribute': [['damage', 0.4]]},
+                }
+        profile['next_id'] = next_id + len(ITEMS)
+    if ORES is not None or MONEY is not None or LOOT or BANK is not None or ITEMS:
         with open(profile_path, 'w', encoding='utf8') as fh:
             json.dump(profile, fh)
     py, pyl = run('python', base)

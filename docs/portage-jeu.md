@@ -793,7 +793,14 @@ rendu), avec la liste renvoyée à chaque fois et, si le module est équipé, l'
 canons de `particle.py` n'est pas portée : elle ne répond pas.
 
 Vérifié : les chemins de refus (objet inconnu ou non instable) donnent le même message et le même journal que le fork.
-Les chemins de succès (Éclat, Salvage, recyclage) restent à comparer sur une sauvegarde avec un module instable.
+Les succès ont été comparés grâce à deux options de `tools/game_diff/compare.py` : `--item=<loot>` ajoute un objet au
+profil de test avec le prochain identifiant (`@item0` dans les étapes) et `--unstable` lui donne un enregistrement
+instable fixe (attributs et tirage précédent). Le **recyclage** (`restab_recycle`) donne 7 messages identiques octet
+pour octet (objet retiré, Éclat rendu — `shop.reward` ajoute désormais la liste de Restabilize quand l'Éclat ou la
+puce OptiGrad arrive, comme le fork —, résultat, liste) et le même journal ; la **conservation** du nouveau tirage
+(`restab_salvage::0`) et le **Salvage** (`restab_salvage::1`, 8 messages, coûts payés dans l'ordre du fork) sont
+identiques aussi. Le **reroll** réussit avec 2 messages comme le fork, mais ses attributs sont tirés au hasard non
+semé des deux côtés : seuls la forme et le journal sont comparables, pas les valeurs.
 
 ## P.E.T. : renommer et débloquer un emplacement
 
@@ -837,9 +844,8 @@ série). Les messages de connexion sont branchés : `UnstableModulesListCommand`
 fenêtre Recycle (`RerollWindowSettingsModule`) après le paquet « ready ». Les effets (`mods`, `equip_allowed`,
 `type_taken`) et les textes du hangar (`ship_ids`, `modifiers_str`) sont prêts pour la boutique.
 
-Pas encore porté : les requêtes de la fenêtre Recycle (`UnstableModuleRerollRequest`, `UnstableModuleRestabiliseRequest`,
-`UnstableModuleRecycleRequest`, qui ont besoin de la boutique et de l'inventaire) et les canons et briseurs instables
-(`particle.py`, étape 9b).
+Pas encore porté : les canons et briseurs instables (`particle.py`, étape 9b) ; la branche correspondante des trois
+requêtes de Restabilize ne répond donc pas encore.
 
 Vérification : `tools/ship_module_diff/compare.py` pose les mêmes questions à `ship_module.py` et à l'exemple
 `ship_module_query` : emplacements de chaque vaisseau, nature et type de chaque module, listes d'identifiants, et le

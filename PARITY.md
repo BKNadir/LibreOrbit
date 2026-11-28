@@ -337,9 +337,9 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 ### 1.25 `ship_module.py` (4)
 
 - [x] `RerollWindowSettingsRequest` — `tools/game_diff`
-- [x] `UnstableModuleRecycleRequest` — `tools/game_diff` restab_recycle (refus ; succès à comparer)
-- [x] `UnstableModuleRerollRequest` — `tools/game_diff` restab_reroll (refus sans module instable ; succès à comparer)
-- [x] `UnstableModuleRestabiliseRequest` — `tools/game_diff` restab_salvage (refus ; succès à comparer)
+- [x] `UnstableModuleRecycleRequest` — `tools/game_diff` restab_recycle (refus et succès avec `--item --unstable` : 7 messages identiques, shard rendu et liste comprise)
+- [x] `UnstableModuleRerollRequest` — `tools/game_diff` restab_reroll (refus ; succès : 2 messages comme le fork, valeurs tirées au hasard non semé donc non comparables octet pour octet)
+- [x] `UnstableModuleRestabiliseRequest` — `tools/game_diff` restab_salvage (refus, conservation du nouveau tirage, et succès du retour aux anciens attributs avec `--unstable` : identiques octet pour octet)
 
 ### 1.26 `shop.py` (19)
 

@@ -17,8 +17,8 @@ use std::collections::HashSet;
 
 /// The moderator ships (`admin_mode.MOD_SHIPS`): never rolled for an unstable module.
 const MOD_SHIPS: [&str; 2] = ["ship_admin", "ship_police"];
-const SHARD: &str = "resource_collectable_unstable-shard";
-const CHIP: &str = "resource_collectable_optigrad-chip";
+pub(crate) const SHARD: &str = "resource_collectable_unstable-shard";
+pub(crate) const CHIP: &str = "resource_collectable_optigrad-chip";
 /// The SPC-XP01/02 experience bonus stops at this level (`XP_MAX_LEVEL`).
 const XP_MAX_LEVEL: i64 = 16;
 /// Default module slots (`UPGRADE_SLOTS`): 3 on most ships, 4 on Plus ships (the client's ship data).
@@ -32,6 +32,12 @@ const RETAIN: [(&str, i64); 3] = [
     ("resource_collectable_axion-beam-regulator", 38),
     ("resource_collectable_indoctrineoil", 6),
     ("resource_collectable_salvage-core", 200),
+];
+/// `RETAIN` in the dict's insertion order: the Salvage spend and its inventory updates use it.
+const RETAIN_ORDER: [(&str, i64); 3] = [
+    ("resource_collectable_salvage-core", 200),
+    ("resource_collectable_axion-beam-regulator", 38),
+    ("resource_collectable_indoctrineoil", 6),
 ];
 /// The main attribute pool per module type (`POOL`).
 const POOL_DAMAGE: [&str; 4] = ["damage", "dmg_laser", "dmg_rockets", "dmg_npc"];
@@ -527,6 +533,32 @@ fn add_effect(out: &mut Map<String, Value>, k: &str, v: &Value) {
     out.insert(k.to_string(), total);
 }
 
+/// Python's `repr` for the values the Restabilize log prints (arrays, strings, numbers).
+fn py_repr(v: &Value) -> String {
+    match v {
+        Value::Null => "None".to_string(),
+        Value::Bool(b) => (if *b { "True" } else { "False" }).to_string(),
+        Value::Number(n) => {
+            if let Some(i) = n.as_i64() {
+                i.to_string()
+            } else if let Some(f) = n.as_f64() {
+                lo_core::pyjson::float_repr(f)
+            } else {
+                n.to_string()
+            }
+        }
+        Value::String(s) => format!("'{}'", s.replace('\\', "\\\\").replace('\'', "\\'")),
+        Value::Array(a) => format!("[{}]", a.iter().map(py_repr).collect::<Vec<_>>().join(", ")),
+        Value::Object(o) => format!(
+            "{{{}}}",
+            o.iter()
+                .map(|(k, v)| format!("{}: {}", py_repr(&json!(k)), py_repr(v)))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+    }
+}
+
 /// `p.resource(loot)` as the stored JSON value (an integer stays one).
 fn resource_value(p: &Profile, loot: &str) -> Value {
     p.d.get("other_items")
@@ -588,7 +620,7 @@ impl ShipModules {
         cal: Option<&crate::event_calendar::EventCalendar>,
         p: &mut Profile,
         rng: &mut lo_core::pyrandom::Random,
-        updates: &RestabUpdates<'_>,
+        _updates: &RestabUpdates<'_>,
         f: &Value,
         now: f64,
         log: &dyn Fn(&str),
@@ -638,11 +670,14 @@ impl ShipModules {
             }
         }
         p.mark_dirty();
-        log(&format!("   Restabilize: {loot} -> {attr} {ships}"));
+        log(&format!(
+            "   Restabilize: {loot} -> {} {}",
+            py_repr(&rolled["attribute"]),
+            py_repr(&ships)
+        ));
         crate::ranks::note(p, "his_rerolled_unstable_module", &loot, cost, Some(now));
         let new = self.module_msg(p, iid, rng).unwrap_or(Value::Null);
-        let mut msgs = updates(p, rng, &[SHARD.to_string()], &[]);
-        msgs.extend(self.after(
+        Some(self.after(
             shop,
             items,
             self,
@@ -654,8 +689,7 @@ impl ShipModules {
             iid,
             vec![self.restab_result(iid, old, new, true)],
             now,
-        ));
-        Some(msgs)
+        ))
     }
 
     /// `restabilise`: keep the new attributes or go back to the previous ones (`UnstableModuleRestabiliseRequest`).
@@ -709,7 +743,10 @@ impl ShipModules {
             let (n, m) = self.list_cmd(p, rng);
             return Some(vec![(n, m)]);
         }
-        let retain: Vec<(String, i64)> = RETAIN.iter().map(|(l, n)| (l.to_string(), *n)).collect();
+        let retain: Vec<(String, i64)> = RETAIN_ORDER
+            .iter()
+            .map(|(l, n)| (l.to_string(), *n))
+            .collect();
         let need: std::collections::BTreeMap<String, i64> = retain.iter().cloned().collect();
         if !crate::inventory::missing(items, p, &need).is_empty() {
             let mut out = Vec::new();
@@ -735,7 +772,7 @@ impl ShipModules {
         p.mark_dirty();
         log(&format!(
             "   Salvage: {} returned to its previous attributes",
-            p.d["items"][iid.to_string()]
+            loot.as_deref().unwrap_or_default()
         ));
         let new = self.module_msg(p, iid, rng).unwrap_or(Value::Null);
         let loots: Vec<String> = retain.iter().map(|(l, _)| l.clone()).collect();
@@ -829,7 +866,7 @@ impl ShipModules {
             )
             .unwrap_or_default(),
         );
-        log(&format!("   recycle: {loot} -> {back} shards"));
+        log(&format!("   recycle: {loot} -> {back} shard"));
         msgs.push((
             "UnstableModuleRecycleResultCommand".to_string(),
             json!({"itemId": iid, "shardCommand": self.shard_cmd(p)}),

@@ -3794,11 +3794,42 @@ impl Shop {
         msgs
     }
 
-    /// `reward`: what a reward gives (quest, Assembly result, box): ammo, equipment (fitted when a slot is free), ship,
+    /// `reward`: `reward_inner` plus the Restabilize list when an Unstable Shard or an OptiGrad Chip arrived (the tab
+    /// takes its counters and its list from this command; the particle balls/breakers' path is not ported).
+    #[allow(clippy::too_many_arguments)]
+    pub fn reward(
+        &self,
+        items: &ItemData,
+        modules: &ShipModules,
+        skills: &crate::skill_tree::SkillTree,
+        settings: &Settings,
+        cal: Option<&EventCalendar>,
+        p: &mut Profile,
+        rng: &mut Random,
+        menu: &Map<String, Value>,
+        loot: &str,
+        n: i64,
+        level: i64,
+        now: f64,
+        log: &dyn Fn(&str),
+    ) -> Option<Vec<Msg>> {
+        let msgs = self.reward_inner(
+            items, modules, skills, settings, cal, p, rng, menu, loot, n, level, now, log,
+        );
+        if loot == crate::ship_module::SHARD || loot == crate::ship_module::CHIP {
+            let mut out = msgs.unwrap_or_default();
+            let (name, f) = modules.list_cmd(p, rng);
+            out.push((name, f));
+            return Some(out);
+        }
+        msgs
+    }
+
+    /// `_reward`: what a reward gives (quest, Assembly result, box): ammo, equipment (fitted when a slot is free), ship,
     /// design, ore, booster, drone, formation, resource or money. `None`: the grant path is not ported yet (P.E.T.,
     /// season reserves, passes, technologies, gates); the caller answers nothing.
     #[allow(clippy::too_many_arguments, clippy::too_many_lines)]
-    pub fn reward(
+    fn reward_inner(
         &self,
         items: &ItemData,
         modules: &ShipModules,
@@ -4030,6 +4061,18 @@ impl Shop {
             }
             let (name, line) = items.legacy(&format!("0|LM|ST|LOT|{loot}|{n}"));
             msgs.push((name.to_string(), line));
+            if !loot.starts_with("resource_")
+                && !loot.starts_with("module_")
+                && design_base(loot).is_none()
+            {
+                log(&format!(
+                    "   WARNING: reward not recognized, will not show in the inventory: {loot} x{n} (kept in the store, total {total})"
+                ));
+            } else {
+                log(&format!(
+                    "   reward in the store: {loot} x{n} (total {total})"
+                ));
+            }
             Some(msgs)
         }
     }
