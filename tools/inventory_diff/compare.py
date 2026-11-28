@@ -245,6 +245,9 @@ def main():
         qs.append({'op': 'quick_buy_msgs', 'profile': doc, 'menu': menu, 'now': 1000000.0})
         qs.append({'op': 'login_msgs', 'profile': doc, 'menu': menu, 'now': 1000000.0})
         qs.append({'op': 'money_msgs', 'profile': doc})
+        qs.append({'op': 'ship_count_msgs', 'profile': doc,
+                   'loots': ['ship_goliath', 'ship_liberator', 'nope']})
+        qs.append({'op': 'ore_pack', 'profile': doc, 'types': [0, 1, 4, 99], 'seed': 42})
     needs = [
         {'currency_credits': 10},
         {'currency_credits': 1000},

@@ -398,6 +398,51 @@ impl Shop {
         msgs
     }
 
+    /// `ship_count_msgs`: the Assembly counter when a ship is gained or spent.
+    pub fn ship_count_msgs(&self, items: &ItemData, p: &Profile, loots: &[String]) -> Vec<Msg> {
+        let set: BTreeSet<&String> = loots
+            .iter()
+            .filter(|l| self.assembly_ingredients.contains(*l))
+            .collect();
+        set.into_iter()
+            .map(|loot| {
+                self.inv_item(
+                    p,
+                    self.item_id(p, loot),
+                    loot,
+                    inventory::client_count(items, p, loot),
+                    0,
+                    None,
+                )
+            })
+            .collect()
+    }
+
+    /// `ore_pack`: the ore items in the hangar inventory (`InventoryItemPack`).
+    pub fn ore_pack(
+        &self,
+        items: &ItemData,
+        modules: &ShipModules,
+        p: &mut Profile,
+        rng: &mut Random,
+        types: &[i64],
+    ) -> Msg {
+        let mut out = Vec::new();
+        for t in types {
+            let Some(loot) = items.e["ores"]["kinds"]
+                .get(t.to_string())
+                .and_then(Value::as_str)
+                .map(str::to_string)
+            else {
+                continue;
+            };
+            let iid = self.item_id(p, &loot);
+            let count = p.ore_count(*t) as i64;
+            out.push(self.hangar_item(items, modules, p, rng, iid, &loot, count, 0, None));
+        }
+        Shop::pack(out)
+    }
+
     /// `money_msgs`: the credits/uridium line and the two currency counters.
     pub fn money_msgs(&self, items: &ItemData, p: &Profile) -> Vec<Msg> {
         let credits = p.d["pilot"].get("credits").and_then(num).unwrap_or(0.0) as i64;

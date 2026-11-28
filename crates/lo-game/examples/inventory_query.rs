@@ -212,6 +212,32 @@ fn main() {
                     q.get("level").and_then(Value::as_i64),
                 )
             }
+            "ship_count_msgs" => {
+                let loots: Vec<String> = q["loots"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str)
+                    .map(str::to_string)
+                    .collect();
+                Value::Array(
+                    shop.ship_count_msgs(&items, &p, &loots)
+                        .into_iter()
+                        .map(|(n, f)| serde_json::json!([n, f]))
+                        .collect(),
+                )
+            }
+            "ore_pack" => {
+                let types: Vec<i64> = q["types"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_i64)
+                    .collect();
+                let mut rng = lo_core::pyrandom::Random::new(q["seed"].as_i64().unwrap_or(0));
+                let (name, f) = shop.ore_pack(&items, &modules, &mut p, &mut rng, &types);
+                serde_json::json!([name, f])
+            }
             other => {
                 eprintln!("unknown op {other:?}");
                 std::process::exit(2);
