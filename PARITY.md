@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **173 / 295** cases cochées, soit **161 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **175 / 295** cases cochées, soit **163 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
 - Modules Python : **14 complets**, 15 partiels,
   86 à faire.
@@ -145,7 +145,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 
 ### 1.12 `galactic_strife.py` (1)
 
-- [ ] `RewardContentRequest`
+- [x] `RewardContentRequest` — `tools/game_diff` reward_content (hors événement Galactic Strife : aucune réponse, comme le fork) ; événement ouvert à porter
 
 ### 1.13 `game.py` (73)
 
@@ -244,7 +244,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 
 ### 1.16 `hitac_lottery.py` (1)
 
-- [ ] `LotteryRequest`
+- [x] `LotteryRequest` — `tools/game_diff` lottery:0 (hors événement Hitac : `LotteryRequestCommand` avec l'historique du profil, zéro capsule, identique) ; tirage réel et écran « pas de capsules » à porter
 
 ### 1.17 `mail.py` (15)
 

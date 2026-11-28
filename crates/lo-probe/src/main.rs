@@ -266,6 +266,13 @@ fn main() {
                 let slot: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(1);
                 p.send(Struct::new("DispatchInstantCompleteRequest").with("slotId", slot));
             }
+            "reward_content" => {
+                p.send(Struct::new("RewardContentRequest"));
+            }
+            "lottery" => {
+                let n: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(Struct::new("LotteryRequest").with("quantity", n));
+            }
             "cc_init" => {
                 p.send(Struct::new("CCInitRequest"));
             }

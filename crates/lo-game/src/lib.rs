@@ -19,6 +19,7 @@ pub mod dispatch;
 pub mod event_appearances;
 pub mod event_calendar;
 pub mod event_rankings;
+pub mod event_requests;
 pub mod extras;
 pub mod gates;
 pub mod gm_console;
@@ -172,6 +173,8 @@ pub struct Game {
     pub rankings: rankings::Rankings,
     /// `daily_login.json`: the months' rewards of the daily login calendar.
     pub daily_months: Value,
+    /// The events' requests outside their events (`galactic_strife.py`, `hitac_lottery.py`).
+    pub event_requests: event_requests::EventRequests,
     /// The GM console (disabled unless the panel enables it).
     pub gm_console: gm_console::GmConsole,
     /// Return of Hero's Battle Pass (`return_pass.py`).
@@ -234,6 +237,7 @@ impl Game {
         let battle_pass = battle_pass::BattlePass::new();
         let return_pass = return_pass::ReturnPass::load(&data)?;
         let gm_console = gm_console::GmConsole::new();
+        let event_requests = event_requests::EventRequests::load(&data)?;
         let auction = auction::Auction::load(&data)?;
         let autopilot = autopilot::Autopilot::load(&data)?;
         let gates = gates::Gates::load(&data)?;
@@ -277,6 +281,7 @@ impl Game {
             battle_pass,
             return_pass,
             gm_console,
+            event_requests,
             auction,
             autopilot,
             gates,
@@ -1307,6 +1312,27 @@ impl Session {
                         let note =
                             format!("{}: {name}", name.split("Request").next().unwrap_or(name));
                         self.send_bundle(msgs, &note).await
+                    }
+                    Some(_) => Ok(()),
+                    None => {
+                        self.game.log(&format!("   unanswered: {name}"));
+                        Ok(())
+                    }
+                }
+            }
+            "RewardContentRequest" | "LotteryRequest" => {
+                let kind = name.to_string();
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    game.event_requests
+                        .handle(&kind, &f, &mut p, &game.cal, now)
+                };
+                match msgs {
+                    Some(msgs) if !msgs.is_empty() => {
+                        self.send_bundle(msgs, &format!("event: {name}")).await
                     }
                     Some(_) => Ok(()),
                     None => {

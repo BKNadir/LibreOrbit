@@ -1107,3 +1107,12 @@ tout de même cette liste vide et journalise `GM console: CCInitRequest (0 messa
 reproduit (envoi de zéro octet compris). Vérification : `tools/game_diff … "version,login,cc_init"` — les deux lignes
 de journal et l'absence de commande sont identiques. La console activée (liste des commandes, téléportation,
 apparition, objets, quêtes, portes) reste à porter.
+
+## Événements hors période (`RewardContentRequest`, `LotteryRequest`)
+
+`event_requests.rs` couvre deux requêtes d'événement quand leur période est fermée : `RewardContentRequest`
+(Galactic Strife) ne répond rien, comme `galactic_strife.handle` ; `LotteryRequest` (Hitac) renvoie le
+`LotteryRequestCommand` d'information avec l'historique du profil (`hitac_lottery.history`, vide sur une sauvegarde
+neuve), zéro changement, et le nombre de capsules en `lotteryItems` et `quantity`. Avec une quantité demandée, le
+fork journalise « no event » et affiche l'écran « pas de capsules » : ce chemin n'est pas porté (pas de réponse).
+Vérification : `tools/game_diff … "version,login,reward_content,lottery:0"` — silence et information identiques.
