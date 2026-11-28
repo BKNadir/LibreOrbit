@@ -1079,3 +1079,12 @@ nouveau canon tiré par `particle.create`, listes renvoyées) viendra avec `part
 
 Vérification : `tools/game_diff … "version,login,synthesis_inventory,synthesis_item:nope"` — `SynthesisListCommand`
 (les quatre onglets et toutes leurs lignes), `SynthesisInventoryCommand` et le refus sont identiques octet pour octet.
+
+## Battle Pass, sans passe en cours (`BattlePassCollectRequest`, `BattlePassKeyExchangeRequest`, `BattlePassSetFilterRequest`)
+
+`battle_pass.rs` couvre le cas sans passe : quand le profil n'a pas de `battle_pass`, `collect` et `exchange` ne
+répondent rien (le fork crée un `battle_pass` vide, faux, et renvoie une liste vide), et `set_filter` n'enregistre
+rien puisque `p.d.get('battle_pass')` est faux ; aucune ligne de journal. Vérification : `tools/game_diff …
+"version,login,battle_pass_collect,battle_pass_exchange:nope,battle_pass_filter"` — aucun message des trois requêtes
+des deux côtés. Le passe lui-même (ouverture par l'événement, état, progression, récompenses, clés, échange et
+filtres) reste à porter.

@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **163 / 295** cases cochées, soit **151 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **166 / 295** cases cochées, soit **154 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
 - Modules Python : **14 complets**, 15 partiels,
   86 à faire.
@@ -52,9 +52,9 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 
 ### 1.5 `battle_pass.py` (3)
 
-- [ ] `BattlePassCollectRequest`
-- [ ] `BattlePassKeyExchangeRequest`
-- [ ] `BattlePassSetFilterRequest`
+- [x] `BattlePassCollectRequest` — `tools/game_diff` battle_pass_collect (sans passe en cours : aucune réponse ni journal, comme le fork) ; passe en cours, collecte et clés à porter
+- [x] `BattlePassKeyExchangeRequest` — `tools/game_diff` battle_pass_exchange (sans passe : silence identique ; échange réel à porter)
+- [x] `BattlePassSetFilterRequest` — `tools/game_diff` battle_pass_filter (sans passe : rien n'est enregistré, aucune réponse, comme le fork)
 
 ### 1.6 `cbs.py` (7)
 

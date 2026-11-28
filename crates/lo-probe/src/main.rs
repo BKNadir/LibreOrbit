@@ -266,6 +266,16 @@ fn main() {
                 let slot: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(1);
                 p.send(Struct::new("DispatchInstantCompleteRequest").with("slotId", slot));
             }
+            "battle_pass_collect" => {
+                p.send(Struct::new("BattlePassCollectRequest"));
+            }
+            "battle_pass_exchange" => {
+                let name = parts.get(1).copied().unwrap_or("nope");
+                p.send(Struct::new("BattlePassKeyExchangeRequest").with("exchangeReward", name));
+            }
+            "battle_pass_filter" => {
+                p.send(Struct::new("BattlePassSetFilterRequest"));
+            }
             "synthesis_inventory" => {
                 p.send(Struct::new("SynthesisInventoryRequest"));
             }
