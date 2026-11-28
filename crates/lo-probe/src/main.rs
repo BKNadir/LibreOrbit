@@ -200,6 +200,24 @@ fn main() {
                 p.send(Struct::new("UpLevelSkillTreeRequest").with("id", id));
             }
             "skill_reset" => p.send(Struct::new("ResetSkillTreeRequest")),
+            "sell_ore" => {
+                // sell_ore:<oreType>:<count>
+                let t: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                let n: i64 = parts.get(2).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(
+                    Struct::new("TradeSellOreRequest").with(
+                        "toSell",
+                        Struct::new("OreCountModule")
+                            .with(
+                                "oreType",
+                                lo_protocol::Value::Struct(Box::new(
+                                    Struct::new("OreTypeModule").with("typeValue", t),
+                                )),
+                            )
+                            .with("count", n),
+                    ),
+                );
+            }
             "trade" => p.send(Struct::new("TradeRequest")),
             "shoplist" => {
                 let cat = parts.get(1).copied().unwrap_or("");

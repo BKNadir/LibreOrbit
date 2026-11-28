@@ -79,6 +79,7 @@ DONE = {
     'ConvertResearchPointsRequest': "`tools/game_diff` skill_convert (refus faute de disques, identique ; conversion réelle avec des disques de portail à comparer)",
     'UpLevelSkillTreeRequest': "`tools/game_diff` skill_up (aucune compétence, prérequis : refus identiques octet pour octet) ; succès (points, Seprom du Skylab) sans réponse",
     'ResetSkillTreeRequest': "`tools/game_diff` skill_reset (refus identique ; succès avec des niveaux à comparer)",
+    'TradeSellOreRequest': "`tools/game_diff` sell_ore (refus : rien en soute, minerai inconnu, quantité nulle, journal identique) ; vente réelle (station + minerai) non portée",
     'CommandCenterNewsInfoRequest': "`tools/game_diff` news_info (réponses identiques octet pour octet)",
     'TrackVariableRequest': "aucune réponse ni journal, comme le fork (requête silencieuse)",
     'CommandCenterUpdateDontShowRequest': "aucune réponse ni journal, comme le fork",

@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **103 / 295** cases cochées, soit **95 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **104 / 295** cases cochées, soit **96 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **3 / 6** clés faites.
 - Modules Python : **12 complets**, 15 partiels,
   88 à faire.
@@ -216,7 +216,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `SlotBarConfigSetRequest` — `tools/game_diff` slotbar (échange et retrait, `MenuInitializationCommand` identique octet pour octet) ; événements de quête `slot_bar` non portés
 - [x] `TrackVariableRequest` — aucune réponse ni journal, comme le fork (requête silencieuse)
 - [x] `TradeRequest` — `tools/game_diff` trade (`OreTradeInfoCommand` identique octet pour octet en vol, type 0) ; type station et traders P.E.T./drone non vérifiés
-- [ ] `TradeSellOreRequest`
+- [x] `TradeSellOreRequest` — `tools/game_diff` sell_ore (refus : rien en soute, minerai inconnu, quantité nulle, journal identique) ; vente réelle (station + minerai) non portée
 - [x] `UIButtonTriggerRequest` — `tools/game_diff` button (aucune réponse ; sortie : décompte de 5 s, `0|l`, déconnexion) — fenêtres ship_warp/Plutus non portées
 - [ ] `UIWindowUpdateRequest`
 - [x] `UpLevelSkillTreeRequest` — `tools/game_diff` skill_up (aucune compétence, prérequis : refus identiques octet pour octet) ; succès (points, Seprom du Skylab) sans réponse

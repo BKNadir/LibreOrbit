@@ -1681,6 +1681,49 @@ impl Session {
                     }
                 }
             }
+            "TradeSellOreRequest" => {
+                // selling ore at the refinery: the refusal (not at a station, unknown ore, nothing held) is the path this
+                // world can reach; the sale itself needs the station's zone and the ore removal
+                let (t, n) = {
+                    let f = d.msg.to_json(true);
+                    let m = f.get("toSell").cloned().unwrap_or(json!({}));
+                    (
+                        m["oreType"].get("typeValue").and_then(Value::as_i64),
+                        lo_save::hangar::num(&m["count"]).unwrap_or(0.0) as i64,
+                    )
+                };
+                let msgs = {
+                    let game = self.game.clone();
+                    let p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let price = t
+                        .and_then(|t| game.items.e["ores"]["prices"].get(t.to_string()))
+                        .is_some_and(|v| v.is_array());
+                    let have = t.map_or(0, |t| p.ore_count(t) as i64);
+                    let at_trade = match (&self.world, t) {
+                        (Some(w), _) => {
+                            let now = lo_core::pytime::now();
+                            let w = w.lock().unwrap_or_else(|e| e.into_inner());
+                            let (x, y) = w.hero.pos(now);
+                            w.in_station(&game.layout, &game.settings, x, y)
+                        }
+                        (None, _) => false,
+                    };
+                    if !at_trade || !price || n <= 0 || n > have {
+                        let shown = t.map_or_else(|| "None".to_string(), |t| t.to_string());
+                        let at = if at_trade { "True" } else { "False" };
+                        game.log(&format!(
+                            "   no sale: type {shown} x{n} (held {have}, at the station {at})"
+                        ));
+                        Vec::new()
+                    } else {
+                        game.log(
+                            "   LibreOrbit: ore sale not ported yet (needs the station zone and ore removal)",
+                        );
+                        Vec::new()
+                    }
+                };
+                self.send_quiet(msgs)
+            }
             "TradeRequest" => {
                 // the refinery window's prices
                 let msgs = {

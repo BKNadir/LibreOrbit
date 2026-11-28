@@ -281,6 +281,14 @@ turc suivra avec la langue du tchat. Vérification : `tools/game_diff … "versi
 rename:admin,rename:NewName,rename:SecondName"` — quatre réponses identiques octet pour octet et mêmes lignes de
 journal.
 
+## Vente de minerai (`TradeSellOreRequest`)
+
+Le refus suit `sell_ore` : pas de station, minerai inconnu, quantité nulle ou supérieure à la soute →
+`no sale: type T xN (held H, at the station True/False)`, sans réponse. La vente elle-même (retrait du minerai,
+crédits, `AttributeOreCountUpdateCommand`, paquet des minerais, quête `sell`) n'est pas portée et reste sans
+réponse. Vérification : `tools/game_diff … "version,login,ready,sell_ore:1:10,sell_ore:1:0,sell_ore:99:5"` —
+mêmes lignes de journal, aucune réponse.
+
 ## Arbre de compétences (`SkillTreeListRequest`, `ConvertResearchPointsRequest`, `UpLevelSkillTreeRequest`, `ResetSkillTreeRequest`)
 
 `skill_tree.rs` reprend la liste (`SkillTreeListCommand` : niveaux, prix de réinitialisation, points, disques, coût du
