@@ -5,9 +5,11 @@
 use crate::bundles::Msg;
 use crate::inventory;
 use crate::items::ItemData;
+use crate::ship_module::ShipModules;
 use crate::skill_tree::SkillTree;
 use crate::upgrades;
 use lo_core::GameData;
+use lo_core::pyrandom::Random;
 use lo_core::settings::{Settings, fmt_g, truthy};
 use lo_save::Profile;
 use lo_save::hangar::num;
@@ -28,6 +30,8 @@ pub struct Shop {
     credit: Map<String, Value>,
     /// The World Editor's products (`WORLD_SHOP`).
     world_shop: Map<String, Value>,
+    /// The recorded hangar inventory item (`item_tpl`).
+    item_tpl: Option<Value>,
 }
 
 impl Shop {
@@ -39,6 +43,7 @@ impl Shop {
         let prices = data.raw("prices.json").unwrap_or(Value::Null);
         let world = data.load("shop").unwrap_or(Value::Null);
         let mut tpl_ids = HashMap::new();
+        let mut item_tpl = None;
         for e in responses["HangarListRequest"]
             .as_array()
             .into_iter()
@@ -54,6 +59,9 @@ impl Shop {
                             (it["lootId"].as_str(), it["itemid"].as_i64())
                         {
                             tpl_ids.entry(loot.to_string()).or_insert(id);
+                        }
+                        if item_tpl.is_none() {
+                            item_tpl = Some(it.clone());
                         }
                     }
                 }
@@ -83,6 +91,7 @@ impl Shop {
             payment,
             credit,
             world_shop,
+            item_tpl,
         })
     }
 
@@ -420,6 +429,77 @@ impl Shop {
         ("InventoryItemPack".to_string(), json!({"items": items}))
     }
 
+    /// `hangar_item`: a hangar inventory item (unstable modules, P.E.T. levels and upgrade badges included).
+    #[allow(clippy::too_many_arguments)]
+    pub fn hangar_item(
+        &self,
+        items: &ItemData,
+        modules: &ShipModules,
+        p: &mut Profile,
+        rng: &mut Random,
+        iid: i64,
+        loot: &str,
+        count: i64,
+        hangar: i64,
+        level: Option<i64>,
+    ) -> Value {
+        let mut it = match &self.item_tpl {
+            Some(t) => t.clone(),
+            None => json!({
+                "_": "HangarShipEquipmentInventoryItem",
+                "moduleRepairCosts": 0, "modifiers": "", "star": 0, "UpgradeLevel": [],
+                "charges": -1, "setBonusAmt": 0, "setBonusInfo": [], "attachedAmmo": "",
+                "extAttributes": [], "setBonusActiveConfig1": false, "setBonusActiveConfig2": false,
+                "currentHitPoints": 1, "maxHitPoints": 0, "asteroidId": -1, "level": 0,
+                "setBonus": false, "modifier": "", "isUnstableShipUpgrade": false, "ships": "",
+            }),
+        };
+        if let Some(o) = it.as_object_mut() {
+            o.insert("itemid".into(), json!(iid));
+            o.insert("lootId".into(), json!(loot));
+            o.insert("itemCount".into(), json!(count));
+            o.insert("hangarId".into(), json!(hangar));
+            o.insert("lootType".into(), json!(loot_type(items, loot)));
+        }
+        let owned = p.d["items"].get(iid.to_string()).is_some();
+        if modules.unstable(loot) && owned {
+            if let Some(o) = it.as_object_mut() {
+                o.insert("isUnstableShipUpgrade".into(), json!(true));
+            }
+            let ships = modules
+                .state(p, &iid.to_string(), rng)
+                .and_then(|r| r.get("ships").cloned())
+                .unwrap_or(json!([]));
+            let ids: Vec<String> = ships
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .map(str::to_string)
+                .collect();
+            let modifiers = modules.modifiers_str(p, &iid.to_string(), rng);
+            if let Some(o) = it.as_object_mut() {
+                o.insert("ships".into(), json!(modules.ship_ids(&ids)));
+                o.insert("modifiers".into(), json!(modifiers));
+            }
+        }
+        // the particle cannon, Xeno Resonator, QFC and attached-ammo branches are not ported yet
+        if has_levels(items, loot) {
+            let lv = level.unwrap_or_else(|| profile_item_level(p, iid));
+            if let Some(o) = it.as_object_mut() {
+                o.insert("level".into(), json!(lv));
+            }
+        } else if upgrades::max_level(items, loot) > 0 && owned {
+            let lv = upgrades::item_level(p, iid);
+            let badge = upgrades::badge(items, loot, lv);
+            if let Some(o) = it.as_object_mut() {
+                o.insert("level".into(), json!(lv));
+                o.insert("UpgradeLevel".into(), json!(badge));
+            }
+        }
+        it
+    }
+
     /// `inv_item`: an inventory item update (`InventoryItemUpdatedCommand`).
     pub fn inv_item(
         &self,
@@ -597,6 +677,84 @@ impl Shop {
         // Clan Battle Station modules (`cbs`, not ported) add nothing yet.
         out
     }
+}
+
+/// `has_levels`: a P.E.T. gear or protocol (its level is chosen in the shop).
+fn has_levels(items: &ItemData, loot: &str) -> bool {
+    let pet = &items.e["pet"];
+    pet["gears"].get(loot).is_some() || pet["protocols"].get(loot).is_some()
+}
+
+/// `p.item_level(iid)`: the P.E.T. gear's/protocol's level record.
+fn profile_item_level(p: &Profile, iid: i64) -> i64 {
+    p.d.get("item_level")
+        .and_then(|m| m.get(iid.to_string()))
+        .and_then(num)
+        .unwrap_or(0.0) as i64
+}
+
+const ITEM_TYPE: &str = "net.bigpoint.darkorbit.asset.item.ItemType";
+
+fn design_type(slot: &str) -> &'static str {
+    if slot == "appearance" {
+        "net.bigpoint.darkorbit.asset.drone.design.DroneCustomizationType"
+    } else {
+        "net.bigpoint.darkorbit.asset.drone.design.DroneDesignType"
+    }
+}
+
+/// The client's item class paths (`CLASS_PATHS`).
+fn class_path(short: &str) -> Option<&'static str> {
+    Some(match short {
+        "CannonShieldType" => "net.bigpoint.darkorbit.asset.cannonshield.CannonShieldType",
+        "CannonType" => "net.bigpoint.darkorbit.asset.weapon.CannonType",
+        "DriveType" => "net.bigpoint.darkorbit.asset.weapon.DriveType",
+        "LensType" => "net.bigpoint.darkorbit.asset.lens.LensType",
+        "QuantumFluidCoreType" => "net.bigpoint.darkorbit.asset.quantum.QuantumFluidCoreType",
+        "ShipUpgradeType" => "net.bigpoint.darkorbit.asset.shipupgrade.ShipUpgradeType",
+        "ExtraType" => "net.bigpoint.darkorbit.asset.extra.ExtraType",
+        "ModuleType" => "net.bigpoint.darkorbit.asset.extra.ModuleType",
+        "UpgradeType" => "net.bigpoint.darkorbit.asset.extra.UpgradeType",
+        "StationModuleType" => "net.bigpoint.darkorbit.asset.module.StationModuleType",
+        "DroneType" => "net.bigpoint.darkorbit.asset.drone.DroneType",
+        "DroneFormationType" => "net.bigpoint.darkorbit.asset.drone.formation.DroneFormationType",
+        "DroneCustomizationType" => {
+            "net.bigpoint.darkorbit.asset.drone.design.DroneCustomizationType"
+        }
+        "DroneDesignType" => "net.bigpoint.darkorbit.asset.drone.design.DroneDesignType",
+        "PetType" => "net.bigpoint.darkorbit.asset.pet.PetType",
+        "PetCustomizationType" => "net.bigpoint.darkorbit.asset.pet.design.PetCustomizationType",
+        "HardwareType" => "net.bigpoint.darkorbit.asset.item.HardwareType",
+        "SynthesisResourceType" => "net.bigpoint.darkorbit.asset.item.SynthesisResourceType",
+        "CaptainType" => "net.bigpoint.darkorbit.asset.captain.CaptainType",
+        _ => return None,
+    })
+}
+
+/// `loot_type`: designs first, then the `loot_types` prefixes, then the client's own class.
+fn loot_type(items: &ItemData, loot: &str) -> String {
+    if let Some(d) = items.e["drone_designs"].get(loot) {
+        return design_type(d["slot"].as_str().unwrap_or("design")).to_string();
+    }
+    let mut best: Option<(&str, &str)> = None;
+    for (prefix, t) in items.e["loot_types"].as_object().into_iter().flatten() {
+        if loot.starts_with(prefix.as_str())
+            && best.is_none_or(|(p, _)| prefix.len() > p.len())
+            && let Some(t) = t.as_str()
+        {
+            best = Some((prefix, t));
+        }
+    }
+    let t = best.map_or(ITEM_TYPE, |(_, t)| t);
+    if t == ITEM_TYPE
+        && let Some(class) = items.client_items["items"][loot]
+            .get("class_name")
+            .and_then(Value::as_str)
+        && let Some(path) = class_path(class)
+    {
+        return path.to_string();
+    }
+    t.to_string()
 }
 
 /// `keyed('ttip_currency_missing', CURRENCY=…)['commandList'][0]`: the missing-money tooltip line.

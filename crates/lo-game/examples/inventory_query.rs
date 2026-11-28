@@ -8,6 +8,7 @@ use lo_core::settings::Settings;
 use lo_game::event_calendar::EventCalendar;
 use lo_game::inventory;
 use lo_game::items::ItemData;
+use lo_game::ship_module::ShipModules;
 use lo_game::shop::Shop;
 use lo_game::skill_tree::SkillTree;
 use lo_game::upgrades;
@@ -36,6 +37,10 @@ fn main() {
         std::process::exit(1)
     });
     let settings = Settings::unbound();
+    let modules = ShipModules::load(&data).unwrap_or_else(|e| {
+        eprintln!("{e}");
+        std::process::exit(1)
+    });
     let cal =
         EventCalendar::load(&data, std::sync::Arc::new(Settings::unbound())).unwrap_or_else(|e| {
             eprintln!("{e}");
@@ -193,6 +198,20 @@ fn main() {
                     .map(|(n, f)| serde_json::json!([n, f]))
                     .collect(),
             ),
+            "hangar_item" => {
+                let mut rng = lo_core::pyrandom::Random::new(q["seed"].as_i64().unwrap_or(0));
+                shop.hangar_item(
+                    &items,
+                    &modules,
+                    &mut p,
+                    &mut rng,
+                    q["iid"].as_i64().unwrap_or(0),
+                    str_of("loot"),
+                    q["count"].as_i64().unwrap_or(0),
+                    q["hangar"].as_i64().unwrap_or(0),
+                    q.get("level").and_then(Value::as_i64),
+                )
+            }
             other => {
                 eprintln!("unknown op {other:?}");
                 std::process::exit(2);

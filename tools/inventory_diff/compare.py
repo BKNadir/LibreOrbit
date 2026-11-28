@@ -223,6 +223,24 @@ def main():
         },
         'not_buy': {'counterValue': 1},
     }
+    hangar_doc = json.loads(json.dumps(profiles(ore0)[1]))
+    hangar_doc['items'] = {'10': 'equipment_weapon_laser_lf-3',
+                           '20': 'equipment_shipupgrade_dmg-x1',
+                           '30': gear0, '40': 'drone_designs_havoc'}
+    hangar_doc['upgrade_level'] = {'10': 3}
+    hangar_doc['item_level'] = {'30': 2}
+    hangar_doc['unstable'] = {'20': {'attribute': [['damage', 0.05]],
+                                     'ships': ['ship_goliath'], 'right': 10}}
+    hangar_doc['ships'] = {'1': {'lootId': 'ship_goliath', 'active_config': '1',
+                                 'hangarId': 1, 'configs': {}}}
+    hangar_doc['active_ship'] = '1'
+    for iid, loot in ((10, 'equipment_weapon_laser_lf-3'),
+                      (20, 'equipment_shipupgrade_dmg-x1'),
+                      (30, gear0), (40, 'drone_designs_havoc'),
+                      (50, 'resource_collectable_unstable-shard')):
+        for level in (None, 4):
+            qs.append({'op': 'hangar_item', 'profile': hangar_doc, 'iid': iid,
+                       'loot': loot, 'count': 1, 'hangar': 0, 'level': level, 'seed': 42})
     for doc in profiles(ore0):
         qs.append({'op': 'quick_buy_msgs', 'profile': doc, 'menu': menu, 'now': 1000000.0})
         qs.append({'op': 'login_msgs', 'profile': doc, 'menu': menu, 'now': 1000000.0})

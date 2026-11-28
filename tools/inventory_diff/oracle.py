@@ -96,6 +96,8 @@ for q in queries:
         ans = [[n, f] for n, f in shop(p).login_msgs()]
     elif op == 'money_msgs':
         ans = [[n, f] for n, f in shop(p).money_msgs()]
+    elif op == 'hangar_item':
+        ans = shop(p).hangar_item(q['iid'], q['loot'], q['count'], q.get('hangar', 0), q.get('level'))
     else:
         raise SystemExit('unknown op %r' % op)
     out.append(ans)
