@@ -610,9 +610,7 @@ impl Shop {
             log(&format!("   no formation: {loot}"));
             return Some(Vec::new());
         }
-        let Some(info) = items.e["formations"].get(loot) else {
-            return None;
-        };
+        let info = items.e["formations"].get(loot)?;
         let new = info["id"].as_i64().unwrap_or(0);
         let old = p.d.get("formation").and_then(Value::as_i64).unwrap_or(0);
         if old == new {
