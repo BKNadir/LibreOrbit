@@ -13,7 +13,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 - Requêtes du protocole : **305 / 308** cases cochées, 3 BLOQUÉES, soit **292 / 295** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
-- Modules Python : **31 complets**, 27 partiels,
+- Modules Python : **34 complets**, 24 partiels,
   57 à faire.
 
 ## 1. Protocole du serveur de jeu
@@ -501,7 +501,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [x] | `event_points.py` | 165 | lo-game::event_points (`crates/lo-game/tests/event_points.rs`, fixture de `tools/points_diff/gen_fixture.py` : points, seuils, récompenses, kills, portes, participation, fin d'événement) ; le tick de 5 s est lancé au démarrage du monde |
 | [x] | `event_schedule.py` | 121 | lo-game::event_schedule (`crates/lo-game/tests/event_schedule.rs`, fixture de `tools/schedule_diff/gen_fixture.py` : intervalles, sections, sessions des contenus majeurs, choix manuels, prochains intervalles) |
 | [~] | `extra_events.py` | 186 | Fiesta, Vortex, boutiques d'événement, Galactic Trek et missions urgentes hors état, TDM/Sector Control ; événements ouverts et runs à faire |
-| [~] | `extras.py` | 127 | partie profil (CPU, utilisations) |
+| [x] | `extras.py` | 127 | lo-game::extras (équipement, propriétés, bonus, facteurs cargo/roquettes/mines, utilisations et charges, munitions attachées, usage) |
 | [ ] | `fever.py` | 177 | à porter |
 | [ ] | `fiesta.py` | 180 | à porter |
 | [ ] | `galactic_strife.py` | 510 | à porter |
@@ -514,7 +514,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [ ] | `hitac_lottery.py` | 207 | à porter |
 | [ ] | `infiltration.py` | 190 | à porter |
 | [ ] | `invasion.py` | 126 | à porter |
-| [~] | `inventory.py` | 182 | filtre et inventaire lu par la connexion ; requêtes à faire |
+| [x] | `inventory.py` | 182 | lo-game::inventory (filtre client, objets libres et prêtés, comptes par réserve, vaisseaux de rechange, dépenses tout-ou-rien, mises à jour d'interface ; tests `cargo test -p lo-game inventory`) |
 | [ ] | `labyrinth.py` | 321 | à porter |
 | [x] | `lasers.py` | 151 | lo-game::lasers (`crates/lo-game/tests/lasers.rs`, fixture de `tools/lasers_diff/gen_fixture.py` : tirs semés, bonus, critiques, overdrive, portée, PV, ralentissement, munitions d'événement, Fervor) |
 | [ ] | `launcher.py` | 115 | à porter |
@@ -564,7 +564,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [x] | `ship_module.py` | 330 | lo-game::ship_module (`tools/game_diff` restab_* sur les modules instables et les canons/briseurs ; fixtures `particle` et `tools/game_diff` : listes, reroll, retour, recyclage, équipement et effets) |
 | [~] | `ship_warp.py` | 126 | refus sans vaisseau favori et fenêtre du warp ; warp réel (paiement, décompte, changement de vaisseau) à faire |
 | [~] | `shop.py` | 2615 | connexion, `ShopItemListRequest`, étoile et équipement du hangar, détail, achats (munitions, ressources, vaisseaux, drones, formations, équipement, boosters, achat rapide), récompenses de canons/briseurs/drives/lentilles (`particle.py`, attributs et lignes de hangar) ; packages, P.E.T., déplacer/vendre/configs et labo à faire |
-| [~] | `skill_tree.py` | 181 | lecture des compétences |
+| [x] | `skill_tree.py` | 181 | lo-game::skill_tree (état, niveaux, prérequis, mods, bouclier, liste, conversion, montée de niveau, reset ; tests `cargo test -p lo-game skill_tree`) |
 | [x] | `skylab.py` | 623 | lo-game::skylab (page des modules, production hors ligne, événements d'une seconde, upgrades et achats instantanés, abandon, marche/arrêt, transport normal/rapide/fini, robots, reçus ; `tools/game_diff` skylab_* et tick) |
 | [~] | `social.py` | 150 | connexion (tchat local, bienvenue) ; requêtes à faire |
 | [ ] | `spaceball.py` | 245 | à porter |
