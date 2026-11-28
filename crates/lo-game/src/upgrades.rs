@@ -308,7 +308,7 @@ fn old_ratio(class: &str) -> f64 {
 }
 
 /// Python's `round()` to an integer (half to even).
-fn round_half_even(x: f64) -> i64 {
+pub(crate) fn round_half_even(x: f64) -> i64 {
     let f = x.floor();
     let d = x - f;
     if (d - 0.5).abs() < 1e-9 {

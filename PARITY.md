@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **98 / 295** cases cochées, soit **90 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **99 / 295** cases cochées, soit **91 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **3 / 6** clés faites.
 - Modules Python : **12 complets**, 15 partiels,
   88 à faire.
@@ -215,7 +215,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [ ] `SkillTreeListRequest`
 - [x] `SlotBarConfigSetRequest` — `tools/game_diff` slotbar (échange et retrait, `MenuInitializationCommand` identique octet pour octet) ; événements de quête `slot_bar` non portés
 - [x] `TrackVariableRequest` — aucune réponse ni journal, comme le fork (requête silencieuse)
-- [ ] `TradeRequest`
+- [x] `TradeRequest` — `tools/game_diff` trade (`OreTradeInfoCommand` identique octet pour octet en vol, type 0) ; type station et traders P.E.T./drone non vérifiés
 - [ ] `TradeSellOreRequest`
 - [x] `UIButtonTriggerRequest` — `tools/game_diff` button (aucune réponse ; sortie : décompte de 5 s, `0|l`, déconnexion) — fenêtres ship_warp/Plutus non portées
 - [ ] `UIWindowUpdateRequest`

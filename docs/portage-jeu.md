@@ -281,6 +281,14 @@ turc suivra avec la langue du tchat. Vérification : `tools/game_diff … "versi
 rename:admin,rename:NewName,rename:SecondName"` — quatre réponses identiques octet pour octet et mêmes lignes de
 journal.
 
+## Raffinerie, prix (`TradeRequest`)
+
+`World::trade_info` reprend `trade_info` : prix des minerais (`items.json ores.prices`, base + honneur/diviseur,
+plafond, multiplicateur `ore_price`), `OreTradeInfoCommand` avec les huit prix, `palladiumExchangeRate -1`,
+`type` 1 à la station sinon 0. Non portés : le marchand isolé de 5-2 (pirate), le P.E.T. cargo et le drone HM-7.
+Vérification : `tools/game_diff … "version,login,ready,trade"` — `OreTradeInfoCommand` identique octet pour octet ;
+le type 1 (à la station) et les traders P.E.T./drone restent à comparer.
+
 ## Ciblage (`ShipSelectRequest`)
 
 Sélectionner un alien vivant pose la cible et renvoie `ShipSelectionCommand` (`shipType` du modèle ou `npc_id`,

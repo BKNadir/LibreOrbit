@@ -74,6 +74,7 @@ DONE = {
     'BalanceInfoListRequest': "`tools/game_diff` balance (après un achat ; même historique, horodatage près)",
     'CommandCenterNewsClickedRequest': "`tools/game_diff` news_click (`news_read` identique)",
     'ShipSelectRequest': "`tools/game_diff` ship_select (`ShipSelectionCommand` identique octet pour octet, indice d'attaque une fois, cible inconnue sans réponse) ; entités/P.E.T./joueurs non portés",
+    'TradeRequest': "`tools/game_diff` trade (`OreTradeInfoCommand` identique octet pour octet en vol, type 0) ; type station et traders P.E.T./drone non vérifiés",
     'CommandCenterNewsInfoRequest': "`tools/game_diff` news_info (réponses identiques octet pour octet)",
     'TrackVariableRequest': "aucune réponse ni journal, comme le fork (requête silencieuse)",
     'CommandCenterUpdateDontShowRequest': "aucune réponse ni journal, comme le fork",

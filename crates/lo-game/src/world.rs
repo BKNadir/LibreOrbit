@@ -203,6 +203,56 @@ impl World {
         }
     }
 
+    /// `trade_info`: the refinery's prices (`OreTradeInfoCommand`); the standalone trader, the P.E.T. cargo trader and
+    /// the HM-7 drone are not ported.
+    pub fn trade_info(
+        &self,
+        items: &crate::items::ItemData,
+        settings: &lo_core::settings::Settings,
+        layout: &crate::map_layout::MapLayout,
+        p: &lo_save::Profile,
+        now: f64,
+    ) -> Msg {
+        let (x, y) = self.hero.pos(now);
+        let at_trade = self.in_station(layout, settings, x, y);
+        let honor = p.d["pilot"]
+            .get("honourPoints")
+            .and_then(lo_save::hangar::num)
+            .unwrap_or(0.0) as i64;
+        let k = settings.multiplier("ore_price", None);
+        let price = |t: &str| -> i64 {
+            let Some(row) = items.e["ores"]["prices"].get(t).and_then(Value::as_array) else {
+                return 0;
+            };
+            let base = row.first().and_then(Value::as_f64).unwrap_or(0.0);
+            let div = row.get(1).and_then(Value::as_f64).unwrap_or(0.0);
+            let cap = row.get(2).and_then(Value::as_f64).unwrap_or(0.0);
+            let v = (base
+                + if div != 0.0 {
+                    (honor as f64 / div).floor()
+                } else {
+                    0.0
+                })
+            .min(cap);
+            if k == 1.0 {
+                v as i64
+            } else {
+                let scaled = (v * k).round() as i64;
+                scaled.clamp(0, i32::MAX as i64)
+            }
+        };
+        let kind = if at_trade { 1 } else { 0 };
+        (
+            "OreTradeInfoCommand".to_string(),
+            serde_json::json!({
+                "prometiumPrice": price("0"), "enduriumPrice": price("1"), "terbiumPrice": price("2"),
+                "prometidPrice": price("4"), "duraniumPrice": price("5"), "promeriumPrice": price("6"),
+                "sepromPrice": price("7"), "osmiumPrice": price("28"),
+                "palladiumExchangeRate": -1, "type": kind, "remainingCharges": 0,
+            }),
+        )
+    }
+
     /// `station`: the map's `SpaceStationCommand` (`TEMPLATE.station`); `entry`: the map's world messages (quest givers).
     pub fn new(
         c: &Ctx,

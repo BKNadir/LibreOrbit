@@ -1681,6 +1681,25 @@ impl Session {
                     }
                 }
             }
+            "TradeRequest" => {
+                // the refinery window's prices
+                let msgs = {
+                    let Some(world) = &self.world else {
+                        return Ok(());
+                    };
+                    let game = self.game.clone();
+                    let p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let w = world.lock().unwrap_or_else(|e| e.into_inner());
+                    vec![w.trade_info(
+                        &game.items,
+                        &game.settings,
+                        &game.layout,
+                        &p,
+                        lo_core::pytime::now(),
+                    )]
+                };
+                self.send_bundle(msgs, "rafineri: fiyatlar").await
+            }
             "ShipSelectRequest" => {
                 // selecting an alien: `ShipSelectionCommand` and the attack hint (once); assets, P.E.T. and other players are not ported
                 let tid = d.msg.int("targetId").unwrap_or(0);

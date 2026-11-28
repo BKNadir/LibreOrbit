@@ -193,6 +193,7 @@ fn main() {
                 }
                 continue;
             }
+            "trade" => p.send(Struct::new("TradeRequest")),
             "shoplist" => {
                 let cat = parts.get(1).copied().unwrap_or("");
                 p.send(Struct::new("ShopItemListRequest").with("category", cat));
