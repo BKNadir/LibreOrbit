@@ -3192,6 +3192,41 @@ impl Shop {
         msgs
     }
 
+    /// `trim_slots`: lasers, generators and launchers fitted beyond their slots go back to the inventory -> their ids.
+    pub fn trim_slots(
+        &self,
+        items: &ItemData,
+        modules: &ShipModules,
+        p: &mut Profile,
+        sid: &str,
+    ) -> Vec<i64> {
+        let mut trimmed: Vec<i64> = Vec::new();
+        let cids: Vec<String> = p.d["ships"][sid]["configs"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .map(|(k, _)| k.clone())
+            .collect();
+        for cid in cids {
+            for slot in ["laser", "generators", "rocket"] {
+                let cap = crate::stats::capacity(items, modules, p, slot, Some(sid), None, None);
+                if let Some(a) = p
+                    .config_mut(Some(&cid), Some(sid))
+                    .get_mut(slot)
+                    .and_then(Value::as_array_mut)
+                    && a.len() as i64 > cap
+                {
+                    while a.len() as i64 > cap {
+                        if let Some(i) = a.pop().and_then(|v| v.as_i64()) {
+                            trimmed.push(i);
+                        }
+                    }
+                }
+            }
+        }
+        trimmed
+    }
+
     /// `change_model`: the ship's appearance (design) from the hangar (`HangarShipChangeShipModelRequest`). Returns the
     /// messages and whether the ship must be reloaded (`active` and the look changed); reloading the client is not
     /// ported yet.
@@ -3263,30 +3298,7 @@ impl Shop {
             );
         }
         // the worn design's slots: the excess goes to the inventory
-        let mut trimmed: Vec<i64> = Vec::new();
-        for cid in p.d["ships"][&sid]["configs"]
-            .as_object()
-            .into_iter()
-            .flatten()
-            .map(|(k, _)| k.clone())
-            .collect::<Vec<_>>()
-        {
-            for slot in ["laser", "generators", "rocket"] {
-                let cap = crate::stats::capacity(items, modules, p, slot, Some(&sid), None, None);
-                if let Some(a) = p
-                    .config_mut(Some(&cid), Some(&sid))
-                    .get_mut(slot)
-                    .and_then(Value::as_array_mut)
-                    && a.len() as i64 > cap
-                {
-                    while a.len() as i64 > cap {
-                        if let Some(i) = a.pop().and_then(|v| v.as_i64()) {
-                            trimmed.push(i);
-                        }
-                    }
-                }
-            }
-        }
+        let trimmed = self.trim_slots(items, modules, p, &sid);
         let active = sid == p.ship_id(None);
         if active {
             let look = p.ship_look(Some(&sid));

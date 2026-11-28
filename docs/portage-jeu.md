@@ -194,6 +194,14 @@ Vérification : `tools/game_diff/compare.py … buy:equipment_weapon_laser_lf-1:
 `… buy:ammunition_laser_lcb-10:100:…,sell:@last:50` et `… buy:drone_flax:1:drone:drone,sell_drone:1` — ventes
 identiques (messages et journal). L'étape `@last` du sonde rejoue l'identifiant du dernier objet annoncé.
 
+## Hangar : liste (`HangarListRequest`)
+
+`shop.rs` et la session reprennent `Shop.handle` pour `HangarListRequest` : les objets montés au-delà de leurs
+emplacements (configuration invisible pour le client) repassent à l'inventaire avant la liste (journal
+`hangar: N items without a slot moved to the inventory`), puis la liste de la boutique des vaisseaux part au
+premier appel de la session (`sent_lists`, par session) avant `HangarShipsCommand`. Vérification :
+`tools/game_diff … "version,login,ready,hangar,hangar"` — 2 messages/7 590 octets puis 1/1 277, identiques au fork.
+
 ## Hangar : configurations (`Clear` / `Save` / `Load` / `Import`)
 
 * `HangarShipClearConfigRequest` : la configuration vidée par `move` (vaisseau, drones et P.E.T. de cette config), puis

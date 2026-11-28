@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **35 / 282** cases cochées, soit **31 / 269** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **36 / 282** cases cochées, soit **32 / 269** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **3 / 6** clés faites.
 - Modules Python : **10 complets**, 15 partiels,
   89 à faire.
@@ -331,7 +331,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 
 ### 1.26 `shop.py` (19)
 
-- [ ] `HangarListRequest`
+- [x] `HangarListRequest` — `tools/game_diff` hangar (liste boutique des vaisseaux au premier appel, puis `HangarShipsCommand`)
 - [x] `HangarShipClearConfigRequest` — `tools/game_diff` config_clear
 - [x] `HangarShipDetailRequest` — `tools/game_diff` detail + `tools/inventory_diff` detail_cmd (tous les vaisseaux)
 - [x] `HangarShipEquipmentRequest` — `tools/game_diff` equipment + `tools/inventory_diff` equipment_cmd (tous les vaisseaux)

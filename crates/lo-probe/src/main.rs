@@ -219,6 +219,7 @@ fn main() {
                         .with("lootId", loot),
                 );
             }
+            "hangar" => p.send(Struct::new("HangarListRequest")),
             "favourite" => {
                 // favourite:<shipId>:<1|0>
                 let sid: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);

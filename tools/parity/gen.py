@@ -33,6 +33,7 @@ DONE = {
     'RerollWindowSettingsRequest': '`tools/game_diff`',
     'ShopItemListRequest': '`tools/game_diff` shoplists (11 catégories)',
     'HangarShipFavouriteRequest': '`tools/game_diff` favourite (ajout/retrait, liste du hangar renvoyée)',
+    'HangarListRequest': '`tools/game_diff` hangar (liste boutique des vaisseaux au premier appel, puis `HangarShipsCommand`)',
     'HangarShipEquipmentRequest': '`tools/game_diff` equipment + `tools/inventory_diff` equipment_cmd (tous les vaisseaux)',
     'HangarShipMoveItemsRequest': '`tools/game_diff` hangar_move (retirer, remettre, sur un drone)',
     'HangarShipSellItemRequest': '`tools/game_diff` sell (objet acheté, munitions)',

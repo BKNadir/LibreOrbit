@@ -354,6 +354,8 @@ struct Session {
     ready_n: u32,
     /// The last config switch (`shop.last_config`, 5 s apart).
     last_config: f64,
+    /// Categories whose shop list already went with the hangar (`Shop.sent_lists`).
+    sent_lists: std::collections::HashSet<String>,
 }
 
 impl Session {
@@ -383,6 +385,7 @@ impl Session {
             welcomed: false,
             ready_n: 0,
             last_config: 0.0,
+            sent_lists: std::collections::HashSet::new(),
         }
     }
 
@@ -902,6 +905,58 @@ impl Session {
                         Ok(())
                     }
                 }
+            }
+            "HangarListRequest" => {
+                let (msgs, trimmed) = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let now = lo_core::pytime::now();
+                    let sids: Vec<String> = p.d["ships"]
+                        .as_object()
+                        .map(|o| o.keys().cloned().collect())
+                        .unwrap_or_default();
+                    let mut trimmed = 0usize;
+                    for sid in sids {
+                        trimmed += game
+                            .shop
+                            .trim_slots(&game.items, &game.ship_modules, &mut p, &sid)
+                            .len();
+                    }
+                    if trimmed > 0 {
+                        p.sync_equipment();
+                        p.mark_dirty();
+                    }
+                    let mut out: Vec<crate::bundles::Msg> = Vec::new();
+                    if !self.sent_lists.contains("ship")
+                        && let Some(m) = game.shop.shop_list(
+                            &game.items,
+                            &game.settings,
+                            &p,
+                            "ship",
+                            now,
+                            Some(&game.cal),
+                        )
+                    {
+                        out.push(m);
+                        self.sent_lists.insert("ship".to_string());
+                    }
+                    out.push(game.shop.ships_cmd(
+                        &game.items,
+                        &game.ship_modules,
+                        &game.settings,
+                        &mut p,
+                        &mut self.rng,
+                        now,
+                    ));
+                    (out, trimmed)
+                };
+                if trimmed > 0 {
+                    self.game.log(&format!(
+                        "   hangar: {trimmed} items without a slot moved to the inventory"
+                    ));
+                }
+                self.send_bundle(msgs, "shop/hangar: HangarListRequest")
+                    .await
             }
             "HangarShipChangeShipModelRequest" => {
                 let (msgs, reload) = {
