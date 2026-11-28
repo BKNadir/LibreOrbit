@@ -52,6 +52,9 @@ DONE = {
     'assembly.py|AssemblyBuildRequest': "`tools/game_diff` asm_build (chemin d'échec faute de matières)",
     'assembly.py|AssemblySkipRequest': '`tools/game_diff` asm_skip',
     'assembly.py|AssemblyRecipeSelectRequest': '`tools/game_diff` asm_select',
+    'assembly.py|AssemblyCollectRequest': '`tools/game_diff` asm_collect (aucune production : état de la recette)',
+    'assembly.py|AssemblyCollectAllRequest': '`tools/game_diff` asm_collectall',
+    'assembly.py|AssemblySetFilterRequest': '`tools/game_diff` asm_filter (aucune réponse, comme le fork)',
     'HangarShipDetailRequest': '`tools/game_diff` detail + `tools/inventory_diff` detail_cmd (tous les vaisseaux)',
     'HangarShipChangeShipModelRequest': '`tools/game_diff` model (refus vaisseau inconnu, refus design inconnu, apparence inchangée ; rechargement du vaisseau à faire)',
 }

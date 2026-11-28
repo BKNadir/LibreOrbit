@@ -284,6 +284,31 @@ fn main() {
                         .with("targetItemId", 0),
                 );
             }
+            "asm_collectall" => {
+                let key = parts.get(1).copied().unwrap_or("");
+                let one: lo_protocol::Value = lo_protocol::Struct::new("AssemblyRecipeKeyModule")
+                    .with("lootId", key)
+                    .with("targetId", 0i32)
+                    .into();
+                p.send(
+                    Struct::new("AssemblyCollectAllRequest")
+                        .with("allRequests", lo_protocol::Value::List(vec![one])),
+                );
+            }
+            "asm_filter" => {
+                // asm_filter:<filterType>: filterType 0 or 1
+                let f: i32 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(
+                    Struct::new("AssemblySetFilterRequest")
+                        .with("filterType", f)
+                        .with(
+                            "assemblyWindowSettingsModule",
+                            Struct::new("AssemblyWindowSettingsModule")
+                                .with("filterType", f)
+                                .with("assemblyItemFilters", lo_protocol::Value::List(Vec::new())),
+                        ),
+                );
+            }
             "asm_select" => {
                 let key = parts.get(1).copied().unwrap_or("");
                 p.send(

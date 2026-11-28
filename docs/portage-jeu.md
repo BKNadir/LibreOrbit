@@ -277,8 +277,9 @@ l'onglet Upgrade (`upgrades.py`, 27 entrées), non portés ; le `AssemblyRecipeC
 le paquet « ready », et les trois `AssemblyWindowSettingsModule` de connexion ne sont pas envoyés.
 
 Vérification : `tools/game_diff/compare.py … asm_build:<recette>:1`, `asm_skip:<recette>`,
-`asm_select:<recette>` — même `AssemblyRecipeStatusUpdateCommand` et même journal que le fork (chemin d'échec faute
-de matières, aucune production en cours).
+`asm_select:<recette>`, `asm_collect:<recette>`, `asm_collectall:<recette>` (aucune production en cours : l'état de
+la recette revient), `asm_filter:0` (aucune réponse, comme le fork) — mêmes messages et même journal que le fork
+(chemin d'échec faute de matières, aucune production en cours).
 
 ## Tchat (`chat.py`, première partie)
 
