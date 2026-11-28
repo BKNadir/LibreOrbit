@@ -74,6 +74,7 @@ DONE = {
     'BalanceInfoListRequest': "`tools/game_diff` balance (après un achat ; même historique, horodatage près)",
     'CommandCenterNewsClickedRequest': "`tools/game_diff` news_click (`news_read` identique)",
     'ShipSelectRequest': "`tools/game_diff` ship_select (`ShipSelectionCommand` identique octet pour octet, indice d'attaque une fois, cible inconnue sans réponse) ; entités/P.E.T./joueurs non portés",
+    'HangarShipAutoBuyCpuAmmoRequest': "`tools/game_diff` auto_buy_ammo (CPU acheté puis munition choisie : succès et refus identiques octet pour octet)",
     'CollectBoxRequest': "`tools/game_diff` collect_box (hash inconnu : silence identique) ; collecte réelle non portée",
     'HarvestRequest': "`tools/game_diff` harvest (hash inconnu : silence identique) ; récolte réelle non portée",
     'AttackLaserRequest': "`tools/game_diff` attack_laser (cible inconnue : silence identique) ; combat non porté",

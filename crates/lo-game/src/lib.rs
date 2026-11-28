@@ -1686,6 +1686,52 @@ impl Session {
                     }
                 }
             }
+            "HangarShipAutoBuyCpuAmmoRequest" => {
+                // the ammo the auto-buy CPU will buy (ALB-X / RB-X)
+                let iid = d.msg.int("itemId").unwrap_or(0);
+                let ammo = d.msg.str("ammoLootId").unwrap_or("").to_string();
+                let f = d.msg.to_json(true);
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let loot = p.d["items"]
+                        .get(iid.to_string())
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string();
+                    let cfg = game.items.e["extras"]
+                        .get(&loot)
+                        .and_then(|x| x.get("auto_pickup"));
+                    let kind = cfg.and_then(|c| c.get("type")).and_then(Value::as_str);
+                    let prefix_ok = match kind {
+                        Some("laser") => ammo.starts_with("ammunition_laser_"),
+                        Some("rocket") => {
+                            ammo.starts_with("ammunition_rocket_")
+                                || ammo.starts_with("ammunition_rocketlauncher_")
+                        }
+                        _ => false,
+                    };
+                    let ok = prefix_ok && game.shop.price(&game.items, &p, &ammo, 1).is_some();
+                    if ok {
+                        if !p.d["auto_buy_ammo"].is_object() {
+                            p.d["auto_buy_ammo"] = json!({});
+                        }
+                        p.d["auto_buy_ammo"][&loot] = json!(ammo);
+                        p.mark_dirty();
+                        game.log(&format!("   auto-buy: {loot} -> {ammo}"));
+                    }
+                    let _ = &f;
+                    vec![(
+                        "HangarShipAutoBuyCpuAmmoCommand".to_string(),
+                        json!({
+                            "result": if ok { 1 } else { 0 }, "cpuItemId": iid,
+                            "ammoLootId": ammo,
+                            "errorMessage": if ok { Value::Null } else { game.shop.stack_msg("eqt_error_generic") },
+                        }),
+                    )]
+                };
+                self.send_bundle(msgs, "auto-buy ammo").await
+            }
             "CollectBoxRequest" => {
                 // an unknown box: the fork returns without a word; taking a box needs the loot paths
                 let h = d.msg.str("itemHash").unwrap_or("").to_string();

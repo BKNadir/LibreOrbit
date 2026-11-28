@@ -320,6 +320,16 @@ Le réglage « messages de confirmation » est lu et écrit dans `profile.auctio
 Vérification : `tools/game_diff … "version,login,ready,namflag_get,namflag_set:1,namflag_get,namflag_set:0,
 namflag_get,auction_test"` — six réponses identiques octet pour octet et mêmes lignes de journal.
 
+## Achat automatique de munitions (`HangarShipAutoBuyCpuAmmoRequest`)
+
+`shop.auto_buy_ammo` est repris : le CPU doit être un `auto_pickup` de type laser ou roquette
+(ALB-X/RB-X/FB-X), la munition du bon préfixe et vendue (`shop.price`) ; le choix est écrit dans
+`profile.auto_buy_ammo[loot]`, journalisé `auto-buy: … -> …`, et la réponse `HangarShipAutoBuyCpuAmmoCommand`
+donne `result` 1/0, l'identifiant du CPU, la munition et `eqt_error_generic` en cas de refus. Vérification :
+`tools/game_diff … "version,login,ready,auto_buy_ammo:0:ammunition_laser_lcb-10,auto_buy_ammo:98780930:
+ammunition_laser_lcb-10"` (refus) et `… "buy:equipment_extra_cpu_alb-x:1:extra:extra,
+auto_buy_ammo:@last:ammunition_laser_lcb-10" --money=1000000` (succès) — réponses et journaux identiques.
+
 ## Monde, refus silencieux (`CollectBoxRequest`, `HarvestRequest`, `AttackLaserRequest`, `AttackRocketRequest`)
 
 Pour un hash de boîte inconnu, un hash de minerai inconnu (ou une boîte passée à `harvest`), une cible inconnue

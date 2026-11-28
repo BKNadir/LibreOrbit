@@ -229,6 +229,19 @@ fn main() {
                 p.send(Struct::new("UpLevelSkillTreeRequest").with("id", id));
             }
             "skill_reset" => p.send(Struct::new("ResetSkillTreeRequest")),
+            "auto_buy_ammo" => {
+                // auto_buy_ammo:<itemId>:<ammoLootId>
+                let id: i64 = match parts.get(1).copied() {
+                    Some("@last") => p.last_item,
+                    v => v.and_then(|v| v.parse().ok()).unwrap_or(0),
+                };
+                let ammo = parts.get(2).copied().unwrap_or("");
+                p.send(
+                    Struct::new("HangarShipAutoBuyCpuAmmoRequest")
+                        .with("itemId", id)
+                        .with("ammoLootId", ammo),
+                );
+            }
             "collect_box" => {
                 let h = parts.get(1).copied().unwrap_or("");
                 p.send(

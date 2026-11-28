@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **118 / 295** cases cochées, soit **110 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **119 / 295** cases cochées, soit **111 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **3 / 6** clés faites.
 - Modules Python : **12 complets**, 15 partiels,
   88 à faire.
@@ -177,7 +177,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [ ] `HallOfFamePagesRequest`
 - [ ] `HallOfFameTopRequest`
 - [ ] `HangarShipActivateShipRequest`
-- [ ] `HangarShipAutoBuyCpuAmmoRequest`
+- [x] `HangarShipAutoBuyCpuAmmoRequest` — `tools/game_diff` auto_buy_ammo (CPU acheté puis munition choisie : succès et refus identiques octet pour octet)
 - [x] `HangarShipChangeShipModelRequest` — `tools/game_diff` model (refus vaisseau inconnu, refus design inconnu, apparence inchangée ; rechargement du vaisseau à faire)
 - [x] `HangarShipMoveItemsRequest` — `tools/game_diff` hangar_move (retirer, remettre, sur un drone)
 - [x] `HarvestRequest` — `tools/game_diff` harvest (hash inconnu : silence identique) ; récolte réelle non portée
