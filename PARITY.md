@@ -802,7 +802,7 @@ les autres points répondent 404 tant qu'ils ne sont pas portés. Les interfaces
 - [ ] `/api/item_info`
 - [x] `/api/languages` — même JSON que `panel.py` (codes, noms, locales et couverture des dictionnaires), jeton `X-Panel-Token` et substitution dans `index.html` compris ; comparé en lançant les deux panneaux
 - [ ] `/api/live`
-- [ ] `/api/log`
+- [x] `/api/log` — même réponse que `panel.py` (fichier, taille, dernières lignes, liste des journaux), comparée sur un dossier de journaux temporaire ; test unitaire `lo-panel`
 - [ ] `/api/log/clear`
 - [ ] `/api/multi/close`
 - [ ] `/api/multi/close_all`

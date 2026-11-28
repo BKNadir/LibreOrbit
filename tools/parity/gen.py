@@ -636,6 +636,7 @@ def main():
         '/api/ping': "`lo-panel` : même JSON que `panel.py` (panel/version/pid, pid masqué), le front local est servi",
         '/api/languages': "même JSON que `panel.py` (codes, noms, locales et couverture des dictionnaires), jeton `X-Panel-Token` et substitution dans `index.html` compris ; comparé en lançant les deux panneaux",
         '/api/panel_settings': "mêmes réglages que `panel.py` (38 clés, valeurs par défaut et nettoyage de `panel.json`), comparé sur un dossier de sauvegarde vide",
+        '/api/log': "même réponse que `panel.py` (fichier, taille, dernières lignes, liste des journaux), comparée sur un dossier de journaux temporaire ; test unitaire `lo-panel`",
         '/api/about': "mêmes clés et mêmes version, discord, langue et `old_shortcut` que `panel.py` ; les chemins, le port et le champ python diffèrent par nature (installation Rust)",
     }
     for e in panel_endpoints():

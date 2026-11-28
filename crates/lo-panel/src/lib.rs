@@ -22,6 +22,8 @@ pub struct Panel {
     /// The save folder (`OO_SAVE_DIR`, otherwise `<root>/save`) and the installation root.
     save: Arc<PathBuf>,
     root: Arc<PathBuf>,
+    /// The log folder (`OO_LOG_DIR`, otherwise `<root>/logs`).
+    logs: Arc<PathBuf>,
     /// The real port, once bound (`/api/about`).
     port: Arc<std::sync::atomic::AtomicU16>,
     /// The page's token (`panel.py`'s `TOKEN`), put into `index.html` in place of `{{BELIRTEC}}`.
@@ -84,10 +86,14 @@ impl Panel {
         let save = std::env::var_os("OO_SAVE_DIR")
             .map(PathBuf::from)
             .unwrap_or_else(|| root.join("save"));
+        let logs = std::env::var_os("OO_LOG_DIR")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| root.join("logs"));
         Panel {
             front: Arc::new(front),
             save: Arc::new(save),
             root: Arc::new(root),
+            logs: Arc::new(logs),
             port: Arc::new(std::sync::atomic::AtomicU16::new(0)),
             token: Arc::new(token),
         }
@@ -150,6 +156,32 @@ impl Panel {
                     serde_json::to_vec(&about(self)).unwrap_or_default(),
                 );
             }
+            if path == "/api/log" {
+                let q = req.uri().query().unwrap_or("");
+                let name = query(q, "name").unwrap_or_else(|| "gs.log".into());
+                let row = query(q, "row")
+                    .and_then(|v| v.parse::<i64>().ok())
+                    .unwrap_or(400)
+                    .clamp(50, 5000);
+                match log_cmd(&self.logs, &name, row) {
+                    Some(v) => {
+                        return reply(
+                            StatusCode::OK,
+                            "application/json; charset=utf-8",
+                            serde_json::to_vec(&v).unwrap_or_default(),
+                        );
+                    }
+                    None => {
+                        return reply(
+                            StatusCode::BAD_REQUEST,
+                            "application/json; charset=utf-8",
+                            serde_json::json!({"error": "Unknown log."})
+                                .to_string()
+                                .into_bytes(),
+                        );
+                    }
+                }
+            }
             if path == "/api/languages" {
                 return reply(
                     StatusCode::OK,
@@ -177,6 +209,133 @@ impl Panel {
             Err(_) => reply(StatusCode::NOT_FOUND, "text/plain", Vec::new()),
         }
     }
+}
+
+/// A query parameter (percent-decoded enough for the names and numbers used).
+fn query(q: &str, key: &str) -> Option<String> {
+    for part in q.split('&') {
+        let (k, v) = part.split_once('=').unwrap_or((part, ""));
+        if k == key {
+            let mut out = Vec::new();
+            let b = v.as_bytes();
+            let mut i = 0;
+            while i < b.len() {
+                if b[i] == b'%' && i + 2 < b.len() {
+                    if let Ok(x) = u8::from_str_radix(&v[i + 1..i + 3], 16) {
+                        out.push(x);
+                        i += 3;
+                        continue;
+                    }
+                }
+                out.push(if b[i] == b'+' { b' ' } else { b[i] });
+                i += 1;
+            }
+            return Some(String::from_utf8_lossy(&out).to_string());
+        }
+    }
+    None
+}
+
+/// `LOGS`: the panel's log names (`wine.log` exists outside Windows).
+fn log_names() -> Vec<&'static str> {
+    let mut out = vec![
+        "gs.log",
+        "http.log",
+        "client.log",
+        "game_console.log",
+        "web_console.log",
+        "panel.log",
+        "errors.log",
+        "unknown.log",
+    ];
+    if !cfg!(windows) {
+        out.push("wine.log");
+    }
+    out
+}
+
+fn extra_logs(dir: &Path) -> Vec<String> {
+    let mut out: Vec<String> = std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| e.file_name().to_str().map(str::to_string))
+        .filter(|f| {
+            let Some(rest) = f.strip_prefix("client_") else {
+                return false;
+            };
+            let Some(stem) = rest.strip_suffix(".log") else {
+                return false;
+            };
+            !stem.is_empty()
+                && stem.len() <= 40
+                && stem
+                    .bytes()
+                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_')
+        })
+        .collect();
+    out.sort();
+    out
+}
+
+/// `processes.tail`: a log's last lines (only the end of a large file is read).
+fn tail(path: &Path, lines: usize) -> Vec<String> {
+    const MAX_BYTES: usize = 512 * 1024;
+    let Ok(mut f) = std::fs::File::open(path) else {
+        return Vec::new();
+    };
+    use std::io::{Read, Seek, SeekFrom};
+    let size = f.metadata().map(|m| m.len() as usize).unwrap_or(0);
+    if f.seek(SeekFrom::Start(size.saturating_sub(MAX_BYTES) as u64))
+        .is_err()
+    {
+        return Vec::new();
+    }
+    let mut data = Vec::new();
+    if f.read_to_end(&mut data).is_err() {
+        return Vec::new();
+    }
+    let mut rows: Vec<String> = String::from_utf8_lossy(&data)
+        .split('\n')
+        .map(|l| l.strip_suffix('\r').unwrap_or(l).to_string())
+        .collect();
+    if rows.last().is_some_and(String::is_empty) {
+        rows.pop();
+    }
+    if size > MAX_BYTES && !rows.is_empty() {
+        rows.remove(0);
+    }
+    let n = rows.len().saturating_sub(lines);
+    rows.split_off(n.min(rows.len()))
+}
+
+/// `h_get('/api/log')`: a log's tail and the log list.
+fn log_cmd(dir: &Path, name: &str, row: i64) -> Option<serde_json::Value> {
+    if !log_names().contains(&name) && !extra_logs(dir).iter().any(|f| f == name) {
+        return None;
+    }
+    let p = dir.join(name);
+    let exists = p.is_file();
+    let size = std::fs::metadata(&p).map(|m| m.len()).unwrap_or(0);
+    let mut entries: Vec<serde_json::Value> = log_names()
+        .into_iter()
+        .map(|g| {
+            let gp = dir.join(g);
+            serde_json::json!({"name": g,
+                               "size": std::fs::metadata(&gp).ok().map(|m| m.len())})
+        })
+        .collect();
+    entries.extend(extra_logs(dir).into_iter().map(|g| {
+        let gp = dir.join(&g);
+        serde_json::json!({"name": g, "size": std::fs::metadata(&gp).ok().map(|m| m.len())})
+    }));
+    Some(serde_json::json!({
+        "name": name,
+        "exists": exists,
+        "size": size,
+        "lines": tail(&p, row as usize),
+        "entries": entries,
+    }))
 }
 
 /// `config.DEFAULTS` (`panel.py`'s `config.py`).
@@ -415,5 +574,24 @@ mod tests {
         assert_eq!(mime(Path::new("x.json")), "application/json; charset=utf-8");
         assert_eq!(mime(Path::new("x.webp")), "image/webp");
         assert_eq!(mime(Path::new("x.bin")), "application/octet-stream");
+    }
+    #[test]
+    fn the_log_tail_and_its_entries() {
+        let dir = std::env::temp_dir().join(format!("lo_panel_log_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("gs.log"), b"one\r\ntwo\r\nthree\r\n").unwrap();
+        std::fs::write(dir.join("client_save_1.log"), b"x\n").unwrap();
+        let v = log_cmd(&dir, "gs.log", 2).unwrap();
+        assert_eq!(v["lines"], serde_json::json!(["two", "three"]));
+        assert_eq!(v["exists"], true);
+        assert_eq!(v["size"], 17);
+        let names: Vec<&str> = v["entries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|e| e["name"].as_str().unwrap())
+            .collect();
+        assert_eq!(names.last(), Some(&"client_save_1.log"));
+        assert!(log_cmd(&dir, "nope.log", 10).is_none());
     }
 }
