@@ -595,6 +595,18 @@ connue, les drones de l'espace et le P.E.T. Vérification : `tools/game_diff …
 wait:6,cfg:1"` — les trois réponses (10 messages/171 octets, 1/40, 10/171), les lignes `config n: …` et
 `config switch waiting` sont identiques au fork.
 
+## Pilote automatique (`AutopilotInfoRequest`, `AutopilotInfoSaveRequest`)
+
+`autopilot.rs` reprend `autopilot.py` : les réglages sont le JSON du client (`profile.autopilot.setting`), les
+sélections d'aliens et de boîtes sont tenues indépendamment de la carte (`choice`, `npc_map`) et fusionnées à
+chaque sauvegarde (`merge`), et `info_json` écrit une liste par carte (carte courante, cartes avec sélection, puis
+les autres) jusqu'à 8 000 caractères, en JSON compact (`pyjson::dumps_compact`, ajouté pour l'occasion). La réponse
+donne `remainingSeconds` (Premium : 30 jours), `laserRange` (portée du monde × `range_ratio`), `result` et
+`autopilotInfos`. Le JSON invalide est refusé (`result: false`, journal `autopilot settings invalid (N characters)`).
+Non portés : `AutopilotStatus` (notification) et les listes de sélection en jeu. Vérification :
+`tools/game_diff … "version,login,ready,autopilot_info,autopilot_save:abc,autopilot_info,autopilot_save:{}"` —
+quatre réponses identiques octet pour octet et mêmes journaux.
+
 ## Hangar : changer de vaisseau (`HangarShipActivateShipRequest`)
 
 `shop`/session activent un vaisseau comme `Shop.activate` : vaisseau inconnu (`eqt_error_generic`), vaisseau déjà

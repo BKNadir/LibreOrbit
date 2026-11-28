@@ -7,6 +7,7 @@
 pub mod admin_mode;
 pub mod assembly;
 pub mod auction;
+pub mod autopilot;
 pub mod bank;
 pub mod booster;
 pub mod bundles;
@@ -148,6 +149,8 @@ pub struct Game {
     pub skill_tree: skill_tree::SkillTree,
     /// The auction (`auction.py`).
     pub auction: auction::Auction,
+    /// The autopilot's settings data (`autopilot.py`).
+    pub autopilot: autopilot::Autopilot,
     /// The Uridium Bank (`bank.py`).
     pub bank: bank::Bank,
     /// The ranking reward tables (`rankings.py`).
@@ -197,6 +200,7 @@ impl Game {
         let shop = shop::Shop::load(&data)?;
         let assembly = assembly::Assembly::load(&data)?;
         let auction = auction::Auction::load(&data)?;
+        let autopilot = autopilot::Autopilot::load(&data)?;
         let bank = bank::Bank::load(&data)?;
         let rankings = rankings::Rankings::load(&data)?;
         let daily_months = data
@@ -230,6 +234,7 @@ impl Game {
             ship_modules,
             assembly,
             auction,
+            autopilot,
             bank,
             rankings,
             daily_months,
@@ -517,6 +522,7 @@ impl Session {
                     let game = self.game.clone();
                     let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
                     crate::mail::open(&mut p, lo_core::pytime::now());
+                    autopilot::Autopilot::open(&mut p);
                     self.revive_on_login(&mut p);
                     let now = lo_core::pytime::now();
                     game.ranks.daily_rank(
@@ -1736,6 +1742,50 @@ impl Session {
                     vec![self.quest.list_cmd(&ctx, &p)]
                 };
                 self.send_bundle(msgs, "quest giver").await
+            }
+            "AutopilotInfoRequest" | "AutopilotInfoSaveRequest" => {
+                // the assistant's settings (info sends the JSON the client holds, save takes it back)
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let now = lo_core::pytime::now();
+                    let _ = now;
+                    if name == "AutopilotInfoRequest" {
+                        let (info, has_world) = match &self.world {
+                            Some(w) => {
+                                let w = w.lock().unwrap_or_else(|e| e.into_inner());
+                                (
+                                    Some(game.autopilot.info_cmd(&game.world_data.cfg, &w, &mut p)),
+                                    true,
+                                )
+                            }
+                            None => (None, false),
+                        };
+                        match info {
+                            Some(m) => vec![m],
+                            None => {
+                                let _ = has_world;
+                                let text = autopilot::Autopilot::info_json(
+                                    &mut p,
+                                    None,
+                                    &Default::default(),
+                                );
+                                vec![(
+                                    "AutopilotInfoCommand".to_string(),
+                                    json!({"remainingSeconds": game.autopilot.premium_sec,
+                                           "laserRange": 0, "result": true,
+                                           "autopilotInfos": text}),
+                                )]
+                            }
+                        }
+                    } else {
+                        let f = d.msg.to_json(true);
+                        let log = |s: &str| game.log(s);
+                        vec![game.autopilot.save(&mut p, &f, &log)]
+                    }
+                };
+                self.send_bundle(msgs, &format!("yeni sistem: {name}"))
+                    .await
             }
             "HangarShipAutoBuyCpuAmmoRequest" => {
                 // the ammo the auto-buy CPU will buy (ALB-X / RB-X)

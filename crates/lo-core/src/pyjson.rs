@@ -17,7 +17,14 @@ pub fn dumps(v: &Value) -> String {
 /// `json.dumps(v, ensure_ascii=..., indent=...)`.
 pub fn dumps_with(v: &Value, ensure_ascii: bool, indent: Option<usize>) -> String {
     let mut out = String::new();
-    write(&mut out, v, ensure_ascii, indent, 0);
+    write(&mut out, v, ensure_ascii, indent, 0, false);
+    out
+}
+
+/// `json.dumps(v, separators=(',', ':'))` (the autopilot's settings text and the save's compact JSON).
+pub fn dumps_compact(v: &Value) -> String {
+    let mut out = String::new();
+    write(&mut out, v, true, None, 0, true);
     out
 }
 
@@ -35,9 +42,21 @@ fn newline(out: &mut String, indent: Option<usize>, level: usize) {
     }
 }
 
-fn write(out: &mut String, v: &Value, ascii: bool, indent: Option<usize>, level: usize) {
-    // with an indent Python's item separator is "," (plus the newline); without it ", "
-    let item_sep = if indent.is_some() { "," } else { ", " };
+fn write(
+    out: &mut String,
+    v: &Value,
+    ascii: bool,
+    indent: Option<usize>,
+    level: usize,
+    compact: bool,
+) {
+    // with an indent Python's item separator is "," (plus the newline); without it ", ", or "," when compact
+    let item_sep = if indent.is_some() || compact {
+        ","
+    } else {
+        ", "
+    };
+    let key_sep = if compact { ":" } else { ": " };
     match v {
         Value::Null => out.push_str("null"),
         Value::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
@@ -62,7 +81,7 @@ fn write(out: &mut String, v: &Value, ascii: bool, indent: Option<usize>, level:
                     out.push_str(item_sep);
                 }
                 newline(out, indent, level + 1);
-                write(out, x, ascii, indent, level + 1);
+                write(out, x, ascii, indent, level + 1, compact);
             }
             newline(out, indent, level);
             out.push(']');
@@ -79,8 +98,8 @@ fn write(out: &mut String, v: &Value, ascii: bool, indent: Option<usize>, level:
                 }
                 newline(out, indent, level + 1);
                 write_str(out, k, ascii);
-                out.push_str(": ");
-                write(out, x, ascii, indent, level + 1);
+                out.push_str(key_sep);
+                write(out, x, ascii, indent, level + 1, compact);
             }
             newline(out, indent, level);
             out.push('}');

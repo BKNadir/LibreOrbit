@@ -148,6 +148,8 @@ DONE = {
     'upgrades.py|AssemblySkipRequest': "`tools/game_diff` up_skip (aucune amélioration en cours ; succès à comparer)",
     'HangarShipDetailRequest': '`tools/game_diff` detail + `tools/inventory_diff` detail_cmd (tous les vaisseaux)',
     'HangarShipActivateShipRequest': "`tools/game_diff` activate (vaisseau inconnu, vaisseau déjà actif, bascule vers un vaisseau acheté : réponses et stats identiques) ; rechargement du vaisseau (`ShipInitializationCommand`, monde) non porté",
+    'AutopilotInfoRequest': "`tools/game_diff` autopilot_info (`AutopilotInfoCommand` identique octet pour octet, laserRange compris)",
+    'AutopilotInfoSaveRequest': "`tools/game_diff` autopilot_save (JSON invalide refusé, JSON valide enregistré ; info suivante identique)",
     'HangarShipChangeShipModelRequest': '`tools/game_diff` model (refus vaisseau inconnu, refus design inconnu, apparence inchangée ; rechargement du vaisseau à faire)',
 }
 

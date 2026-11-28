@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **128 / 295** cases cochées, soit **118 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **130 / 295** cases cochées, soit **120 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **3 / 6** clés faites.
 - Modules Python : **12 complets**, 15 partiels,
   88 à faire.
@@ -47,8 +47,8 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 
 ### 1.4 `autopilot.py` (2)
 
-- [ ] `AutopilotInfoRequest`
-- [ ] `AutopilotInfoSaveRequest`
+- [x] `AutopilotInfoRequest` — `tools/game_diff` autopilot_info (`AutopilotInfoCommand` identique octet pour octet, laserRange compris)
+- [x] `AutopilotInfoSaveRequest` — `tools/game_diff` autopilot_save (JSON invalide refusé, JSON valide enregistré ; info suivante identique)
 
 ### 1.5 `battle_pass.py` (3)
 
