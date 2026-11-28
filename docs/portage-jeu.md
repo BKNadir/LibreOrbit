@@ -245,6 +245,20 @@ Vérification : `tools/game_diff/compare.py … asm_build:<recette>:1`, `asm_ski
 `asm_select:<recette>` — même `AssemblyRecipeStatusUpdateCommand` et même journal que le fork (chemin d'échec faute
 de matières, aucune production en cours).
 
+## Tchat (`chat.py`, première partie)
+
+`lo-chat` ouvre le port 7771 dès le démarrage du serveur de jeu, comme `game.py` (`chat listening 7771` avant
+`gs listening`) : trame APlay, JSON binaire du client (`'S'`), trame JSON du serveur, introduction (`0x10`) que le
+client attend avant `InitConnector`, poignée de main, `InitConnector` -> `endpointObject`, enregistrement et retrait de
+handlers (`RegisterHandler`/`RemoveHandlers`), réponses `RequestResponse` (le client les exige), `GetListeningList`
+(liste vide), ping toutes les 15 s. Les codecs sont comparés octet pour octet à ceux de Python (trois tests) et une
+connexion réelle fait le tour complet (test socket : introduction, poignée de main, `InitConnector`).
+
+Pas encore porté : l'authentification venue du serveur de jeu (`ChatAuthenticateUserRequest`), les salons
+(global/faction/clan/groupe), les messages relayés, les chuchotements, les salons privés (`/roomSvc/usr/...`), les
+signalements et la modération. Tant qu'ils manquent, une connexion est traitée comme non connectée et les
+`Request` répondent « user no longer logged in », comme `chat.py` le fait pour une session qui n'est pas liée.
+
 ## Monde de la carte (premier morceau)
 
 `lo_game::world` reprend le début de `world.py` : à la première `ReadyRequest`, les aliens de la carte (`npc.json`,

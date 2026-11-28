@@ -277,6 +277,13 @@ fn py_addr(a: SocketAddr) -> String {
 /// Listens on the game port and serves every connection.
 pub async fn run(game: Game) -> std::io::Result<()> {
     let game = Arc::new(game);
+    // game.py starts the chat (port 7771) before the game port; the rooms and the authentication come next
+    let chat_game = game.clone();
+    let chat_log: Arc<dyn Fn(&str) + Send + Sync> = Arc::new(move |s: &str| chat_game.log(s));
+    let chat_addr = game.cfg.address.clone();
+    tokio::spawn(async move {
+        lo_chat::serve(&chat_addr, lo_chat::PORT, chat_log).await;
+    });
     let listener = TcpListener::bind((game.cfg.address.as_str(), game.cfg.port)).await?;
     game.log(&format!(
         "gs listening {}:{} | LibreOrbit {} (game in progress: login, map world without combat)",
