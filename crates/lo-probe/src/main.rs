@@ -266,6 +266,24 @@ fn main() {
                 let slot: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(1);
                 p.send(Struct::new("DispatchInstantCompleteRequest").with("slotId", slot));
             }
+            "voyagers_claim" => {
+                let lv: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                let vip: i64 = parts.get(2).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(
+                    Struct::new("VoyagersClaimPassRewardRequest")
+                        .with("rewardLevel", lv)
+                        .with("isVip", vip == 1),
+                );
+            }
+            "trinity_claim" => {
+                let lv: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                let vip: i64 = parts.get(2).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(
+                    Struct::new("TrinityTrialsClaimPassRewardRequest")
+                        .with("rewardLevel", lv)
+                        .with("isVip", vip == 1),
+                );
+            }
             "voyagers_ui" => {
                 p.send(Struct::new("VoyagersUIRequest"));
             }

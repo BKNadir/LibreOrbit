@@ -163,6 +163,102 @@ impl ModePasses {
         )
     }
 
+    fn claim_inner(
+        &self,
+        p: &mut Profile,
+        name: &str,
+        lvl: i64,
+        vip: bool,
+        grant: &mut dyn FnMut(&mut Profile, &str, i64) -> Vec<Msg>,
+        now: f64,
+    ) -> Option<Vec<Msg>> {
+        self.state(p, name, now);
+        if lvl == 0 {
+            let rp = &self.d[name]["reward_pass"];
+            let rows: Vec<(i64, String, i64, bool)> = {
+                let mut out = Vec::new();
+                for (v, list) in [(false, &rp["free"]), (true, &rp["vip"])] {
+                    for r in list.as_array().into_iter().flatten() {
+                        let l = r[0].as_i64().unwrap_or(0);
+                        if self.status(p, name, l, v) == CLAIMABLE {
+                            out.push((
+                                l,
+                                r[1].as_str().unwrap_or("").to_string(),
+                                r[2].as_i64().unwrap_or(0),
+                                v,
+                            ));
+                        }
+                    }
+                }
+                out
+            };
+            if rows.is_empty() {
+                return None;
+            }
+            let mut msgs = Vec::new();
+            for (l, loot, n, v) in rows {
+                if let Some(a) =
+                    p.d["passes"][name]["claimed"][if v { "v" } else { "n" }].as_array_mut()
+                {
+                    a.push(json!(l));
+                }
+                p.mark_dirty();
+                msgs.extend(grant(p, &loot, n));
+            }
+            return Some(msgs);
+        }
+        if self.status(p, name, lvl, vip) != CLAIMABLE {
+            return None;
+        }
+        let key = if vip { "vip" } else { "free" };
+        let loot = self.d[name]["reward_pass"][key]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|r| r[0].as_i64() == Some(lvl))
+            .map(|r| {
+                (
+                    r[1].as_str().unwrap_or("").to_string(),
+                    r[2].as_i64().unwrap_or(0),
+                )
+            })?;
+        if let Some(a) = p.d["passes"][name]["claimed"][if vip { "v" } else { "n" }].as_array_mut()
+        {
+            a.push(json!(lvl));
+        }
+        p.mark_dirty();
+        Some(grant(p, &loot.0, loot.1))
+    }
+
+    /// `pass_claim`: the reward (or its refusal, logged) and the window.
+    #[allow(clippy::too_many_arguments)]
+    pub fn claim(
+        &self,
+        name: &str,
+        f: &Value,
+        p: &mut Profile,
+        grant: &mut dyn FnMut(&mut Profile, &str, i64) -> Vec<Msg>,
+        now: f64,
+        log: &dyn Fn(&str),
+    ) -> Vec<Msg> {
+        let (mode, cmd, label) = if name == "VoyagersClaimPassRewardRequest" {
+            ("voyagers", "VoyagersPassCommand", "Voyagers' Ascent")
+        } else {
+            ("trinity", "TrinityTrialsPassCommand", "Trinity Trials")
+        };
+        let lvl = f.get("rewardLevel").and_then(Value::as_i64).unwrap_or(0);
+        let vip = f.get("isVip").is_some_and(lo_core::settings::truthy);
+        let mut out = match self.claim_inner(p, mode, lvl, vip, grant, now) {
+            Some(msgs) => msgs,
+            None => {
+                log(&format!("   {label} pass: cannot be taken (level {lvl})"));
+                Vec::new()
+            }
+        };
+        out.push(self.cmd(p, mode, cmd, now));
+        out
+    }
+
     pub fn handle(&self, name: &str, f: &Value, p: &mut Profile, now: f64) -> Option<Vec<Msg>> {
         match name {
             "VoyagersUIRequest" => Some(vec![self.cmd(p, "voyagers", "VoyagersPassCommand", now)]),

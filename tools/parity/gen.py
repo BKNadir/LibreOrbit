@@ -148,6 +148,8 @@ DONE = {
     'MonthlyDeluxeClaimRequest': "`tools/game_diff` daily_deluxe (sans abonnement : `MonthlyDeluxeDayInfoCommand` today -1, rien de réclamé, identique) ; abonnement réel à porter",
     'VoyagersUIRequest': "`tools/game_diff` voyagers_ui (`VoyagersPassCommand` identique octet pour octet : niveaux, deux pistes, statuts, VIP, restant du mois)",
     'TrinityTrialsUIRequest': "`tools/game_diff` trinity_ui:1 (`TrinityTrialsPassCommand` identique ; INIT et DROP_LEVEL, qui portent aussi la fenêtre OS, à porter)",
+    'VoyagersClaimPassRewardRequest': "`tools/game_diff` voyagers_claim (niveau 1 réclamé puis plus rien : récompense, statuts, fenêtre et journal identiques)",
+    'TrinityTrialsClaimPassRewardRequest': "`tools/game_diff` trinity_claim (niveaux non atteints : fenêtre et journal identiques) ; récompense réelle à comparer avec des points",
     'GalaxyGateBuilderInfoRequest': "`tools/game_diff` gate_info (fenêtre identique octet pour octet, bonus de la période et pourcentages compris ; `countdown` à la tolérance d'horloge) ; spirales et préparation de porte à faire",
     'ArmoryUnlockInfoRequest': "`tools/game_diff` armory_info (13690 octets identiques : pools, probabilités, groupes, comptes)",
     'ArmoryUnlockSelectGroupRequest': "`tools/game_diff` armory_select (verrou posé, refus de changer de vaisseau avec `armoryunlock_draw_prompt`, groupe hors plage : `ArmoryUnlockInfoCommand` identiques)",

@@ -1214,7 +1214,9 @@ restent à porter.
 1 réclamé, 2 réclamable, 3 niveau non atteint), VIP acheté ou badge dans l'inventaire, `remainSeconds` jusqu'au
 prochain mois, expérience du niveau courant et du suivant. L'état `passes.<mode>` du profil est remis à zéro au
 changement de mois. La fenêtre Trinity (`optionalType` 1) est seule portée : INIT et DROP_LEVEL portent aussi la
-fenêtre OS (niveaux, amélioration, Xyralith) et restent à faire, comme les réclamations (`VoyagersClaimPassRewardRequest`,
-`TrinityTrialsClaimPassRewardRequest`, `TrinityTrialsDropLevelOptionalRequest`), qui donnent leurs récompenses.
-Vérification : `tools/game_diff … "version,login,voyagers_ui,trinity_ui:1"` — les deux commandes sont identiques octet
-pour octet (`remainSeconds` à la tolérance d'horloge).
+fenêtre OS (niveaux, amélioration, Xyralith) et restent à faire, comme `TrinityTrialsDropLevelOptionalRequest` (fenêtre OS). Les réclamations (`VoyagersClaimPassRewardRequest`,
+`TrinityTrialsClaimPassRewardRequest`) sont portées : niveau demandé ou 0 pour tout ce qui est réclamable, récompense
+donnée par `shop.reward`, niveaux marqués réclamés, fenêtre renvoyée, journal `<nom> pass: cannot be taken (level N)`
+sinon. Vérification : `tools/game_diff … "version,login,voyagers_ui,trinity_ui:1"` — les deux commandes sont identiques octet
+pour octet (`remainSeconds` à la tolérance d'horloge) ; `voyagers_claim:1:0,voyagers_claim:0:0,trinity_claim:1:0,
+trinity_claim:0:0` — récompense du niveau 1, statuts, fenêtres et journaux identiques.
