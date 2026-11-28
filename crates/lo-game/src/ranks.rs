@@ -481,6 +481,31 @@ pub fn buy_desc(loot: &str) -> &'static str {
     "buy_SPECIAL"
 }
 
+/// `note`: a record in the logbook (newest on top; the list keeps `LOGBOOK_LIMIT` entries, like the client's window).
+pub fn note(p: &mut Profile, info_text: &str, info: &str, count: i64, t: Option<f64>) {
+    let entry = json!({
+        "quest": 0,
+        "info": info,
+        "args": "{}",
+        "count": count,
+        "insertDate": stamp(t),
+        "questDone": 0,
+        "infoText": info_text,
+    });
+    let d = p.d.as_object_mut().expect("profile");
+    let lst = d
+        .entry("logbook")
+        .or_insert_with(|| json!([]))
+        .as_array_mut()
+        .expect("logbook");
+    lst.insert(0, entry);
+    lst.truncate(LOGBOOK_LIMIT);
+    p.mark_dirty();
+}
+
+/// Logbook entries kept in the profile (`LOGBOOK_PAGE` is the window's page; the list is capped like the client's).
+pub const LOGBOOK_LIMIT: usize = 500;
+
 /// `sell_desc`: a sale's description in the account history (`sell_*` keys).
 pub fn sell_desc(loot: &str) -> String {
     if loot.starts_with("ammunition_laser_") {
