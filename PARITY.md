@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **142 / 295** cases cochées, soit **131 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **143 / 295** cases cochées, soit **132 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **3 / 6** clés faites.
 - Modules Python : **14 complets**, 15 partiels,
   86 à faire.
@@ -168,7 +168,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `EvoucherHistoryListRequest` — `tools/game_diff` evoucher (`EvoucherHistoryListCommand` liste vide identique)
 - [x] `GalaxyGateBuilderBuyLifeRequest` — `tools/game_diff` gate_life (porte non préparée ou inconnue : refus identiques octet pour octet) ; achat réel à faire avec la préparation
 - [x] `GalaxyGateBuilderGetGatePartsRequest` — `tools/game_diff` gate_parts (portes connues : liste vide et code 0, porte inconnue : code 2, identiques octet pour octet) ; parties réelles et spirales à porter
-- [ ] `GalaxyGateBuilderInfoRequest`
+- [x] `GalaxyGateBuilderInfoRequest` — `tools/game_diff` gate_info (fenêtre identique octet pour octet, bonus de la période et pourcentages compris ; `countdown` à la tolérance d'horloge) ; spirales et préparation de porte à faire
 - [ ] `GalaxyGateBuilderMultiEnergyRequest`
 - [x] `GalaxyGateBuilderSaveSpinAmountRequest` — `tools/game_diff` gate_spin (montant retenu ou ignoré, sans réponse) ; fenêtre du constructeur à porter
 - [ ] `GalaxyGateBuilderSetupGateRequest`

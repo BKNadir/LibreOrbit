@@ -409,6 +409,8 @@ struct Session {
     contacts_last: Option<contacts::Rows>,
     /// When the pilot card last accounted for the time played (`play_start`).
     play_start: Option<f64>,
+    /// The gate info the client holds (`Gates.sent`).
+    gates_sent: Option<String>,
 }
 
 impl Session {
@@ -444,6 +446,7 @@ impl Session {
             last_window: None,
             contacts_last: Some(contacts::Rows::new()),
             play_start: None,
+            gates_sent: None,
         }
     }
 
@@ -1852,6 +1855,49 @@ impl Session {
                     vec![ranks::hof_events(&mut p, &f)]
                 };
                 self.send_bundle(msgs, "Hall of Fame etkinlikleri").await
+            }
+            "GalaxyGateBuilderInfoRequest" => {
+                // the builder's window: the recorded template with the profile's values; identical again while a
+                // finished gate is shown and nothing changed (`Gates.info_request`)
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    game.gates.ensure(&mut p);
+                    let now = lo_core::pytime::now();
+                    let tpl = game
+                        .templates
+                        .response("GalaxyGateBuilderInfoRequest", &json!({}))
+                        .and_then(|msgs| {
+                            msgs.into_iter()
+                                .find(|(n, _)| n == "GalaxyGateBuilderInfoCommand")
+                                .map(|(_, f)| f)
+                        })
+                        .unwrap_or_else(|| {
+                            json!({"gates": [], "spinAmounts": game.gates.d["spin_amounts"].clone(),
+                                   "bonusRewardsDay": false, "galaxyGateDay": false})
+                        });
+                    let discount = game.shop.discount(&game.items, &p, now);
+                    let cmd =
+                        game.gates
+                            .info_cmd(&tpl, &p, &game.settings, &game.cal, discount, now);
+                    let seen = crate::gates::Gates::seen(&cmd.1);
+                    let finished = cmd.1["gates"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .any(|g| g["state"].as_i64() == Some(1));
+                    if finished && self.gates_sent.as_deref() == Some(seen.as_str()) {
+                        Vec::new()
+                    } else {
+                        self.gates_sent = Some(seen);
+                        vec![cmd]
+                    }
+                };
+                if msgs.is_empty() {
+                    Ok(())
+                } else {
+                    self.send_bundle(msgs, "gate builder: info").await
+                }
             }
             "GalaxyGateBuilderGetGatePartsRequest" => {
                 // the parts collected for a gate (none while the builder is not played)

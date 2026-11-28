@@ -863,6 +863,9 @@ fn main() {
                 let slot = parts.get(1).copied().unwrap_or("");
                 p.send(Struct::new("HangarShipUnlockSlotRequest").with("slotset", slot));
             }
+            "gate_info" => {
+                p.send(Struct::new("GalaxyGateBuilderInfoRequest"));
+            }
             "armory_info" => {
                 p.send(Struct::new("ArmoryUnlockInfoRequest"));
             }

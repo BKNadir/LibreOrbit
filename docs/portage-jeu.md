@@ -626,6 +626,22 @@ suivies de la page `playerPointsDetails` bâtie sur `R['ship_points']` ; `myRank
 hof_events:2,hof_events:4"` (sans `ready`, dont les messages de monde encore absents décalent la comparaison) —
 neuf réponses identiques octet pour octet (la page 17 pèse 20 184 octets des deux côtés).
 
+## Portes galactiques, fenêtre (`GalaxyGateBuilderInfoRequest`)
+
+`gates.rs::info_cmd` reprend `galaxy_gates.info_cmd` : le `GalaxyGateBuilderInfoCommand` enregistré sert de modèle
+(ordre et modules de probabilité), chaque porte est repatchée avec les valeurs du profil (`currPart`, `currWave`
+par `sub_waves`, `state` construit/non préparé, `livesLeft`, `lifePrice` avec le multiplicateur `gate_price`,
+`multiplier`, `mode`, `id`, modules Kronos) ; les portes absentes du modèle sont créées comme le fork. Les
+pourcentages sont recalculés par la méthode du plus fort reste quand le multiplicateur `gate_part` change, et les
+bonus de la période sont tirés par `bonus_selection` (graine de chaîne `kapi-bonus-<heures>-<période>`, même tirage
+que Python, récompenses à montant variable comprises), avec leur `countdown`. Le prix de l'énergie applique Premium,
+remise de boutique et week-end, et `galaxyGateDay` suit `gg_double_reward`. `info_request` ne renvoie rien quand le
+client détient déjà la même fenêtre et qu'une porte construite y figure (`seen`, sans les countdowns).
+
+Vérification : `tools/game_diff … "version,login,gate_info"` — `GalaxyGateBuilderInfoCommand` identique octet pour
+octet (871 octets), bonus de la période compris, à la tolérance d'horloge près sur `countdown`. Les spirales, la
+préparation de porte et les cartes de porte restent à porter.
+
 ## Portes galactiques, parties et montant (`GalaxyGateBuilderGetGatePartsRequest`, `GalaxyGateBuilderSaveSpinAmountRequest`)
 
 `gates.rs` crée les enregistrements de portes du profil (`gates.d`, `fresh`) et répond aux parties collectées
