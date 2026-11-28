@@ -116,6 +116,9 @@ for q in queries:
         import pet as PETM
         PETM.time.time = lambda now=q['now']: now
         ans = list(shop(p).ships_cmd())
+    elif op == 'update_msgs':
+        p.menu_status_cache = q.get('menu') or {}
+        ans = [[n, f] for n, f in INV.update_msgs(shop(p), p, q['loots'], q.get('removed') or [])]
     else:
         raise SystemExit('unknown op %r' % op)
     out.append(ans)

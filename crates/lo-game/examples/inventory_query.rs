@@ -37,6 +37,14 @@ fn main() {
         std::process::exit(1)
     });
     let settings = Settings::unbound();
+    let links = lo_game::map_links::MapLinks::load(&data).unwrap_or_else(|e| {
+        eprintln!("{e}");
+        std::process::exit(1)
+    });
+    let markers = lo_game::login_markers::LoginMarkers::load(&data).unwrap_or_else(|e| {
+        eprintln!("{e}");
+        std::process::exit(1)
+    });
     let modules = ShipModules::load(&data).unwrap_or_else(|e| {
         eprintln!("{e}");
         std::process::exit(1)
@@ -258,6 +266,52 @@ fn main() {
                     q["now"].as_f64().unwrap_or(0.0),
                 );
                 serde_json::json!([name, f])
+            }
+            "update_msgs" => {
+                let now = q["now"].as_f64().unwrap_or(0.0);
+                let menu_map = q
+                    .get("menu")
+                    .and_then(Value::as_object)
+                    .cloned()
+                    .unwrap_or_default();
+                let menu = lo_game::templates::MenuState {
+                    status_cache: menu_map,
+                    sent: std::collections::HashMap::new(),
+                    cpu_init_sent: None,
+                };
+                let hook = |_: &str| None;
+                let ctx = lo_game::templates::Ctx {
+                    items: &items,
+                    maps: &links,
+                    markers: &markers,
+                    cal: &cal,
+                    settings: &settings,
+                    now,
+                    hook: &hook,
+                    daily: None,
+                };
+                let loots: Vec<String> = q["loots"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str)
+                    .map(str::to_string)
+                    .collect();
+                let removed: Vec<i64> = q["removed"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_i64)
+                    .collect();
+                let mut rng = lo_core::pyrandom::Random::new(q["seed"].as_i64().unwrap_or(0));
+                Value::Array(
+                    lo_game::inventory::update_msgs(
+                        &shop, &modules, &ctx, &menu, &mut p, &mut rng, &loots, &removed,
+                    )
+                    .into_iter()
+                    .map(|(n, f)| serde_json::json!([n, f]))
+                    .collect(),
+                )
             }
             other => {
                 eprintln!("unknown op {other:?}");

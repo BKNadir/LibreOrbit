@@ -273,6 +273,32 @@ def main():
         qs.append({'op': 'pet_view', 'profile': doc, 'now': 1000000.0})
     for doc in (pet_doc, profiles(ore0)[0], profiles(ore0)[1], profiles(ore0)[2]):
         qs.append({'op': 'ships_cmd', 'profile': doc, 'now': 1000000.0, 'seed': 42})
+    tech0 = next(iter(items['technology']['items']))
+    update_doc = json.loads(json.dumps(profiles(ore0)[6]))
+    update_doc['pilot'].update({'credits': 5000, 'uridium': 100})
+    update_doc['ammunition'] = {'ammunition_rocketlauncher_ubr-100': 3}
+    update_doc['technology'] = {tech0: 2}
+    update_doc['other_items'] = {'resource_collectable_unstable-shard': 4}
+    update_doc['items'] = {'10': 'equipment_weapon_laser_lf-3'}
+    update_doc['position'] = {'mapId': 1}
+    update_doc['selected'] = {}
+    update_doc['pet'] = {'name': 'Rex', 'level': 5, 'ep': 1000, 'hp': 30000,
+                         'fuel': 500, 'slot': {}, 'hp_upgrade': 0, 'heat': 0.0,
+                         'heat_time': 1000000.0, 'destroyed': False}
+    update_menu = {
+        'ammunition_rocketlauncher_ubr-100': {
+            'counterValue': 0, 'visible': False,
+            'toolTipSlotBar': {'commandList': [
+                {'wildCardReplacements': [{'wildcard': '%COUNT%', 'replacement': '0'}]}]},
+            'toolTipItemBar': {'commandList': []},
+        },
+        tech0: {'counterValue': 0, 'visible': False},
+    }
+    update_loots = ['currency_credits', ore0, 'ship_goliath',
+                    'equipment_weapon_laser_lf-3', 'resource_collectable_unstable-shard',
+                    'ammunition_rocketlauncher_ubr-100', tech0]
+    qs.append({'op': 'update_msgs', 'profile': update_doc, 'menu': update_menu,
+               'loots': update_loots, 'removed': [99], 'now': 1000000.0, 'seed': 42})
     needs = [
         {'currency_credits': 10},
         {'currency_credits': 1000},

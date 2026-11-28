@@ -4,6 +4,10 @@
 
 use crate::bundles::Msg;
 use crate::items::ItemData;
+use crate::ship_module::ShipModules;
+use crate::shop::Shop;
+use crate::templates::{Ctx, MenuState};
+use lo_core::pyrandom::Random;
 use lo_core::settings::truthy;
 use lo_save::Profile;
 use lo_save::hangar::{num, py_str};
@@ -319,6 +323,88 @@ pub fn spend(
         }
     }
     Some(removed)
+}
+
+fn is_currency(loot: &str) -> bool {
+    CURRENCY.iter().any(|(k, _)| *k == loot)
+}
+
+fn is_instance(loot: &str) -> bool {
+    ITEM_PREFIXES.iter().any(|p| loot.starts_with(p))
+}
+
+/// `update_msgs`: the UI update after items change (money, cargo, ships, ammo, technology, resources).
+#[allow(clippy::too_many_arguments)]
+pub fn update_msgs(
+    shop: &Shop,
+    modules: &ShipModules,
+    ctx: &Ctx,
+    menu: &MenuState,
+    p: &mut Profile,
+    rng: &mut Random,
+    loots: &[String],
+    removed: &[i64],
+) -> Vec<Msg> {
+    let items = ctx.items;
+    let mut msgs: Vec<Msg> = removed
+        .iter()
+        .map(|iid| {
+            (
+                "InventoryItemRemovedCommand".to_string(),
+                json!({"itemId": iid}),
+            )
+        })
+        .collect();
+    if loots.iter().any(|l| is_currency(l)) {
+        msgs.extend(shop.money_msgs(items, p));
+    }
+    let ships: Vec<String> = loots
+        .iter()
+        .filter(|l| l.starts_with("ship_"))
+        .cloned()
+        .collect();
+    if !ships.is_empty() {
+        msgs.push(shop.ships_cmd(items, modules, ctx.settings, p, rng, ctx.now));
+        msgs.extend(shop.ship_count_msgs(items, p, &ships));
+    }
+    let mut ores: Vec<i64> = loots
+        .iter()
+        .filter_map(|l| items.ores.get(l).copied())
+        .collect();
+    ores.sort_unstable();
+    if !ores.is_empty() {
+        msgs.push((
+            "AttributeOreCountUpdateCommand".to_string(),
+            json!({"oreCountList": p.d["ores"].clone()}),
+        ));
+        msgs.push(shop.ore_pack(items, modules, p, rng, &ores));
+    }
+    for loot in loots {
+        if is_currency(loot)
+            || items.ores.contains_key(loot)
+            || is_instance(loot)
+            || loot.starts_with("ship_")
+        {
+            continue;
+        }
+        let n = count(items, p, loot);
+        if loot.starts_with("ammunition_") {
+            if let Some(st) = crate::templates::menu_status(ctx, p, menu, loot) {
+                msgs.push(("MenuItemStatusCommand".to_string(), Value::Object(st)));
+            }
+        } else if loot.starts_with("tech_") {
+            if let Some(st) = crate::templates::menu_status(ctx, p, menu, loot) {
+                msgs.push(("MenuItemStatusCommand".to_string(), Value::Object(st)));
+            }
+            continue;
+        }
+        let iid = shop.item_id(p, loot);
+        msgs.push(shop.inv_item(p, iid, loot, n, 0, None));
+        msgs.push(Shop::pack(vec![
+            shop.hangar_item(items, modules, p, rng, iid, loot, n, 0, None),
+        ]));
+    }
+    msgs
 }
 
 #[cfg(test)]
