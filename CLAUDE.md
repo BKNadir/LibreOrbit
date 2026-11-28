@@ -49,7 +49,7 @@ client. Phase 1: the same behaviour as OpenOrbit, then the owner's improvements 
 
 crates/lo-core (layout, data + worlds, Python-style JSON, logs, Python local time, settings), lo-protocol (client protocol), lo-save (profile),
 lo-web (web login, done), lo-game (game server, in progress), lo-probe (scripted test client), libreorbit (the executable).
-frontends/openorbit: OpenOrbit's panel interface, unchanged. tools/openorbit_bridge: run LibreOrbit from OpenOrbit's panel.
+frontend/ (ignored by git, never committed): local copy of OpenOrbit's panel interface in frontend/openorbit, see docs/frontend.md. tools/openorbit_bridge: run LibreOrbit from OpenOrbit's panel.
 
 Checks before a commit: `cargo fmt --all`, `cargo clippy --all-targets` (no warnings), `cargo test`, and the comparison
 tools for what was touched.

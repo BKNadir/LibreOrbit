@@ -30,7 +30,7 @@ crates/lo-web        serveur web de connexion (ports 8090 et 80)
 crates/lo-game       serveur de jeu (port 8081), en cours
 crates/lo-probe      client de test scripté, pour comparer les serveurs
 crates/libreorbit    l'exécutable (`libreorbit web …`, `libreorbit game …`)
-frontends/openorbit  interface du panneau d'OpenOrbit, copiée telle quelle
+frontend/            interface du panneau : copie locale non versionnée (voir docs/frontend.md)
 data/, cdn/          données et fichiers CDN repris d'OpenOrbit (voir NOTICE.md)
 docs/                architecture, décisions, API du panneau
 tools/               comparaisons avec OpenOrbit (protocole, serveur web, jeu, calendrier), lancement depuis son panneau
@@ -69,7 +69,7 @@ libres pour un usage personnel ou non commercial. Toute utilisation commerciale 
 payant) demande l'accord écrit de BKNadir.
 
 Les parties reprises d'OpenOrbit (Kaan UMAY) restent sous licence MIT
-([`LICENSES/MIT-OpenOrbit.txt`](LICENSES/MIT-OpenOrbit.txt)) : l'interface `frontends/openorbit/`, les
-données de `data/` et ce qui est porté de son code. DarkOrbit, son client, ses graphismes et ses textes
+([`LICENSES/MIT-OpenOrbit.txt`](LICENSES/MIT-OpenOrbit.txt)) : l'interface d'OpenOrbit (copie locale
+`frontend/openorbit/`, non versionnée), les données de `data/` et ce qui est porté de son code. DarkOrbit, son client, ses graphismes et ses textes
 appartiennent à Bigpoint GmbH ; LibreOrbit n'y est pas affilié et ne distribue pas le client. Détails dans
 [`NOTICE.md`](NOTICE.md).

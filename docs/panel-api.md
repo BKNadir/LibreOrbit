@@ -1,6 +1,6 @@
 # API du panneau utilisée par l'interface OpenOrbit
 
-Liste extraite de `frontends/openorbit/*.js` (appels `api('/api/...')`). `lo-panel` doit répondre à chacune avec le même format que `server/panel/panel.py` d'OpenOrbit pour que l'interface fonctionne sans modification.
+Liste extraite de `frontend/openorbit/*.js` (copie locale de l'interface d'OpenOrbit, voir [frontend.md](frontend.md)) (appels `api('/api/...')`). `lo-panel` doit répondre à chacune avec le même format que `server/panel/panel.py` d'OpenOrbit pour que l'interface fonctionne sans modification.
 
 | Point d'accès | Fichiers |
 | --- | --- |
