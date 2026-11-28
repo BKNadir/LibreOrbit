@@ -336,6 +336,14 @@ def main():
         qs.append({'op': 'owned_unique', 'profile': ou_doc, 'loot': loot})
         if loot in items['drones']:
             qs.append({'op': 'drone_slots', 'profile': ou_doc, 'loot': loot})
+    with open(os.path.join(oo, 'server', 'data', 'event_appearances.json'),
+              encoding='utf8') as fh:
+        appearances = json.load(fh)
+    gate_loots = (list(appearances['looks'])[:5]
+                  + ['equipment_weapon_laser_lf-3', pet['hp_upgrade']['loot'],
+                     'resource_pet-fuel', 'nope'])
+    for loot in gate_loots:
+        qs.append({'op': 'gate_ok', 'profile': {}, 'loot': loot})
     needs = [
         {'currency_credits': 10},
         {'currency_credits': 1000},

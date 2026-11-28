@@ -304,6 +304,7 @@ fn main() {
                 serde_json::json!(shop.owned_unique(&items, &settings, &p, str_of("loot")))
             }
             "drone_slots" => serde_json::json!(shop.drone_slots(&items, &p, str_of("loot"))),
+            "gate_ok" => serde_json::json!(shop.gate_ok(&settings, str_of("loot"))),
             "update_msgs" => {
                 let now = q["now"].as_f64().unwrap_or(0.0);
                 let menu_map = q

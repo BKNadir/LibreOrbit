@@ -36,6 +36,10 @@ pub struct Shop {
     ships_tpl: Option<Value>,
     /// The client's message keys (`BASEKEY`, `message_keys.json`).
     basekeys: Map<String, Value>,
+    /// The event appearance loots (`event_appearances.ITEMS`).
+    appearance_looks: HashSet<String>,
+    /// The panel setting that keeps them in the shop (`event_appearances.D['setting']`).
+    appearance_setting: Option<String>,
 }
 
 impl Shop {
@@ -97,6 +101,14 @@ impl Shop {
             .ok()
             .and_then(|m| m["keys"].as_object().cloned())
             .unwrap_or_default();
+        let appearances = data.raw("event_appearances.json").unwrap_or(Value::Null);
+        let appearance_looks = appearances["looks"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .map(|(k, _)| k.clone())
+            .collect();
+        let appearance_setting = appearances["setting"].as_str().map(str::to_string);
         Ok(Shop {
             tpl_ids,
             assembly_ingredients,
@@ -107,6 +119,8 @@ impl Shop {
             item_tpl,
             ships_tpl,
             basekeys,
+            appearance_looks,
+            appearance_setting,
         })
     }
 
@@ -516,6 +530,24 @@ impl Shop {
             ),
             self.ships_cmd(items, modules, settings, p, rng, now),
         ]
+    }
+
+    /// `event_appearances.in_shop`: an event appearance is sold only with the panel's setting on.
+    fn in_shop(&self, settings: &Settings, loot: &str) -> bool {
+        if !self.appearance_looks.contains(loot) {
+            return true;
+        }
+        self.appearance_setting
+            .as_deref()
+            .is_some_and(|s| settings.switch(s))
+    }
+
+    /// `gate_ok`: whether the product is on sale in the shop now (the World Editor can hide it).
+    pub fn gate_ok(&self, settings: &Settings, loot: &str) -> bool {
+        if self.world_shop.get(loot).and_then(|w| w.get("on_sale")) == Some(&Value::Bool(false)) {
+            return false;
+        }
+        self.in_shop(settings, loot)
     }
 
     /// `contents`: what is given on purchase, or `None` when the server cannot give it yet.

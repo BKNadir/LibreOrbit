@@ -130,6 +130,8 @@ for q in queries:
         ans = shop(p).owned_unique(q['loot'])
     elif op == 'drone_slots':
         ans = shop(p).drone_slots(q['loot'])
+    elif op == 'gate_ok':
+        ans = shop(p).gate_ok(q['loot'])
     else:
         raise SystemExit('unknown op %r' % op)
     out.append(ans)
