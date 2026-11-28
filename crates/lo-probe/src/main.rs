@@ -350,6 +350,13 @@ fn main() {
                 let n: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
                 p.send(Struct::new("SeasonPassLevelPurchaseRequest").with("amount", n));
             }
+            "returnee_hide" => {
+                p.send(Struct::new("ReturneeLoginHideUIItemRequest"));
+            }
+            "achievements" => {
+                let t: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(Struct::new("AchievementListRequest").with("displayTitleId", t));
+            }
             "tdm_overview" => {
                 p.send(Struct::new("TeamDeathMatchOverviewInitRequest"));
             }

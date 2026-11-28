@@ -287,7 +287,7 @@ impl Game {
         let clan = clan::Clan::new();
         let fiesta = fiesta::Fiesta::load(&data)?;
         let cbs = cbs::Cbs::new();
-        let stores = stores::Stores::new();
+        let stores = stores::Stores::load(&data)?;
         let daily_rewards = daily_rewards::DailyRewards::new();
         let mode_passes = mode_passes::ModePasses::load(&data)?;
         let expedition = expedition::Expedition::load(&data)?;
@@ -1605,7 +1605,9 @@ impl Session {
                     let game = self.game.clone();
                     let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
                     let f = d.msg.to_json(true);
-                    game.stores.handle(&kind, &f, &mut p)
+                    let now = lo_core::pytime::now();
+                    game.stores
+                        .handle(&kind, &f, &mut p, &game.cal, &game.markers, now)
                 };
                 if msgs.is_empty() {
                     Ok(())

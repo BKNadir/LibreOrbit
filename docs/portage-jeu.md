@@ -1204,8 +1204,11 @@ porter.
 de Mileage Market, du VIP Merchant et des bundles Returnee renvoient `ExpeditionBuyTicketCommand` (result false,
 pile vide) puis l'écran « … Shop > Extras (uridium). » ; les échanges Mileage et VIP sans jeton ou sans achat
 renvoient leurs commandes « insufficient resources » ; la réclamation Returnee hors campagne et les actions Return of
-Hero / A New Hope ne répondent rien. Vérification : `tools/game_diff … store_req:<requête>` pour les neuf —
-réponses et journaux identiques octet pour octet.
+Hero / A New Hope ne répondent rien. La requête `ReturneeLoginHideUIItemRequest` suit `returnee_hide` : sans
+campagne, le profil reçoit `stores` vide, l'élément de menu `returnee_login` est cherché dans `@arayuz` et renvoyé en
+`WindowItemCommand` avec ses champs, `visible` faux et `maximized` faux (rien si le menu n'a pas l'élément). Une
+campagne finie pose `off` vrai. Vérification : `tools/game_diff … store_req:<requête>` pour les neuf et
+`returnee_hide` — réponses et journaux identiques octet pour octet.
 
 ## Récompenses quotidiennes, Monthly Deluxe sans abonnement (`MonthlyDeluxeClaimRequest`)
 

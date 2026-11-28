@@ -143,6 +143,7 @@ DONE = {
     'VIPMerchantExchangeRequest': "`tools/game_diff` store_req (`VIPMerchantExchangeInsufficientResourcesCommand`, identique)",
     'ReturneeLoginRewardClaimRequest': "`tools/game_diff` store_req (campagne absente : aucune réponse, comme le fork)",
     'ReturneeLoginBundleBuyRequest': "`tools/game_diff` store_req (`ExpeditionBuyTicketCommand` + écran, identiques)",
+    'ReturneeLoginHideUIItemRequest': "`tools/game_diff` returnee_hide (sans campagne : `WindowItemCommand` de `returnee_login` aux champs du menu, caché, identique octet pour octet ; `stores` créé comme `returnee_state`) ; campagne réelle (démarrage, récompenses, achats) à porter",
     'EventReturnOfHeroActionRequest': "`tools/game_diff` store_req (hors événement : aucune réponse, identique)",
     'EventANewHopeActionRequest': "`tools/game_diff` store_req (hors événement : aucune réponse, identique)",
     'MonthlyDeluxeClaimRequest': "`tools/game_diff` daily_deluxe (sans abonnement : `MonthlyDeluxeDayInfoCommand` today -1, rien de réclamé, identique) ; abonnement réel à porter",

@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **286 / 295** cases cochées, 0 BLOQUÉES, soit **273 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **287 / 295** cases cochées, 0 BLOQUÉES, soit **274 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
 - Modules Python : **14 complets**, 16 partiels,
   85 à faire.
@@ -381,7 +381,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `MileageMarketExchangeRequest` — `tools/game_diff` store_req (`MileageMarketInsufficientResourcesCommand`, identique)
 - [x] `MileageMarketPackageBuyRequest` — `tools/game_diff` store_req (insufficient resources, identique)
 - [x] `ReturneeLoginBundleBuyRequest` — `tools/game_diff` store_req (`ExpeditionBuyTicketCommand` + écran, identiques)
-- [ ] `ReturneeLoginHideUIItemRequest`
+- [x] `ReturneeLoginHideUIItemRequest` — `tools/game_diff` returnee_hide (sans campagne : `WindowItemCommand` de `returnee_login` aux champs du menu, caché, identique octet pour octet ; `stores` créé comme `returnee_state`) ; campagne réelle (démarrage, récompenses, achats) à porter
 - [x] `ReturneeLoginRewardClaimRequest` — `tools/game_diff` store_req (campagne absente : aucune réponse, comme le fork)
 - [x] `VIPMerchantExchangeBuyRequest` — `tools/game_diff` store_req (`ExpeditionBuyTicketCommand` + écran, identiques)
 - [x] `VIPMerchantExchangeRequest` — `tools/game_diff` store_req (`VIPMerchantExchangeInsufficientResourcesCommand`, identique)
