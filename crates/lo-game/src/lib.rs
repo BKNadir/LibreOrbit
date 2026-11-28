@@ -35,6 +35,7 @@ pub mod login_markers;
 pub mod mail;
 pub mod map_layout;
 pub mod map_links;
+pub mod mode_passes;
 pub mod pet;
 pub mod quest;
 pub mod rankings;
@@ -184,6 +185,8 @@ pub struct Game {
     pub event_requests: event_requests::EventRequests,
     /// The Vortex of Greed's window and shop.
     pub vortex: vortex::Vortex,
+    /// The mode passes (`mode_passes.py`), the lists.
+    pub mode_passes: mode_passes::ModePasses,
     /// The daily reward windows (`daily_rewards.py`).
     pub daily_rewards: daily_rewards::DailyRewards,
     /// The event stores (`stores.py`) outside their events.
@@ -265,6 +268,7 @@ impl Game {
         let cbs = cbs::Cbs::new();
         let stores = stores::Stores::new();
         let daily_rewards = daily_rewards::DailyRewards::new();
+        let mode_passes = mode_passes::ModePasses::load(&data)?;
         let vortex = vortex::Vortex::load(&data)?;
         let auction = auction::Auction::load(&data)?;
         let autopilot = autopilot::Autopilot::load(&data)?;
@@ -316,6 +320,7 @@ impl Game {
             cbs,
             stores,
             daily_rewards,
+            mode_passes,
             vortex,
             auction,
             autopilot,
@@ -1349,6 +1354,23 @@ impl Session {
                         self.send_bundle(msgs, &note).await
                     }
                     Some(_) => Ok(()),
+                    None => {
+                        self.game.log(&format!("   unanswered: {name}"));
+                        Ok(())
+                    }
+                }
+            }
+            "VoyagersUIRequest" | "TrinityTrialsUIRequest" => {
+                let kind = name.to_string();
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    game.mode_passes.handle(&kind, &f, &mut p, now)
+                };
+                match msgs {
+                    Some(msgs) => self.send_bundle(msgs, &format!("mod: {name}")).await,
                     None => {
                         self.game.log(&format!("   unanswered: {name}"));
                         Ok(())

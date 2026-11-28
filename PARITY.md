@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **252 / 295** cases cochées, soit **239 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **254 / 295** cases cochées, soit **241 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
 - Modules Python : **14 complets**, 15 partiels,
   86 à faire.
@@ -293,10 +293,10 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [ ] `TrinityTrialsClaimPassRewardRequest`
 - [ ] `TrinityTrialsDropLevelOptionalRequest`
 - [ ] `TrinityTrialsGateEnterRequest`
-- [ ] `TrinityTrialsUIRequest`
+- [x] `TrinityTrialsUIRequest` — `tools/game_diff` trinity_ui:1 (`TrinityTrialsPassCommand` identique ; INIT et DROP_LEVEL, qui portent aussi la fenêtre OS, à porter)
 - [ ] `VoyagersClaimPassRewardRequest`
 - [ ] `VoyagersGateEnterRequest`
-- [ ] `VoyagersUIRequest`
+- [x] `VoyagersUIRequest` — `tools/game_diff` voyagers_ui (`VoyagersPassCommand` identique octet pour octet : niveaux, deux pistes, statuts, VIP, restant du mois)
 
 ### 1.20 `refraction_zone.py` (1)
 

@@ -1206,3 +1206,15 @@ réponses et journaux identiques octet pour octet.
 comme `deluxe_day_msg`, avec la note `MonthlyDeluxeClaim`. Vérification : `tools/game_diff … daily_deluxe` — commande
 et journal identiques. L'abonnement réel (achat, 28 jours, récompenses) et les récompenses Mini Client / Unity
 restent à porter.
+
+## Passes de mode (`VoyagersUIRequest`, `TrinityTrialsUIRequest`)
+
+`mode_passes.rs` reprend les fenêtres des passes de Voyagers' Ascent et Trinity Trials (`VoyagersPassCommand`,
+`TrinityTrialsPassCommand`) : seuils de niveaux, pistes gratuite et VIP (`PassItemModule` avec les statuts 0 verrouillé,
+1 réclamé, 2 réclamable, 3 niveau non atteint), VIP acheté ou badge dans l'inventaire, `remainSeconds` jusqu'au
+prochain mois, expérience du niveau courant et du suivant. L'état `passes.<mode>` du profil est remis à zéro au
+changement de mois. La fenêtre Trinity (`optionalType` 1) est seule portée : INIT et DROP_LEVEL portent aussi la
+fenêtre OS (niveaux, amélioration, Xyralith) et restent à faire, comme les réclamations (`VoyagersClaimPassRewardRequest`,
+`TrinityTrialsClaimPassRewardRequest`, `TrinityTrialsDropLevelOptionalRequest`), qui donnent leurs récompenses.
+Vérification : `tools/game_diff … "version,login,voyagers_ui,trinity_ui:1"` — les deux commandes sont identiques octet
+pour octet (`remainSeconds` à la tolérance d'horloge).

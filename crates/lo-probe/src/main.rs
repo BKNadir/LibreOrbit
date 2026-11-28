@@ -266,6 +266,13 @@ fn main() {
                 let slot: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(1);
                 p.send(Struct::new("DispatchInstantCompleteRequest").with("slotId", slot));
             }
+            "voyagers_ui" => {
+                p.send(Struct::new("VoyagersUIRequest"));
+            }
+            "trinity_ui" => {
+                let t: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(1);
+                p.send(Struct::new("TrinityTrialsUIRequest").with("optionalType", t));
+            }
             "daily_deluxe" => {
                 p.send(Struct::new("MonthlyDeluxeClaimRequest"));
             }
