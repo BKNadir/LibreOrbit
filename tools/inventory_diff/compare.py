@@ -392,7 +392,7 @@ def main():
     json.dump(qs, open(qf, 'w'))
     py = run([sys.executable, '-I', os.path.join(HERE, 'oracle.py'), oo, qf],
              os.path.join(tmp, 'python.json'))
-    rs = run(['cargo', 'run', '--quiet', '-p', 'lo-game', '--example', 'inventory_query', '--',
+    rs = run(['cargo', 'run', '--quiet', '-p', 'lo-testkit', '--example', 'inventory_query', '--',
               os.path.join(ROOT, 'data'), qf], os.path.join(tmp, 'rust.json'))
     py, rs = mask(py), mask(rs)
     if len(py) != len(rs):

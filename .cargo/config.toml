@@ -1,0 +1,5 @@
+# The fixtures come from OpenOrbit running in the owner's local time (Python's naive local time).
+# Pin the time zone for processes Cargo starts (tests, examples, `cargo run`) so the comparison
+# tests are reproducible on a machine whose TZ is different (e.g. UTC); a TZ already set wins.
+[env]
+TZ = { value = "Europe/Paris", force = false }

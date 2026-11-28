@@ -235,7 +235,7 @@ def main():
     ap.add_argument('--keep')
     a = ap.parse_args()
     oo = os.path.abspath(a.openorbit)
-    subprocess.run(['cargo', 'build', '--quiet', '--release', '-p', 'lo-game', '--example', 'profile_query'], cwd=ROOT, check=True)
+    subprocess.run(['cargo', 'build', '--quiet', '--release', '-p', 'lo-testkit', '--example', 'profile_query'], cwd=ROOT, check=True)
     tmp = a.keep or tempfile.mkdtemp(prefix='profile_diff_')
     os.makedirs(tmp, exist_ok=True)
     try:

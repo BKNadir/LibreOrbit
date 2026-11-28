@@ -1,5 +1,7 @@
 # LibreOrbit — guide for working on the project
 
+Avant tout développement, relire Obsidian/LibreOrbit/LibreOrbit - Architecture Rust.md et la respecter (crates, une tâche par carte, Session seule propriétaire du profil, GameEvent/Progression, SaveStore).
+
 Rust rewrite of OpenOrbit (https://github.com/kaanumay/OpenOrbit, Python, MIT), a server for the original DarkOrbit Unity
 client. Phase 1: the same behaviour as OpenOrbit, then the owner's improvements (docs/conception.md).
 
@@ -48,7 +50,9 @@ client. Phase 1: the same behaviour as OpenOrbit, then the owner's improvements 
 ## Layout
 
 crates/lo-core (layout, data + worlds, Python-style JSON, logs, Python local time, settings), lo-protocol (client protocol), lo-save (profile),
-lo-web (web login, done), lo-game (game server, in progress), lo-probe (scripted test client), libreorbit (the executable).
+lo-web (web login, done), lo-game (game rules), lo-net (game server network layer: listener, sessions, routing),
+lo-probe (scripted test client), lo-testkit (the comparison examples), libreorbit (the executable).
+Target crates still empty (see MIGRATION.md): lo-data, lo-world, lo-store, lo-client, lo-bots, lo-server.
 frontend/ (ignored by git, never committed): local copy of OpenOrbit's panel interface in frontend/openorbit, see docs/frontend.md. tools/openorbit_bridge: run LibreOrbit from OpenOrbit's panel.
 
 Checks before a commit: `cargo fmt --all`, `cargo clippy --all-targets` (no warnings), `cargo test`, and the comparison

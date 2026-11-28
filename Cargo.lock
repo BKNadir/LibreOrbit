@@ -473,7 +473,7 @@ name = "libreorbit"
 version = "0.1.0"
 dependencies = [
  "lo-core",
- "lo-game",
+ "lo-net",
  "lo-panel",
  "lo-protocol",
  "lo-web",
@@ -487,6 +487,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "47d9d19d1d6efa0109d2f65ff4c85cddd50bd572e5a00127ab10987290bcefae"
 
 [[package]]
+name = "lo-bots"
+version = "0.1.0"
+
+[[package]]
 name = "lo-chat"
 version = "0.1.0"
 dependencies = [
@@ -494,6 +498,10 @@ dependencies = [
  "serde_json",
  "tokio",
 ]
+
+[[package]]
+name = "lo-client"
+version = "0.1.0"
 
 [[package]]
 name = "lo-core"
@@ -506,17 +514,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "lo-data"
+version = "0.1.0"
+
+[[package]]
 name = "lo-game"
 version = "0.1.0"
 dependencies = [
  "chrono",
  "crc32fast",
  "indexmap",
- "lo-chat",
  "lo-core",
  "lo-protocol",
  "lo-save",
  "regex",
+ "serde_json",
+]
+
+[[package]]
+name = "lo-net"
+version = "0.1.0"
+dependencies = [
+ "lo-chat",
+ "lo-core",
+ "lo-game",
+ "lo-protocol",
+ "lo-save",
  "serde_json",
  "tokio",
 ]
@@ -563,6 +586,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "lo-server"
+version = "0.1.0"
+
+[[package]]
+name = "lo-store"
+version = "0.1.0"
+
+[[package]]
+name = "lo-testkit"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "lo-core",
+ "lo-game",
+ "lo-save",
+ "serde_json",
+]
+
+[[package]]
 name = "lo-web"
 version = "0.1.0"
 dependencies = [
@@ -577,6 +619,10 @@ dependencies = [
  "tokio",
  "ureq",
 ]
+
+[[package]]
+name = "lo-world"
+version = "0.1.0"
 
 [[package]]
 name = "log"

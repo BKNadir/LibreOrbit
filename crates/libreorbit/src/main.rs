@@ -49,7 +49,7 @@ fn main() -> ExitCode {
             }
         }
         "game" => {
-            let cfg = match lo_game::Config::from_args(rest) {
+            let cfg = match lo_net::Config::from_args(rest) {
                 Ok(c) => c,
                 Err(e) => {
                     eprintln!("{e}");
@@ -64,7 +64,7 @@ fn main() -> ExitCode {
                     return ExitCode::FAILURE;
                 }
             };
-            let game = match lo_game::Game::new(cfg, spec, &layout, rest) {
+            let game = match lo_net::Game::new(cfg, spec, &layout, rest) {
                 Ok(g) => g,
                 Err(e) => {
                     eprintln!("{e}");
@@ -75,7 +75,7 @@ fn main() -> ExitCode {
                 .enable_all()
                 .build()
                 .expect("tokio runtime");
-            match rt.block_on(lo_game::run(game)) {
+            match rt.block_on(lo_net::run(game)) {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(e) => {
                     eprintln!("{e}");
@@ -125,14 +125,14 @@ fn main() -> ExitCode {
                     return ExitCode::FAILURE;
                 }
             };
-            let game_cfg = match lo_game::Config::from_args(&args) {
+            let game_cfg = match lo_net::Config::from_args(&args) {
                 Ok(c) => c,
                 Err(e) => {
                     eprintln!("{e}");
                     return ExitCode::from(2);
                 }
             };
-            let game = match lo_game::Game::new(game_cfg, spec, &layout, &args) {
+            let game = match lo_net::Game::new(game_cfg, spec, &layout, &args) {
                 Ok(g) => g,
                 Err(e) => {
                     eprintln!("{e}");
@@ -163,7 +163,7 @@ fn main() -> ExitCode {
                     None => eprintln!("panel: {panel_port} could not listen"),
                 }
                 tokio::spawn(lo_web::run(web));
-                tokio::spawn(lo_game::run(game));
+                tokio::spawn(lo_net::run(game));
                 std::future::pending::<()>().await;
             });
             ExitCode::SUCCESS

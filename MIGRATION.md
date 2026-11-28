@@ -1,0 +1,47 @@
+# Migration vers l'architecture cible
+
+Référence obligatoire : `Obsidian/LibreOrbit/LibreOrbit - Architecture Rust.md`, à relire avant tout développement
+(voir l'en-tête de `CLAUDE.md`). Ce fichier ne décrit que l'ordre du travail ; en cas de doute, la note fait foi.
+
+Chaque étape se termine avec `cargo test`, `cargo clippy --all-targets` (aucun avertissement) et `cargo fmt --all
+--check` verts, et les comparaisons concernées à zéro différence. Les étapes 1 à 3 sont du rangement pur (aucun
+changement de comportement) ; l'étape 4 fixe les conventions que tout le reste copiera.
+
+## Étapes
+
+- [x] **1. Workspace** — créer les crates vides et déplacer le code existant sans le modifier : protocole →
+  `lo-protocol`, handlers → `lo-net` / `lo-game`, outils de diff → `lo-testkit`. Aucun changement de comportement.
+  *Fait* : `lo-net` extrait de `lo-game` (`Config`, `Game`, `Session`, `run`), exemples déplacés dans `lo-testkit`,
+  crates cibles `lo-data`, `lo-world`, `lo-store`, `lo-client`, `lo-bots`, `lo-server` créées vides.
+  `ship_module_diff` : 869 requêtes, 0 différence.
+- [ ] **2. Types communs** — `lo-core` (ids, `Clock`, `Rng`, `GameEvent`) et `lo-data` (`GameData` immuable) ;
+  remplacer les accès directs aux JSON.
+- [ ] **3. Profil et persistance** — `Profile` + `SaveStore` (`JsonFileStore`), avec `integrity` et journal
+  d'interventions présents dès maintenant.
+- [ ] **4. Squelette du monde** — `MapState`, une tâche par carte, tick fixe de 0,1 s (10 Hz, relevé dans `world.py`),
+  `MapRegistry`, `Join`/`Leave`, déplacement et visibilité : le joueur entre en carte et voit les autres.
+- [ ] **5. Combat et aliens** — lasers, roquettes, dégâts, mort, `alien.py`, butin, boîtes, minerais, `ShipStats`.
+- [ ] **6. Portails et `change_map`** — débloque les trois requêtes BLOQUÉES (`ExpeditionBackRequest`,
+  `ApotheosisProgressRequest`, `PublicWorldBossRequest`).
+- [ ] **7. Bus d'événements** — brancher en `Progression` les quêtes, succès, passes et astuces déjà portés ; le monde
+  n'appelle plus directement ces systèmes.
+- [ ] **8. Scénario solo vert** — jalon « jouable en solo » atteint (critères ci-dessous).
+
+## Critères de fin du jalon « jouable en solo »
+
+Scénario de référence, rejoué par `lo-testkit::scenario` et comparé à OpenOrbit (structure des paquets, valeurs
+aléatoires vérifiées par plages) :
+
+- [ ] Connexion
+- [ ] Déplacement
+- [ ] Tuer un alien
+- [ ] Ramasser sa boîte
+- [ ] Miner
+- [ ] Sauter un portail
+- [ ] Changer de carte
+- [ ] Mourir
+- [ ] Réparer
+- [ ] Revenir en station
+
+Ensuite, hors jalon, dans l'ordre de la note : P.E.T. en jeu, panneau, client, modules restants par famille, tchat
+complet, bots.

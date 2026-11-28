@@ -1,0 +1,10 @@
+[package]
+name = "lo-world"
+description = "Map simulation: entities, ticks, combat, aliens, loot, portals and the in-game P.E.T. (world.py)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+

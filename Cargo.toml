@@ -11,6 +11,7 @@ repository = "https://github.com/BKNadir/LibreOrbit"
 rust-version = "1.85"
 
 [workspace.dependencies]
+lo-net = { path = "crates/lo-net" }
 lo-core = { path = "crates/lo-core" }
 lo-chat = { path = "crates/lo-chat" }
 lo-panel = { path = "crates/lo-panel" }

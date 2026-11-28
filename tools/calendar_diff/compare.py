@@ -129,7 +129,7 @@ def main():
     ap.add_argument('--keep', help='keep the query and answer files in this folder')
     a = ap.parse_args()
     oo = os.path.abspath(a.openorbit)
-    subprocess.run(['cargo', 'build', '--quiet', '--release', '-p', 'lo-game', '--example', 'calendar_query'], cwd=ROOT,
+    subprocess.run(['cargo', 'build', '--quiet', '--release', '-p', 'lo-testkit', '--example', 'calendar_query'], cwd=ROOT,
                    check=True)
     exe = os.path.join(ROOT, 'target', 'release', 'examples', 'calendar_query')
     tmp = a.keep or tempfile.mkdtemp(prefix='calendar_diff_')

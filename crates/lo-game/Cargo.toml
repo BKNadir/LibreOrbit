@@ -9,7 +9,6 @@ repository.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-lo-chat.workspace = true
 chrono.workspace = true
 crc32fast.workspace = true
 lo-core.workspace = true
@@ -18,4 +17,3 @@ lo-save.workspace = true
 regex.workspace = true
 serde_json.workspace = true
 indexmap.workspace = true
-tokio.workspace = true

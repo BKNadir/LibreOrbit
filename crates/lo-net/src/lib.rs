@@ -1,0 +1,5504 @@
+//! The game server's network layer (OpenOrbit's `game.py`, TCP 8081): the listener, the
+//! sessions, request routing and the login bundles. The game rules live in `lo-game`.
+//!
+//! Extracted from `lo-game` without behaviour change (migration step 1).
+
+use lo_core::pyrandom::Random;
+use lo_core::settings::{Settings, truthy};
+use lo_core::{GameData, Layout, LogDir};
+use lo_game::bundles::{Msg, Templates};
+use lo_game::*;
+use lo_protocol::display::{fmt, redact, secrets_of};
+use lo_protocol::{Framer, Spec, Struct, frame};
+use lo_save::Profile;
+use lo_save::hangar::py_str;
+use serde_json::{Value, json};
+use std::net::SocketAddr;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::{TcpListener, TcpStream};
+
+/// Requests never written to the log (`UNLOGGED`).
+const UNLOGGED: [&str; 4] = [
+    "MoveRequest",
+    "KeepAlive",
+    "AttackRocketRequest",
+    "EggTriggerRequest",
+];
+
+/// Settings, with the command-line names of `game.py`.
+#[derive(Debug, Clone)]
+pub struct Config {
+    pub log_dir: PathBuf,
+    /// `--profile`: the save slot's profile (default: the active slot's).
+    pub profile: Option<PathBuf>,
+    /// `--settings`: the game settings file.
+    pub settings: Option<PathBuf>,
+    /// `--stop-file`: when it appears the profile is saved and the server stops.
+    pub stop_file: Option<PathBuf>,
+    pub no_popups: bool,
+    pub near_npc: bool,
+    pub invulnerable: bool,
+    pub control: bool,
+    pub multiplayer: bool,
+    pub address: String,
+    pub port: u16,
+}
+
+impl Config {
+    /// `<log_folder> [--profile=] [--settings=] [--stop-file=] [--no-popups] [--near-npc] [--invulnerable] [--control]
+    /// [--multiplayer]`, plus LibreOrbit's `--port=8081`.
+    pub fn from_args(args: &[String]) -> Result<Config, String> {
+        let log_dir = args
+            .iter()
+            .find(|a| !a.starts_with("--"))
+            .cloned()
+            .unwrap_or_else(|| ".".into());
+        let mut c = Config {
+            log_dir: log_dir.into(),
+            profile: None,
+            settings: None,
+            stop_file: None,
+            no_popups: false,
+            near_npc: false,
+            invulnerable: false,
+            control: false,
+            multiplayer: false,
+            address: "127.0.0.1".into(),
+            port: 8081,
+        };
+        for a in args.iter().filter(|a| a.starts_with("--")) {
+            let (k, v) = a[2..].split_once('=').unwrap_or((&a[2..], ""));
+            match k {
+                "profile" => c.profile = Some(v.into()),
+                "settings" => c.settings = Some(v.into()),
+                "stop-file" => c.stop_file = Some(v.into()),
+                "no-popups" => c.no_popups = true,
+                "near-npc" => c.near_npc = true,
+                "invulnerable" => c.invulnerable = true,
+                "control" => c.control = true,
+                "multiplayer" => c.multiplayer = true,
+                "port" => c.port = v.parse().map_err(|_| format!("invalid --port {v:?}"))?,
+                _ => {}
+            }
+        }
+        Ok(c)
+    }
+}
+
+/// The game server's shared state.
+pub struct Game {
+    pub cfg: Config,
+    pub spec: Spec,
+    pub logs: LogDir,
+    pub settings: Arc<Settings>,
+    pub templates: Templates,
+    pub links: map_links::MapLinks,
+    /// The maps' geometry (`map_layout.py`: safe zones, obstacles, mine fields).
+    pub layout: map_layout::MapLayout,
+    pub items: items::ItemData,
+    pub markers: login_markers::LoginMarkers,
+    pub cal: event_calendar::EventCalendar,
+    pub ranks: ranks::Ranks,
+    pub quests: quest::QuestData,
+    pub world_data: world::WorldData,
+    /// The ship module data and the unstable module reads (`ship_module.py`).
+    pub ship_modules: ship_module::ShipModules,
+    /// The particle cannons, breakers, drives and lenses (`particle.py`).
+    pub particle: particle::Particle,
+    /// The Assembly's recipes and states (`assembly.py`).
+    pub assembly: assembly::Assembly,
+    /// The Armory Unlock's pools and draws (`armory.py`).
+    pub armory: armory::Armory,
+    /// Dispatch's retrievers and gates (`dispatch.py`).
+    pub dispatch: dispatch::Dispatch,
+    /// The shop data and the login item builders (`shop.py`).
+    pub shop: shop::Shop,
+    /// The pilot skill tree's login state (`skill_tree.py`).
+    pub skill_tree: skill_tree::SkillTree,
+    /// The auction (`auction.py`).
+    pub auction: auction::Auction,
+    /// The autopilot's settings data (`autopilot.py`).
+    pub autopilot: autopilot::Autopilot,
+    /// The Galaxy Gates' data (`galaxy_gates.py`).
+    pub gates: gates::Gates,
+    /// The Uridium Bank (`bank.py`).
+    pub bank: bank::Bank,
+    /// The ranking reward tables (`rankings.py`).
+    pub rankings: rankings::Rankings,
+    /// `daily_login.json`: the months' rewards of the daily login calendar.
+    pub daily_months: Value,
+    /// The events' requests outside their events (`galactic_strife.py`, `hitac_lottery.py`).
+    pub event_requests: event_requests::EventRequests,
+    /// The Vortex of Greed's window and shop.
+    pub vortex: vortex::Vortex,
+    /// Eternal Black Light (`ebl.py`), the booster choice without a run.
+    pub ebl: ebl::Ebl,
+    /// Astral Ascension (`astral.py`), the first answers.
+    pub astral: astral::Astral,
+    /// Voyagers' Ascent and Trinity Trials entrances (`arena.py`).
+    pub arena: arena::Arena,
+    /// Team Deathmatch and Sector Control (`team_deathmatch.py`, `sector_control.py`).
+    pub match_modes: match_modes::MatchModes,
+    /// Deep Space Echoes (`echoes.py`), the first refusals.
+    pub expedition: expedition::Expedition,
+    /// The Skylab (`skylab.py`), the module page.
+    pub skylab: skylab::Skylab,
+    /// The Season Pass (`season.py`), the level purchase refusal.
+    pub season: season::Season,
+    /// The mode passes (`mode_passes.py`), the lists.
+    pub mode_passes: mode_passes::ModePasses,
+    /// The daily reward windows (`daily_rewards.py`).
+    pub daily_rewards: daily_rewards::DailyRewards,
+    /// The event stores (`stores.py`) outside their events.
+    pub stores: stores::Stores,
+    /// Fever, the Ship Boost Event (`fever.py`).
+    pub fever: fever::Fever,
+    /// Clan Battle Stations (`cbs.py`), without a station.
+    pub cbs: cbs::Cbs,
+    /// The Fiesta Gate (Birthday) outside its event.
+    pub fiesta: fiesta::Fiesta,
+    /// Clans (`clan.py`), clanless answers.
+    pub clan: clan::Clan,
+    /// Groups (`group.py`), single-player answers.
+    pub group: group::Group,
+    /// The GM console (disabled unless the panel enables it).
+    pub gm_console: gm_console::GmConsole,
+    /// Return of Hero's Battle Pass (`return_pass.py`).
+    pub return_pass: return_pass::ReturnPass,
+    /// The Battle Pass (`battle_pass.py`).
+    pub battle_pass: battle_pass::BattlePass,
+    /// Achievements and titles (`achievement.py`).
+    pub achievement: achievement::Achievement,
+    /// Event systems outside their events (`galaxy_trek.py`, `urgent_quests.py`, `ship_warp.py`, `nova.py`, `qfc.py`).
+    pub event_systems: event_systems::EventSystems,
+    /// Event points and their end-of-event rewards (`event_points.py`).
+    pub event_points: std::sync::Mutex<event_points::EventPoints>,
+    /// The currencies and CPUs cleaned up when an event ends (`event_end.py`).
+    pub event_end: event_end::EventEnd,
+    /// The monthly rankings' payout (`monthly_rankings.py`).
+    pub monthly: std::sync::Mutex<monthly_rankings::MonthlyRankings>,
+    /// The Synthesis window (`synthesis.py`).
+    pub synthesis: synthesis::Synthesis,
+    /// The Xeno Resonators (`resonator.py`).
+    pub resonator: resonator::Resonator,
+    /// The Rankings window's Events page (`title_hunt.py`, `world_boss.py`).
+    pub event_rankings: event_rankings::EventRankings,
+    /// The chat server (port 7771), started with the game server (`game.py`).
+    pub chat: Mutex<Option<Arc<lo_chat::Chat>>>,
+    /// The player's profile (the server's own player).
+    pub profile: Mutex<Profile>,
+}
+
+fn self_chat(game: &Arc<Game>) -> &Mutex<Option<Arc<lo_chat::Chat>>> {
+    &game.chat
+}
+
+fn read_json(p: Option<PathBuf>) -> Value {
+    p.and_then(|p| std::fs::read_to_string(p).ok())
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_else(|| Value::Object(Default::default()))
+}
+
+impl Game {
+    /// Loads the data, the templates, the settings and the profile. `args`: the command line (`--event`).
+    pub fn new(cfg: Config, spec: Spec, layout: &Layout, args: &[String]) -> Result<Game, String> {
+        let logs = LogDir::new(&cfg.log_dir).map_err(|e| format!("log folder: {e}"))?;
+        let settings_path = cfg
+            .settings
+            .clone()
+            .unwrap_or_else(|| layout.settings_path(None));
+        let settings = Arc::new(Settings::bind(settings_path));
+        let data = GameData::from_env(&layout.data);
+        let links = map_links::MapLinks::load(&data)?;
+        let map_layout = map_layout::MapLayout::load(&data)?;
+        let templates = Templates::new(
+            read_json(layout.template("login.json")),
+            read_json(layout.template("maps.json")),
+            read_json(layout.template("responses.json")),
+            &links,
+        );
+        let items = items::ItemData::load(&data)?;
+        let markers = login_markers::LoginMarkers::load(&data)?;
+        let ranks = ranks::Ranks::load(&data)?;
+        let quests = quest::QuestData::load(&data)?;
+        let world_data = world::WorldData::load(&data)?;
+        let ship_modules = ship_module::ShipModules::load(&data)?;
+        let particle = particle::Particle::load(&data)?;
+        let shop = shop::Shop::load(&data)?;
+        let assembly = assembly::Assembly::load(&data)?;
+        let armory = armory::Armory::load(&data)?;
+        let dispatch = dispatch::Dispatch::load(&data)?;
+        let event_rankings = event_rankings::EventRankings::load(&data)?;
+        let resonator = resonator::Resonator::load(&data)?;
+        let synthesis = synthesis::Synthesis::load(&data)?;
+        let battle_pass = battle_pass::BattlePass::load(&data)?;
+        let achievement = achievement::Achievement::load(&data)?;
+        let event_systems = event_systems::EventSystems::load(&data)?;
+        let event_points = std::sync::Mutex::new(event_points::EventPoints::load(&data)?);
+        let event_end = event_end::EventEnd::load(&data)?;
+        let monthly = std::sync::Mutex::new(monthly_rankings::MonthlyRankings::new());
+        let return_pass = return_pass::ReturnPass::load(&data)?;
+        let gm_console = gm_console::GmConsole::new();
+        let event_requests = event_requests::EventRequests::load(&data)?;
+        let group = group::Group::new();
+        let clan = clan::Clan::new();
+        let fiesta = fiesta::Fiesta::load(&data)?;
+        let cbs = cbs::Cbs::new();
+        let stores = stores::Stores::load(&data)?;
+        let fever = fever::Fever::load(&data)?;
+        let daily_rewards = daily_rewards::DailyRewards::load(&data)?;
+        let mode_passes = mode_passes::ModePasses::load(&data)?;
+        let expedition = expedition::Expedition::load(&data)?;
+        let match_modes = match_modes::MatchModes::load(&data)?;
+        let season = season::Season::load(&data)?;
+        let skylab = skylab::Skylab::load(&data)?;
+        let arena = arena::Arena::load(&data)?;
+        let astral = astral::Astral::load(&data)?;
+        let ebl = ebl::Ebl::load(&data)?;
+        let vortex = vortex::Vortex::load(&data)?;
+        let auction = auction::Auction::load(&data)?;
+        let autopilot = autopilot::Autopilot::load(&data)?;
+        let gates = gates::Gates::load(&data)?;
+        let bank = bank::Bank::load(&data)?;
+        let rankings = rankings::Rankings::load(&data)?;
+        let daily_months = data
+            .raw("daily_login.json")
+            .map(|v| v["months"].clone())
+            .unwrap_or_else(|_| json!({}));
+        let skill_tree = skill_tree::SkillTree::load(&data)?;
+        let mut cal = event_calendar::EventCalendar::load(&data, settings.clone())?;
+        cal.configure(args);
+        let profile_path = cfg
+            .profile
+            .clone()
+            .unwrap_or_else(|| layout.profile_path(None));
+        let seed = templates.entry.get("seed").cloned().unwrap_or(Value::Null);
+        let mut profile =
+            Profile::load(&profile_path, &seed, &settings).map_err(|e| format!("profile: {e}"))?;
+        // new_systems: QFCs that arrived without a record (attached ship, first attribute)
+        {
+            let mut qrng = Random::default();
+            let log = |s: &str| logs.log("gs.log", s);
+            shop.qfc.heal(&mut profile, &mut qrng, &log);
+        }
+        // nova.resume: the equipped captain does not spend during the server's downtime
+        shop.nova.resume(&mut profile, lo_core::pytime::now());
+        Ok(Game {
+            cfg,
+            spec,
+            logs,
+            settings,
+            templates,
+            links,
+            layout: map_layout,
+            items,
+            markers,
+            cal,
+            ranks,
+            quests,
+            world_data,
+            ship_modules,
+            particle,
+            assembly,
+            armory,
+            dispatch,
+            event_rankings,
+            resonator,
+            synthesis,
+            battle_pass,
+            achievement,
+            event_systems,
+            event_points,
+            event_end,
+            monthly,
+            return_pass,
+            gm_console,
+            event_requests,
+            group,
+            clan,
+            fiesta,
+            cbs,
+            stores,
+            fever,
+            daily_rewards,
+            mode_passes,
+            expedition,
+            match_modes,
+            season,
+            skylab,
+            arena,
+            astral,
+            ebl,
+            vortex,
+            auction,
+            autopilot,
+            gates,
+            bank,
+            rankings,
+            daily_months,
+            shop,
+            skill_tree,
+            chat: Mutex::new(None),
+            profile: Mutex::new(profile),
+        })
+    }
+
+    fn world<'a>(&'a self, seed: &'a Value, now: f64) -> bundles::World<'a> {
+        bundles::World {
+            templates: &self.templates,
+            links: &self.links,
+            items: &self.items,
+            markers: &self.markers,
+            cal: &self.cal,
+            settings: &self.settings,
+            bank: &self.bank,
+            quests: &self.quests,
+            assembly: &self.assembly,
+            dispatch: &self.dispatch,
+            battle_pass: &self.battle_pass,
+            daily_rewards: &self.daily_rewards,
+            season: &self.season,
+            rankings: &self.rankings,
+            ebl: &self.ebl,
+            astral: &self.astral,
+            shop: &self.shop,
+            seed,
+            now,
+            no_popups: self.cfg.no_popups,
+        }
+    }
+
+    /// A line in `gs.log`.
+    pub fn log(&self, text: &str) {
+        self.logs.log("gs.log", text);
+    }
+
+    /// Frames of the messages; one that cannot be encoded is logged and skipped (`encode`).
+    pub fn encode_msgs(&self, msgs: Vec<Msg>) -> Vec<u8> {
+        let mut data = Vec::new();
+        for (name, fields) in msgs {
+            let mut f = fields;
+            if let Some(o) = f.as_object_mut() {
+                o.shift_remove("_m");
+            }
+            let encoded = Struct::from_json(&f, Some(&name))
+                .map_err(|e| e.to_string())
+                .and_then(|mut s| {
+                    s.class = name.clone();
+                    self.spec.encode(&s).map_err(|e| e.to_string())
+                })
+                .and_then(|p| frame(&p).map_err(|e| e.to_string()));
+            match encoded {
+                Ok(fr) => data.extend(fr),
+                Err(e) => self.log(&format!("   could not encode, not sent: {name}: {e}")),
+            }
+        }
+        data
+    }
+
+    /// The profile to disk if it changed (`save_profile`); an error is logged and tried again later.
+    pub fn save_profile(&self) {
+        let mut p = self.profile.lock().unwrap_or_else(|e| e.into_inner());
+        if let Err(e) = p.save(false) {
+            self.log(&format!("   could not save the profile: {e}"));
+        }
+    }
+
+    fn world_ctx(&self) -> world::Ctx<'_> {
+        world::Ctx {
+            data: &self.world_data,
+            links: &self.links,
+            cal: &self.cal,
+            settings: &self.settings,
+        }
+    }
+}
+
+/// `('127.0.0.1', 51000)` like Python's address tuple.
+fn py_addr(a: SocketAddr) -> String {
+    format!("('{}', {})", a.ip(), a.port())
+}
+
+/// Listens on the game port and serves every connection.
+pub async fn run(game: Game) -> std::io::Result<()> {
+    let game = Arc::new(game);
+    // game.py starts the chat (port 7771) before the game port; the rooms and the authentication come next
+    let chat_game = game.clone();
+    let chat_log: Arc<dyn Fn(&str) + Send + Sync> = Arc::new(move |s: &str| chat_game.log(s));
+    let chat_addr = game.cfg.address.clone();
+    let report = game.logs.dir().join("chat_reports.jsonl");
+    if let Some((_, chat)) = lo_chat::start(&chat_addr, lo_chat::PORT, chat_log, Some(report)).await
+    {
+        *self_chat(&game).lock().unwrap_or_else(|e| e.into_inner()) = Some(chat);
+    }
+    let listener = TcpListener::bind((game.cfg.address.as_str(), game.cfg.port)).await?;
+    game.log(&format!(
+        "gs listening {}:{} | LibreOrbit {} (game in progress: login, map world without combat)",
+        game.cfg.address,
+        game.cfg.port,
+        env!("CARGO_PKG_VERSION")
+    ));
+    let g = game.clone();
+    tokio::spawn(async move {
+        // the profile to disk every 10 s if it changed; --stop-file: saved and closed when the file appears (`autosave`)
+        let mut last = std::time::Instant::now();
+        loop {
+            tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+            if let Some(stop) = &g.cfg.stop_file
+                && stop.exists()
+            {
+                {
+                    let mut p = g.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    if let Err(e) = p.save(true) {
+                        g.log(&format!("panel: save error while stopping {e}"));
+                    }
+                }
+                g.log("panel: stop request, profile saved, server shutting down");
+                let _ = std::fs::remove_file(stop);
+                std::process::exit(0);
+            }
+            if last.elapsed().as_secs_f64() >= 10.0 {
+                last = std::time::Instant::now();
+                g.save_profile();
+            }
+        }
+    });
+    loop {
+        let (sock, addr) = listener.accept().await?;
+        let game = game.clone();
+        tokio::spawn(async move { Session::new(game, sock, addr).run().await });
+    }
+}
+
+/// A client connection.
+struct Session {
+    game: Arc<Game>,
+    rd: tokio::net::tcp::OwnedReadHalf,
+    /// Frames to the writer task (the world loop sends through it too).
+    tx: tokio::sync::mpsc::UnboundedSender<Vec<u8>>,
+    /// The map world, started after the first ready bundle (`start_world`).
+    world: Option<Arc<Mutex<world::World>>>,
+    alive: Arc<std::sync::atomic::AtomicBool>,
+    addr: SocketAddr,
+    secrets: Vec<String>,
+    menu: templates::MenuState,
+    quest: quest::Quests,
+    /// Python's global `random` for the systems that draw (the unstable modules roll on first look).
+    rng: Random,
+    /// The login bundle was sent; the ready bundle answers the next `ReadyRequest`.
+    map_pending: bool,
+    /// The chat's welcome announcement was sent (`chat_login`'s `welcomed`).
+    welcomed: bool,
+    ready_n: u32,
+    /// The last config switch (`shop.last_config`, 5 s apart).
+    last_config: f64,
+    /// Categories whose shop list already went with the hangar (`Shop.sent_lists`).
+    sent_lists: std::collections::HashSet<String>,
+    /// The exit countdown (`game.logout_timer`).
+    logout: Option<tokio::task::JoinHandle<()>>,
+    /// The countdown ended: the run loop stops and the connection closes (`logout_done`).
+    logged_out: Arc<tokio::sync::Notify>,
+    /// The last window notified (`UIButtonTriggerRequest`, `social.last_window`): (item, time).
+    last_window: Option<(String, f64)>,
+    /// The contacts the client saw last (`contacts.LAST`).
+    contacts_last: Option<contacts::Rows>,
+    /// When the pilot card last accounted for the time played (`play_start`).
+    play_start: Option<f64>,
+    /// The gate info the client holds (`Gates.sent`).
+    gates_sent: Option<String>,
+    /// The R-Zone is queued (`refraction_zone.queued`); the world's start sends it again.
+    rzone_queued: bool,
+}
+
+impl Session {
+    fn new(game: Arc<Game>, sock: TcpStream, addr: SocketAddr) -> Session {
+        let _ = sock.set_nodelay(true);
+        let (rd, mut wr) = sock.into_split();
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<Vec<u8>>();
+        tokio::spawn(async move {
+            while let Some(data) = rx.recv().await {
+                if wr.write_all(&data).await.is_err() {
+                    break;
+                }
+            }
+        });
+        Session {
+            game,
+            rd,
+            tx,
+            world: None,
+            alive: Arc::new(std::sync::atomic::AtomicBool::new(true)),
+            addr,
+            secrets: Vec::new(),
+            menu: templates::MenuState::default(),
+            quest: quest::Quests::default(),
+            rng: Random::default(),
+            map_pending: false,
+            welcomed: false,
+            ready_n: 0,
+            last_config: 0.0,
+            sent_lists: std::collections::HashSet::new(),
+            logout: None,
+            logged_out: Arc::new(tokio::sync::Notify::new()),
+            last_window: None,
+            contacts_last: Some(contacts::Rows::new()),
+            play_start: None,
+            gates_sent: None,
+            rzone_queued: false,
+        }
+    }
+
+    /// `Auction.handle`: the ended periods' settlement (and the auto bids) before the reply.
+    fn auction_settle(
+        &mut self,
+        game: &Arc<Game>,
+        p: &mut Profile,
+        now: f64,
+        auto: bool,
+    ) -> Vec<Msg> {
+        Self::auction_settle_msgs(
+            game,
+            p,
+            &mut self.rng,
+            &mut self.menu.status_cache,
+            now,
+            auto,
+        )
+    }
+
+    /// `Auction.settle` + `Auction.auto` (the tick and the requests share it).
+    fn auction_settle_msgs(
+        game: &Arc<Game>,
+        p: &mut Profile,
+        rng: &mut Random,
+        menu: &mut serde_json::Map<String, Value>,
+        now: f64,
+        auto: bool,
+    ) -> Vec<Msg> {
+        let log = |s: &str| game.log(s);
+        let lang = game.shop.lang.clone();
+        let mut reward = |p: &mut Profile, loot: &str, n: i64| {
+            game.shop
+                .reward(
+                    &game.items,
+                    &game.ship_modules,
+                    &game.skill_tree,
+                    &game.settings,
+                    Some(&game.cal),
+                    p,
+                    rng,
+                    menu,
+                    loot,
+                    n,
+                    1,
+                    now,
+                    &log,
+                )
+                .unwrap_or_default()
+        };
+        let mut gain = |p: &mut Profile, kind: &str, n: i64| match kind {
+            "credits" => ranks::gain_currency(p, "credits", n, Some("auction_bookMoneyBack"), ""),
+            "uridium" => {
+                ranks::gain_currency(p, "uridium", n, Some("auction_bookMoneyBack"), "");
+                game.bank.accrue(p, n, Some("auction_bookMoneyBack"));
+            }
+            _ => {}
+        };
+        let mut money = |p: &Profile| game.shop.money_msgs(&game.items, p);
+        let mut mail = |p: &mut Profile, loot: &str, kind: &str, amount: i64, msg_type: i64| {
+            let extra = json!({"lootId": loot, "auctionType": kind, "amount": amount,
+                               "msgType": msg_type, "auctionId": 0});
+            let Some(extra) = extra.as_object() else {
+                return Vec::new();
+            };
+            let rec = lo_game::mail::add_record(p, now, 60, "", "", "", 0, extra, true);
+            vec![(
+                "UserMessageNewCommand".to_string(),
+                json!({"userMessageInfoCommand": lo_game::mail::info(p, &rec, true),
+                       "unreadCount": lo_game::mail::unread(p)}),
+            )]
+        };
+        let mut msgs = game.auction.settle(
+            &game.shop,
+            &game.items,
+            &game.settings,
+            p,
+            now,
+            &mut reward,
+            &mut gain,
+            &mut money,
+            &mut mail,
+            &lang,
+            &log,
+        );
+        if auto {
+            msgs.extend(game.auction.auto(
+                &game.shop,
+                &game.items,
+                &game.settings,
+                p,
+                now,
+                &lang,
+                &log,
+            ));
+        }
+        msgs
+    }
+
+    async fn run(mut self) {
+        self.game.log(&format!("connect {}", py_addr(self.addr)));
+        let mut framer = Framer::new(true);
+        let mut buf = vec![0u8; 65536];
+        loop {
+            let n = tokio::select! {
+                r = self.rd.read(&mut buf) => match r {
+                    Ok(0) => break,
+                    Ok(n) => n,
+                    Err(e) => {
+                        self.game.log(&format!("   connection closed: {e}"));
+                        break;
+                    }
+                },
+                // `logout_done`: the connection closes after `0|l`
+                () = self.logged_out.notified() => break,
+            };
+            let packets = match framer.feed(&buf[..n]) {
+                Ok(p) => p,
+                Err(e) => {
+                    self.game.log(&format!("error\n{e}"));
+                    break;
+                }
+            };
+            for p in packets {
+                if let Err(e) = self.on_packet(&p).await {
+                    self.game.log(&format!("   connection closed: {e}"));
+                    self.close();
+                    return;
+                }
+            }
+        }
+        self.close();
+    }
+
+    /// The connection ended: the world loop stops, the profile is saved (`close_session`).
+    fn close(&mut self) {
+        self.alive.store(false, std::sync::atomic::Ordering::SeqCst);
+        if let Some(w) = self.world.take() {
+            let now = lo_core::pytime::now();
+            let (x, y) = w.lock().unwrap_or_else(|e| e.into_inner()).hero.pos(now);
+            let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+            p.d["position"]["x"] = Value::from(x as i64);
+            p.d["position"]["y"] = Value::from(y as i64);
+            p.mark_dirty();
+        }
+        self.game.save_profile();
+        self.game.log(&format!("disconnect {}", py_addr(self.addr)));
+    }
+
+    async fn on_packet(&mut self, payload: &[u8]) -> std::io::Result<()> {
+        let d = self.game.spec.decode(payload);
+        let name = d.name.as_str();
+        if name == "LoginRequest" {
+            secrets_of(&d.msg, &mut self.secrets);
+        }
+        if !UNLOGGED.contains(&name) {
+            let err = d
+                .error
+                .as_ref()
+                .map(|e| format!(" [ERROR {e}]"))
+                .unwrap_or_default();
+            let mid = d.id.map_or_else(|| "None".into(), |i| i.to_string());
+            self.game.log(&format!(
+                "<- {name}({mid}) {}{err}",
+                fmt(&redact(&d.msg, &self.secrets), true, 300)
+            ));
+        }
+        match name {
+            "VersionRequest" => {
+                let version = d.msg.str("version").unwrap_or_default().to_string();
+                self.send(
+                    vec![
+                        Struct::new("VersionCommand")
+                            .with("version", version)
+                            .with("equal", true),
+                    ],
+                    false,
+                )
+                .await
+            }
+            "KeepAlive" => self.send(vec![Struct::new("StayinAlive")], true).await,
+            "LoginRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    lo_game::mail::open(&mut p, lo_core::pytime::now());
+                    autopilot::Autopilot::open(&mut p);
+                    self.revive_on_login(&mut p);
+                    let now = lo_core::pytime::now();
+                    game.ranks.daily_rank(
+                        &game.items,
+                        &mut p,
+                        &game.settings,
+                        login_markers::Player::LOCAL,
+                        now,
+                        false,
+                        &mut |_| {},
+                    );
+                    let seed = game
+                        .templates
+                        .entry
+                        .get("seed")
+                        .cloned()
+                        .unwrap_or(Value::Null);
+                    let w = game.world(&seed, lo_core::pytime::now());
+                    let msgs = bundles::login_batch(&w, &mut p, &mut self.menu, "entry", true);
+                    let log = |s: &str| game.log(s);
+                    let rng = &mut self.rng;
+                    let menu = &mut self.menu.status_cache;
+                    let quest = &mut self.quest;
+                    let mut grant = |p: &mut Profile, loot: &str, n: i64| {
+                        game.shop
+                            .reward(
+                                &game.items,
+                                &game.ship_modules,
+                                &game.skill_tree,
+                                &game.settings,
+                                Some(&game.cal),
+                                p,
+                                rng,
+                                menu,
+                                loot,
+                                n,
+                                1,
+                                now,
+                                &log,
+                            )
+                            .unwrap_or_default()
+                    };
+                    bundles::with_systems(&w, &mut p, quest, msgs, &mut grant, &log)
+                };
+                self.send_bundle(msgs, "login bundle").await?;
+                self.map_pending = true;
+                Ok(())
+            }
+            "ReadyRequest" if self.map_pending => {
+                self.map_pending = false;
+                self.ready_n += 1;
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let seed = game
+                        .templates
+                        .entry
+                        .get("seed")
+                        .cloned()
+                        .unwrap_or(Value::Null);
+                    let w = game.world(&seed, lo_core::pytime::now());
+                    let mut msgs = bundles::login_batch(&w, &mut p, &mut self.menu, "ready", true);
+                    // game.py ReadyRequest: the shop, then the P.E.T., then the Restabilize list
+                    let now = lo_core::pytime::now();
+                    msgs.extend(game.shop.login_msgs(
+                        &game.items,
+                        &game.settings,
+                        &game.cal,
+                        &game.skill_tree,
+                        &self.menu.status_cache,
+                        &mut p,
+                        now,
+                    ));
+                    msgs.extend(pet::login_msgs(&game.items, &game.settings, &mut p, now));
+                    // new_systems.login_msgs: the QFC list, the Synthesis list, the drives'/lenses' lock list
+                    msgs.push(game.shop.qfc.list_cmd(&p));
+                    msgs.push(game.synthesis.list_cmd(&game.resonator));
+                    let (ln, lf) = game.particle.lock_list_cmd(&mut p, &mut self.rng);
+                    msgs.push((ln, lf));
+                    msgs.push(game.shop.nova.perk_update_cmd(&mut p, now));
+                    // game.py ReadyRequest: the Restabilize list and the Recycle "don't show again" choice (`unstable`)
+                    let (name, list) = game.ship_modules.list_cmd(
+                        &game.items,
+                        &game.settings,
+                        &game.particle,
+                        &mut p,
+                        &mut self.rng,
+                    );
+                    msgs.push((name, list));
+                    msgs.push((
+                        "RerollWindowSettingsModule".to_string(),
+                        json!({"rerollPopupSettings": game.ship_modules.reroll_popup(&p)}),
+                    ));
+                    // extra_events.login_msgs: the events' counters (Chromin Rush)
+                    msgs.extend(game.shop.chromin.login_msgs(&game.cal, &p, now));
+                    msgs.extend(game.fever.login_msgs(&game.cal, &game.links, &mut p, now));
+                    // game.py: the monthly rankings' ended month pays at login
+                    let log = |s: &str| game.log(s);
+                    let rng = &mut self.rng;
+                    let menu = &mut self.menu.status_cache;
+                    let mut reward = |p: &mut Profile, loot: &str, n: i64| {
+                        game.shop
+                            .reward(
+                                &game.items,
+                                &game.ship_modules,
+                                &game.skill_tree,
+                                &game.settings,
+                                Some(&game.cal),
+                                p,
+                                rng,
+                                menu,
+                                loot,
+                                n,
+                                1,
+                                now,
+                                &log,
+                            )
+                            .unwrap_or_default()
+                    };
+                    let mut gain = |p: &mut Profile, kind: &str, n: i64| match kind {
+                        "uridium" => {
+                            ranks::gain_currency(p, "uridium", n, Some("ranking_reward"), "");
+                            game.bank.accrue(p, n, Some("ranking_reward"));
+                        }
+                        "credits" => {
+                            ranks::gain_currency(p, "credits", n, Some("ranking_reward"), "")
+                        }
+                        "honor" => {
+                            ranks::gain_currency(p, "honourPoints", n, Some("ranking_reward"), "")
+                        }
+                        "ep" => ranks::gain_currency(p, "ep", n, Some("ranking_reward"), ""),
+                        _ => {}
+                    };
+                    msgs.extend(
+                        game.monthly
+                            .lock()
+                            .unwrap_or_else(|e| e.into_inner())
+                            .login_msgs(&mut p, &game.rankings, now, &mut reward, &mut gain, &log),
+                    );
+                    msgs
+                };
+                self.send_bundle(msgs, "ready bundle").await?;
+                if self.world.is_none() {
+                    self.start_world();
+                }
+                Ok(())
+            }
+            // game.py: `self.shop.handles(name, f)` -> `send(resp, 'shop/hangar: %s' % name)`
+            "ShopItemListRequest" => {
+                let category = d.msg.str("category").unwrap_or_default().to_string();
+                let msgs = {
+                    let game = self.game.clone();
+                    let p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    game.shop
+                        .shop_list(
+                            &game.items,
+                            &game.settings,
+                            &p,
+                            &category,
+                            lo_core::pytime::now(),
+                            Some(&game.cal),
+                        )
+                        .into_iter()
+                        .collect::<Vec<Msg>>()
+                };
+                if msgs.is_empty() {
+                    // no list for this category: OpenOrbit then serves a recorded reply, which is not ported yet
+                    Ok(())
+                } else {
+                    self.send_bundle(msgs, "shop/hangar: ShopItemListRequest")
+                        .await
+                }
+            }
+            "HangarShipFavouriteRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let sid = py_str(f.get("shipId").unwrap_or(&Value::Null));
+                    let wanted = truthy(f.get("favourite").unwrap_or(&Value::Null));
+                    let msgs = game.shop.favourite(
+                        &game.items,
+                        &game.ship_modules,
+                        &game.settings,
+                        &mut p,
+                        &mut self.rng,
+                        &f,
+                        lo_core::pytime::now(),
+                    );
+                    // game.py: `hangar: <lootId> favorite (evet|no)`, on the success path only
+                    if msgs.first().is_some_and(|m| m.1["resultId"] == json!(1))
+                        && let Some(loot) = p.d["ships"][&sid]["lootId"].as_str()
+                    {
+                        game.log(&format!(
+                            "   hangar: {loot} favorite {}",
+                            if wanted { "evet" } else { "no" }
+                        ));
+                    }
+                    msgs
+                };
+                self.send_bundle(msgs, "shop/hangar: HangarShipFavouriteRequest")
+                    .await
+            }
+            "ShopItemBuyRequest" => {
+                let docked = self.docked();
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let log = |s: &str| game.log(s);
+                    game.shop.buy(
+                        &game.items,
+                        &game.ship_modules,
+                        &game.skill_tree,
+                        &game.settings,
+                        Some(&game.cal),
+                        &mut p,
+                        &self.menu.status_cache,
+                        &mut self.rng,
+                        &f,
+                        false,
+                        docked,
+                        lo_core::pytime::now(),
+                        &log,
+                    )
+                };
+                match msgs {
+                    Some(msgs) if !msgs.is_empty() => {
+                        self.send_bundle(msgs, "shop/hangar: ShopItemBuyRequest")
+                            .await
+                    }
+                    Some(_) => Ok(()),
+                    None => {
+                        // the product's grant path is not ported: nothing is charged, as game.py would not answer either
+                        self.game
+                            .log("   LibreOrbit: this purchase is not ported yet, no reply");
+                        Ok(())
+                    }
+                }
+            }
+            // game.py: `handles` -> quick buy (`buy_<loot>` on the shortcut bar) or a formation change
+            "UnstableModuleRerollRequest"
+            | "UnstableModuleRestabiliseRequest"
+            | "UnstableModuleRecycleRequest" => {
+                let kind = name.to_string();
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    let log = |s: &str| game.log(s);
+                    let daily = lo_game::login_calendar::fields(&mut p, now);
+                    let hook = |_: &str| None;
+                    let ctx = templates::Ctx {
+                        items: &game.items,
+                        maps: &game.links,
+                        markers: &game.markers,
+                        cal: &game.cal,
+                        settings: &game.settings,
+                        now,
+                        hook: &hook,
+                        daily: Some(daily),
+                    };
+                    let menu = &self.menu;
+                    let updates = |p: &mut Profile,
+                                   rng: &mut lo_core::pyrandom::Random,
+                                   loots: &[String],
+                                   removed: &[i64]| {
+                        lo_game::inventory::update_msgs(
+                            &game.shop,
+                            &game.ship_modules,
+                            &ctx,
+                            menu,
+                            p,
+                            rng,
+                            loots,
+                            removed,
+                        )
+                    };
+                    match kind.as_str() {
+                        "UnstableModuleRerollRequest" => game.ship_modules.reroll(
+                            &game.shop,
+                            &game.items,
+                            &game.skill_tree,
+                            &game.settings,
+                            Some(&game.cal),
+                            &game.particle,
+                            &mut p,
+                            &mut self.rng,
+                            &updates,
+                            &f,
+                            now,
+                            &log,
+                        ),
+                        "UnstableModuleRestabiliseRequest" => game.ship_modules.restabilise(
+                            &game.shop,
+                            &game.items,
+                            &game.skill_tree,
+                            &game.settings,
+                            Some(&game.cal),
+                            &game.particle,
+                            &mut p,
+                            &mut self.rng,
+                            &updates,
+                            &f,
+                            now,
+                            &log,
+                        ),
+                        _ => game.ship_modules.recycle(
+                            &game.shop,
+                            &game.items,
+                            &game.skill_tree,
+                            &game.settings,
+                            Some(&game.cal),
+                            &game.particle,
+                            &mut p,
+                            &mut self.rng,
+                            &self.menu.status_cache,
+                            &f,
+                            now,
+                            &log,
+                        ),
+                    }
+                };
+                match msgs {
+                    Some(msgs) if !msgs.is_empty() => {
+                        let note = format!("Restabilize: {kind}");
+                        self.send_bundle(msgs, &note).await
+                    }
+                    Some(_) => Ok(()),
+                    None => {
+                        self.game.log(
+                            "   LibreOrbit: this Restabilize action is not ported yet, no reply",
+                        );
+                        Ok(())
+                    }
+                }
+            }
+            // social.py: `chat_login` — the player's endpoint and rooms to the chat server, and the welcome once
+            "ChatAuthenticateUserRequest" => {
+                let chat = self
+                    .game
+                    .chat
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .clone();
+                if let Some(chat) = chat {
+                    let ep = d.msg.str("endpointId").unwrap_or_default().to_string();
+                    let lang = d.msg.str("language").map(str::to_string);
+                    let (user, rooms, uid, name) = {
+                        let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                        let pl = &p.d["pilot"];
+                        let fac = pl.get("factionId").and_then(Value::as_i64).unwrap_or(0);
+                        let uid = p.user_id().unwrap_or(0);
+                        (
+                            json!({
+                                "userId": pl.get("userName").and_then(Value::as_str).unwrap_or(""),
+                                "id": uid.to_string(),
+                                "globalId": uid.to_string(),
+                                "role": admin_mode::chat_role(&self.game.settings),
+                                "clanTag": pl.get("clanTag").and_then(Value::as_str).unwrap_or(""),
+                                "factionId": fac.to_string(),
+                                "instanceId": "1",
+                            }),
+                            vec![
+                                (
+                                    "global".to_string(),
+                                    "global".to_string(),
+                                    "local".to_string(),
+                                ),
+                                (
+                                    "faction".to_string(),
+                                    "faction".to_string(),
+                                    fac.to_string(),
+                                ),
+                            ],
+                            uid.to_string(),
+                            pl.get("userName")
+                                .and_then(Value::as_str)
+                                .unwrap_or("")
+                                .to_string(),
+                        )
+                    };
+                    let ok = chat.authenticate(&ep, &user, &rooms, lang.as_deref()).await;
+                    if ok && !self.welcomed {
+                        self.welcomed = true;
+                        let tr = lang.as_deref() == Some("tr");
+                        let text = if tr {
+                            "%s, yerel sunucuya hoş geldin. Burada sohbet, posta, klan ve müzayede tek oyunculudur."
+                        } else {
+                            "%s, welcome to your local server. Chat, mail, clan and auction are single-player here."
+                        };
+                        chat.announcement(&text.replace("%s", &name), "global", Some(&uid))
+                            .await;
+                    }
+                } else {
+                    self.game.log("   no chat server");
+                }
+                Ok(())
+            }
+            "MenuActionRequest" => {
+                let mid = d.msg.str("menuItemId").unwrap_or_default().to_string();
+                let action_type = d.msg.int("actionType").unwrap_or(0);
+                if mid.starts_with("buy_") && action_type == 1 {
+                    let docked = self.docked();
+                    let loot = mid.trim_start_matches("buy_").to_string();
+                    // `quick_buy`: as many as the button's counter says (100 rockets, else 1000)
+                    let amount = self
+                        .menu
+                        .status_cache
+                        .get(&format!("buy_{loot}"))
+                        .and_then(|v| v.get("counterValue"))
+                        .and_then(Value::as_i64)
+                        .filter(|n| *n > 0)
+                        .unwrap_or(if loot.contains("rocket") { 100 } else { 1000 });
+                    let f = json!({
+                        "lootId": loot, "amount": amount, "category": "", "buyCategory": "",
+                    });
+                    let msgs = {
+                        let game = self.game.clone();
+                        let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                        let log = |s: &str| game.log(s);
+                        game.shop.buy(
+                            &game.items,
+                            &game.ship_modules,
+                            &game.skill_tree,
+                            &game.settings,
+                            Some(&game.cal),
+                            &mut p,
+                            &self.menu.status_cache,
+                            &mut self.rng,
+                            &f,
+                            true,
+                            docked,
+                            lo_core::pytime::now(),
+                            &log,
+                        )
+                    };
+                    return match msgs {
+                        Some(msgs) if !msgs.is_empty() => {
+                            self.send_bundle(msgs, "shop/hangar: MenuActionRequest")
+                                .await
+                        }
+                        Some(_) => Ok(()),
+                        None => {
+                            self.game
+                                .log("   LibreOrbit: this quick buy is not ported yet, no reply");
+                            Ok(())
+                        }
+                    };
+                }
+                // a formation from the bar (`change_formation`)
+                if self.game.items.e["formations"].get(mid.as_str()).is_some() {
+                    let msgs = {
+                        let game = self.game.clone();
+                        let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                        let log = |s: &str| game.log(s);
+                        game.shop.change_formation(
+                            &game.items,
+                            &game.ship_modules,
+                            &game.skill_tree,
+                            &game.settings,
+                            Some(&game.cal),
+                            &mut p,
+                            &mut self.rng,
+                            &self.menu.status_cache,
+                            &mid,
+                            lo_core::pytime::now(),
+                            &log,
+                        )
+                    };
+                    return match msgs {
+                        Some(msgs) if !msgs.is_empty() => {
+                            self.send_bundle(msgs, "shop/hangar: MenuActionRequest")
+                                .await
+                        }
+                        Some(_) | None => Ok(()),
+                    };
+                }
+                self.game.log(
+                    "   LibreOrbit: MenuActionRequest (not a quick buy) not ported yet, no reply",
+                );
+                Ok(())
+            }
+            "HangarShipDetailRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let sid = d.msg.int("shipId").unwrap_or(0).to_string();
+                    let sid = if p.d["ships"].get(&sid).is_some() {
+                        Some(sid)
+                    } else {
+                        None
+                    };
+                    game.shop.detail_cmd(
+                        &game.items,
+                        &game.ship_modules,
+                        &game.skill_tree,
+                        &game.settings,
+                        &mut p,
+                        &mut self.rng,
+                        sid.as_deref(),
+                        lo_core::pytime::now(),
+                        Some(&game.cal),
+                    )
+                };
+                match msgs {
+                    Some(m) => {
+                        self.send_bundle(vec![m], "shop/hangar: HangarShipDetailRequest")
+                            .await
+                    }
+                    None => {
+                        self.game
+                            .log("   LibreOrbit: HangarShipDetailRequest not ported yet, no reply");
+                        Ok(())
+                    }
+                }
+            }
+            "HangarListRequest" => {
+                let (msgs, trimmed) = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let now = lo_core::pytime::now();
+                    let sids: Vec<String> = p.d["ships"]
+                        .as_object()
+                        .map(|o| o.keys().cloned().collect())
+                        .unwrap_or_default();
+                    let mut trimmed = 0usize;
+                    for sid in sids {
+                        trimmed += game
+                            .shop
+                            .trim_slots(&game.items, &game.ship_modules, &mut p, &sid)
+                            .len();
+                    }
+                    if trimmed > 0 {
+                        p.sync_equipment();
+                        p.mark_dirty();
+                    }
+                    let mut out: Vec<lo_game::bundles::Msg> = Vec::new();
+                    if !self.sent_lists.contains("ship")
+                        && let Some(m) = game.shop.shop_list(
+                            &game.items,
+                            &game.settings,
+                            &p,
+                            "ship",
+                            now,
+                            Some(&game.cal),
+                        )
+                    {
+                        out.push(m);
+                        self.sent_lists.insert("ship".to_string());
+                    }
+                    out.push(game.shop.ships_cmd(
+                        &game.items,
+                        &game.ship_modules,
+                        &game.settings,
+                        &mut p,
+                        &mut self.rng,
+                        now,
+                    ));
+                    (out, trimmed)
+                };
+                if trimmed > 0 {
+                    self.game.log(&format!(
+                        "   hangar: {trimmed} items without a slot moved to the inventory"
+                    ));
+                }
+                self.send_bundle(msgs, "shop/hangar: HangarListRequest")
+                    .await
+            }
+            "HangarShipChangeShipModelRequest" => {
+                let (msgs, reload) = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    let log = |s: &str| game.log(s);
+                    game.shop.change_model(
+                        &game.items,
+                        &game.ship_modules,
+                        &game.skill_tree,
+                        &game.settings,
+                        Some(&game.cal),
+                        &mut p,
+                        &mut self.rng,
+                        &f,
+                        now,
+                        &log,
+                    )
+                };
+                self.send_bundle(msgs, "hangar: design").await?;
+                if reload {
+                    // the design's own values on the ship; the full reload is the ship initialization, sent at login
+                    self.game.log(
+                        "   LibreOrbit: ship reload after a change of appearance not ported yet",
+                    );
+                }
+                Ok(())
+            }
+            "DisassemblyRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    let log = |s: &str| game.log(s);
+                    let daily = lo_game::login_calendar::fields(&mut p, now);
+                    let hook = |_: &str| None;
+                    let ctx = templates::Ctx {
+                        items: &game.items,
+                        maps: &game.links,
+                        markers: &game.markers,
+                        cal: &game.cal,
+                        settings: &game.settings,
+                        now,
+                        hook: &hook,
+                        daily: Some(daily),
+                    };
+                    let menu = &self.menu;
+                    let menu_map = self.menu.status_cache.clone();
+                    let mut rng = std::mem::take(&mut self.rng);
+                    let mut after = |p: &mut Profile,
+                                     loots: &[String],
+                                     removed: &[i64],
+                                     back: &[(String, i64)]| {
+                        let mut out = lo_game::inventory::update_msgs(
+                            &game.shop,
+                            &game.ship_modules,
+                            &ctx,
+                            menu,
+                            p,
+                            &mut rng,
+                            loots,
+                            removed,
+                        );
+                        for (l, n) in back {
+                            out.extend(
+                                game.shop
+                                    .reward(
+                                        &game.items,
+                                        &game.ship_modules,
+                                        &game.skill_tree,
+                                        &game.settings,
+                                        Some(&game.cal),
+                                        p,
+                                        &mut rng,
+                                        &menu_map,
+                                        l,
+                                        *n,
+                                        1,
+                                        now,
+                                        &log,
+                                    )
+                                    .unwrap_or_default(),
+                            );
+                        }
+                        out
+                    };
+                    let msgs = upgrades::disassemble(
+                        &game.items,
+                        &game.settings,
+                        &mut p,
+                        &mut after,
+                        &f,
+                        now,
+                        &log,
+                    );
+                    self.rng = rng;
+                    msgs
+                };
+                if !msgs.is_empty() {
+                    self.send_bundle(msgs, "Disassembly: DisassemblyRequest")
+                        .await?;
+                }
+                Ok(())
+            }
+            "DispatchCollectGateRewardRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    game.dispatch.collect_gate(&mut p, &f, now)
+                };
+                match msgs {
+                    Some(msgs) => {
+                        let note =
+                            format!("{}: {name}", name.split("Request").next().unwrap_or(name));
+                        self.send_bundle(msgs, &note).await
+                    }
+                    None => {
+                        self.game.log(&format!("   unanswered: {name}"));
+                        Ok(())
+                    }
+                }
+            }
+            "DispatchSendRetrieverRequest"
+            | "DispatchInstantCompleteRequest"
+            | "DispatchBuySlotRequest"
+            | "DispatchCollectRetrieverRequest"
+            | "DispatchSendGateRequest" => {
+                let kind = name.to_string();
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    let log = |s: &str| game.log(s);
+                    let daily = lo_game::login_calendar::fields(&mut p, now);
+                    let hook = |_: &str| None;
+                    let ctx = templates::Ctx {
+                        items: &game.items,
+                        maps: &game.links,
+                        markers: &game.markers,
+                        cal: &game.cal,
+                        settings: &game.settings,
+                        now,
+                        hook: &hook,
+                        daily: Some(daily),
+                    };
+                    let updates = |p: &mut Profile,
+                                   rng: &mut lo_core::pyrandom::Random,
+                                   loots: &[String],
+                                   removed: &[i64]| {
+                        lo_game::inventory::update_msgs(
+                            &game.shop,
+                            &game.ship_modules,
+                            &ctx,
+                            &self.menu,
+                            p,
+                            rng,
+                            loots,
+                            removed,
+                        )
+                    };
+                    match kind.as_str() {
+                        "DispatchSendRetrieverRequest" => game.dispatch.send(
+                            &game.items,
+                            &game.settings,
+                            &mut p,
+                            &mut self.rng,
+                            &updates,
+                            &f,
+                            now,
+                            &log,
+                        ),
+                        "DispatchInstantCompleteRequest" => game.dispatch.instant(
+                            &game.items,
+                            &game.settings,
+                            &mut p,
+                            &mut self.rng,
+                            &updates,
+                            &game.cal,
+                            &f,
+                            now,
+                        ),
+                        "DispatchSendGateRequest" => game.dispatch.send_gate(
+                            &game.items,
+                            &game.gates,
+                            &game.settings,
+                            &mut p,
+                            &mut self.rng,
+                            &updates,
+                            &f,
+                            now,
+                            &log,
+                        ),
+                        "DispatchCollectRetrieverRequest" => game.dispatch.collect(
+                            &game.shop,
+                            &game.items,
+                            &game.ship_modules,
+                            &game.skill_tree,
+                            &game.settings,
+                            &game.cal,
+                            &mut p,
+                            &mut self.rng,
+                            &self.menu.status_cache,
+                            &f,
+                            now,
+                            &log,
+                        ),
+                        _ => game.dispatch.buy_slot(
+                            &game.items,
+                            &mut p,
+                            &mut self.rng,
+                            &updates,
+                            now,
+                            &log,
+                        ),
+                    }
+                };
+                let note = format!("{}: {name}", name.split("Request").next().unwrap_or(name));
+                self.send_bundle(msgs, &note).await
+            }
+            "DispatchGetRetrieverListRequest"
+            | "DispatchGetGateListRequest"
+            | "DispatchGetRewardPackageRequest" => {
+                let kind = name.to_string();
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    game.dispatch.handle(
+                        &kind,
+                        &f,
+                        &mut p,
+                        &game.gates,
+                        &game.settings,
+                        &game.cal,
+                        now,
+                    )
+                };
+                match msgs {
+                    Some(msgs) if !msgs.is_empty() => {
+                        let note =
+                            format!("{}: {name}", name.split("Request").next().unwrap_or(name));
+                        self.send_bundle(msgs, &note).await
+                    }
+                    Some(_) => Ok(()),
+                    None => {
+                        self.game.log(&format!("   unanswered: {name}"));
+                        Ok(())
+                    }
+                }
+            }
+            "VoyagersClaimPassRewardRequest" | "TrinityTrialsClaimPassRewardRequest" => {
+                let kind = name.to_string();
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    let log = |s: &str| game.log(s);
+                    let mut grant = |p: &mut Profile, loot: &str, n: i64| {
+                        game.shop
+                            .reward(
+                                &game.items,
+                                &game.ship_modules,
+                                &game.skill_tree,
+                                &game.settings,
+                                Some(&game.cal),
+                                p,
+                                &mut self.rng,
+                                &self.menu.status_cache,
+                                loot,
+                                n,
+                                1,
+                                now,
+                                &log,
+                            )
+                            .unwrap_or_default()
+                    };
+                    game.mode_passes
+                        .claim(&kind, &f, &mut p, &mut grant, now, &log)
+                };
+                self.send_bundle(msgs, &format!("mod: {name}")).await
+            }
+            "TrinityTrialsDropLevelOptionalRequest" => {
+                let kind = name.to_string();
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    let log = |s: &str| game.log(s);
+                    game.mode_passes
+                        .drop_level(&game.shop, &kind, &f, &mut p, now, &log)
+                };
+                self.send_bundle(msgs, &format!("mod: {name}")).await
+            }
+            "EternalBlacklightChooseOptionRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    game.ebl.handle(name, &mut p)
+                };
+                match msgs {
+                    Some(msgs) => self.send_bundle(msgs, &format!("mod: {name}")).await,
+                    None => {
+                        self.game.log(&format!("   unanswered: {name}"));
+                        Ok(())
+                    }
+                }
+            }
+            _ if astral::Astral::handles(name) => {
+                let kind = name.to_string();
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    game.astral.handle(&kind, &game.shop, &mut p, &f)
+                };
+                match msgs {
+                    Some(msgs) if !msgs.is_empty() => {
+                        self.send_bundle(msgs, &format!("mod: {name}")).await
+                    }
+                    Some(_) => Ok(()),
+                    None => {
+                        self.game.log(&format!("   unanswered: {name}"));
+                        Ok(())
+                    }
+                }
+            }
+            "VoyagersGateEnterRequest" | "TrinityTrialsGateEnterRequest" => {
+                let kind = name.to_string();
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    let log = |s: &str| game.log(s);
+                    game.arena.handle(&kind, &game.shop, &mut p, &f, now, &log)
+                };
+                if msgs.is_empty() {
+                    self.game.log(&format!("   unanswered: {name}"));
+                    Ok(())
+                } else {
+                    self.send_bundle(msgs, &format!("mod: {name}")).await
+                }
+            }
+            _ if skylab::Skylab::handles(name) => {
+                let kind = name.to_string();
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    let log = |s: &str| game.log(s);
+                    game.skylab.handle(
+                        &kind,
+                        &f,
+                        &game.shop,
+                        &game.items,
+                        &game.ship_modules,
+                        &game.settings,
+                        &mut p,
+                        &mut self.rng,
+                        now,
+                        &log,
+                    )
+                };
+                match msgs {
+                    Some(msgs) if !msgs.is_empty() => {
+                        let note =
+                            format!("{}: {name}", name.split("Request").next().unwrap_or(name));
+                        self.send_bundle(msgs, &note).await
+                    }
+                    Some(_) => Ok(()),
+                    None => {
+                        self.game.log(&format!("   unanswered: {name}"));
+                        Ok(())
+                    }
+                }
+            }
+            _ if season::Season::handles(name) => {
+                let kind = name.to_string();
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    let log = |s: &str| game.log(s);
+                    let mut grant = |p: &mut Profile, loot: &str, n: i64| {
+                        game.shop
+                            .reward(
+                                &game.items,
+                                &game.ship_modules,
+                                &game.skill_tree,
+                                &game.settings,
+                                Some(&game.cal),
+                                p,
+                                &mut self.rng,
+                                &self.menu.status_cache,
+                                loot,
+                                n,
+                                1,
+                                now,
+                                &log,
+                            )
+                            .unwrap_or_default()
+                    };
+                    game.season.handle(
+                        &kind,
+                        &f,
+                        &game.settings,
+                        &game.items,
+                        &game.shop,
+                        &mut p,
+                        now,
+                        &mut grant,
+                        &log,
+                    )
+                };
+                match msgs {
+                    Some(msgs) => {
+                        let note = name.split("Request").next().unwrap_or(name).to_string();
+                        self.send_bundle(msgs, &note).await
+                    }
+                    None => {
+                        self.game.log(&format!("   unanswered: {name}"));
+                        Ok(())
+                    }
+                }
+            }
+            _ if match_modes::MatchModes::handles(name) => {
+                let kind = name.to_string();
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    game.match_modes.handle(&kind, &game.cal, &mut p, &f, now)
+                };
+                match msgs {
+                    Some(msgs) if !msgs.is_empty() => {
+                        self.send_bundle(msgs, &format!("event: {name}")).await
+                    }
+                    Some(_) => Ok(()),
+                    None => {
+                        self.game.log(&format!("   unanswered: {name}"));
+                        Ok(())
+                    }
+                }
+            }
+            _ if expedition::Expedition::handles(name) => {
+                let kind = name.to_string();
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    let log = |s: &str| game.log(s);
+                    game.expedition
+                        .handle(&kind, &game.shop, &game.items, &mut p, &f, now, &log)
+                };
+                self.send_bundle(msgs, &format!("mod: {name}")).await
+            }
+            "VoyagersUIRequest" | "TrinityTrialsUIRequest" => {
+                let kind = name.to_string();
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    let log = |s: &str| game.log(s);
+                    let mut grant = |p: &mut Profile, loot: &str, n: i64| {
+                        game.shop
+                            .reward(
+                                &game.items,
+                                &game.ship_modules,
+                                &game.skill_tree,
+                                &game.settings,
+                                Some(&game.cal),
+                                p,
+                                &mut self.rng,
+                                &self.menu.status_cache,
+                                loot,
+                                n,
+                                1,
+                                now,
+                                &log,
+                            )
+                            .unwrap_or_default()
+                    };
+                    game.mode_passes.handle(&kind, &f, &mut p, &mut grant, now)
+                };
+                match msgs {
+                    Some(msgs) => self.send_bundle(msgs, &format!("mod: {name}")).await,
+                    None => {
+                        self.game.log(&format!("   unanswered: {name}"));
+                        Ok(())
+                    }
+                }
+            }
+            _ if daily_rewards::DailyRewards::handles(name) => {
+                let kind = name.to_string();
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    let log = |s: &str| game.log(s);
+                    let mut grant = |p: &mut Profile, loot: &str, n: i64| {
+                        game.shop
+                            .reward(
+                                &game.items,
+                                &game.ship_modules,
+                                &game.skill_tree,
+                                &game.settings,
+                                Some(&game.cal),
+                                p,
+                                &mut self.rng,
+                                &self.menu.status_cache,
+                                loot,
+                                n,
+                                1,
+                                now,
+                                &log,
+                            )
+                            .unwrap_or_default()
+                    };
+                    game.daily_rewards
+                        .handle(&kind, &f, &mut p, &game.cal, now, &mut grant, &log)
+                        .unwrap_or_default()
+                };
+                if msgs.is_empty() {
+                    Ok(())
+                } else {
+                    let note = name.split("Request").next().unwrap_or(name).to_string();
+                    self.send_bundle(msgs, &note).await
+                }
+            }
+            _ if stores::Stores::handles(name) => {
+                let kind = name.to_string();
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    game.stores
+                        .handle(&kind, &f, &mut p, &game.cal, &game.markers, now)
+                };
+                if msgs.is_empty() {
+                    Ok(())
+                } else {
+                    self.send_bundle(msgs, &format!("event: {name}")).await
+                }
+            }
+            "EquipModuleRequest"
+            | "UnequipModuleRequest"
+            | "BuildStationRequest"
+            | "DeflectorShieldStatusChangeRequest"
+            | "EmergencyRepairRequest"
+            | "HangarShipRepairModuleRequest" => {
+                let kind = name.to_string();
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    game.cbs.handle(&kind, &mut p)
+                };
+                if msgs.is_empty() {
+                    Ok(())
+                } else {
+                    self.send_bundle(msgs, &format!("event: {name}")).await
+                }
+            }
+            "Birthday2025PointRewardRequest"
+            | "Birthday2025ClaimRequest"
+            | "Birthday2025GateEnterRequest" => {
+                let kind = name.to_string();
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    game.fiesta
+                        .handle(&kind, &f, &game.shop, &game.items, &game.cal, &mut p, now)
+                };
+                match msgs {
+                    Some(msgs) if !msgs.is_empty() => {
+                        self.send_bundle(msgs, &format!("event: {name}")).await
+                    }
+                    Some(_) => Ok(()),
+                    None => {
+                        self.game.log(&format!("   unanswered: {name}"));
+                        Ok(())
+                    }
+                }
+            }
+            "StrikeAndExitInfoRequest" | "ExchangeShopRequest" => {
+                let kind = name.to_string();
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    game.vortex
+                        .handle(&kind, &f, &game.settings, &game.cal, &mut p, now)
+                };
+                match msgs {
+                    Some(msgs) if !msgs.is_empty() => {
+                        self.send_bundle(msgs, &format!("event: {name}")).await
+                    }
+                    Some(_) => Ok(()),
+                    None => {
+                        self.game.log(&format!("   unanswered: {name}"));
+                        Ok(())
+                    }
+                }
+            }
+            _ if clan::Clan::is_handled(name) => {
+                let kind = name.to_string();
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    let log = |s: &str| game.log(s);
+                    game.clan.handle(
+                        &kind,
+                        &f,
+                        &game.shop,
+                        &game.items,
+                        &game.settings,
+                        now,
+                        &mut p,
+                        &log,
+                    )
+                };
+                match msgs {
+                    Some(msgs) if !msgs.is_empty() => {
+                        self.send_bundle(msgs, &format!("sosyal: {name}")).await
+                    }
+                    Some(_) => Ok(()),
+                    None => {
+                        self.game.log(&format!("   unanswered: {name}"));
+                        Ok(())
+                    }
+                }
+            }
+            "InvitationCreationRequest"
+            | "GroupInvitationRequest"
+            | "InvitationAcceptRequest"
+            | "InvitationRejectRequest"
+            | "InvitationCancelRequest"
+            | "LeaveGroupRequest"
+            | "KickMemberRequest"
+            | "ChangeLeaderRequest"
+            | "InvitationModeRequest"
+            | "PingPositionRequest"
+            | "PingMemberRequest"
+            | "FollowRequest" => {
+                let kind = name.to_string();
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    game.group.handle(&kind, &f, &mut p)
+                };
+                match msgs {
+                    Some(msgs) if !msgs.is_empty() => {
+                        self.send_bundle(msgs, &format!("group: {name}")).await
+                    }
+                    Some(_) => Ok(()),
+                    None => {
+                        self.game.log(&format!("   unanswered: {name}"));
+                        Ok(())
+                    }
+                }
+            }
+            "RewardContentRequest"
+            | "LotteryRequest"
+            | "RzoneSignUpRequest"
+            | "RzoneCancelSignUpRequest"
+            | "RzoneConfirmRequest"
+            | "RzoneCancelRequest"
+            | "RzoneLeaveMapRequest" => {
+                self.rzone_queued = name == "RzoneSignUpRequest";
+                let kind = name.to_string();
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    game.event_requests
+                        .handle(&kind, &f, &mut p, &game.cal, now)
+                };
+                match msgs {
+                    Some(msgs) if !msgs.is_empty() => {
+                        self.send_bundle(msgs, &format!("event: {name}")).await
+                    }
+                    Some(_) => Ok(()),
+                    None => {
+                        self.game.log(&format!("   unanswered: {name}"));
+                        Ok(())
+                    }
+                }
+            }
+            "LockAttributeItemRerollRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    let log = |s: &str| game.log(s);
+                    let iid = f.get("targetItemId").map_or(0, |v| match v {
+                        Value::String(s) => s.parse().unwrap_or(0),
+                        other => other.as_i64().unwrap_or(0),
+                    });
+                    let locks: Vec<i64> = f
+                        .get("lockIndexList")
+                        .and_then(Value::as_array)
+                        .into_iter()
+                        .flatten()
+                        .filter_map(Value::as_i64)
+                        .collect();
+                    let ok =
+                        game.particle
+                            .lock_reroll(&game.items, &mut p, iid, &locks, &mut self.rng);
+                    let loot = p.d["items"]
+                        .get(iid.to_string())
+                        .and_then(Value::as_str)
+                        .unwrap_or("None")
+                        .to_string();
+                    log(&format!(
+                        "   Singularity Drive re-roll: {loot} {}",
+                        if ok { "done" } else { "failed" }
+                    ));
+                    let mut msgs = vec![
+                        (
+                            "LockAttributeItemRerollCommand".to_string(),
+                            json!({"result": ok}),
+                        ),
+                        game.particle.lock_list_cmd(&mut p, &mut self.rng),
+                    ];
+                    if ok {
+                        let daily = lo_game::login_calendar::fields(&mut p, now);
+                        let hook = |_: &str| None;
+                        let ctx = templates::Ctx {
+                            items: &game.items,
+                            maps: &game.links,
+                            markers: &game.markers,
+                            cal: &game.cal,
+                            settings: &game.settings,
+                            now,
+                            hook: &hook,
+                            daily: Some(daily),
+                        };
+                        let menu = &self.menu;
+                        let renewal = game.particle.d["lock"]["renewal_item"]
+                            .as_str()
+                            .unwrap_or("")
+                            .to_string();
+                        let node = game.particle.d["lock"]["lock_item"]
+                            .as_str()
+                            .unwrap_or("")
+                            .to_string();
+                        msgs.extend(lo_game::inventory::update_msgs(
+                            &game.shop,
+                            &game.ship_modules,
+                            &ctx,
+                            menu,
+                            &mut p,
+                            &mut self.rng,
+                            &[renewal, node],
+                            &[],
+                        ));
+                    }
+                    msgs
+                };
+                self.send_bundle(msgs, "yeni sistem: LockAttributeItemRerollRequest")
+                    .await
+            }
+            "QuantumFluidCoreRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    let log = |s: &str| game.log(s);
+                    let daily = lo_game::login_calendar::fields(&mut p, now);
+                    let hook = |_: &str| None;
+                    let ctx = templates::Ctx {
+                        items: &game.items,
+                        maps: &game.links,
+                        markers: &game.markers,
+                        cal: &game.cal,
+                        settings: &game.settings,
+                        now,
+                        hook: &hook,
+                        daily: Some(daily),
+                    };
+                    let menu = &self.menu;
+                    let mut updates = |p: &mut Profile,
+                                       rng: &mut lo_core::pyrandom::Random,
+                                       loots: &[String],
+                                       removed: &[i64]| {
+                        lo_game::inventory::update_msgs(
+                            &game.shop,
+                            &game.ship_modules,
+                            &ctx,
+                            menu,
+                            p,
+                            rng,
+                            loots,
+                            removed,
+                        )
+                    };
+                    let mut rrng = lo_core::pyrandom::Random::default();
+                    let empty_menu = serde_json::Map::new();
+                    let mut reward = |p: &mut Profile, loot: &str, n: i64| {
+                        game.shop
+                            .reward(
+                                &game.items,
+                                &game.ship_modules,
+                                &game.skill_tree,
+                                &game.settings,
+                                Some(&game.cal),
+                                p,
+                                &mut rrng,
+                                &empty_menu,
+                                loot,
+                                n,
+                                1,
+                                now,
+                                &log,
+                            )
+                            .unwrap_or_default()
+                    };
+                    game.shop.qfc.handle(
+                        &f,
+                        &game.shop,
+                        &game.items,
+                        &game.ship_modules,
+                        &game.skill_tree,
+                        &game.settings,
+                        Some(&game.cal),
+                        &mut p,
+                        &mut self.rng,
+                        &mut updates,
+                        &mut reward,
+                        now,
+                        &log,
+                    )
+                };
+                self.send_bundle(msgs, "yeni sistem: QuantumFluidCoreRequest")
+                    .await
+            }
+            "CaptainActionRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    let log = |s: &str| game.log(s);
+                    let at_station = {
+                        let x = p.d["position"]["x"].as_f64().unwrap_or(0.0);
+                        let y = p.d["position"]["y"].as_f64().unwrap_or(0.0);
+                        match &self.world {
+                            Some(w) => {
+                                let w = w.lock().unwrap_or_else(|e| e.into_inner());
+                                w.in_station(&game.layout, &game.settings, x, y)
+                            }
+                            None => true,
+                        }
+                    };
+                    let items = &game.items;
+                    let modules = &game.ship_modules;
+                    let skills = &game.skill_tree;
+                    let settings = &game.settings;
+                    let cal = &game.cal;
+                    let rng = &mut self.rng;
+                    let mut stats = |p: &mut Profile| {
+                        let mut out = lo_game::stats::apply_stats(
+                            items,
+                            modules,
+                            skills,
+                            settings,
+                            p,
+                            rng,
+                            now,
+                            Some(cal),
+                        );
+                        out.push(game.shop.nova.perk_update_cmd(p, now));
+                        out
+                    };
+                    game.shop.nova.handle(
+                        &f, &game.shop, items, &mut p, now, at_station, &mut stats, &log,
+                    )
+                };
+                self.send_bundle(msgs, "yeni sistem: CaptainActionRequest")
+                    .await
+            }
+            _ if event_systems::EventSystems::handles(name) => {
+                let kind = name.to_string();
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    let log = |s: &str| game.log(s);
+                    game.event_systems
+                        .handle(&kind, &f, &mut p, &game.cal, now, &game.items, &log)
+                };
+                match msgs {
+                    Some(msgs) if !msgs.is_empty() => {
+                        let note = match name {
+                            "ShipWarpRequest" => format!("sosyal: {name}"),
+                            "CaptainActionRequest"
+                            | "QuantumFluidCoreRequest"
+                            | "LockAttributeItemRerollRequest" => {
+                                format!("yeni sistem: {name}")
+                            }
+                            _ => format!("event: {name}"),
+                        };
+                        self.send_bundle(msgs, &note).await
+                    }
+                    Some(_) => Ok(()),
+                    None => {
+                        self.game.log(&format!("   unanswered: {name}"));
+                        Ok(())
+                    }
+                }
+            }
+            "CCInitRequest" | "CCommandRequest" => {
+                let kind = name.to_string();
+                let note_name = d
+                    .msg
+                    .str("name")
+                    .map(str::to_string)
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or_else(|| name.to_string());
+                let msgs = {
+                    let game = self.game.clone();
+                    let log = |s: &str| game.log(s);
+                    game.gm_console.handle(&kind, &game.settings, &log)
+                };
+                match msgs {
+                    // game.py always sends here, so even an empty answer is logged
+                    Some(msgs) => {
+                        self.send_bundle(msgs, &format!("GM console: {note_name}"))
+                            .await
+                    }
+                    None => {
+                        self.game.log(&format!("   unanswered: {name}"));
+                        Ok(())
+                    }
+                }
+            }
+            "RecallBattlePassActionRequest"
+            | "RecallBattlePassRewardClaimRequest"
+            | "RecallBattlePassRewardClaimAllRequest"
+            | "RecallBattlePassLevelPurchaseRequest"
+            | "RecallBattlePassMissionRequest"
+            | "RecallBattlePassMissionRefreshRequest" => {
+                let kind = name.to_string();
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    game.return_pass.handle(&kind, &f, &mut p, &game.cal, now)
+                };
+                match msgs {
+                    Some(msgs) if !msgs.is_empty() => {
+                        self.send_bundle(msgs, &format!("event: {name}")).await
+                    }
+                    Some(_) => Ok(()),
+                    None => {
+                        self.game.log(&format!("   unanswered: {name}"));
+                        Ok(())
+                    }
+                }
+            }
+            "BattlePassCollectRequest"
+            | "BattlePassKeyExchangeRequest"
+            | "BattlePassSetFilterRequest" => {
+                let kind = name.to_string();
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    let log = |s: &str| game.log(s);
+                    let mut grant = |p: &mut Profile, loot: &str, n: i64| {
+                        game.shop
+                            .reward(
+                                &game.items,
+                                &game.ship_modules,
+                                &game.skill_tree,
+                                &game.settings,
+                                Some(&game.cal),
+                                p,
+                                &mut self.rng,
+                                &self.menu.status_cache,
+                                loot,
+                                n,
+                                1,
+                                now,
+                                &log,
+                            )
+                            .unwrap_or_default()
+                    };
+                    game.battle_pass.handle(
+                        &kind,
+                        &f,
+                        &game.cal,
+                        &game.settings,
+                        &game.items,
+                        &mut p,
+                        now,
+                        &mut grant,
+                        &log,
+                    )
+                };
+                match msgs {
+                    Some(msgs) if !msgs.is_empty() => {
+                        self.send_bundle(msgs, &format!("yeni sistem: {name}"))
+                            .await
+                    }
+                    Some(_) => Ok(()),
+                    None => {
+                        self.game.log(&format!("   unanswered: {name}"));
+                        Ok(())
+                    }
+                }
+            }
+            "SynthesisInventoryRequest" | "SynthesisItemRequest" => {
+                let kind = name.to_string();
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    let log = |s: &str| game.log(s);
+                    let daily = lo_game::login_calendar::fields(&mut p, now);
+                    let hook = |_: &str| None;
+                    let ctx = templates::Ctx {
+                        items: &game.items,
+                        maps: &game.links,
+                        markers: &game.markers,
+                        cal: &game.cal,
+                        settings: &game.settings,
+                        now,
+                        hook: &hook,
+                        daily: Some(daily),
+                    };
+                    let menu = &self.menu;
+                    let mut updates = |p: &mut Profile,
+                                       rng: &mut lo_core::pyrandom::Random,
+                                       loots: &[String],
+                                       removed: &[i64]| {
+                        lo_game::inventory::update_msgs(
+                            &game.shop,
+                            &game.ship_modules,
+                            &ctx,
+                            menu,
+                            p,
+                            rng,
+                            loots,
+                            removed,
+                        )
+                    };
+                    let mut rrng = lo_core::pyrandom::Random::default();
+                    let empty_menu = serde_json::Map::new();
+                    let mut reward = |p: &mut Profile, loot: &str, n: i64| {
+                        game.shop
+                            .reward(
+                                &game.items,
+                                &game.ship_modules,
+                                &game.skill_tree,
+                                &game.settings,
+                                Some(&game.cal),
+                                p,
+                                &mut rrng,
+                                &empty_menu,
+                                loot,
+                                n,
+                                1,
+                                now,
+                                &log,
+                            )
+                            .unwrap_or_default()
+                    };
+                    game.synthesis.handle(
+                        &kind,
+                        &f,
+                        &game.shop,
+                        &game.items,
+                        &game.ship_modules,
+                        &game.particle,
+                        &game.settings,
+                        &game.resonator,
+                        &mut p,
+                        &mut self.rng,
+                        &mut updates,
+                        &mut reward,
+                        &log,
+                    )
+                };
+                match msgs {
+                    Some(msgs) if !msgs.is_empty() => {
+                        self.send_bundle(msgs, &format!("yeni sistem: {name}"))
+                            .await
+                    }
+                    Some(_) => Ok(()),
+                    None => {
+                        self.game.log(&format!("   unanswered: {name}"));
+                        Ok(())
+                    }
+                }
+            }
+            "XenoResonatorConfigRequest"
+            | "XenoResonatorInventoryRequest"
+            | "XenoResonatorUpgradeRequest"
+            | "XenoResonatorEffectRequest" => {
+                let kind = name.to_string();
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let log = |s: &str| game.log(s);
+                    game.resonator.handle(
+                        &kind,
+                        &f,
+                        &game.shop,
+                        &game.items,
+                        &game.ship_modules,
+                        &mut p,
+                        &mut self.rng,
+                        &log,
+                    )
+                };
+                match msgs {
+                    Some(msgs) if !msgs.is_empty() => {
+                        self.send_bundle(msgs, &format!("yeni sistem: {name}"))
+                            .await
+                    }
+                    Some(_) => Ok(()),
+                    None => {
+                        self.game.log(&format!("   unanswered: {name}"));
+                        Ok(())
+                    }
+                }
+            }
+            "RankingsEventsInfoRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    game.event_rankings.handle(&mut p, &game.cal, &f, now)
+                };
+                if msgs.is_empty() {
+                    Ok(())
+                } else {
+                    self.send_bundle(msgs, "event: RankingsEventsInfoRequest")
+                        .await
+                }
+            }
+            "ArmoryUnlockInfoRequest"
+            | "ArmoryUnlockSelectGroupRequest"
+            | "ArmoryUnlockDrawRequest"
+            | "ArmoryUnlockClaimRequest" => {
+                let kind = name.to_string();
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    let log = |s: &str| game.log(s);
+                    match kind.as_str() {
+                        "ArmoryUnlockInfoRequest" => {
+                            vec![game.armory.info_cmd(&p, &game.items, now)]
+                        }
+                        "ArmoryUnlockSelectGroupRequest" => game.armory.select(
+                            &mut p,
+                            &game.items,
+                            now,
+                            f.get("group").and_then(Value::as_i64).unwrap_or(0),
+                            &log,
+                        ),
+                        "ArmoryUnlockDrawRequest" => game.armory.draw(
+                            &game.shop,
+                            &game.items,
+                            &game.ship_modules,
+                            &game.skill_tree,
+                            &game.settings,
+                            Some(&game.cal),
+                            &mut p,
+                            &mut self.rng,
+                            &self.menu.status_cache,
+                            now,
+                            f.get("count").and_then(Value::as_i64).unwrap_or(1),
+                            f.get("type").and_then(Value::as_i64).unwrap_or(1),
+                            &log,
+                        ),
+                        _ => game.armory.claim(
+                            &game.shop,
+                            &game.items,
+                            &game.ship_modules,
+                            &game.skill_tree,
+                            &game.settings,
+                            Some(&game.cal),
+                            &mut p,
+                            &mut self.rng,
+                            &self.menu.status_cache,
+                            now,
+                            f.get("index").and_then(Value::as_i64).unwrap_or(0),
+                            &log,
+                        ),
+                    }
+                };
+                self.send_bundle(msgs, &format!("yeni sistem: {name}"))
+                    .await
+            }
+            "AssemblyBuildRequest" | "AssemblySkipRequest" => {
+                let is_build = name == "AssemblyBuildRequest";
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    let log = |s: &str| game.log(s);
+                    let daily = lo_game::login_calendar::fields(&mut p, now);
+                    let hook = |_: &str| None;
+                    let ctx = templates::Ctx {
+                        items: &game.items,
+                        maps: &game.links,
+                        markers: &game.markers,
+                        cal: &game.cal,
+                        settings: &game.settings,
+                        now,
+                        hook: &hook,
+                        daily: Some(daily),
+                    };
+                    let menu = &self.menu;
+                    let updates = |p: &mut Profile,
+                                   rng: &mut lo_core::pyrandom::Random,
+                                   loots: &[String],
+                                   removed: &[i64]| {
+                        lo_game::inventory::update_msgs(
+                            &game.shop,
+                            &game.ship_modules,
+                            &ctx,
+                            menu,
+                            p,
+                            rng,
+                            loots,
+                            removed,
+                        )
+                    };
+                    let up_key = f.get("recipeLootId").and_then(Value::as_str).unwrap_or("");
+                    if game.items.client_items["upgrades"].get(up_key).is_some() {
+                        // the Upgrade tab (`upgrades.py`): Assembly.handle routes an upgrade_ recipe there first
+                        Some(
+                            if is_build {
+                                lo_game::upgrades::build(
+                                    &game.shop,
+                                    &game.items,
+                                    &game.settings,
+                                    &game.cal,
+                                    &mut p,
+                                    &mut self.rng,
+                                    &updates,
+                                    &f,
+                                    now,
+                                    &log,
+                                )
+                            } else {
+                                lo_game::upgrades::skip(
+                                    &game.items,
+                                    &game.settings,
+                                    &mut p,
+                                    &mut self.rng,
+                                    &updates,
+                                    &f,
+                                    now,
+                                    &log,
+                                )
+                            }
+                            .unwrap_or_default(),
+                        )
+                    } else if is_build {
+                        game.assembly.build(
+                            &game.shop,
+                            &game.items,
+                            &game.settings,
+                            &mut p,
+                            &game.cal,
+                            &f,
+                            now,
+                            &log,
+                            &mut self.rng,
+                            &updates,
+                        )
+                    } else {
+                        game.assembly.skip(
+                            &game.shop,
+                            &game.items,
+                            &game.settings,
+                            &mut p,
+                            &game.cal,
+                            &f,
+                            now,
+                            &log,
+                            &mut self.rng,
+                            &updates,
+                        )
+                    }
+                };
+                match msgs {
+                    Some(msgs) if !msgs.is_empty() => {
+                        let note = if is_build {
+                            "AssemblyBuild: AssemblyBuildRequest"
+                        } else {
+                            "AssemblySkip: AssemblySkipRequest"
+                        };
+                        self.send_bundle(msgs, note).await
+                    }
+                    Some(_) => Ok(()),
+                    None => {
+                        self.game.log(
+                            "   LibreOrbit: this Assembly request is not ported yet, no reply",
+                        );
+                        Ok(())
+                    }
+                }
+            }
+            "AssemblyRecipeSelectRequest" | "AssemblySetFilterRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    if name == "AssemblyRecipeSelectRequest" {
+                        game.assembly.select(
+                            &game.shop,
+                            &game.items,
+                            &game.settings,
+                            &mut p,
+                            &game.cal,
+                            &f,
+                            now,
+                        )
+                    } else {
+                        game.assembly.set_filter(&mut p, &f);
+                        Vec::new()
+                    }
+                };
+                if msgs.is_empty() {
+                    Ok(())
+                } else {
+                    self.send_bundle(msgs, "AssemblyRecipeSelect: AssemblyRecipeSelectRequest")
+                        .await
+                }
+            }
+            "AssemblyCollectRequest" | "AssemblyCollectAllRequest" => {
+                let all = name == "AssemblyCollectAllRequest";
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    let log = |s: &str| game.log(s);
+                    let up_key = f.get("recipeLootId").and_then(Value::as_str).unwrap_or("");
+                    if !all && game.items.client_items["upgrades"].get(up_key).is_some() {
+                        // the Upgrade tab (`upgrades.py`)
+                        Some(
+                            lo_game::upgrades::collect(
+                                &game.shop,
+                                &game.items,
+                                &game.ship_modules,
+                                &game.skill_tree,
+                                &game.settings,
+                                &game.cal,
+                                &mut p,
+                                &mut self.rng,
+                                &f,
+                                now,
+                                &log,
+                            )
+                            .unwrap_or_default(),
+                        )
+                    } else if all {
+                        game.assembly.collect_all(
+                            &game.shop,
+                            &game.items,
+                            &game.ship_modules,
+                            &game.skill_tree,
+                            &game.settings,
+                            &game.cal,
+                            &mut p,
+                            &mut self.rng,
+                            &self.menu.status_cache,
+                            &f,
+                            now,
+                            &log,
+                        )
+                    } else {
+                        game.assembly.collect(
+                            &game.shop,
+                            &game.items,
+                            &game.ship_modules,
+                            &game.skill_tree,
+                            &game.settings,
+                            &game.cal,
+                            &mut p,
+                            &mut self.rng,
+                            &self.menu.status_cache,
+                            &f,
+                            now,
+                            &log,
+                        )
+                    }
+                };
+                match msgs {
+                    Some(msgs) if !msgs.is_empty() => {
+                        let note = if all {
+                            "AssemblyCollectAll: AssemblyCollectAllRequest"
+                        } else {
+                            "AssemblyCollect: AssemblyCollectRequest"
+                        };
+                        self.send_bundle(msgs, note).await
+                    }
+                    Some(_) => Ok(()),
+                    None => {
+                        self.game.log(
+                            "   LibreOrbit: this Assembly result's reward is not ported yet, no reply",
+                        );
+                        Ok(())
+                    }
+                }
+            }
+            "LabRefinementRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let log = |s: &str| game.log(s);
+                    game.shop.refine(
+                        &game.items,
+                        &game.ship_modules,
+                        &game.settings,
+                        &mut p,
+                        &mut self.rng,
+                        &f,
+                        &log,
+                    )
+                };
+                if msgs.is_empty() {
+                    Ok(())
+                } else {
+                    self.send_bundle(msgs, "shop/hangar: LabRefinementRequest")
+                        .await
+                }
+            }
+            "LabUpdateItemRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let log = |s: &str| game.log(s);
+                    game.shop.upgrade(
+                        &game.items,
+                        &game.ship_modules,
+                        &game.skill_tree,
+                        &game.settings,
+                        Some(&game.cal),
+                        &mut p,
+                        &mut self.rng,
+                        &f,
+                        lo_core::pytime::now(),
+                        &log,
+                    )
+                };
+                self.send_bundle(msgs, "shop/hangar: LabUpdateItemRequest")
+                    .await
+            }
+            "LabUpdateRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    vec![game.shop.lab_cmd(&p)]
+                };
+                self.send_bundle(msgs, "shop/hangar: LabUpdateRequest")
+                    .await
+            }
+            "HangarShipImportConfigRequest" => {
+                let docked = self.docked();
+                if !docked {
+                    self.game
+                        .log("   hangar: HangarShipImportConfigRequest refused (not at a station)");
+                    let msg = (
+                        "HangarShipImportConfigCommand".to_string(),
+                        json!({
+                            "shipId": d.msg.int("targetShipId").unwrap_or(0),
+                            "errorMessage": self.game.shop.stack_msg("eqt_error_playerMayNotEquip2"),
+                            "resultId": 0,
+                        }),
+                    );
+                    return self
+                        .send_bundle(vec![msg], "shop/hangar: HangarShipImportConfigRequest")
+                        .await;
+                }
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let log = |s: &str| game.log(s);
+                    game.shop.import_config(
+                        &game.items,
+                        &game.ship_modules,
+                        &game.skill_tree,
+                        &game.settings,
+                        Some(&game.cal),
+                        &mut p,
+                        &mut self.rng,
+                        &f,
+                        lo_core::pytime::now(),
+                        &log,
+                    )
+                };
+                match msgs {
+                    Some(msgs) => {
+                        self.send_bundle(msgs, "shop/hangar: HangarShipImportConfigRequest")
+                            .await
+                    }
+                    None => {
+                        self.game
+                            .log("   LibreOrbit: this config import is not ported yet, no reply");
+                        Ok(())
+                    }
+                }
+            }
+            "HangarShipLoadConfigRequest" => {
+                let docked = self.docked();
+                if !docked {
+                    self.game
+                        .log("   hangar: HangarShipLoadConfigRequest refused (not at a station)");
+                    let msg = (
+                        "HangarShipLoadConfigCommand".to_string(),
+                        json!({
+                            "title": self.game.shop.stack_msg("eqt_error_generic"),
+                            "description": self.game.shop.stack_msg("eqt_error_playerMayNotEquip2"),
+                            "resultId": 0,
+                        }),
+                    );
+                    return self
+                        .send_bundle(vec![msg], "shop/hangar: HangarShipLoadConfigRequest")
+                        .await;
+                }
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let log = |s: &str| game.log(s);
+                    game.shop.load_config(
+                        &game.items,
+                        &game.ship_modules,
+                        &game.skill_tree,
+                        &game.settings,
+                        Some(&game.cal),
+                        &mut p,
+                        &mut self.rng,
+                        &f,
+                        lo_core::pytime::now(),
+                        &log,
+                    )
+                };
+                self.send_bundle(msgs, "shop/hangar: HangarShipLoadConfigRequest")
+                    .await
+            }
+            "HangarShipClearConfigRequest" => {
+                let docked = self.docked();
+                if !docked {
+                    self.game
+                        .log("   hangar: HangarShipClearConfigRequest refused (not at a station)");
+                    let msg = (
+                        "HangarShipClearConfigCommand".to_string(),
+                        json!({"resultId": 0, "errorMessage": self.game.shop.stack_msg("eqt_error_playerMayNotEquip2")}),
+                    );
+                    return self
+                        .send_bundle(vec![msg], "shop/hangar: HangarShipClearConfigRequest")
+                        .await;
+                }
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let log = |s: &str| game.log(s);
+                    game.shop.clear_config(
+                        &game.items,
+                        &game.ship_modules,
+                        &game.skill_tree,
+                        &game.settings,
+                        Some(&game.cal),
+                        &mut p,
+                        &mut self.rng,
+                        &f,
+                        lo_core::pytime::now(),
+                        &log,
+                    )
+                };
+                match msgs {
+                    Some(msgs) => {
+                        self.send_bundle(msgs, "shop/hangar: HangarShipClearConfigRequest")
+                            .await
+                    }
+                    None => {
+                        self.game
+                            .log("   LibreOrbit: this config clear is not ported yet, no reply");
+                        Ok(())
+                    }
+                }
+            }
+            "HangarShipSaveConfigRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let log = |s: &str| game.log(s);
+                    game.shop.save_config(&mut p, &f, &log)
+                };
+                self.send_bundle(msgs, "shop/hangar: HangarShipSaveConfigRequest")
+                    .await
+            }
+            "HangarShipSellDroneRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let log = |s: &str| game.log(s);
+                    game.shop.sell_drone(
+                        &game.items,
+                        &game.ship_modules,
+                        &game.skill_tree,
+                        &game.settings,
+                        Some(&game.cal),
+                        &mut p,
+                        &mut self.rng,
+                        &self.menu.status_cache,
+                        &f,
+                        lo_core::pytime::now(),
+                        &log,
+                    )
+                };
+                self.send_bundle(msgs, "shop/hangar: HangarShipSellDroneRequest")
+                    .await
+            }
+            "HangarShipRenamePetRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let log = |s: &str| game.log(s);
+                    lo_game::pet::rename(
+                        &game.items,
+                        &game.shop,
+                        &game.settings,
+                        &mut p,
+                        &f,
+                        lo_core::pytime::now(),
+                        &log,
+                    )
+                };
+                self.send_bundle(msgs, "shop/hangar: HangarShipRenamePetRequest")
+                    .await
+            }
+            "HangarShipUnlockSlotRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let log = |s: &str| game.log(s);
+                    lo_game::pet::unlock(&game.items, &game.settings, &mut p, &f, &log).map(
+                        |mut msgs| {
+                            msgs.extend(game.shop.money_msgs(&game.items, &p));
+                            msgs
+                        },
+                    )
+                };
+                match msgs {
+                    Some(msgs) => {
+                        self.send_bundle(msgs, "shop/hangar: HangarShipUnlockSlotRequest")
+                            .await
+                    }
+                    None => {
+                        self.game.log(
+                            "   LibreOrbit: this P.E.T. slot purchase is not ported yet, no reply",
+                        );
+                        Ok(())
+                    }
+                }
+            }
+            "HangarShipSellItemRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let log = |s: &str| game.log(s);
+                    game.shop.sell(
+                        &game.items,
+                        &game.ship_modules,
+                        &game.settings,
+                        &mut p,
+                        &self.menu.status_cache,
+                        &f,
+                        lo_core::pytime::now(),
+                        &log,
+                    )
+                };
+                if msgs.is_empty() {
+                    Ok(())
+                } else {
+                    self.send_bundle(msgs, "shop/hangar: HangarShipSellItemRequest")
+                        .await
+                }
+            }
+            "HangarShipMoveItemsRequest" => {
+                let docked = self.docked();
+                if !docked {
+                    self.game
+                        .log("   hangar: HangarShipMoveItemsRequest refused (not at a station)");
+                    let msg = (
+                        "HangarShipMoveItemsCommand".to_string(),
+                        json!({
+                            "result": 0,
+                            "errorMessage": self.game.shop.stack_msg("eqt_error_playerMayNotEquip2"),
+                        }),
+                    );
+                    return self
+                        .send_bundle(vec![msg], "shop/hangar: HangarShipMoveItemsRequest")
+                        .await;
+                }
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let log = |s: &str| game.log(s);
+                    game.shop.move_items(
+                        &game.items,
+                        &game.ship_modules,
+                        &game.skill_tree,
+                        &game.settings,
+                        Some(&game.cal),
+                        &mut p,
+                        &mut self.rng,
+                        &f,
+                        lo_core::pytime::now(),
+                        &log,
+                    )
+                };
+                match msgs {
+                    Some(msgs) if !msgs.is_empty() => {
+                        self.send_bundle(msgs, "shop/hangar: HangarShipMoveItemsRequest")
+                            .await
+                    }
+                    Some(_) => Ok(()),
+                    None => {
+                        self.game
+                            .log("   LibreOrbit: this hangar move is not ported yet, no reply");
+                        Ok(())
+                    }
+                }
+            }
+            "HangarShipEquipmentRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    // `ship_sid`: an unknown shipId means the active ship
+                    let sid = d.msg.int("shipId").unwrap_or(0).to_string();
+                    let sid = if p.d["ships"].get(&sid).is_some() {
+                        Some(sid)
+                    } else {
+                        None
+                    };
+                    game.shop
+                        .equipment_cmd(&game.items, &game.ship_modules, &mut p, sid.as_deref())
+                };
+                match msgs {
+                    Some(m) => {
+                        self.send_bundle(vec![m], "shop/hangar: HangarShipEquipmentRequest")
+                            .await
+                    }
+                    None => {
+                        self.game.log(
+                            "   LibreOrbit: HangarShipEquipmentRequest not ported yet, no reply",
+                        );
+                        Ok(())
+                    }
+                }
+            }
+            "QuestAcceptRequest" => {
+                // not next to the quest giver: the fork's text and the quest list
+                let id = d.msg.int("questId").unwrap_or(0);
+                self.game.log(&format!(
+                    "   quest not taken: far from the quest giver ({id})"
+                ));
+                let msgs = {
+                    let game = self.game.clone();
+                    let p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let now = lo_core::pytime::now();
+                    let ctx = quest::QuestCtx {
+                        data: &game.quests,
+                        links: &game.links,
+                        cal: &game.cal,
+                        settings: &game.settings,
+                        now,
+                    };
+                    let (n, m) = game.items.legacy("0|A|STM|msg_maybe_quest_at_nyx");
+                    vec![(n.to_string(), m), self.quest.list_cmd(&ctx, &p)]
+                };
+                self.send_bundle(msgs, "quest: far away").await
+            }
+            "QuestCancelRequest" => {
+                // no quest running (the quest engine is not ported): the fork still logs the empty send
+                self.send_bundle(Vec::new(), "quest: cancel").await
+            }
+            "MapAssetActivationRequest" => {
+                // a Clan Battle Station asset: cbs.py is not ported, the fork answers nothing for other assets
+                Ok(())
+            }
+            "PetRequest" | "PetGearActivationRequest" => {
+                // no P.E.T.: the fork returns without a word
+                Ok(())
+            }
+            "QuestGiverApproachedRequest" => {
+                // not next to the giver: the quest list (in quiet send terms it is logged as 'quest giver')
+                let msgs = {
+                    let game = self.game.clone();
+                    let p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let now = lo_core::pytime::now();
+                    let ctx = quest::QuestCtx {
+                        data: &game.quests,
+                        links: &game.links,
+                        cal: &game.cal,
+                        settings: &game.settings,
+                        now,
+                    };
+                    vec![self.quest.list_cmd(&ctx, &p)]
+                };
+                self.send_bundle(msgs, "quest giver").await
+            }
+            "HallOfFameTopRequest" => {
+                // the ranking's main page (the NPC page and the clans are not ported)
+                let f = d.msg.to_json(true);
+                let msg = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    ranks::hof_top(&game.ranks, &mut p, &f, lo_core::pytime::now())
+                };
+                match msg {
+                    Some(m) => {
+                        let shown = f
+                            .get("type")
+                            .map_or_else(|| "None".to_string(), Value::to_string);
+                        self.send_bundle(vec![m], &format!("Hall of Fame: {shown}"))
+                            .await
+                    }
+                    None => {
+                        self.game.log(
+                            "   LibreOrbit: Hall of Fame page not ported yet (NPC points, clans), no reply",
+                        );
+                        Ok(())
+                    }
+                }
+            }
+            "HallOfFamePagesRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    vec![ranks::hof_pages(&mut p, &f)]
+                };
+                self.send_bundle(msgs, "Hall of Fame page").await
+            }
+            "HallOfFameDataListRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    vec![ranks::hof_events(&mut p, &f)]
+                };
+                self.send_bundle(msgs, "Hall of Fame etkinlikleri").await
+            }
+            "GalaxyGateBuilderInfoRequest" => {
+                // the builder's window: the recorded template with the profile's values; identical again while a
+                // finished gate is shown and nothing changed (`Gates.info_request`)
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    game.gates.ensure(&mut p);
+                    let now = lo_core::pytime::now();
+                    let tpl = game
+                        .templates
+                        .response("GalaxyGateBuilderInfoRequest", &json!({}))
+                        .and_then(|msgs| {
+                            msgs.into_iter()
+                                .find(|(n, _)| n == "GalaxyGateBuilderInfoCommand")
+                                .map(|(_, f)| f)
+                        })
+                        .unwrap_or_else(|| {
+                            json!({"gates": [], "spinAmounts": game.gates.d["spin_amounts"].clone(),
+                                   "bonusRewardsDay": false, "galaxyGateDay": false})
+                        });
+                    let discount = game.shop.discount(&game.items, &p, now);
+                    let cmd =
+                        game.gates
+                            .info_cmd(&tpl, &p, &game.settings, &game.cal, discount, now);
+                    let seen = lo_game::gates::Gates::seen(&cmd.1);
+                    let finished = cmd.1["gates"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .any(|g| g["state"].as_i64() == Some(1));
+                    if finished && self.gates_sent.as_deref() == Some(seen.as_str()) {
+                        Vec::new()
+                    } else {
+                        self.gates_sent = Some(seen);
+                        vec![cmd]
+                    }
+                };
+                if msgs.is_empty() {
+                    Ok(())
+                } else {
+                    self.send_bundle(msgs, "gate builder: info").await
+                }
+            }
+            "GalaxyGateBuilderGetGatePartsRequest" => {
+                // the parts collected for a gate (none while the builder is not played)
+                let msg = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    game.gates.ensure(&mut p);
+                    let f = d.msg.to_json(true);
+                    game.gates.parts_cmd(&p, &f)
+                };
+                self.write(self.game.encode_msgs(vec![msg]))?;
+                Ok(())
+            }
+            "GalaxyGateBuilderMultiEnergyRequest" => {
+                // the builder's spins: free energy first, then uridium
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    game.gates.ensure(&mut p);
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    let discount = game.shop.discount(&game.items, &p, now);
+                    let log = |s: &str| game.log(s);
+                    game.gates.spin(
+                        &game.shop,
+                        &game.items,
+                        &game.ship_modules,
+                        &game.settings,
+                        &game.cal,
+                        discount,
+                        &mut p,
+                        &mut self.rng,
+                        &self.menu.status_cache,
+                        &f,
+                        now,
+                        &log,
+                    )
+                };
+                self.send_bundle(msgs, "gate builder: spin").await
+            }
+            "GalaxyGateBuilderBuyLifeRequest" => {
+                // buying a life (five at most) once the gate is prepared
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    game.gates.ensure(&mut p);
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    let log = |s: &str| game.log(s);
+                    game.gates.buy_life(
+                        &game.shop,
+                        &game.items,
+                        &game.settings,
+                        &mut p,
+                        &f,
+                        now,
+                        &log,
+                    )
+                };
+                self.send_bundle(msgs, "gate builder: lives").await
+            }
+            "GalaxyGateBuilderSetupGateRequest" => {
+                // preparing a built gate: its profile record and the reply (the portal in X-1 is not added yet)
+                let (msgs, sent) = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    game.gates.ensure(&mut p);
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    let log = |s: &str| game.log(s);
+                    let tpl = game
+                        .templates
+                        .response("GalaxyGateBuilderInfoRequest", &json!({}))
+                        .and_then(|msgs| {
+                            msgs.into_iter()
+                                .find(|(n, _)| n == "GalaxyGateBuilderInfoCommand")
+                                .map(|(_, f)| f)
+                        })
+                        .unwrap_or_else(|| {
+                            json!({"gates": [], "spinAmounts": game.gates.d["spin_amounts"].clone(),
+                                   "bonusRewardsDay": false, "galaxyGateDay": false})
+                        });
+                    let discount = game.shop.discount(&game.items, &p, now);
+                    game.gates.setup(
+                        &tpl,
+                        &mut p,
+                        &game.settings,
+                        &game.cal,
+                        discount,
+                        &f,
+                        now,
+                        &log,
+                    )
+                };
+                if let Some(seen) = sent {
+                    self.gates_sent = Some(seen);
+                }
+                self.send_bundle(msgs, "gate builder: prepare").await
+            }
+            "GalaxyGateBuilderSaveSpinAmountRequest" => {
+                // the spin amount chosen in the builder (no reply)
+                let f = d.msg.to_json(true);
+                let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                self.game.gates.ensure(&mut p);
+                self.game.gates.save_spin(&mut p, &f);
+                Ok(())
+            }
+            "AutopilotInfoRequest" | "AutopilotInfoSaveRequest" => {
+                // the assistant's settings (info sends the JSON the client holds, save takes it back)
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let now = lo_core::pytime::now();
+                    let _ = now;
+                    if name == "AutopilotInfoRequest" {
+                        let (info, has_world) = match &self.world {
+                            Some(w) => {
+                                let w = w.lock().unwrap_or_else(|e| e.into_inner());
+                                (
+                                    Some(game.autopilot.info_cmd(&game.world_data.cfg, &w, &mut p)),
+                                    true,
+                                )
+                            }
+                            None => (None, false),
+                        };
+                        match info {
+                            Some(m) => vec![m],
+                            None => {
+                                let _ = has_world;
+                                let text = autopilot::Autopilot::info_json(
+                                    &mut p,
+                                    None,
+                                    &Default::default(),
+                                );
+                                vec![(
+                                    "AutopilotInfoCommand".to_string(),
+                                    json!({"remainingSeconds": game.autopilot.premium_sec,
+                                           "laserRange": 0, "result": true,
+                                           "autopilotInfos": text}),
+                                )]
+                            }
+                        }
+                    } else {
+                        let f = d.msg.to_json(true);
+                        let log = |s: &str| game.log(s);
+                        vec![game.autopilot.save(&mut p, &f, &log)]
+                    }
+                };
+                self.send_bundle(msgs, &format!("yeni sistem: {name}"))
+                    .await
+            }
+            "HangarShipAutoBuyCpuAmmoRequest" => {
+                // the ammo the auto-buy CPU will buy (ALB-X / RB-X)
+                let iid = d.msg.int("itemId").unwrap_or(0);
+                let ammo = d.msg.str("ammoLootId").unwrap_or("").to_string();
+                let f = d.msg.to_json(true);
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let loot = p.d["items"]
+                        .get(iid.to_string())
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string();
+                    let cfg = game.items.e["extras"]
+                        .get(&loot)
+                        .and_then(|x| x.get("auto_pickup"));
+                    let kind = cfg.and_then(|c| c.get("type")).and_then(Value::as_str);
+                    let prefix_ok = match kind {
+                        Some("laser") => ammo.starts_with("ammunition_laser_"),
+                        Some("rocket") => {
+                            ammo.starts_with("ammunition_rocket_")
+                                || ammo.starts_with("ammunition_rocketlauncher_")
+                        }
+                        _ => false,
+                    };
+                    let ok = prefix_ok && game.shop.price(&game.items, &p, &ammo, 1).is_some();
+                    if ok {
+                        if !p.d["auto_buy_ammo"].is_object() {
+                            p.d["auto_buy_ammo"] = json!({});
+                        }
+                        p.d["auto_buy_ammo"][&loot] = json!(ammo);
+                        p.mark_dirty();
+                        game.log(&format!("   auto-buy: {loot} -> {ammo}"));
+                    }
+                    let _ = &f;
+                    vec![(
+                        "HangarShipAutoBuyCpuAmmoCommand".to_string(),
+                        json!({
+                            "result": if ok { 1 } else { 0 }, "cpuItemId": iid,
+                            "ammoLootId": ammo,
+                            "errorMessage": if ok { Value::Null } else { game.shop.stack_msg("eqt_error_generic") },
+                        }),
+                    )]
+                };
+                self.send_bundle(msgs, "auto-buy ammo").await
+            }
+            "CollectBoxRequest" => {
+                // an unknown box: the fork returns without a word; taking a box needs the loot paths
+                let h = d.msg.str("itemHash").unwrap_or("").to_string();
+                let known = self.world.as_ref().is_some_and(|w| {
+                    w.lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .items
+                        .contains_key(&h)
+                });
+                if known {
+                    self.game
+                        .log("   LibreOrbit: box collection not ported yet (loot paths), no reply");
+                }
+                Ok(())
+            }
+            "HarvestRequest" => {
+                // an unknown ore (or a box hash): the fork returns without a word
+                let h = d.msg.str("itemHash").unwrap_or("").to_string();
+                let known_ore = self.world.as_ref().is_some_and(|w| {
+                    let w = w.lock().unwrap_or_else(|e| e.into_inner());
+                    w.items.get(&h).is_some_and(|i| i.ore)
+                });
+                if known_ore {
+                    self.game.log(
+                        "   LibreOrbit: ore harvesting not ported yet (timers, cargo), no reply",
+                    );
+                }
+                Ok(())
+            }
+            "AttackLaserRequest" => {
+                // an unknown or friendly target: the fork returns without a word
+                let tid = d.msg.int("targetId").unwrap_or(0);
+                let hostile = self.world.as_ref().is_some_and(|w| {
+                    let w = w.lock().unwrap_or_else(|e| e.into_inner());
+                    w.npcs.get(&tid).is_some_and(|n| {
+                        n.alive && !n.d.get("friendly").is_some_and(lo_core::settings::truthy)
+                    })
+                });
+                if hostile {
+                    self.game
+                        .log("   LibreOrbit: laser attack not ported yet (combat), no reply");
+                }
+                Ok(())
+            }
+            "AttackRocketRequest" => {
+                // the same for rockets
+                let tid = d.msg.int("targetId").unwrap_or(0);
+                let hostile = self.world.as_ref().is_some_and(|w| {
+                    let w = w.lock().unwrap_or_else(|e| e.into_inner());
+                    w.npcs.get(&tid).is_some_and(|n| {
+                        n.alive && !n.d.get("friendly").is_some_and(lo_core::settings::truthy)
+                    })
+                });
+                if hostile {
+                    self.game
+                        .log("   LibreOrbit: rocket attack not ported yet (combat), no reply");
+                }
+                Ok(())
+            }
+            "KillScreenRepairRequest" => {
+                // the ship is not dead (no combat yet): the fork returns without a word
+                Ok(())
+            }
+            "JumpRequest" => {
+                // no portal near the hero: the fork's text and log (the jump itself needs portals and map changes)
+                let (n, m) = self.game.items.legacy("0|A|STM|jumpgate_failed_no_gate");
+                self.write(self.game.encode_msgs(vec![(n.to_string(), m)]))?;
+                self.game.log("   no jump: not near a portal");
+                Ok(())
+            }
+            "AttackAbortLaserRequest" => {
+                // the attack ends (there is none yet): the client clears its attack state
+                let uid = {
+                    let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    p.user_id().unwrap_or(0)
+                };
+                self.write(self.game.encode_msgs(vec![(
+                    "AttackAbortLaserCommand".to_string(),
+                    json!({"uid": uid}),
+                )]))?;
+                Ok(())
+            }
+            "InstantRepairRequest" => {
+                // the repair station's asset is not on the map yet (map assets are not ported): the fork's refusal
+                self.game
+                    .log("   no instant repair: repair station not nearby");
+                Ok(())
+            }
+            "TradeSellOreRequest" => {
+                // selling ore at the refinery: the refusal (not at a station, unknown ore, nothing held) is the path this
+                // world can reach; the sale itself needs the station's zone and the ore removal
+                let (t, n) = {
+                    let f = d.msg.to_json(true);
+                    let m = f.get("toSell").cloned().unwrap_or(json!({}));
+                    (
+                        m["oreType"].get("typeValue").and_then(Value::as_i64),
+                        lo_save::hangar::num(&m["count"]).unwrap_or(0.0) as i64,
+                    )
+                };
+                let msgs = {
+                    let game = self.game.clone();
+                    let p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let price = t
+                        .and_then(|t| game.items.e["ores"]["prices"].get(t.to_string()))
+                        .is_some_and(|v| v.is_array());
+                    let have = t.map_or(0, |t| p.ore_count(t) as i64);
+                    let at_trade = match (&self.world, t) {
+                        (Some(w), _) => {
+                            let now = lo_core::pytime::now();
+                            let w = w.lock().unwrap_or_else(|e| e.into_inner());
+                            let (x, y) = w.hero.pos(now);
+                            w.in_station(&game.layout, &game.settings, x, y)
+                        }
+                        (None, _) => false,
+                    };
+                    if !at_trade || !price || n <= 0 || n > have {
+                        let shown = t.map_or_else(|| "None".to_string(), |t| t.to_string());
+                        let at = if at_trade { "True" } else { "False" };
+                        game.log(&format!(
+                            "   no sale: type {shown} x{n} (held {have}, at the station {at})"
+                        ));
+                        Vec::new()
+                    } else {
+                        game.log(
+                            "   LibreOrbit: ore sale not ported yet (needs the station zone and ore removal)",
+                        );
+                        Vec::new()
+                    }
+                };
+                self.send_quiet(msgs)
+            }
+            "TradeRequest" => {
+                // the refinery window's prices
+                let msgs = {
+                    let Some(world) = &self.world else {
+                        return Ok(());
+                    };
+                    let game = self.game.clone();
+                    let p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let w = world.lock().unwrap_or_else(|e| e.into_inner());
+                    vec![w.trade_info(
+                        &game.items,
+                        &game.settings,
+                        &game.layout,
+                        &p,
+                        lo_core::pytime::now(),
+                    )]
+                };
+                self.send_bundle(msgs, "rafineri: fiyatlar").await
+            }
+            "ShipSelectRequest" => {
+                // selecting an alien: `ShipSelectionCommand` and the attack hint (once); assets, P.E.T. and other players are not ported
+                let tid = d.msg.int("targetId").unwrap_or(0);
+                let (sel, hint) = {
+                    let Some(world) = &self.world else {
+                        return Ok(());
+                    };
+                    let mut w = world.lock().unwrap_or_else(|e| e.into_inner());
+                    match w.npcs.get(&tid).filter(|n| n.alive) {
+                        Some(n) => {
+                            let stype = match &n.model {
+                                Value::String(s) => s
+                                    .parse::<i64>()
+                                    .ok()
+                                    .or_else(|| n.d["npc_id"].as_i64())
+                                    .unwrap_or(0),
+                                v => v.as_i64().unwrap_or(0),
+                            };
+                            let shield = n.d["shield"].as_f64().unwrap_or(0.0) as i64;
+                            let hp = n.d["hp"].as_f64().unwrap_or(0.0) as i64;
+                            let friendly =
+                                n.d.get("friendly").is_some_and(lo_core::settings::truthy);
+                            w.target = Some(tid);
+                            (
+                                Some((
+                                    "ShipSelectionCommand".to_string(),
+                                    json!({
+                                        "userId": tid, "shipType": stype, "shield": shield,
+                                        "shieldMax": if shield != 0 { shield + 1 } else { 0 },
+                                        "hitpoints": hp, "hitpointsMax": hp, "nanoHull": 0,
+                                        "maxNanoHull": 0, "shieldSkill": false,
+                                    }),
+                                )),
+                                !friendly,
+                            )
+                        }
+                        None => (None, false),
+                    }
+                };
+                if let Some(sel) = sel {
+                    let mut msgs = vec![sel];
+                    if hint {
+                        let log = |s: &str| self.game.log(s);
+                        let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                        msgs.extend(lo_game::tips::show(
+                            &self.game.settings,
+                            &mut p,
+                            lo_game::tips::ATTACK,
+                            &log,
+                        ));
+                    }
+                    self.write(self.game.encode_msgs(msgs))?;
+                }
+                Ok(())
+            }
+            "MoveRequest" => {
+                let g = |k: &str| d.msg.get(k).and_then(|v| v.as_f64()).unwrap_or(0.0);
+                self.game.log(&format!(
+                    "<- MoveRequest position=({},{}) target=({},{})",
+                    g("positionX") as i64,
+                    g("positionY") as i64,
+                    g("targetX") as i64,
+                    g("targetY") as i64
+                ));
+                {
+                    let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    p.d["position"]["x"] = Value::from(g("targetX") as i64);
+                    p.d["position"]["y"] = Value::from(g("targetY") as i64);
+                    p.mark_dirty();
+                }
+                if let Some(w) = &self.world {
+                    let f = serde_json::json!({
+                        "positionX": g("positionX"), "positionY": g("positionY"),
+                        "targetX": g("targetX"), "targetY": g("targetY"),
+                    });
+                    w.lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .on_move(&f, lo_core::pytime::now());
+                }
+                Ok(())
+            }
+            "UIButtonTriggerRequest" => {
+                // the window opened (`windows.opened`) matters to the windows module only; the exit starts its countdown
+                let item = d.msg.str("itemId").unwrap_or("").to_string();
+                if item == "logout" {
+                    self.logout_start();
+                } else {
+                    // `social.window`: the notification arrives twice at startup, the reply goes once; the warp
+                    // window (`ship_warp.py`) and Plutus (`extra_events.py`) are not ported
+                    let now = lo_core::pytime::now();
+                    let duplicate = self
+                        .last_window
+                        .as_ref()
+                        .is_some_and(|(last, at)| *last == item && now - *at < 1.0);
+                    let _ = duplicate;
+                    self.last_window = Some((item, now));
+                }
+                Ok(())
+            }
+            "LogoutCancelRequest" => {
+                // the client closes its exit window (no reply when no countdown was running)
+                let cancelled = self.logout.take();
+                if cancelled.is_some() {
+                    self.game.log("   exit cancelled");
+                }
+                let (n, m) = self.game.items.legacy("0|t");
+                self.send_bundle(vec![(n.to_string(), m)], "exit cancelled")
+                    .await
+            }
+            "ResetSettingsRequest" => {
+                // Settings > Keyboard > Reset: the seed's key bindings, written to the profile (no reply)
+                let kb = self.game.templates.entry["seed"]["UserKeyBindingsUpdate"]["changedKeyBindings"]
+                    .clone();
+                {
+                    let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    p.d["key_bindings"] = kb;
+                    p.mark_dirty();
+                }
+                self.game.log("   profile written: ResetSettingsRequest");
+                Ok(())
+            }
+            "DailyLoginRewardDayRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let now = lo_core::pytime::now();
+                    vec![(
+                        "DailyLoginRewardDayCommand".to_string(),
+                        Value::Object(login_calendar::fields(&mut p, now)),
+                    )]
+                };
+                self.send_bundle(msgs, "daily login: info").await
+            }
+            "DailyLoginClaimTodayRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let now = lo_core::pytime::now();
+                    let d = login_calendar::state(&mut p, now)
+                        .get("day")
+                        .and_then(Value::as_i64)
+                        .unwrap_or(0);
+                    if login_calendar::claimed_today(&mut p, now) || d >= login_calendar::DAYS {
+                        let day = login_calendar::today_index(&mut p, now);
+                        game.log(&format!(
+                            "   daily login: claimed today or calendar finished (day {d})"
+                        ));
+                        vec![(
+                            "DailyLoginClaimTodayCommand".to_string(),
+                            json!({"err": "already_claimed", "claimed": false, "day": day}),
+                        )]
+                    } else {
+                        let month = login_calendar::fields(&mut p, now)["month"]
+                            .as_i64()
+                            .unwrap_or(0);
+                        let reward = game.daily_months[month.to_string()][d as usize].clone();
+                        let loot = reward["item"].as_str().unwrap_or("").to_string();
+                        let count = reward["count"].as_i64().unwrap_or(0);
+                        let premium = reward["premium"].clone();
+                        {
+                            let today = lo_core::pytime::from_timestamp(now)
+                                .map(|t| t.date().format("%Y-%m-%d").to_string())
+                                .unwrap_or_default();
+                            let o = p.d["daily_login"].as_object_mut().expect("daily_login");
+                            o.insert("day".into(), json!(d + 1));
+                            o.insert("last".into(), json!(today));
+                            p.mark_dirty();
+                        }
+                        let log = |s: &str| game.log(s);
+                        let mut msgs = game
+                            .shop
+                            .reward(
+                                &game.items,
+                                &game.ship_modules,
+                                &game.skill_tree,
+                                &game.settings,
+                                Some(&game.cal),
+                                &mut p,
+                                &mut self.rng,
+                                &self.menu.status_cache,
+                                &loot,
+                                count,
+                                1,
+                                now,
+                                &log,
+                            )
+                            .unwrap_or_default();
+                        let mut extra = String::new();
+                        if premium.get("item").is_some() {
+                            let pl = premium["item"].as_str().unwrap_or("");
+                            let pn = premium["count"].as_i64().unwrap_or(0);
+                            msgs.extend(
+                                game.shop
+                                    .reward(
+                                        &game.items,
+                                        &game.ship_modules,
+                                        &game.skill_tree,
+                                        &game.settings,
+                                        Some(&game.cal),
+                                        &mut p,
+                                        &mut self.rng,
+                                        &self.menu.status_cache,
+                                        pl,
+                                        pn,
+                                        1,
+                                        now,
+                                        &log,
+                                    )
+                                    .unwrap_or_default(),
+                            );
+                            extra = format!(" + {pl}");
+                        }
+                        game.log(&format!(
+                            "   daily login: day {} reward {loot} x{count}{extra}",
+                            d + 1
+                        ));
+                        let day = login_calendar::today_index(&mut p, now);
+                        msgs.insert(
+                            0,
+                            (
+                                "DailyLoginClaimTodayCommand".to_string(),
+                                json!({"err": "", "claimed": true, "day": day}),
+                            ),
+                        );
+                        msgs.push((
+                            "DailyLoginRewardDayCommand".to_string(),
+                            Value::Object(login_calendar::fields(&mut p, now)),
+                        ));
+                        msgs
+                    }
+                };
+                self.send_bundle(msgs, "daily login: reward").await
+            }
+            "DisplaySettingsRequest" => {
+                // the display settings, then the shortcut bars rebuilt (the fork's achievement call sends nothing)
+                let f = d.msg.to_json(true);
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    settings_requests::apply(&mut p, "DisplaySettingsRequest", &f);
+                    let tpl = game.templates.entry["ready"]
+                        .as_array()
+                        .and_then(|a| a.iter().find(|m| m["_m"] == "MenuInitializationCommand"))
+                        .cloned();
+                    match tpl {
+                        Some(tpl) => {
+                            let now = lo_core::pytime::now();
+                            let daily = login_calendar::fields(&mut p, now);
+                            let hook = |_: &str| None;
+                            let ctx = templates::Ctx {
+                                items: &game.items,
+                                maps: &game.links,
+                                markers: &game.markers,
+                                cal: &game.cal,
+                                settings: &game.settings,
+                                now,
+                                hook: &hook,
+                                daily: Some(daily),
+                            };
+                            let m = templates::patch_template(
+                                &ctx,
+                                &mut p,
+                                &mut self.menu,
+                                "MenuInitializationCommand",
+                                &tpl,
+                            );
+                            vec![("MenuInitializationCommand".to_string(), m)]
+                        }
+                        None => Vec::new(),
+                    }
+                };
+                if msgs.is_empty() {
+                    Ok(())
+                } else {
+                    self.send_bundle(msgs, "UI: shortcut bars").await
+                }
+            }
+            "SlotBarConfigSetRequest" => {
+                // an item dropped on a shortcut bar: the menu is rebuilt (`MenuInitializationCommand`); quest events
+                // (`slot_bar`) are not ported
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let tpl = game.templates.entry["ready"]
+                        .as_array()
+                        .and_then(|a| a.iter().find(|m| m["_m"] == "MenuInitializationCommand"))
+                        .cloned();
+                    let f = d.msg.to_json(true);
+                    match tpl {
+                        Some(tpl) if p.slot_bar_set(&f, &tpl["slotBars"]) => {
+                            let now = lo_core::pytime::now();
+                            let daily = login_calendar::fields(&mut p, now);
+                            let hook = |_: &str| None;
+                            let ctx = templates::Ctx {
+                                items: &game.items,
+                                maps: &game.links,
+                                markers: &game.markers,
+                                cal: &game.cal,
+                                settings: &game.settings,
+                                now,
+                                hook: &hook,
+                                daily: Some(daily),
+                            };
+                            let m = templates::patch_template(
+                                &ctx,
+                                &mut p,
+                                &mut self.menu,
+                                "MenuInitializationCommand",
+                                &tpl,
+                            );
+                            Some(vec![("MenuInitializationCommand".to_string(), m)])
+                        }
+                        _ => None,
+                    }
+                };
+                match msgs {
+                    Some(msgs) => self.send_bundle(msgs, "shortcut bar").await,
+                    None => Ok(()),
+                }
+            }
+            "UIWindowUpdateRequest" => {
+                // a window moved, resized or closed: the interface layout is written (event windows are not ported)
+                let f = d.msg.to_json(true);
+                {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    settings_requests::apply(&mut p, name, &f);
+                }
+                self.game.log("   profile written: UIWindowUpdateRequest");
+                Ok(())
+            }
+            "UserMessageInitRequest"
+            | "UserMessageGetTargetRequest"
+            | "UserMessageInboxListRequest"
+            | "UserMessageOutboxListRequest"
+            | "BlackListGetRequest"
+            | "UserMessageDeleteRequest"
+            | "UserMessageUpdateStatusRequest"
+            | "UserMessageNoteListRequest"
+            | "UserMessageNoteAddRequest"
+            | "UserMessageNoteUpdateRequest"
+            | "UserMessageNoteDeleteRequest"
+            | "BlackListAddRequest"
+            | "BlackListDeleteRequest"
+            | "UserMessageSendRequest"
+            | "UserMessageLootRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    if name == "UserMessageSendRequest" {
+                        let log = |s: &str| game.log(s);
+                        mail::send(&mut p, &game.shop, &f, now, &log)
+                    } else if name == "UserMessageLootRequest" {
+                        let log = |s: &str| game.log(s);
+                        let menu = self.menu.status_cache.clone();
+                        let mut rng = std::mem::take(&mut self.rng);
+                        let mut reward = |p: &mut Profile, loot: &str, n: i64| {
+                            game.shop
+                                .reward(
+                                    &game.items,
+                                    &game.ship_modules,
+                                    &game.skill_tree,
+                                    &game.settings,
+                                    Some(&game.cal),
+                                    p,
+                                    &mut rng,
+                                    &menu,
+                                    loot,
+                                    n,
+                                    1,
+                                    now,
+                                    &log,
+                                )
+                                .unwrap_or_default()
+                        };
+                        let msgs = mail::loot(
+                            &mut p,
+                            f.get("ids").unwrap_or(&Value::Null),
+                            &mut reward,
+                            &log,
+                        );
+                        self.rng = rng;
+                        msgs
+                    } else {
+                        match name {
+                            "UserMessageInitRequest" => vec![mail::init_cmd(&p)],
+                            "UserMessageGetTargetRequest" => vec![mail::targets()],
+                            "UserMessageInboxListRequest" => {
+                                let f = d.msg.to_json(true);
+                                vec![mail::box_cmd(&p, true, f.get("startIndex"))]
+                            }
+                            "UserMessageOutboxListRequest" => {
+                                let f = d.msg.to_json(true);
+                                vec![mail::box_cmd(&p, false, f.get("startIndex"))]
+                            }
+                            "UserMessageDeleteRequest" => mail::delete(
+                                &mut p,
+                                &game.shop,
+                                f.get("inbox").is_some_and(truthy),
+                                f.get("deleteIds").unwrap_or(&Value::Null),
+                            ),
+                            "UserMessageUpdateStatusRequest" => mail::status(
+                                &mut p,
+                                &game.shop,
+                                f.get("inbox").is_some_and(truthy),
+                                f.get("status")
+                                    .and_then(Value::as_i64)
+                                    .unwrap_or(mail::READ),
+                                f.get("ids").unwrap_or(&Value::Null),
+                            ),
+                            n if n.starts_with("UserMessageNote") => {
+                                mail::notes(&mut p, &game.shop, n, &f, now)
+                            }
+                            "BlackListAddRequest" | "BlackListDeleteRequest" => {
+                                mail::blacklist(&mut p, &game.shop, name, &f)
+                            }
+                            _ => vec![mail::blacklist_get(&p)],
+                        }
+                    }
+                };
+                self.send_bundle(msgs, &format!("sosyal: {name}")).await
+            }
+            "ContactListRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    vec![contacts::list_cmd(&mut p, &f, &mut self.contacts_last)]
+                };
+                self.send_bundle(msgs, "sosyal: ContactListRequest").await
+            }
+            "ContactRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    contacts::request(&game.items, &mut p, &f, &mut self.contacts_last)
+                };
+                self.send_bundle(msgs, "sosyal: ContactRequest").await
+            }
+            "ContactListSettingsModule" => {
+                // the contacts window's filters, written to the profile (no reply)
+                let f = d.msg.to_json(true);
+                let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                if !p.d["contacts"].is_object() {
+                    p.d["contacts"] = json!({});
+                }
+                let defaults = [
+                    ("showClanMembers", true),
+                    ("showRequests", true),
+                    ("showFriends", true),
+                    ("showBlacklistPlayers", false),
+                ];
+                let mut filters = serde_json::Map::new();
+                for (k, v) in defaults {
+                    let on = f.get(k).and_then(Value::as_bool).unwrap_or(v);
+                    filters.insert(k.to_string(), json!(on));
+                }
+                p.d["contacts"]["filters"] = Value::Object(filters);
+                p.mark_dirty();
+                Ok(())
+            }
+            "ContactListBlockInvitationsModule" => {
+                // "block all invitations": the profile flag, the module and the client's confirmation window
+                let f = d.msg.to_json(true);
+                let on = f
+                    .get("blockAllInvitations")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false);
+                {
+                    let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    if !p.d["contacts"].is_object() {
+                        p.d["contacts"] = json!({});
+                    }
+                    p.d["contacts"]["invite_block"] = json!(on);
+                    p.mark_dirty();
+                }
+                let shop = &self.game.shop;
+                let text = if on {
+                    "messaging_successLayer_blockAllInvites_text"
+                } else {
+                    "messaging_successLayer_unblockAllInvites_text"
+                };
+                self.send_bundle(
+                    vec![
+                        (
+                            "ContactListBlockInvitationsModule".to_string(),
+                            json!({"_": "ContactListBlockInvitationsModule", "blockAllInvitations": on}),
+                        ),
+                        (
+                            "ContactListBlockInvitationsTipsCommand".to_string(),
+                            json!({
+                                "_": "ContactListBlockInvitationsTipsCommand",
+                                "title": shop.stack_msg("messaging_confirmLayer_blockAllInvites_title"),
+                                "text": shop.stack_msg(text),
+                            }),
+                        ),
+                    ],
+                    "sosyal: ContactListBlockInvitationsModule",
+                )
+                .await
+            }
+            "InternalPilotBioRequest" => {
+                // the recorded card with the profile's saved fields and the rank; the time played is accounted here
+                let f = d.msg.to_json(true);
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let now = lo_core::pytime::now();
+                    let start = self.play_start.unwrap_or(now);
+                    let played =
+                        p.d.get("play_sec")
+                            .and_then(lo_save::hangar::num)
+                            .unwrap_or(0.0)
+                            + (now - start).max(0.0);
+                    self.play_start = Some(now);
+                    p.d["play_sec"] = json!(played);
+                    p.mark_dirty();
+                    let bio = p.d.get("pilot_bio").cloned().unwrap_or_else(|| json!({}));
+                    let rank = json!({
+                        "rank": p.d["pilot"].get("dailyRank").cloned().unwrap_or(json!(1)),
+                        "playTime": played as i64 / 3600,
+                        "userName": p.d["pilot"].get("userName").cloned().unwrap_or(json!("")),
+                        "userId": p.user_id().unwrap_or(0),
+                        "registrationDate": format!(
+                            "{}.0",
+                            p.d.get("created").and_then(Value::as_str).unwrap_or("")
+                        ),
+                        "ranking": 1,
+                        "clanName": "",
+                        "clanRank": 0,
+                        "clanMemberCount": 0,
+                    });
+                    game.templates
+                        .response("InternalPilotBioRequest", &f)
+                        .unwrap_or_default()
+                        .into_iter()
+                        .map(|(n, m)| {
+                            if n != "InternalPilotBioUserProfileCommand" {
+                                return (n, m);
+                            }
+                            let mut o = m.as_object().cloned().unwrap_or_default();
+                            if let Some(b) = bio.as_object() {
+                                for (k, v) in b {
+                                    o.insert(k.clone(), v.clone());
+                                }
+                            }
+                            if let Some(r) = rank.as_object() {
+                                for (k, v) in r {
+                                    o.insert(k.clone(), v.clone());
+                                }
+                            }
+                            o.retain(|k, _| m.get(k).is_some() || k == "_");
+                            (n, Value::Object(o))
+                        })
+                        .collect::<Vec<Msg>>()
+                };
+                self.send_bundle(msgs, "pilot card").await
+            }
+            "InternalPilotBioUpdateUserNameRequest" => {
+                // the pilot's name (game.rename): 4-20 characters, printable, no banned names, 48 h apart with the setting on
+                let name = d.msg.str("userName").unwrap_or("").trim().to_string();
+                let now = lo_core::pytime::now();
+                let (reply, changed) = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let last =
+                        p.d.get("name_change")
+                            .and_then(lo_save::hangar::num)
+                            .unwrap_or(0.0);
+                    let illegal = name.chars().any(|c| lo_game::NAME_ILLEGAL.contains(c));
+                    let why = if !(4..=20).contains(&name.chars().count()) {
+                        Some("change_pilotname_error_signs_number")
+                    } else if illegal || name.contains("--") || name.chars().any(char::is_control) {
+                        Some("change_pilotname_error_signs_illegal")
+                    } else if lo_game::name_banned(&name) {
+                        Some("name_banned")
+                    } else if game.settings.switch("clan_cooldown") && now - last < 48.0 * 3600.0 {
+                        Some("name_cooldown")
+                    } else {
+                        None
+                    };
+                    match why {
+                        None => {
+                            if let Some(pl) = p.d["pilot"].as_object_mut() {
+                                pl.insert("userName".into(), json!(name));
+                            }
+                            p.d["name_change"] = json!(now);
+                            p.mark_dirty();
+                            game.log(&format!("   pilot name: {name}"));
+                            (
+                                json!({"_": "InternalPilotBioUpdateResultsCommand", "success": true,
+                                       "baseStackCommand": game.shop.stack_msg("change_pilotname_success")}),
+                                true,
+                            )
+                        }
+                        Some(w) => {
+                            game.log(&format!(
+                                "   pilot name not changed: {} ({w})",
+                                lo_game::py_repr(&name)
+                            ));
+                            let raw = match w {
+                                "name_banned" => Some("This Pilot name is not permitted."),
+                                // the fork's English text, the last change's date filled in
+                                "name_cooldown" => Some(
+                                    "You can only rename your Pilot once every 48 hours. (Your last name change: %DATETIME%)",
+                                ),
+                                _ => None,
+                            };
+                            let stack = match raw {
+                                Some(text) => {
+                                    let when = lo_core::pytime::localtime(last.floor() as i64)
+                                        .map(|t| t.at.format("%d.%m.%Y %H:%M").to_string())
+                                        .unwrap_or_default();
+                                    json!({"_": "BaseStackCommand", "type": 1, "enumBaseKey": 0,
+                                           "stringBasekey": text.replace("%DATETIME%", &when),
+                                           "argsList": []})
+                                }
+                                None => game.shop.stack_msg(w),
+                            };
+                            (
+                                json!({"_": "InternalPilotBioUpdateResultsCommand", "success": false,
+                                       "baseStackCommand": stack}),
+                                false,
+                            )
+                        }
+                    }
+                };
+                if changed {
+                    let chat = self
+                        .game
+                        .chat
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .clone();
+                    if let Some(chat) = chat {
+                        let uid = {
+                            let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                            p.user_id().unwrap_or(0).to_string()
+                        };
+                        chat.update_user(Some(&uid), Some(&name), None).await;
+                    }
+                }
+                self.send_bundle(
+                    vec![("InternalPilotBioUpdateResultsCommand".to_string(), reply)],
+                    "pilot card: name",
+                )
+                .await
+            }
+            "InternalPilotBioUpdateRequest" => {
+                // the pilot card's saved fields (the status text keeps its own request)
+                let f = d.msg.to_json(true);
+                {
+                    let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let mut bio = serde_json::Map::new();
+                    if let Some(o) = f.as_object() {
+                        for (k, v) in o {
+                            if k != "_" && k != "userId" {
+                                bio.insert(k.clone(), v.clone());
+                            }
+                        }
+                    }
+                    if let Some(old) = p.d["pilot_bio"].get("statusMessage") {
+                        bio.insert("statusMessage".into(), old.clone());
+                    }
+                    p.d["pilot_bio"] = Value::Object(bio);
+                    p.mark_dirty();
+                }
+                self.send_bundle(
+                    vec![(
+                        "InternalPilotBioUpdateResultsCommand".to_string(),
+                        json!({"_": "InternalPilotBioUpdateResultsCommand", "success": true, "baseStackCommand": null}),
+                    )],
+                    "pilot card: record",
+                )
+                .await
+            }
+            "InternalPilotBioUpdateStatusRequest" => {
+                let text = d
+                    .msg
+                    .str("statusMessage")
+                    .unwrap_or("")
+                    .chars()
+                    .take(200)
+                    .collect::<String>();
+                {
+                    let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    if !p.d["pilot_bio"].is_object() {
+                        p.d["pilot_bio"] = json!({});
+                    }
+                    p.d["pilot_bio"]["statusMessage"] = json!(text);
+                    p.mark_dirty();
+                }
+                self.send_bundle(
+                    vec![(
+                        "InternalPilotBioUpdateResultsCommand".to_string(),
+                        json!({"_": "InternalPilotBioUpdateResultsCommand", "success": true, "baseStackCommand": null}),
+                    )],
+                    "pilot card: status",
+                )
+                .await
+            }
+            "GroupInvitationBlockToggleRequest" => {
+                // group invitations blocked or not (toggled at each request)
+                let active = {
+                    let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let v = !p.d.get("invite_block").is_some_and(truthy);
+                    p.d["invite_block"] = json!(v);
+                    p.mark_dirty();
+                    v
+                };
+                self.send_bundle(
+                    vec![(
+                        "InvitationBlockModule".to_string(),
+                        json!({"_": "InvitationBlockModule", "active": active}),
+                    )],
+                    "group invitation block",
+                )
+                .await
+            }
+            "RankRewardRequest" => {
+                let f = d.msg.to_json(true);
+                match self.game.rankings.reward(&f, lo_core::pytime::now()) {
+                    Some(msgs) => self.send_bundle(msgs, "ranking rewards").await,
+                    None => {
+                        self.game.log("   unanswered: RankRewardRequest");
+                        Ok(())
+                    }
+                }
+            }
+            "EvoucherHistoryListRequest" => {
+                // no code decoding locally: the history is empty
+                self.send_bundle(
+                    vec![(
+                        "EvoucherHistoryListCommand".to_string(),
+                        json!({"list": []}),
+                    )],
+                    "voucher history",
+                )
+                .await
+            }
+            "QuestPrivilegeRequest" => {
+                // the quest window's privilege check, quietly (no log line in the fork)
+                let qid = d.msg.int("questId").unwrap_or(0);
+                self.send_quiet(vec![(
+                    "QuestPrivilegeCommand".to_string(),
+                    json!({"questId": qid}),
+                )])
+            }
+            "QuestInfoRequest" => {
+                // the quest window's definition, quietly (no log line in the fork)
+                let msgs = {
+                    let game = self.game.clone();
+                    let p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let qid = d.msg.int("questId").unwrap_or(0);
+                    let now = lo_core::pytime::now();
+                    let ctx = quest::QuestCtx {
+                        data: &game.quests,
+                        links: &game.links,
+                        cal: &game.cal,
+                        settings: &game.settings,
+                        now,
+                    };
+                    quest::Quests::info(&ctx, &p, qid)
+                };
+                self.send_quiet(msgs)
+            }
+            "QuestSettingsRequest" | "QuestListRequest" => {
+                // the quest window's filter is written, then the list goes quietly (no log line in the fork)
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    if name == "QuestSettingsRequest" {
+                        let f = d.msg.to_json(true);
+                        settings_requests::apply(&mut p, name, &f);
+                    }
+                    let now = lo_core::pytime::now();
+                    let ctx = quest::QuestCtx {
+                        data: &game.quests,
+                        links: &game.links,
+                        cal: &game.cal,
+                        settings: &game.settings,
+                        now,
+                    };
+                    vec![self.quest.list_cmd(&ctx, &p)]
+                };
+                self.send_quiet(msgs)
+            }
+            "GameplaySettingsRequest"
+            | "AudioSettingsRequest"
+            | "QualitySettingsRequest"
+            | "WindowSettingsRequest" => {
+                // the settings window's Save: written to the profile, no reply (Display also has an achievement and the bars)
+                let f = d.msg.to_json(true);
+                {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    settings_requests::apply(&mut p, name, &f);
+                }
+                self.game.log(&format!("   profile written: {name}"));
+                Ok(())
+            }
+            "CommandCenterGetDontShowRequest" => {
+                // the recorded reply, filtered like `no_popups`: the Command Center module always says inspected
+                let f = d.msg.to_json(true);
+                let mut msgs = self
+                    .game
+                    .templates
+                    .response("CommandCenterGetDontShowRequest", &f)
+                    .unwrap_or_default();
+                if let Some(i) = msgs
+                    .iter_mut()
+                    .position(|(n, _)| n == "CommandCenterDontShowInfoCommand")
+                {
+                    msgs[i].1["inspected"] = json!(true);
+                }
+                self.send_bundle(msgs, "recorded reply: CommandCenterGetDontShowRequest")
+                    .await
+            }
+            // `SILENT`: the fork answers nothing and does not mark them unanswered
+            "TrackVariableRequest"
+            | "PerformanceTrackingSendInfoRequest"
+            | "ProActionBarOpenStateChangeRequest"
+            | "QuestGiverWindowClosedRequest"
+            | "CommandCenterUpdateDontShowRequest" => Ok(()),
+            "CommandCenterNewsClickedRequest" => {
+                // the news' click counter (`news_read`)
+                if let Some(id) = d.msg.str("newsId") {
+                    let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    if !p.d["news_read"].is_object() {
+                        p.d["news_read"] = json!({});
+                    }
+                    let n = p.d["news_read"][id].as_i64().unwrap_or(0) + 1;
+                    p.d["news_read"][id] = json!(n);
+                    p.mark_dirty();
+                }
+                Ok(())
+            }
+            "CommandCenterNewsInfoRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let items = d.msg.list("newsInfo").unwrap_or(&[]);
+                    let ids: Vec<Value> = items
+                        .iter()
+                        .filter_map(|x| {
+                            let j = x.to_json();
+                            let id = j["newsId"].as_str()?.to_string();
+                            let c = p.d["news_read"].get(&id).and_then(Value::as_i64)?;
+                            Some(json!({
+                                "_": "CommandCenterNewsModule", "eventId": j.get("eventId").cloned().unwrap_or(json!(0)),
+                                "newsId": id, "clickCount": c,
+                            }))
+                        })
+                        .collect();
+                    vec![("CommandCenterInfoCommand".to_string(), json!({"ids": ids}))]
+                };
+                let n = d
+                    .msg
+                    .list("newsInfo")
+                    .map_or(0, <[lo_protocol::Value]>::len);
+                self.send_bundle(msgs, &format!("Command Center: {n} news"))
+                    .await
+            }
+            "LogbookDataListRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    vec![ranks::logbook(&p, &f)]
+                };
+                self.send_bundle(msgs, "seyir defteri").await
+            }
+            "BalanceInfoListRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    vec![ranks::balance(&p, &f)]
+                };
+                self.send_bundle(msgs, "account history").await
+            }
+            "AuctionQuickBuyRequest" => {
+                // the lot at once with uridium
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let log = |s: &str| game.log(s);
+                    let now = lo_core::pytime::now();
+                    let menu = self.menu.status_cache.clone();
+                    let mut msgs = self.auction_settle(&game, &mut p, now, false);
+                    msgs.extend(game.auction.quick(
+                        &game.shop,
+                        &game.items,
+                        &game.settings,
+                        &game.ship_modules,
+                        &game.skill_tree,
+                        Some(&game.cal),
+                        &mut p,
+                        &mut self.rng,
+                        &menu,
+                        &f,
+                        now,
+                        &log,
+                    ));
+                    msgs
+                };
+                self.send_bundle(msgs, "sosyal: AuctionQuickBuyRequest")
+                    .await
+            }
+            "AuctionBidRequest" => {
+                // a bid on a lot (virtual rivals are off by default)
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let log = |s: &str| game.log(s);
+                    let now = lo_core::pytime::now();
+                    let mut msgs = self.auction_settle(&game, &mut p, now, false);
+                    msgs.extend(game.auction.bid(
+                        &game.shop,
+                        &game.items,
+                        &game.settings,
+                        &mut p,
+                        &f,
+                        now,
+                        &log,
+                    ));
+                    msgs
+                };
+                self.send_bundle(msgs, "sosyal: AuctionBidRequest").await
+            }
+            "AuctionListRequest" => {
+                // the auction window's lots and periods
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let now = lo_core::pytime::now();
+                    let mut msgs = self.auction_settle(&game, &mut p, now, false);
+                    msgs.extend(game.auction.list_cmd(
+                        &game.shop,
+                        &game.items,
+                        &game.settings,
+                        &p,
+                        now,
+                    ));
+                    msgs
+                };
+                self.send_bundle(msgs, "sosyal: AuctionListRequest").await
+            }
+            "GetNamFIagRequest" => {
+                // the auction's "confirmation messages" switch
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let now = lo_core::pytime::now();
+                    let mut msgs = self.auction_settle(&game, &mut p, now, false);
+                    let open = p.d["auction"]
+                        .get("confirm_mail")
+                        .is_some_and(lo_core::settings::truthy);
+                    msgs.push(("GetNamFlagCommand".to_string(), json!({"open": open})));
+                    msgs
+                };
+                self.send_bundle(msgs, "sosyal: GetNamFIagRequest").await
+            }
+            "UpdateNamFIagRequest" => {
+                let open = d.msg.bool("open").unwrap_or(false);
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let now = lo_core::pytime::now();
+                    let mut msgs = self.auction_settle(&game, &mut p, now, false);
+                    if !p.d["auction"].is_object() {
+                        p.d["auction"] = json!({});
+                    }
+                    p.d["auction"]["confirm_mail"] = json!(open);
+                    p.mark_dirty();
+                    msgs.push((
+                        "UpdateNamFIagCommand".to_string(),
+                        json!({"open": open, "success": true}),
+                    ));
+                    msgs
+                };
+                self.send_bundle(msgs, "sosyal: UpdateNamFIagRequest").await
+            }
+            "AuctionTestRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let now = lo_core::pytime::now();
+                    let mut msgs = self.auction_settle(&game, &mut p, now, false);
+                    msgs.push(("AuctionTestCommand".to_string(), json!({"args": []})));
+                    msgs
+                };
+                self.send_bundle(msgs, "sosyal: AuctionTestRequest").await
+            }
+            "HangarShipActivateShipRequest" => {
+                // switching ships in the hangar at the station (the reload that follows is not ported)
+                let sid = d.msg.int("shipId").unwrap_or(0).to_string();
+                let (msgs, reload) = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let current_loot = p.ship(None)["lootId"].clone();
+                    let reply = |res: i64, err: Value, ok: Value| {
+                        (
+                            "HangarShipActivateShipCommand".to_string(),
+                            json!({"errorMessage": err, "successMessage": ok,
+                                   "currentShipLootId": current_loot, "result": res}),
+                        )
+                    };
+                    if p.d["ships"].get(&sid).is_none() {
+                        (
+                            vec![reply(
+                                0,
+                                game.shop.stack_msg("eqt_error_generic"),
+                                Value::Null,
+                            )],
+                            false,
+                        )
+                    } else if sid == py_str(&p.d["active_ship"]) {
+                        (
+                            vec![reply(
+                                1,
+                                Value::Null,
+                                game.shop
+                                    .stack_msg("info_text_switch_active_hangar_success"),
+                            )],
+                            false,
+                        )
+                    } else {
+                        let loot = p.ship(Some(&sid))["lootId"]
+                            .as_str()
+                            .unwrap_or("")
+                            .to_string();
+                        if !admin_mode::ship_allowed(&game.settings, &loot) {
+                            game.log(&format!(
+                                "   moderator ship not allowed: {loot} (setting mod_ships_players)"
+                            ));
+                            (
+                                vec![reply(
+                                    0,
+                                    game.shop.stack_msg("eqt_error_generic"),
+                                    Value::Null,
+                                )],
+                                false,
+                            )
+                        } else {
+                            let now = lo_core::pytime::now();
+                            let at_station = match &self.world {
+                                Some(w) => {
+                                    let w = w.lock().unwrap_or_else(|e| e.into_inner());
+                                    let (x, y) = w.hero.pos(now);
+                                    w.in_station(&game.layout, &game.settings, x, y)
+                                }
+                                None => true,
+                            };
+                            if !at_station {
+                                game.log("   ship not changed: not at the station");
+                                (
+                                    vec![reply(
+                                        0,
+                                        game.shop.stack_msg("info_text_switch_hangar_station_only"),
+                                        Value::Null,
+                                    )],
+                                    false,
+                                )
+                            } else {
+                                let old_sid = py_str(&p.d["active_ship"]);
+                                let old_loot =
+                                    p.ship(None)["lootId"].as_str().unwrap_or("").to_string();
+                                let g = p.d["ship"].clone();
+                                let hp0 =
+                                    g.get("hitPoints")
+                                        .and_then(lo_save::hangar::num)
+                                        .unwrap_or(0.0) as i64;
+                                let nano0 =
+                                    g.get("nanoHull")
+                                        .and_then(lo_save::hangar::num)
+                                        .unwrap_or(0.0) as i64;
+                                let hitmax0 =
+                                    g.get("hitMax")
+                                        .and_then(lo_save::hangar::num)
+                                        .unwrap_or(0.0) as i64;
+                                let cargo0 =
+                                    g.get("cargoSpaceMax")
+                                        .and_then(lo_save::hangar::num)
+                                        .unwrap_or(0.0) as i64;
+                                let map_id = p.d["position"]["mapId"].as_i64().unwrap_or(0);
+                                if let Some(ship) = p.d["ships"]
+                                    .get_mut(&old_sid)
+                                    .and_then(Value::as_object_mut)
+                                {
+                                    ship.insert(
+                                        "hull".into(),
+                                        json!({"hitPoints": hp0, "nanoHull": nano0}),
+                                    );
+                                }
+                                if game.links.parked(map_id) {
+                                    let pos = p.d["position"].clone();
+                                    if let Some(ship) = p.d["ships"]
+                                        .get_mut(&old_sid)
+                                        .and_then(Value::as_object_mut)
+                                    {
+                                        ship.insert("position".into(), pos);
+                                    }
+                                }
+                                if p.d.get("shortcuts").is_some() {
+                                    let sc = p.d["shortcuts"].clone();
+                                    if let Some(ship) = p.d["ships"]
+                                        .get_mut(&old_sid)
+                                        .and_then(Value::as_object_mut)
+                                    {
+                                        ship.insert("shortcuts".into(), sc);
+                                    }
+                                }
+                                p.d["active_ship"] = json!(sid);
+                                let new_sc = p.d["ships"][&sid].get("shortcuts").cloned();
+                                if let Some(sc) = new_sc {
+                                    p.d["shortcuts"] = sc;
+                                }
+                                let dest = p.d["ships"][&sid].get("position").cloned();
+                                if let Some(dest) = dest.filter(|d| {
+                                    d.get("mapId")
+                                        .and_then(Value::as_i64)
+                                        .is_some_and(|m| game.links.parked(m))
+                                }) {
+                                    p.d["position"] = dest;
+                                }
+                                let row = lo_game::stats::ship_row(&game.items, &p, Some(&sid));
+                                let hp = row
+                                    .get("hp")
+                                    .and_then(lo_save::hangar::num)
+                                    .unwrap_or(hitmax0 as f64)
+                                    as i64;
+                                let hull = p.d["ships"][&sid]
+                                    .get("hull")
+                                    .cloned()
+                                    .unwrap_or_else(|| json!({"hitPoints": hp, "nanoHull": 0}));
+                                let cargo = row
+                                    .get("cargo")
+                                    .and_then(lo_save::hangar::num)
+                                    .unwrap_or(cargo0 as f64)
+                                    as i64;
+                                let look = p.ship_look(Some(&sid));
+                                let hit = hull
+                                    .get("hitPoints")
+                                    .and_then(lo_save::hangar::num)
+                                    .unwrap_or(hp as f64)
+                                    as i64;
+                                if let Some(g) = p.d["ship"].as_object_mut() {
+                                    g.insert("typeId".into(), json!(look));
+                                    g.insert("hitMax".into(), json!(hp));
+                                    g.insert("maxNanoHull".into(), json!(hp));
+                                    g.insert("hitPoints".into(), json!(hit.min(hp)));
+                                    g.insert(
+                                        "nanoHull".into(),
+                                        hull.get("nanoHull").cloned().unwrap_or(json!(0)),
+                                    );
+                                    g.insert("cargoSpaceMax".into(), json!(cargo));
+                                }
+                                p.sync_cargo(&game.settings);
+                                p.sync_equipment();
+                                p.mark_dirty();
+                                let new_loot = p.ship(Some(&sid))["lootId"]
+                                    .as_str()
+                                    .unwrap_or("")
+                                    .to_string();
+                                let stats_msgs = lo_game::stats::apply_stats(
+                                    &game.items,
+                                    &game.ship_modules,
+                                    &game.skill_tree,
+                                    &game.settings,
+                                    &mut p,
+                                    &mut self.rng,
+                                    now,
+                                    Some(&game.cal),
+                                );
+                                game.log(&format!(
+                                    "   ship changed: {old_loot} -> {new_loot} (shipId {sid})"
+                                ));
+                                // the reply names the ship that is active now
+                                let now_loot = p.ship(None)["lootId"].clone();
+                                let mut out = vec![(
+                                    "HangarShipActivateShipCommand".to_string(),
+                                    json!({"errorMessage": Value::Null,
+                                           "successMessage": game.shop.stack_msg(
+                                               "info_text_switch_active_hangar_success"),
+                                           "currentShipLootId": now_loot, "result": 1}),
+                                )];
+                                out.extend(stats_msgs);
+                                (out, true)
+                            }
+                        }
+                    }
+                };
+                self.send_bundle(msgs, "hangar: activate ship").await?;
+                if reload {
+                    self.game.log(
+                        "   LibreOrbit: ship reload after the switch not ported yet (ShipInitializationCommand)",
+                    );
+                }
+                Ok(())
+            }
+            "AchievementListRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    let log = |s: &str| game.log(s);
+                    game.achievement.request(&f, &mut p, &game.items, now, &log)
+                };
+                self.send_bundle(msgs, "achievements").await
+            }
+            "SkillTreeListRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    vec![game.skill_tree.list_cmd(&mut p)]
+                };
+                self.send_bundle(msgs, "skill tree").await
+            }
+            "ConvertResearchPointsRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let log = |s: &str| game.log(s);
+                    vec![game.skill_tree.convert(&mut p, &log)]
+                };
+                self.send_bundle(msgs, "skill tree: pilot points").await
+            }
+            "UpLevelSkillTreeRequest" => {
+                let msg = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let log = |s: &str| game.log(s);
+                    game.skill_tree.up_level(&game.shop, &mut p, &f, &log)
+                };
+                match msg {
+                    Some(m) => self.send_bundle(vec![m], "skill tree: level").await,
+                    None => {
+                        self.game.log(
+                            "   LibreOrbit: skill level-up not ported yet (Skylab Seprom), no reply",
+                        );
+                        Ok(())
+                    }
+                }
+            }
+            "ResetSkillTreeRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let now = lo_core::pytime::now();
+                    let log = |s: &str| game.log(s);
+                    game.skill_tree.reset(
+                        &game.shop,
+                        &game.items,
+                        &game.ship_modules,
+                        &game.skill_tree,
+                        &game.settings,
+                        Some(&game.cal),
+                        &mut p,
+                        &mut self.rng,
+                        now,
+                        &log,
+                    )
+                };
+                self.send_bundle(msgs, "skill tree: reset").await
+            }
+            "UridiumBankClaimRequest" => {
+                // the accumulation bought with credits (the bank empties)
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let log = |s: &str| game.log(s);
+                    game.bank.claim(&game.shop, &game.items, &mut p, &log)
+                };
+                self.send_bundle(msgs, "Uridium Bank").await
+            }
+            "HintWindowClosedRequest" => {
+                // the real server does not reply; a closed hint must not open again (hints_closed)
+                let c = d.msg.module("closedWindow").and_then(|m| m.int("content"));
+                let archive = d.msg.bool("wasOpenedFromArchive").unwrap_or(false);
+                if let Some(c) = c.filter(|_| !archive) {
+                    let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let lst = p.d["hints_closed"].as_array_mut();
+                    let lst = match lst {
+                        Some(a) => a,
+                        None => {
+                            p.d["hints_closed"] = json!([]);
+                            p.d["hints_closed"]
+                                .as_array_mut()
+                                .unwrap_or_else(|| unreachable!())
+                        }
+                    };
+                    if !lst.iter().any(|v| v.as_i64() == Some(c)) {
+                        lst.push(json!(c));
+                        p.mark_dirty();
+                    }
+                }
+                Ok(())
+            }
+            "RerollWindowSettingsRequest" => {
+                // the Recycle window's "don't show again" choice (`RerollWindowSettingsRequest`)
+                let v = d
+                    .msg
+                    .get("rerollWindowSettingsModule")
+                    .map(|v| v.to_json())
+                    .unwrap_or(Value::Null);
+                let v = if truthy(&v) { v } else { json!({}) };
+                {
+                    let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    p.d["reroll_settings"] = v;
+                    p.mark_dirty();
+                }
+                Ok(())
+            }
+            "LegacyModule" => {
+                // the old text protocol (`legacy_protocol.parse`): only the config switch is answered for now
+                let text = d.msg.str("message").unwrap_or("");
+                let parts: Vec<&str> = text.split('|').collect();
+                let key = if parts.first() == Some(&"S") && parts.len() > 1 {
+                    format!("{}|{}", parts[0], parts[1])
+                } else {
+                    parts.first().copied().unwrap_or("").to_string()
+                };
+                if key == "AEQ" && parts.len() > 1 {
+                    // Settings > Gameplay "Auto-equip new items" (the client's AutoEquip patch)
+                    let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    p.d["auto_equip"] = json!(parts[1] == "1");
+                    p.mark_dirty();
+                } else if key == "LF" {
+                    // sent at every login; the real server does not reply either
+                } else if key == "JCPU" {
+                    // advanced jump (AJP-01): the map list and the coupons left; without AJP no reply either
+                    let msgs = {
+                        let game = self.game.clone();
+                        let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                        if combat_items::has_ajp(&game.items, &mut p)
+                            && parts.get(1) == Some(&"GET")
+                        {
+                            Some(vec![
+                                combat_items::jcpu_list(
+                                    &game.items,
+                                    &game.links,
+                                    &game.settings,
+                                    &p,
+                                ),
+                                {
+                                    let (n, f) = combat_items::vouchers_msg(&game.items, &p);
+                                    (n.to_string(), f)
+                                },
+                            ])
+                        } else {
+                            None
+                        }
+                    };
+                    if let Some(msgs) = msgs {
+                        self.send_bundle(msgs, "advanced jump list").await?;
+                    }
+                } else if key == "S|CFG" && parts.len() > 2 {
+                    let Some(n) = parts[2].parse::<i64>().ok() else {
+                        return Ok(());
+                    };
+                    let msgs = {
+                        let game = self.game.clone();
+                        let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                        let now = lo_core::pytime::now();
+                        let log = |s: &str| game.log(s);
+                        game.shop.switch_config(
+                            &game.items,
+                            &game.ship_modules,
+                            &game.skill_tree,
+                            &game.settings,
+                            Some(&game.cal),
+                            &mut p,
+                            &mut self.rng,
+                            n,
+                            now,
+                            &mut self.last_config,
+                            &log,
+                        )
+                    };
+                    if !msgs.is_empty() {
+                        self.send_bundle(msgs, "config switch").await?;
+                    }
+                } else if !matches!(key.as_str(), "AEQ" | "LF" | "JCPU" | "i" | "XCP") {
+                    self.game.log(&format!("   unanswered: LegacyModule {key}"));
+                }
+                Ok(())
+            }
+            _ => {
+                if !UNLOGGED.contains(&name) {
+                    self.game.log("   LibreOrbit: not ported yet, no reply");
+                }
+                Ok(())
+            }
+        }
+    }
+
+    /// `docked`: can the equipment change now — at a station or with no map loaded (`shop.docked`).
+    fn docked(&self) -> bool {
+        let Some(w) = &self.world else {
+            return true;
+        };
+        let w = w.lock().unwrap_or_else(|e| e.into_inner());
+        let (x, y) = w.hero.pos(lo_core::pytime::now());
+        w.in_station(&self.game.layout, &self.game.settings, x, y)
+    }
+
+    /// The map world: aliens, boxes and ores placed and the visible ones sent, then a loop every 0.1 s (`start_world`).
+    fn start_world(&mut self) {
+        let game = self.game.clone();
+        let now = lo_core::pytime::now();
+        {
+            // particle.Shot.__init__: the particle cannon's and the Singularity Drive's ammo are selected by default
+            let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+            if !p.d["selected"].is_object() {
+                p.d["selected"] = json!({});
+            }
+            if let Some(sel) = p.d["selected"].as_object_mut() {
+                sel.entry("slug")
+                    .or_insert(json!("ammunition_slug_ths-d01"));
+                sel.entry("gsp").or_insert(json!("ammunition_spool_gsp-30"));
+            }
+            p.mark_dirty();
+            // game.py: the world's tick reads the Skylab state, which starts the production clock
+            game.skylab.open(&mut p, now);
+        }
+        let (map_id, pos, fac, speed) = {
+            let p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+            let f = |v: &Value| v.as_f64().unwrap_or(0.0);
+            (
+                p.d["position"]["mapId"].as_i64().unwrap_or(1),
+                (f(&p.d["position"]["x"]), f(&p.d["position"]["y"])),
+                p.d["pilot"].get("factionId").and_then(Value::as_i64),
+                p.d["ship"]
+                    .get("speed")
+                    .and_then(Value::as_f64)
+                    .unwrap_or(300.0),
+            )
+        };
+        let c = game.world_ctx();
+        let station = game.templates.station(&game.links, map_id, fac);
+        let entry = game
+            .templates
+            .world_msgs(&game.links, map_id, "entry", None);
+        let mut w = world::World::new(&c, map_id, pos, fac, station.as_ref(), &entry, now);
+        w.hero_speed = speed;
+        w.start(&c, now);
+        for line in std::mem::take(&mut w.log) {
+            game.log(&line);
+        }
+        // game.py: the world's first step recalculates the ship's values (`stats_msgs`, shop.apply_stats)
+        let stats_msgs = {
+            let game2 = game.clone();
+            let mut p = game2.profile.lock().unwrap_or_else(|e| e.into_inner());
+            stats::apply_stats(
+                &game.items,
+                &game.ship_modules,
+                &game.skill_tree,
+                &game.settings,
+                &mut p,
+                &mut self.rng,
+                now,
+                Some(&game.cal),
+            )
+        };
+        self.send_plain(stats_msgs);
+        let msgs = w.take(now);
+        if !msgs.is_empty() {
+            let _ = self.write(game.encode_msgs(msgs));
+        }
+        // refraction_zone.attach: a queued pilot sees the Queueing state again when the map opens
+        if self.rzone_queued {
+            let (n, m) = (
+                "RzoneStatusCommand".to_string(),
+                json!({"statusType": {"_": "RzoneQueueingStatusModule"}}),
+            );
+            let _ = self.write(game.encode_msgs(vec![(n, m)]));
+        }
+        let w = Arc::new(Mutex::new(w));
+        self.world = Some(w.clone());
+        // game.py's monthly rankings: an ended month's payout every minute
+        let month_game = game.clone();
+        let month_tx = self.tx.clone();
+        let month_alive = self.alive.clone();
+        tokio::spawn(async move {
+            let mut timer = tokio::time::interval(std::time::Duration::from_secs(60));
+            timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+            let mut rng = Random::default();
+            let menu = serde_json::Map::new();
+            while month_alive.load(std::sync::atomic::Ordering::SeqCst) {
+                timer.tick().await;
+                let now = lo_core::pytime::now();
+                let log = |s: &str| month_game.log(s);
+                let msgs = {
+                    let mut p = month_game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let mut reward = |p: &mut Profile, loot: &str, n: i64| {
+                        month_game
+                            .shop
+                            .reward(
+                                &month_game.items,
+                                &month_game.ship_modules,
+                                &month_game.skill_tree,
+                                &month_game.settings,
+                                Some(&month_game.cal),
+                                p,
+                                &mut rng,
+                                &menu,
+                                loot,
+                                n,
+                                1,
+                                now,
+                                &log,
+                            )
+                            .unwrap_or_default()
+                    };
+                    let mut gain = |p: &mut Profile, kind: &str, n: i64| match kind {
+                        "uridium" => {
+                            ranks::gain_currency(p, "uridium", n, Some("ranking_reward"), "");
+                            month_game.bank.accrue(p, n, Some("ranking_reward"));
+                        }
+                        "credits" => {
+                            ranks::gain_currency(p, "credits", n, Some("ranking_reward"), "")
+                        }
+                        "honor" => {
+                            ranks::gain_currency(p, "honourPoints", n, Some("ranking_reward"), "")
+                        }
+                        "ep" => ranks::gain_currency(p, "ep", n, Some("ranking_reward"), ""),
+                        _ => {}
+                    };
+                    month_game
+                        .monthly
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .tick(
+                            &mut p,
+                            &month_game.rankings,
+                            now,
+                            &mut reward,
+                            &mut gain,
+                            &log,
+                        )
+                };
+                if !msgs.is_empty() && month_tx.send(month_game.encode_msgs(msgs)).is_err() {
+                    break;
+                }
+            }
+        });
+        // game.py's extra.tick: the events' ends (currencies, CPUs, delayed cleanups) every second
+        let end_game = game.clone();
+        let end_tx = self.tx.clone();
+        let end_alive = self.alive.clone();
+        tokio::spawn(async move {
+            let mut timer = tokio::time::interval(std::time::Duration::from_secs(1));
+            timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+            let mut rng = Random::default();
+            let mut crng = Random::default();
+            let mut fever_was: Option<(bool, bool)> = None;
+            while end_alive.load(std::sync::atomic::Ordering::SeqCst) {
+                timer.tick().await;
+                let now = lo_core::pytime::now();
+                let log = |s: &str| end_game.log(s);
+                let msgs = {
+                    let mut p = end_game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let mut resource = |p: &mut Profile, loot: &str, total: i64, n: i64| {
+                        end_game.shop.resource_msgs(
+                            &end_game.items,
+                            &end_game.ship_modules,
+                            p,
+                            &mut rng,
+                            loot,
+                            total,
+                            n,
+                        )
+                    };
+                    let mut msgs = end_game.shop.chromin.tick(
+                        &end_game.shop,
+                        &end_game.items,
+                        &end_game.ship_modules,
+                        &end_game.cal,
+                        &mut p,
+                        &mut crng,
+                        now,
+                        &log,
+                    );
+                    msgs.extend(end_game.fever.tick(
+                        &end_game.cal,
+                        &end_game.links,
+                        &end_game.shop,
+                        &end_game.items,
+                        &end_game.ship_modules,
+                        &end_game.skill_tree,
+                        &end_game.settings,
+                        &mut p,
+                        &mut crng,
+                        &mut fever_was,
+                        now,
+                        &log,
+                    ));
+                    msgs.extend(end_game.event_end.tick(
+                        &mut p,
+                        &end_game.cal,
+                        &end_game.items,
+                        &mut resource,
+                        now,
+                        &log,
+                    ));
+                    msgs
+                };
+                if !msgs.is_empty() && end_tx.send(end_game.encode_msgs(msgs)).is_err() {
+                    break;
+                }
+            }
+        });
+        // game.py's tick: event points, participation and the ended events' rewards every 5 s
+        let tick_game = game.clone();
+        let tick_tx = self.tx.clone();
+        let tick_alive = self.alive.clone();
+        tokio::spawn(async move {
+            let mut timer = tokio::time::interval(std::time::Duration::from_secs(5));
+            timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+            let mut rng = Random::default();
+            while tick_alive.load(std::sync::atomic::Ordering::SeqCst) {
+                timer.tick().await;
+                let now = lo_core::pytime::now();
+                let menu = serde_json::Map::new();
+                let log = |s: &str| tick_game.log(s);
+                let msgs = {
+                    let mut p = tick_game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let mut give = |p: &mut Profile, loot: &str, n: i64| {
+                        tick_game
+                            .shop
+                            .prize(
+                                &tick_game.items,
+                                &tick_game.ship_modules,
+                                &tick_game.skill_tree,
+                                &tick_game.settings,
+                                Some(&tick_game.cal),
+                                p,
+                                &mut rng,
+                                &menu,
+                                loot,
+                                n,
+                                "mod",
+                                now,
+                                &log,
+                            )
+                            .unwrap_or_default()
+                    };
+                    let mut money = |p: &Profile| tick_game.shop.money_msgs(&tick_game.items, p);
+                    let mut ep = tick_game
+                        .event_points
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner());
+                    ep.tick(
+                        &mut p,
+                        &tick_game.cal,
+                        &tick_game.rankings,
+                        now,
+                        &mut give,
+                        &mut money,
+                        &log,
+                    )
+                };
+                if !msgs.is_empty() && tick_tx.send(tick_game.encode_msgs(msgs)).is_err() {
+                    break;
+                }
+            }
+        });
+        // skylab.tick: the upgrades, robots and transports that ended every second
+        let sky_game = game.clone();
+        let sky_tx = self.tx.clone();
+        let sky_alive = self.alive.clone();
+        tokio::spawn(async move {
+            let mut timer = tokio::time::interval(std::time::Duration::from_secs(1));
+            timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+            let mut rng = Random::default();
+            while sky_alive.load(std::sync::atomic::Ordering::SeqCst) {
+                timer.tick().await;
+                let now = lo_core::pytime::now();
+                let log = |s: &str| sky_game.log(s);
+                let msgs = {
+                    let mut p = sky_game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    sky_game.skylab.tick(
+                        &sky_game.shop,
+                        &sky_game.items,
+                        &sky_game.ship_modules,
+                        &sky_game.settings,
+                        &mut p,
+                        &mut rng,
+                        now,
+                        &log,
+                    )
+                };
+                if !msgs.is_empty() && sky_tx.send(sky_game.encode_msgs(msgs)).is_err() {
+                    break;
+                }
+            }
+        });
+        // social.tick: the auction's ended periods, the rivals' answers and the auto bids every 5 s
+        let auction_game = game.clone();
+        let auction_tx = self.tx.clone();
+        let auction_alive = self.alive.clone();
+        tokio::spawn(async move {
+            let mut timer = tokio::time::interval(std::time::Duration::from_secs(5));
+            timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+            let mut rng = Random::default();
+            let mut menu = serde_json::Map::new();
+            while auction_alive.load(std::sync::atomic::Ordering::SeqCst) {
+                timer.tick().await;
+                let now = lo_core::pytime::now();
+                let msgs = {
+                    let mut p = auction_game
+                        .profile
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner());
+                    Session::auction_settle_msgs(
+                        &auction_game,
+                        &mut p,
+                        &mut rng,
+                        &mut menu,
+                        now,
+                        true,
+                    )
+                };
+                if !msgs.is_empty() && auction_tx.send(auction_game.encode_msgs(msgs)).is_err() {
+                    break;
+                }
+            }
+        });
+        let tx = self.tx.clone();
+        let alive = self.alive.clone();
+        tokio::spawn(async move {
+            let mut tick = tokio::time::interval(std::time::Duration::from_millis(100));
+            while alive.load(std::sync::atomic::Ordering::SeqCst) {
+                tick.tick().await;
+                let now = lo_core::pytime::now();
+                let msgs = {
+                    let mut w = w.lock().unwrap_or_else(|e| e.into_inner());
+                    w.step(&game.world_ctx(), now);
+                    for line in std::mem::take(&mut w.log) {
+                        game.log(&line);
+                    }
+                    w.take(now)
+                };
+                if !msgs.is_empty() && tx.send(game.encode_msgs(msgs)).is_err() {
+                    break;
+                }
+            }
+        });
+    }
+
+    /// If the player left the game with the ship destroyed: repaired at the station (`revive_on_login`).
+    fn revive_on_login(&self, p: &mut Profile) {
+        let g = &p.d["ship"];
+        if g.get("hitPoints").and_then(Value::as_f64).unwrap_or(1.0) > 0.0 {
+            return;
+        }
+        let game = &self.game;
+        let fac = p.d["pilot"].get("factionId").and_then(Value::as_i64);
+        let mut map_id = p.d["position"]["mapId"].as_i64().unwrap_or(0);
+        let mut st = game.templates.station(&game.links, map_id, fac);
+        if st
+            .as_ref()
+            .is_none_or(|s| s.get("type").and_then(Value::as_i64) != fac)
+        {
+            let level = p.d["pilot"]
+                .get("level")
+                .and_then(Value::as_i64)
+                .unwrap_or(1);
+            map_id = fac
+                .and_then(|f| game.links.x8_home(f, level, map_id))
+                .unwrap_or(match fac {
+                    Some(1) => 1,
+                    Some(3) => 9,
+                    _ => 5,
+                });
+            p.d["position"]["mapId"] = map_id.into();
+            st = game.templates.station(&game.links, map_id, fac);
+        }
+        if let Some(st) = st {
+            p.d["position"]["x"] = st["posX"].clone();
+            p.d["position"]["y"] = st["posY"].clone();
+        }
+        if let Some(pos) = p.d["position"].as_object_mut() {
+            pos.shift_remove("at_portal");
+        }
+        let ship = p.d["ship"].as_object_mut().expect("ship");
+        let clamp = |v: Option<&Value>, max: Option<&Value>| {
+            let v = v.and_then(Value::as_f64).unwrap_or(0.0).trunc() as i64;
+            let m = max.and_then(Value::as_f64).map_or(v, |m| m as i64);
+            0.max(v.min(m))
+        };
+        let hp = clamp(
+            ship.get("hitMax").or(Some(&Value::from(1))),
+            ship.get("hitMax"),
+        );
+        let sh = clamp(
+            ship.get("shieldMax").or(Some(&Value::from(0))),
+            ship.get("shieldMax"),
+        );
+        ship.insert("hitPoints".into(), hp.into());
+        ship.insert("shield".into(), sh.into());
+        p.mark_dirty();
+        let name = game.links.name(map_id);
+        game.log(&format!(
+            "   left with the ship destroyed: repaired at the {name} station"
+        ));
+    }
+
+    /// `logout_start`: the exit countdown (5 s, Premium), then `0|l` and the connection closes.
+    fn logout_start(&mut self) {
+        if let Some(t) = self.logout.take() {
+            t.abort();
+        }
+        self.game.log("   exit: in 5.0 s");
+        let tx = self.tx.clone();
+        let alive = self.alive.clone();
+        let game = self.game.clone();
+        let done = self.logged_out.clone();
+        self.logout = Some(tokio::spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_secs_f64(5.0)).await;
+            game.save_profile();
+            let msgs = vec![game.items.legacy("0|l")];
+            let msgs: Vec<Msg> = msgs.into_iter().map(|(n, m)| (n.to_string(), m)).collect();
+            let data = game.encode_msgs(msgs.clone());
+            let len = data.len();
+            let _ = tx.send(data);
+            game.log(&format!("-> logout ({} messages, {len} bytes)", msgs.len()));
+            alive.store(false, std::sync::atomic::Ordering::SeqCst);
+            done.notify_waiters();
+        }));
+    }
+
+    fn write(&self, data: Vec<u8>) -> std::io::Result<()> {
+        self.tx
+            .send(data)
+            .map_err(|_| std::io::Error::new(std::io::ErrorKind::BrokenPipe, "connection closed"))
+    }
+
+    /// Sends messages logged one by one, as `send(msgs)` does in `game.py`.
+    fn send_plain(&mut self, msgs: Vec<Msg>) {
+        if msgs.is_empty() {
+            return;
+        }
+        let data = self.game.encode_msgs(msgs.clone());
+        let _ = self.write(data);
+        for (name, f) in &msgs {
+            let mut s = match Struct::from_json(f, Some(name)) {
+                Ok(s) => s,
+                Err(_) => continue,
+            };
+            s.class = name.clone();
+            self.game
+                .log(&format!("-> {} {}", name, fmt(&s, true, 160)));
+        }
+    }
+
+    /// Sends without a log line (`send(msgs, quiet=True)`).
+    fn send_quiet(&mut self, msgs: Vec<Msg>) -> std::io::Result<()> {
+        if msgs.is_empty() {
+            return Ok(());
+        }
+        let data = self.game.encode_msgs(msgs);
+        self.write(data)
+    }
+
+    /// Sends a bundle and logs it as one line (`send(msgs, note)`).
+    async fn send_bundle(&mut self, msgs: Vec<Msg>, note: &str) -> std::io::Result<()> {
+        let n = msgs.len();
+        let data = self.game.encode_msgs(msgs);
+        let len = data.len();
+        self.write(data)?;
+        self.game
+            .log(&format!("-> {note} ({n} messages, {len} bytes)"));
+        Ok(())
+    }
+
+    /// Encodes and sends; a message that cannot be encoded is logged and skipped (`encode` in `game.py`).
+    async fn send(&mut self, msgs: Vec<Struct>, quiet: bool) -> std::io::Result<()> {
+        let mut data = Vec::new();
+        for m in &msgs {
+            match self
+                .game
+                .spec
+                .encode(m)
+                .map_err(|e| e.to_string())
+                .and_then(|p| frame(&p).map_err(|e| e.to_string()))
+            {
+                Ok(f) => data.extend(f),
+                Err(e) => self
+                    .game
+                    .log(&format!("   could not encode, not sent: {}: {e}", m.class)),
+            }
+        }
+        self.write(data)?;
+        if !quiet {
+            for m in &msgs {
+                self.game
+                    .log(&format!("-> {} {}", m.class, fmt(m, true, 160)));
+            }
+        }
+        Ok(())
+    }
+}

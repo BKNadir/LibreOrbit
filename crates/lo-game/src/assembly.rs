@@ -483,7 +483,6 @@ impl Assembly {
 
     /// `build`: the materials are spent and the timer started.
     #[allow(clippy::too_many_arguments)]
-    #[allow(clippy::too_many_arguments)]
     pub fn build(
         &self,
         shop: &Shop,

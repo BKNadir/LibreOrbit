@@ -85,7 +85,7 @@ def main():
     ap.add_argument('--keep')
     a = ap.parse_args()
     oo = os.path.abspath(a.openorbit)
-    subprocess.run(['cargo', 'build', '--quiet', '--release', '-p', 'lo-game', '--example', 'map_query'], cwd=ROOT, check=True)
+    subprocess.run(['cargo', 'build', '--quiet', '--release', '-p', 'lo-testkit', '--example', 'map_query'], cwd=ROOT, check=True)
     exe = os.path.join(ROOT, 'target', 'release', 'examples', 'map_query')
     tmp = a.keep or tempfile.mkdtemp(prefix='map_diff_')
     os.makedirs(tmp, exist_ok=True)

@@ -94,7 +94,7 @@ def main():
     json.dump(qs, open(qf, 'w'))
     py = run([sys.executable, '-I', os.path.join(HERE, 'oracle.py'), oo, qf],
              os.path.join(tmp, 'python.json'))
-    rs = run(['cargo', 'run', '--quiet', '-p', 'lo-game', '--example', 'pet_query', '--',
+    rs = run(['cargo', 'run', '--quiet', '-p', 'lo-testkit', '--example', 'pet_query', '--',
               os.path.join(ROOT, 'data'), qf], os.path.join(tmp, 'rust.json'))
     if len(py) != len(rs):
         raise SystemExit('answer count: Python %d, Rust %d' % (len(py), len(rs)))
