@@ -16,6 +16,7 @@ pub mod contacts;
 pub mod event_appearances;
 pub mod event_calendar;
 pub mod extras;
+pub mod gates;
 pub mod inventory;
 pub mod items;
 pub mod login_calendar;
@@ -151,6 +152,8 @@ pub struct Game {
     pub auction: auction::Auction,
     /// The autopilot's settings data (`autopilot.py`).
     pub autopilot: autopilot::Autopilot,
+    /// The Galaxy Gates' data (`galaxy_gates.py`).
+    pub gates: gates::Gates,
     /// The Uridium Bank (`bank.py`).
     pub bank: bank::Bank,
     /// The ranking reward tables (`rankings.py`).
@@ -201,6 +204,7 @@ impl Game {
         let assembly = assembly::Assembly::load(&data)?;
         let auction = auction::Auction::load(&data)?;
         let autopilot = autopilot::Autopilot::load(&data)?;
+        let gates = gates::Gates::load(&data)?;
         let bank = bank::Bank::load(&data)?;
         let rankings = rankings::Rankings::load(&data)?;
         let daily_months = data
@@ -235,6 +239,7 @@ impl Game {
             assembly,
             auction,
             autopilot,
+            gates,
             bank,
             rankings,
             daily_months,
@@ -1742,6 +1747,26 @@ impl Session {
                     vec![self.quest.list_cmd(&ctx, &p)]
                 };
                 self.send_bundle(msgs, "quest giver").await
+            }
+            "GalaxyGateBuilderGetGatePartsRequest" => {
+                // the parts collected for a gate (none while the builder is not played)
+                let msg = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    game.gates.ensure(&mut p);
+                    let f = d.msg.to_json(true);
+                    game.gates.parts_cmd(&p, &f)
+                };
+                self.write(self.game.encode_msgs(vec![msg]))?;
+                Ok(())
+            }
+            "GalaxyGateBuilderSaveSpinAmountRequest" => {
+                // the spin amount chosen in the builder (no reply)
+                let f = d.msg.to_json(true);
+                let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                self.game.gates.ensure(&mut p);
+                self.game.gates.save_spin(&mut p, &f);
+                Ok(())
             }
             "AutopilotInfoRequest" | "AutopilotInfoSaveRequest" => {
                 // the assistant's settings (info sends the JSON the client holds, save takes it back)

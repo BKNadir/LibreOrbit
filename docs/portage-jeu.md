@@ -595,6 +595,15 @@ connue, les drones de l'espace et le P.E.T. Vérification : `tools/game_diff …
 wait:6,cfg:1"` — les trois réponses (10 messages/171 octets, 1/40, 10/171), les lignes `config n: …` et
 `config switch waiting` sont identiques au fork.
 
+## Portes galactiques, parties et montant (`GalaxyGateBuilderGetGatePartsRequest`, `GalaxyGateBuilderSaveSpinAmountRequest`)
+
+`gates.rs` crée les enregistrements de portes du profil (`gates.d`, `fresh`) et répond aux parties collectées
+(liste triée, vide ici ; `errorCode` 0 pour une porte connue, 2 sinon) sans journal, et retient le montant de
+spirale choisi dans la fenêtre (sans réponse). Non portés : la fenêtre du constructeur, les spirales, les vies et
+les cartes de porte. Vérification : `tools/game_diff … "version,login,ready,gate_parts:1,gate_parts:99,
+gate_spin:5,gate_spin:3,gate_parts:2"` — trois `GalaxyGateBuilderGetGatePartsCommand` identiques octet pour octet,
+aucune réponse pour les montants.
+
 ## Pilote automatique (`AutopilotInfoRequest`, `AutopilotInfoSaveRequest`)
 
 `autopilot.rs` reprend `autopilot.py` : les réglages sont le JSON du client (`profile.autopilot.setting`), les

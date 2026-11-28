@@ -150,6 +150,8 @@ DONE = {
     'HangarShipActivateShipRequest': "`tools/game_diff` activate (vaisseau inconnu, vaisseau déjà actif, bascule vers un vaisseau acheté : réponses et stats identiques) ; rechargement du vaisseau (`ShipInitializationCommand`, monde) non porté",
     'AutopilotInfoRequest': "`tools/game_diff` autopilot_info (`AutopilotInfoCommand` identique octet pour octet, laserRange compris)",
     'AutopilotInfoSaveRequest': "`tools/game_diff` autopilot_save (JSON invalide refusé, JSON valide enregistré ; info suivante identique)",
+    'GalaxyGateBuilderGetGatePartsRequest': "`tools/game_diff` gate_parts (portes connues : liste vide et code 0, porte inconnue : code 2, identiques octet pour octet) ; parties réelles et spirales à porter",
+    'GalaxyGateBuilderSaveSpinAmountRequest': "`tools/game_diff` gate_spin (montant retenu ou ignoré, sans réponse) ; fenêtre du constructeur à porter",
     'HangarShipChangeShipModelRequest': '`tools/game_diff` model (refus vaisseau inconnu, refus design inconnu, apparence inchangée ; rechargement du vaisseau à faire)',
 }
 

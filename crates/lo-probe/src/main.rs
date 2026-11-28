@@ -229,6 +229,14 @@ fn main() {
                 p.send(Struct::new("UpLevelSkillTreeRequest").with("id", id));
             }
             "skill_reset" => p.send(Struct::new("ResetSkillTreeRequest")),
+            "gate_parts" => {
+                let id: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(Struct::new("GalaxyGateBuilderGetGatePartsRequest").with("gateId", id));
+            }
+            "gate_spin" => {
+                let n: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(1);
+                p.send(Struct::new("GalaxyGateBuilderSaveSpinAmountRequest").with("spinAmount", n));
+            }
             "autopilot_info" => p.send(Struct::new("AutopilotInfoRequest")),
             "autopilot_save" => {
                 p.send(

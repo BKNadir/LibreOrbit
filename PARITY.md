@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **130 / 295** cases cochées, soit **120 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **132 / 295** cases cochées, soit **122 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **3 / 6** clés faites.
 - Modules Python : **12 complets**, 15 partiels,
   88 à faire.
@@ -167,10 +167,10 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [ ] `EggTriggerRequest`
 - [x] `EvoucherHistoryListRequest` — `tools/game_diff` evoucher (`EvoucherHistoryListCommand` liste vide identique)
 - [ ] `GalaxyGateBuilderBuyLifeRequest`
-- [ ] `GalaxyGateBuilderGetGatePartsRequest`
+- [x] `GalaxyGateBuilderGetGatePartsRequest` — `tools/game_diff` gate_parts (portes connues : liste vide et code 0, porte inconnue : code 2, identiques octet pour octet) ; parties réelles et spirales à porter
 - [ ] `GalaxyGateBuilderInfoRequest`
 - [ ] `GalaxyGateBuilderMultiEnergyRequest`
-- [ ] `GalaxyGateBuilderSaveSpinAmountRequest`
+- [x] `GalaxyGateBuilderSaveSpinAmountRequest` — `tools/game_diff` gate_spin (montant retenu ou ignoré, sans réponse) ; fenêtre du constructeur à porter
 - [ ] `GalaxyGateBuilderSetupGateRequest`
 - [x] `GroupInvitationBlockToggleRequest` — `tools/game_diff` invite_block (`InvitationBlockModule` identique, profil identique après trois bascules)
 - [ ] `HallOfFameDataListRequest`
