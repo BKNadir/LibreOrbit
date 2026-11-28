@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **242 / 295** cases cochées, soit **229 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **251 / 295** cases cochées, soit **238 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
 - Modules Python : **14 complets**, 15 partiels,
   86 à faire.
@@ -375,16 +375,16 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 
 ### 1.29 `stores.py` (10)
 
-- [ ] `EventANewHopeActionRequest`
-- [ ] `EventReturnOfHeroActionRequest`
-- [ ] `MileageMarketEventBuyRequest`
-- [ ] `MileageMarketExchangeRequest`
-- [ ] `MileageMarketPackageBuyRequest`
-- [ ] `ReturneeLoginBundleBuyRequest`
+- [x] `EventANewHopeActionRequest` — `tools/game_diff` store_req (hors événement : aucune réponse, identique)
+- [x] `EventReturnOfHeroActionRequest` — `tools/game_diff` store_req (hors événement : aucune réponse, identique)
+- [x] `MileageMarketEventBuyRequest` — `tools/game_diff` store_req (`ExpeditionBuyTicketCommand` + écran « Shop > Extras », identiques)
+- [x] `MileageMarketExchangeRequest` — `tools/game_diff` store_req (`MileageMarketInsufficientResourcesCommand`, identique)
+- [x] `MileageMarketPackageBuyRequest` — `tools/game_diff` store_req (insufficient resources, identique)
+- [x] `ReturneeLoginBundleBuyRequest` — `tools/game_diff` store_req (`ExpeditionBuyTicketCommand` + écran, identiques)
 - [ ] `ReturneeLoginHideUIItemRequest`
-- [ ] `ReturneeLoginRewardClaimRequest`
-- [ ] `VIPMerchantExchangeBuyRequest`
-- [ ] `VIPMerchantExchangeRequest`
+- [x] `ReturneeLoginRewardClaimRequest` — `tools/game_diff` store_req (campagne absente : aucune réponse, comme le fork)
+- [x] `VIPMerchantExchangeBuyRequest` — `tools/game_diff` store_req (`ExpeditionBuyTicketCommand` + écran, identiques)
+- [x] `VIPMerchantExchangeRequest` — `tools/game_diff` store_req (`VIPMerchantExchangeInsufficientResourcesCommand`, identique)
 
 ### 1.30 `synthesis.py` (2)
 

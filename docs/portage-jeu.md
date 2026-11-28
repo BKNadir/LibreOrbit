@@ -1189,3 +1189,12 @@ réparation d'urgence. `HangarShipRepairModuleRequest` pour un module qui n'est 
 vide n'est pas journalisée. Vérification : `tools/game_diff … cbs_req:<requête>` pour les six — cinq erreurs
 identiques octet pour octet et un silence. La station elle-même (astéroïdes, modules, états, déflecteur) reste à
 porter.
+
+## Boutiques d'événement hors période (`stores.py`)
+
+`stores.rs` reprend les réponses des boutiques d'événement quand leur période est fermée : les boutons « acheter »
+de Mileage Market, du VIP Merchant et des bundles Returnee renvoient `ExpeditionBuyTicketCommand` (result false,
+pile vide) puis l'écran « … Shop > Extras (uridium). » ; les échanges Mileage et VIP sans jeton ou sans achat
+renvoient leurs commandes « insufficient resources » ; la réclamation Returnee hors campagne et les actions Return of
+Hero / A New Hope ne répondent rien. Vérification : `tools/game_diff … store_req:<requête>` pour les neuf —
+réponses et journaux identiques octet pour octet.

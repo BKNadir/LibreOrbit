@@ -47,6 +47,7 @@ pub mod shop;
 pub mod skill_tree;
 pub mod social;
 pub mod stats;
+pub mod stores;
 pub mod synthesis;
 pub mod technology;
 pub mod templates;
@@ -182,6 +183,8 @@ pub struct Game {
     pub event_requests: event_requests::EventRequests,
     /// The Vortex of Greed's window and shop.
     pub vortex: vortex::Vortex,
+    /// The event stores (`stores.py`) outside their events.
+    pub stores: stores::Stores,
     /// Clan Battle Stations (`cbs.py`), without a station.
     pub cbs: cbs::Cbs,
     /// The Fiesta Gate (Birthday) outside its event.
@@ -257,6 +260,7 @@ impl Game {
         let clan = clan::Clan::new();
         let fiesta = fiesta::Fiesta::load(&data)?;
         let cbs = cbs::Cbs::new();
+        let stores = stores::Stores::new();
         let vortex = vortex::Vortex::load(&data)?;
         let auction = auction::Auction::load(&data)?;
         let autopilot = autopilot::Autopilot::load(&data)?;
@@ -306,6 +310,7 @@ impl Game {
             clan,
             fiesta,
             cbs,
+            stores,
             vortex,
             auction,
             autopilot,
@@ -1343,6 +1348,20 @@ impl Session {
                         self.game.log(&format!("   unanswered: {name}"));
                         Ok(())
                     }
+                }
+            }
+            _ if stores::Stores::handles(name) => {
+                let kind = name.to_string();
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    game.stores.handle(&kind, &f, &mut p)
+                };
+                if msgs.is_empty() {
+                    Ok(())
+                } else {
+                    self.send_bundle(msgs, &format!("event: {name}")).await
                 }
             }
             "EquipModuleRequest"
