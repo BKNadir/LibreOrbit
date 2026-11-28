@@ -1,0 +1,59 @@
+"""Answers inventory, upgrades and skill tree queries for tools/inventory_diff, from OpenOrbit's modules.
+
+Usage: python3 -I oracle.py <OpenOrbit checkout> <queries.json>
+"""
+import json
+import os
+import sys
+import threading
+
+OO = os.path.abspath(sys.argv[1])
+sys.path.insert(0, os.path.join(OO, 'server'))
+os.chdir(os.path.join(OO, 'server'))
+import inventory as INV          # noqa: E402
+import skill_tree as SKL         # noqa: E402
+import upgrades as UPG           # noqa: E402
+from player_profile import Profile  # noqa: E402
+
+
+def profile(doc):
+    """The document as the game methods see it, without the file migration (`Profile(d=…)` would migrate)."""
+    p = object.__new__(Profile)
+    p.d, p.dirty = doc, False
+    p.lock = threading.Lock()
+    p.menu_status_cache = {}
+    p.ach = lambda *a, **k: []
+    return p
+
+
+queries = json.load(open(sys.argv[2]))
+out = []
+for q in queries:
+    p = profile(q['profile'])
+    op = q['op']
+    if op == 'count':
+        ans = INV.count(p, q['loot'])
+    elif op == 'client_count':
+        ans = INV.client_count(p, q['loot'])
+    elif op == 'free_items':
+        ans = INV.free_items(p, q['loot'])
+    elif op == 'spare_ships':
+        ans = INV.spare_ships(p, q['loot'])
+    elif op == 'client_ok':
+        ans = [INV.client_item_ok(loot) for loot in q['loots']]
+    elif op == 'item_level':
+        ans = UPG.item_level(p, q['iid'])
+    elif op == 'max_level':
+        ans = UPG.max_level(q['loot'])
+    elif op == 'factor':
+        ans = UPG.factor(q['loot'], q['level'], q['kind'])
+    elif op == 'badge':
+        ans = UPG.badge(q['loot'], q['level'])
+    elif op == 'busy':
+        ans = UPG.busy(p, q['tid'], q['drone'])
+    elif op == 'shield':
+        ans = list(SKL.shield_cmd(p))
+    else:
+        raise SystemExit('unknown op %r' % op)
+    out.append(ans)
+print(json.dumps(out, ensure_ascii=False))

@@ -56,6 +56,7 @@ python3 -I tools/map_diff/compare.py ../OpenOrbit                               
 python3 -I tools/settings_diff/compare.py ../OpenOrbit                              # réglages du jeu
 python3 -I tools/ship_module_diff/compare.py ../OpenOrbit                           # modules de vaisseau
 python3 -I tools/pet_diff/compare.py ../OpenOrbit                                   # P.E.T. (connexion)
+python3 -I tools/inventory_diff/compare.py ../OpenOrbit                             # inventaire et fondations boutique
 python3 -I tools/profile_diff/compare.py ../OpenOrbit                               # modèle de connexion et équipement
 ```
 

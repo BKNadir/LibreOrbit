@@ -29,6 +29,9 @@ client. Phase 1: the same behaviour as OpenOrbit, then the owner's improvements 
     unstable module's roll with the same seed on both sides);
   * P.E.T.: `tools/pet_diff/compare.py <OpenOrbit>` (the login messages: repair button, HEAT gauge and cooling, across
     levels, HEAT amounts, ages and cooldowns);
+  * inventory and the shop's foundations: `tools/inventory_diff/compare.py <OpenOrbit>` (counts by store, free and
+    equipped items, spare ships, the client inventory filter, upgrade levels/factors/badges, busy targets, the login
+    shield look);
   * login template and equipment systems: `tools/profile_diff/compare.py <OpenOrbit>` (random profiles, the whole login
     template patched on both sides, menu states, timers, the profile after);
   * saves: `crates/lo-save/tests` (profiles written by OpenOrbit are rewritten byte for byte; login markers equal

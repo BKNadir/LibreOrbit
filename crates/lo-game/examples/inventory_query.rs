@@ -1,0 +1,87 @@
+//! Answers inventory, upgrades and skill tree queries, for `tools/inventory_diff` (the same queries go to OpenOrbit's
+//! `inventory.py`, `upgrades.py` and `skill_tree.py`).
+//!
+//! `inventory_query <data dir> <queries.json>`: prints one JSON list of answers.
+
+use lo_core::GameData;
+use lo_game::inventory;
+use lo_game::items::ItemData;
+use lo_game::skill_tree::SkillTree;
+use lo_game::upgrades;
+use lo_save::Profile;
+use serde_json::Value;
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let [data_dir, queries] = args.as_slice() else {
+        eprintln!("usage: inventory_query <data dir> <queries.json>");
+        std::process::exit(2);
+    };
+    let qs: Value =
+        serde_json::from_str(&std::fs::read_to_string(queries).expect(queries)).expect(queries);
+    let data = GameData::from_env(data_dir);
+    let items = ItemData::load(&data).unwrap_or_else(|e| {
+        eprintln!("{e}");
+        std::process::exit(1)
+    });
+    let tree = SkillTree::load(&data).unwrap_or_else(|e| {
+        eprintln!("{e}");
+        std::process::exit(1)
+    });
+    let mut out = Vec::new();
+    for q in qs.as_array().cloned().unwrap_or_default() {
+        let mut p = Profile::from_value("x.json", q["profile"].clone());
+        let str_of = |k: &str| q.get(k).and_then(Value::as_str).unwrap_or("");
+        let ans = match q["op"].as_str().unwrap_or("") {
+            "count" => serde_json::json!(inventory::count(&items, &p, str_of("loot"))),
+            "client_count" => {
+                serde_json::json!(inventory::client_count(&items, &p, str_of("loot")))
+            }
+            "free_items" => serde_json::json!(inventory::free_items(&p, str_of("loot"))),
+            "spare_ships" => serde_json::json!(inventory::spare_ships(&p, str_of("loot"))),
+            "client_ok" => {
+                let out: Vec<Value> = q["loots"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str)
+                    .map(|loot| serde_json::json!(inventory::client_item_ok(&items, loot)))
+                    .collect();
+                Value::Array(out)
+            }
+            "item_level" => {
+                serde_json::json!(upgrades::item_level(&p, q["iid"].as_i64().unwrap_or(0)))
+            }
+            "max_level" => serde_json::json!(upgrades::max_level(&items, str_of("loot"))),
+            "factor" => serde_json::json!(upgrades::factor(
+                &items,
+                str_of("loot"),
+                q["level"].as_i64().unwrap_or(0),
+                str_of("kind")
+            )),
+            "badge" => serde_json::json!(upgrades::badge(
+                &items,
+                str_of("loot"),
+                q["level"].as_i64().unwrap_or(0)
+            )),
+            "busy" => serde_json::json!(upgrades::busy(
+                &p,
+                q["tid"].as_i64().unwrap_or(0),
+                q["drone"].as_bool().unwrap_or(false)
+            )),
+            "shield" => {
+                let (name, f) = tree.shield_cmd(&mut p);
+                serde_json::json!([name, f])
+            }
+            other => {
+                eprintln!("unknown op {other:?}");
+                std::process::exit(2);
+            }
+        };
+        out.push(ans);
+    }
+    println!(
+        "{}",
+        serde_json::to_string(&Value::Array(out)).expect("json")
+    );
+}

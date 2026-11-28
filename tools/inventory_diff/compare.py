@@ -1,0 +1,175 @@
+"""Compares LibreOrbit's inventory counts, upgrade helpers and skill shield (crates/lo-game/src/inventory.rs,
+upgrades.rs, skill_tree.rs) with OpenOrbit's inventory.py, upgrades.py and skill_tree.py.
+
+Both answer the same queries (oracle.py for Python, the inventory_query example for Rust) on the same synthetic profiles:
+counts by store (currency, ore, log disks, ammo, technology, item instances, ships, resources), the client's Assembly
+counts, free/equipped items, spare ships, the client inventory filter, upgrade levels/factors/badges, busy targets and
+the login shield look.
+
+Usage: python3 -I compare.py <OpenOrbit checkout> [--keep <dir>]     Exit status 1 if anything differs.
+"""
+import argparse
+import json
+import os
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+
+
+def run(cmd, out):
+    with open(out, 'w') as fh:
+        r = subprocess.run(cmd, cwd=ROOT, stdout=fh, stderr=subprocess.PIPE, text=True)
+    if r.returncode:
+        raise SystemExit('%s failed:\n%s' % (' '.join(cmd), r.stderr))
+    return json.load(open(out), parse_float=lambda s: ('float', float(s)),
+                     parse_int=lambda s: ('int', int(s)))
+
+
+def plain(x):
+    if isinstance(x, tuple):
+        return x[1]
+    if isinstance(x, dict):
+        return {k: plain(v) for k, v in x.items()}
+    if isinstance(x, list):
+        return [plain(v) for v in x]
+    return x
+
+
+def diff(x, y, path, out):
+    if type(x) is not type(y):
+        out.append((path, x, y))
+    elif isinstance(x, dict):
+        for k in list(x) + [k for k in y if k not in x]:
+            if k not in x or k not in y:
+                out.append((path + '/' + k, x.get(k, '<missing>'), y.get(k, '<missing>')))
+            else:
+                diff(x[k], y[k], path + '/' + k, out)
+        if set(x) == set(y) and list(x) != list(y):
+            out.append((path, 'key order', list(x)[:8], list(y)[:8]))
+    elif isinstance(x, list):
+        if len(x) != len(y):
+            out.append((path, 'length %d' % len(x), 'length %d' % len(y)))
+        for i, (p, q) in enumerate(zip(x, y)):
+            diff(p, q, '%s[%d]' % (path, i), out)
+    elif x != y:
+        out.append((path, x, y))
+
+
+def leaves(x):
+    if isinstance(x, dict):
+        return sum(leaves(v) for v in x.values())
+    if isinstance(x, list):
+        return sum(leaves(v) for v in x) or 1
+    return 1
+
+
+def profiles(ore0):
+    return [
+        {'pilot': {'credits': 100, 'uridium': 5},
+         'ores': [{'oreType': {'typeValue': 0}, 'count': 7}],
+         'ammunition': {'ammunition_rocketlauncher_ubr-100': 3},
+         'technology': {'tech_test': 2},
+         'other_items': {'resource_collectable_unstable-shard': 4},
+         'items': {}, 'ships': {}, 'active_ship': '1'},
+        {'pilot': {'credits': 0, 'uridium': 0},
+         'items': {'10': 'equipment_weapon_laser_lf-3', '11': 'equipment_weapon_laser_lf-3',
+                   '12': 'equipment_generator_shield_sg3n-b02'},
+         'ships': {'1': {'lootId': 'ship_goliath', 'hangarId': 1,
+                         'configs': {'1': {'laser': [10], 'generators': [12]}}}},
+         'active_ship': '1', 'upgrade_level': {'10': 3, '11': 1},
+         'assembly': {'upgrade': {'upgrade_upgrade-class2|11': {'count': 2, 'level': 4,
+                                                               'end_time': 1, 'target': 11, 'paid': {}}}},
+         'ores': [], 'ammunition': {}, 'other_items': {}, 'technology': {}},
+        {'pilot': {'credits': 0, 'uridium': 0},
+         'items': {}, 'active_ship': '1',
+         'ships': {'1': {'lootId': 'ship_goliath', 'hangarId': 1, 'configs': {}},
+                   '2': {'lootId': 'ship_goliath', 'hangarId': 2, 'configs': {}},
+                   '3': {'lootId': 'ship_liberator', 'hangarId': 3, 'configs': {}}},
+         'ores': [], 'ammunition': {}, 'other_items': {}, 'technology': {}},
+        {'pilot': {'credits': 0, 'uridium': 0}, 'items': {}, 'ships': {}, 'active_ship': '1',
+         'pve': {'astral': {'run': {'sid': '2', 'inside': True, 'backup': {'active': '1'},
+                                    'items': [10, 11], 'inventory': [12]}}},
+         'ores': [], 'ammunition': {}, 'other_items': {}, 'technology': {}},
+        {'pilot': {'credits': 0, 'uridium': 0}, 'items': {}, 'ships': {}, 'active_ship': '1',
+         'skills': {'level': {'8': 99}},
+         'ores': [], 'ammunition': {}, 'other_items': {}, 'technology': {}},
+        {'pilot': {'credits': 0, 'uridium': 0}, 'items': {}, 'ships': {}, 'active_ship': '1',
+         'skills': {'level': {'17': 99}},
+         'ores': [], 'ammunition': {}, 'other_items': {}, 'technology': {}},
+    ]
+
+
+def queries(oo):
+    data = os.path.join(oo, 'server', 'data')
+    items = json.load(open(os.path.join(data, 'items.json')))
+    client = json.load(open(os.path.join(data, 'client_items.json')))['items']
+    ore0 = items['ores']['kinds']['0']
+    loots = ['currency_credits', 'currency_uridium', 'resource_logfile', ore0,
+             'ammunition_rocketlauncher_ubr-100', 'tech_test', 'equipment_weapon_laser_lf-3',
+             'ship_goliath', 'resource_collectable_unstable-shard']
+    client_loots = ([l for l in client if l.startswith('resource_ore_')][:2]
+                    + [l for l, v in client.items()
+                       if l.startswith('resource_') and v.get('class_name') == 'ItemType'
+                       and 'stack' not in v][:2]
+                    + ['ship_goliath', 'equipment_weapon_laser_lf-3'])
+    laser = 'equipment_weapon_laser_lf-3'
+    qs = []
+    for doc in profiles(ore0):
+        for loot in loots:
+            qs.append({'op': 'count', 'profile': doc, 'loot': loot})
+        for loot in ('equipment_weapon_laser_lf-3', 'ship_goliath', 'equipment_generator_shield_sg3n-b02'):
+            qs.append({'op': 'client_count', 'profile': doc, 'loot': loot})
+            qs.append({'op': 'free_items', 'profile': doc, 'loot': loot})
+            qs.append({'op': 'spare_ships', 'profile': doc, 'loot': loot})
+        qs.append({'op': 'client_ok', 'profile': doc, 'loots': client_loots})
+        for iid in (10, 11, 12, 99):
+            qs.append({'op': 'item_level', 'profile': doc, 'iid': iid})
+        for tid, drone in ((10, False), (11, False), (11, True)):
+            qs.append({'op': 'busy', 'profile': doc, 'tid': tid, 'drone': drone})
+        qs.append({'op': 'shield', 'profile': doc})
+    for loot, level, kind in ((laser, 0, 'LASER_DAMAGE_UPGRADE'),
+                              (laser, 3, 'LASER_DAMAGE_UPGRADE'),
+                              (laser, 3, 'GENERATOR_SHIELD_UPGRADE')):
+        qs.append({'op': 'max_level', 'profile': {}, 'loot': loot})
+        qs.append({'op': 'factor', 'profile': {}, 'loot': loot, 'level': level, 'kind': kind})
+        qs.append({'op': 'badge', 'profile': {}, 'loot': loot, 'level': level})
+    for loot in ('equipment_generator_shield_sg3n-b02', 'drone_flax', 'no_such_loot'):
+        qs.append({'op': 'max_level', 'profile': {}, 'loot': loot})
+        qs.append({'op': 'badge', 'profile': {}, 'loot': loot, 'level': 2})
+    return qs
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('openorbit')
+    ap.add_argument('--keep')
+    a = ap.parse_args()
+    oo = os.path.abspath(a.openorbit)
+    qs = queries(oo)
+    tmp = a.keep or tempfile.mkdtemp(prefix='inventory_diff_')
+    os.makedirs(tmp, exist_ok=True)
+    qf = os.path.join(tmp, 'queries.json')
+    json.dump(qs, open(qf, 'w'))
+    py = run([sys.executable, '-I', os.path.join(HERE, 'oracle.py'), oo, qf],
+             os.path.join(tmp, 'python.json'))
+    rs = run(['cargo', 'run', '--quiet', '-p', 'lo-game', '--example', 'inventory_query', '--',
+              os.path.join(ROOT, 'data'), qf], os.path.join(tmp, 'rust.json'))
+    if len(py) != len(rs):
+        raise SystemExit('answer count: Python %d, Rust %d' % (len(py), len(rs)))
+    bad = []
+    for i, q in enumerate(qs):
+        diff(py[i], rs[i], '%s@%d' % (q['op'], i), bad)
+    total = sum(leaves(p) for p in py)
+    print('%d queries: %d values compared, %d differences' % (len(qs), total, len(bad)))
+    for path, x, y in bad[:40]:
+        print('  %s: Python %r / Rust %r' % (path, plain(x), plain(y)))
+    if bad:
+        print('answers kept in %s' % tmp)
+        sys.exit(1)
+
+
+if __name__ == '__main__':
+    main()
