@@ -1036,7 +1036,9 @@ dispatch_gates,dispatch_package:1,dispatch_package:2"` — quatre commandes iden
 `"…,dispatch_send:1,dispatch_instant:1,dispatch_buyslot"` trois fois avec `--money=200000` — envoi, coupon manquant,
 trois achats de slot puis refus maximum identiques (le moteur de quêtes du fork ajoute ses messages de dépense) ;
 `dispatch_collect:1` (slot inconnu) et après un envoi (pas encore prêt) donnent les mêmes refus ; la collecte réussie
-tire au sort et n'est donc pas comparable octet pour octet.
+tire au sort et n'est donc pas comparable octet pour octet. `dispatch_sendgate:99` puis `:1` avec
+`--gate-built=alpha --gate-done --loot=resource_collectable_ggeu:1` → refus, envoi (GGEU, porte remise à neuf, liste)
+et collecte pas encore prête identiques.
 
 ## Page « Événements » des classements (`RankingsEventsInfoRequest`)
 

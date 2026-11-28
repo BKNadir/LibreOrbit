@@ -54,7 +54,7 @@ impl Gates {
     }
 
     /// `fresh`: a gate's record in the profile.
-    fn fresh(&self, key: &str, old: Option<&Value>) -> Value {
+    pub(crate) fn fresh(&self, key: &str, old: Option<&Value>) -> Value {
         let g = &self.d["gates"][key];
         let next: Vec<Value> = old
             .and_then(|o| o.get("next"))
@@ -330,7 +330,7 @@ impl Gates {
         g[field].as_array().unwrap_or(&EMPTY)
     }
 
-    fn built(&self, p: &Profile, key: &str) -> bool {
+    pub(crate) fn built(&self, p: &Profile, key: &str) -> bool {
         self.parts_for(p, key).len() >= self.d["gates"][key]["part"].as_i64().unwrap_or(0) as usize
     }
 

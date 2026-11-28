@@ -33,6 +33,8 @@ ARMORY = next((int(a.split('=', 1)[1]) for a in sys.argv[6:] if a.startswith('--
 ENERGY = next((int(a.split('=', 1)[1]) for a in sys.argv[6:] if a.startswith('--energy=')), None)
 # `--gate-built=alpha`: fill a gate's parts so that it can be prepared (`GalaxyGateBuilderSetupGateRequest`)
 GATE_BUILT = next((a.split('=', 1)[1] for a in sys.argv[6:] if a.startswith('--gate-built=')), None)
+# `--gate-done`: mark the `--gate-built` gate as completed once (Dispatch sends only such gates)
+GATE_DONE = '--gate-done' in sys.argv[6:]
 # `--ajp`: an AJP-01 fitted in the active config (the advanced jump CPU, `JCPU|GET`)
 AJP = '--ajp' in sys.argv[6:]
 SERVER = os.path.join(OO, 'server')
@@ -157,7 +159,7 @@ def main():
         g = gates_data[GATE_BUILT]
         profile['gates'] = {'energy': 0, 'multiplier': 0, 'spin': 1, 'log_disk': 0, 'voucher': 0,
                             'gates': {GATE_BUILT: {'parts': list(range(1, int(g['part']) + 1)), 'ready': False,
-                                                   'wave': 0, 'hp': g['hp'], 'lives_bought': 0, 'done': 0}}}
+                                                   'wave': 0, 'hp': g['hp'], 'lives_bought': 0, 'done': 1 if GATE_DONE else 0}}}
     if ENERGY is not None:
         profile['gates'] = {'energy': ENERGY, 'multiplier': 0, 'spin': 1, 'log_disk': 0,
                             'voucher': 0, 'gates': {}}
@@ -183,7 +185,7 @@ def main():
                     'previous': {'attribute': [['damage', 0.4]]},
                 }
         profile['next_id'] = next_id + len(ITEMS)
-    if ORES is not None or MONEY is not None or LOOT or BANK is not None or ITEMS or ARMORY is not None or ENERGY is not None or GATE_BUILT is not None or AJP:
+    if ORES is not None or MONEY is not None or LOOT or BANK is not None or ITEMS or ARMORY is not None or ENERGY is not None or GATE_BUILT is not None or AJP or GATE_DONE:
         with open(profile_path, 'w', encoding='utf8') as fh:
             json.dump(profile, fh)
     py, pyl = run('python', base)

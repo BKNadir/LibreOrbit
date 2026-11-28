@@ -382,7 +382,7 @@ impl Dispatch {
         let Some(r) = self.d["collectors"].get(&rid) else {
             return vec![(
                 "DispatchMessageCommand".to_string(),
-                json!({"messageType": 9}),
+                json!({"messageType": 8}),
             )];
         };
         let Some(slot) = Self::free_slot(p) else {
@@ -713,6 +713,103 @@ impl Dispatch {
     /// `dispatch_day`: Monday and Friday (the Dispatch Day multiplier).
     fn dispatch_day(&self, cal: &EventCalendar, now: f64) -> bool {
         cal.is_active("dispatch_day", now)
+    }
+
+    fn by_dispatch_id(v: i64) -> Option<String> {
+        DISPATCH_ID
+            .iter()
+            .find(|(_, i)| *i == v)
+            .map(|(k, _)| k.to_string())
+    }
+
+    /// `send_gate`: `DispatchSendGateRequest` (a built gate at wave 1, completed once, against one GGEU).
+    #[allow(clippy::too_many_arguments)]
+    pub fn send_gate(
+        &self,
+        items: &crate::items::ItemData,
+        gates: &crate::gates::Gates,
+        settings: &Settings,
+        p: &mut Profile,
+        rng: &mut lo_core::pyrandom::Random,
+        updates: &Updates<'_>,
+        f: &Value,
+        now: f64,
+        log: &dyn Fn(&str),
+    ) -> Vec<Msg> {
+        self.ensure(p);
+        let gid = f.get("gateId").and_then(Value::as_i64).unwrap_or(0);
+        let key = Self::by_dispatch_id(gid);
+        let error = |code: i64| {
+            vec![(
+                "DispatchMessageCommand".to_string(),
+                json!({"messageType": code}),
+            )]
+        };
+        let Some(key) = key.filter(|k| self.gate_keys(gates).iter().any(|x| x == k)) else {
+            return error(3);
+        };
+        if p.d["dispatch"]["gates"].get(&key).is_some() {
+            return error(3);
+        }
+        let prof = &p.d["gates"]["gates"][&key];
+        if !gates.built(p, &key) || prof["wave"].as_i64().unwrap_or(0) != 0 {
+            return error(3);
+        }
+        if prof.get("done").and_then(Value::as_i64).unwrap_or(0) == 0 {
+            return error(10);
+        }
+        let ggeu = self.d["gate"]["ggeu"].as_str().unwrap_or("").to_string();
+        let cost = vec![(ggeu.clone(), 1)];
+        let have = crate::inventory::count(items, p, &ggeu);
+        if have < 1 {
+            return vec![(
+                "DispatchLootMessageCommand".to_string(),
+                json!({"messageType": 0, "loots": [Self::loot(&ggeu, 1 - have)]}),
+            )];
+        }
+        let removed =
+            crate::inventory::spend(items, p, &cost, "buy_SPECIAL", "").unwrap_or_default();
+        let duration = settings.duration(
+            self.d["gate"]["duration_sec"].as_i64().unwrap_or(0),
+            Some("dispatch"),
+        );
+        p.d["dispatch"]["gates"][&key] = json!(now + duration as f64);
+        let mut rec = gates.fresh(&key, p.d["gates"]["gates"].get(&key));
+        rec["dispatched"] = json!(true);
+        p.d["gates"]["gates"][&key] = rec;
+        p.mark_dirty();
+        log(&format!(
+            "   Dispatch: gate {} sent",
+            gates.d["gates"][&key]["name"].as_str().unwrap_or(&key)
+        ));
+        let mut msgs = updates(p, rng, &[ggeu], &removed);
+        msgs.push((
+            "DispatchMessageCommand".to_string(),
+            json!({"messageType": 1}),
+        ));
+        msgs.extend(self.gate_list(p, gates, settings, now));
+        msgs
+    }
+
+    /// `collect_gate`: `DispatchCollectGateRewardRequest`; only the refusals are ported (the rewards need
+    /// `galaxy_gates.finish`).
+    pub fn collect_gate(&self, p: &mut Profile, f: &Value, now: f64) -> Option<Vec<Msg>> {
+        self.ensure(p);
+        let gid = f.get("gateId").and_then(Value::as_i64).unwrap_or(0);
+        let key = Self::by_dispatch_id(gid);
+        let Some(key) = key.filter(|k| p.d["dispatch"]["gates"].get(k).is_some()) else {
+            return Some(vec![(
+                "DispatchMessageCommand".to_string(),
+                json!({"messageType": 7}),
+            )]);
+        };
+        if now < p.d["dispatch"]["gates"][&key].as_f64().unwrap_or(0.0) {
+            return Some(vec![(
+                "DispatchMessageCommand".to_string(),
+                json!({"messageType": 6}),
+            )]);
+        }
+        None
     }
 
     /// `handle`: the requests ported so far.

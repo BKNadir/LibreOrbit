@@ -1140,10 +1140,31 @@ impl Session {
                 }
                 Ok(())
             }
+            "DispatchCollectGateRewardRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    game.dispatch.collect_gate(&mut p, &f, now)
+                };
+                match msgs {
+                    Some(msgs) => {
+                        let note =
+                            format!("{}: {name}", name.split("Request").next().unwrap_or(name));
+                        self.send_bundle(msgs, &note).await
+                    }
+                    None => {
+                        self.game.log(&format!("   unanswered: {name}"));
+                        Ok(())
+                    }
+                }
+            }
             "DispatchSendRetrieverRequest"
             | "DispatchInstantCompleteRequest"
             | "DispatchBuySlotRequest"
-            | "DispatchCollectRetrieverRequest" => {
+            | "DispatchCollectRetrieverRequest"
+            | "DispatchSendGateRequest" => {
                 let kind = name.to_string();
                 let msgs = {
                     let game = self.game.clone();
@@ -1198,6 +1219,17 @@ impl Session {
                             &game.cal,
                             &f,
                             now,
+                        ),
+                        "DispatchSendGateRequest" => game.dispatch.send_gate(
+                            &game.items,
+                            &game.gates,
+                            &game.settings,
+                            &mut p,
+                            &mut self.rng,
+                            &updates,
+                            &f,
+                            now,
+                            &log,
                         ),
                         "DispatchCollectRetrieverRequest" => game.dispatch.collect(
                             &game.shop,

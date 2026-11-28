@@ -270,6 +270,14 @@ fn main() {
                 let k: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
                 p.send(Struct::new("RankingsEventsInfoRequest").with("rankType", k));
             }
+            "dispatch_sendgate" => {
+                let id: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(1);
+                p.send(Struct::new("DispatchSendGateRequest").with("gateId", id));
+            }
+            "dispatch_collectgate" => {
+                let id: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(1);
+                p.send(Struct::new("DispatchCollectGateRewardRequest").with("gateId", id));
+            }
             "dispatch_collect" => {
                 let slot: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(1);
                 p.send(Struct::new("DispatchCollectRetrieverRequest").with("slotId", slot));
