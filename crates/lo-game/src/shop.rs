@@ -3794,6 +3794,51 @@ impl Shop {
         msgs
     }
 
+    /// `prize`: a quest, gate, mode, event or Dispatch reward, with the panel's multipliers (`source`: the panel's
+    /// sub-setting).
+    #[allow(clippy::too_many_arguments)]
+    pub fn prize(
+        &self,
+        items: &ItemData,
+        modules: &ShipModules,
+        skills: &crate::skill_tree::SkillTree,
+        settings: &Settings,
+        cal: Option<&EventCalendar>,
+        p: &mut Profile,
+        rng: &mut Random,
+        menu: &Map<String, Value>,
+        loot: &str,
+        n: i64,
+        source: &str,
+        now: f64,
+        log: &dyn Fn(&str),
+    ) -> Option<Vec<Msg>> {
+        let key = match loot {
+            "currency_uridium" => Some("uridium"),
+            "currency_credits" => Some("credits"),
+            "currency_experience" => Some("ep"),
+            "currency_honour" => Some("honor"),
+            _ => None,
+        };
+        let n = if let Some(k) = key {
+            settings.amount(k, n, Some(source), rng)
+        } else if (loot.starts_with("ammunition_")
+            || loot.starts_with("resource_")
+            || loot.starts_with("tech_"))
+            && !PASS_ITEMS.contains(&loot)
+        {
+            settings.amount("mode_reward", n, Some(source), rng)
+        } else {
+            n
+        };
+        if n <= 0 {
+            return Some(Vec::new());
+        }
+        self.reward(
+            items, modules, skills, settings, cal, p, rng, menu, loot, n, 1, now, log,
+        )
+    }
+
     /// `reward`: `reward_inner` plus the Restabilize list when an Unstable Shard or an OptiGrad Chip arrived (the tab
     /// takes its counters and its list from this command; the particle balls/breakers' path is not ported).
     #[allow(clippy::too_many_arguments)]

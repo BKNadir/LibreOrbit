@@ -266,6 +266,10 @@ fn main() {
                 let slot: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(1);
                 p.send(Struct::new("DispatchInstantCompleteRequest").with("slotId", slot));
             }
+            "dispatch_collect" => {
+                let slot: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(1);
+                p.send(Struct::new("DispatchCollectRetrieverRequest").with("slotId", slot));
+            }
             "dispatch_buyslot" => {
                 p.send(Struct::new("DispatchBuySlotRequest"));
             }

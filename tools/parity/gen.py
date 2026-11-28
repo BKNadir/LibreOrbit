@@ -42,6 +42,7 @@ DONE = {
     'GalaxyGateBuilderMultiEnergyRequest': "`tools/game_diff` gate_mult (refus : porte inconnue, montant nul, uridium insuffisant — identiques ; succès avec `--energy --money` : énergie libre, parties, multiplicateurs, récompenses et synchronisation ABG, mais tirages aléatoires non semés non comparables octet pour octet)",
     'DispatchSendRetrieverRequest': "`tools/game_diff` dispatch_send (envoi avec `--money` : frais, liste, `DispatchMessageCommand` et journal identiques ; refus faute de ressources à comparer) ",
     'DispatchInstantCompleteRequest': "`tools/game_diff` dispatch_instant (coupon manquant : `DispatchLootMessageCommand` identique ; fin réelle avec un coupon à comparer)",
+    'DispatchCollectRetrieverRequest': "`tools/game_diff` dispatch_collect (slot inconnu, pas encore prêt : `DispatchMessageCommand` identiques ; succès aléatoire avec primes de la boutique, non comparable octet pour octet)",
     'DispatchBuySlotRequest': "`tools/game_diff` dispatch_buyslot (trois achats puis refus de slot maximum avec `--money` : messages, `DispatchSlotInfoCommand` et journal identiques)",
     'DispatchGetRetrieverListRequest': "`tools/game_diff` dispatch_retrievers (statuts 0 et 1 : `DispatchGetRetrieverListCommand` et `DispatchActiveEventCommand` identiques octet pour octet)",
     'DispatchGetGateListRequest': "`tools/game_diff` dispatch_gates (les dix portes, états et durées identiques octet pour octet)",

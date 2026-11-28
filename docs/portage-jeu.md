@@ -1025,10 +1025,15 @@ tier, objets aléatoires avec leur chance selon `sparse`, objets de l'événemen
 `DispatchSlotInfoCommand`), la fin immédiate (coupon) et l'achat d'emplacement (prix 50 000 / 100 000 U, refus au-delà
 de cinq). Les notes de journal sont celles de `game.py`.
 
-Non portés : la collecte des récompenses (`collect`, qui tire au sort et passe par les multiplicateurs de prime de la
-boutique), l'envoi et la collecte d'une porte (`send_gate`, `collect_gate`, qui demandent `galaxy_gates.finish`) et le
-remplacement de `DispatchSlotInfoCommand` dans le paquet de connexion (les deux emplacements du modèle coïncident pour
-une sauvegarde neuve). Vérification : `tools/game_diff … "version,login,dispatch_retrievers:0,dispatch_retrievers:1,
+La collecte (`collect`) tire les objets comme le fork (fixes du tier, objets aléatoires pondérés par `sparse`,
+multiplicateur du Dispatch Day, objets d'événement) et les donne par `shop.prize` (nouvelle méthode : les
+multiplicateurs du panneau par type de récompense, `mode_reward` pour les munitions/ressources/technologies, puis
+`reward`), avec la ligne `DispatchLootMessageCommand` et la liste en cours. Non portés : l'envoi et la collecte d'une
+porte (`send_gate`, `collect_gate`, qui demandent `galaxy_gates.finish`) et le remplacement de
+`DispatchSlotInfoCommand` dans le paquet de connexion (les deux emplacements du modèle coïncident pour une sauvegarde
+neuve). Vérification : `tools/game_diff … "version,login,dispatch_retrievers:0,dispatch_retrievers:1,
 dispatch_gates,dispatch_package:1,dispatch_package:2"` — quatre commandes identiques octet pour octet ; et
 `"…,dispatch_send:1,dispatch_instant:1,dispatch_buyslot"` trois fois avec `--money=200000` — envoi, coupon manquant,
-trois achats de slot puis refus maximum identiques (le moteur de quêtes du fork ajoute ses messages de dépense).
+trois achats de slot puis refus maximum identiques (le moteur de quêtes du fork ajoute ses messages de dépense) ;
+`dispatch_collect:1` (slot inconnu) et après un envoi (pas encore prêt) donnent les mêmes refus ; la collecte réussie
+tire au sort et n'est donc pas comparable octet pour octet.

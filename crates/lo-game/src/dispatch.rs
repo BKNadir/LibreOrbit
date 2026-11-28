@@ -557,6 +557,164 @@ impl Dispatch {
         msgs
     }
 
+    /// `rewards`: one run's items (the series' fixed ones and different random ones, Dispatch Day x1.5, the
+    /// event's item).
+    fn rewards(
+        &self,
+        rid: &str,
+        cal: &EventCalendar,
+        rng: &mut lo_core::pyrandom::Random,
+        now: f64,
+    ) -> Vec<(String, i64)> {
+        let r = &self.d["collectors"][rid];
+        let f = if self.dispatch_day(cal, now) {
+            self.d["dispatch_day_multiplier"].as_f64().unwrap_or(1.0)
+        } else {
+            1.0
+        };
+        let mut out: Vec<(String, i64)> = self
+            .fixed(r)
+            .into_iter()
+            .map(|(l, n)| (l, 1.max(crate::upgrades::round_half_even(n as f64 * f))))
+            .collect();
+        let code = r["code"].as_str().unwrap_or("");
+        let mut pool: Vec<String> = self.d["rewards"][code]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .map(str::to_string)
+            .filter(|x| !out.iter().any(|(l, _)| l == x))
+            .collect();
+        let extra = out
+            .iter()
+            .filter(|(l, _)| l != "currency_experience" && l != "resource_collectable_solidus")
+            .count() as i64;
+        let take = (self.d["reward_count"].as_i64().unwrap_or(0) - extra)
+            .max(0)
+            .min(pool.len() as i64);
+        for _ in 0..take {
+            if pool.is_empty() {
+                break;
+            }
+            let weights: Vec<f64> = pool
+                .iter()
+                .map(|x| {
+                    self.d["sparse"]
+                        .get(x)
+                        .and_then(Value::as_f64)
+                        .unwrap_or(1.0)
+                })
+                .collect();
+            let pick = rng.choices(&pool, &weights, 1)[0].clone();
+            if let Some(i) = pool.iter().position(|x| *x == pick) {
+                pool.remove(i);
+            }
+            let amount = 1.max(crate::upgrades::round_half_even(
+                self.amount(&pick, r) as f64 * f,
+            ));
+            out.push((pick, amount));
+        }
+        for (l, rngs) in self.event_ranges(code, cal, now) {
+            out.push((l, rng.randint(rngs[0], rngs[1])));
+        }
+        out
+    }
+
+    /// `collect`: `DispatchCollectRetrieverRequest` (the rewards through the shop's prize multipliers).
+    #[allow(clippy::too_many_arguments)]
+    pub fn collect(
+        &self,
+        shop: &crate::shop::Shop,
+        items: &crate::items::ItemData,
+        modules: &crate::ship_module::ShipModules,
+        skills: &crate::skill_tree::SkillTree,
+        settings: &Settings,
+        cal: &EventCalendar,
+        p: &mut Profile,
+        rng: &mut lo_core::pyrandom::Random,
+        menu: &Map<String, Value>,
+        f: &Value,
+        now: f64,
+        log: &dyn Fn(&str),
+    ) -> Vec<Msg> {
+        self.ensure(p);
+        let slot = f
+            .get("slotId")
+            .map(|v| match v {
+                Value::String(s) => s.clone(),
+                other => other.to_string(),
+            })
+            .unwrap_or_default();
+        let Some(g) = p.d["dispatch"]["sent"].get(&slot).cloned() else {
+            return vec![(
+                "DispatchMessageCommand".to_string(),
+                json!({"messageType": 7}),
+            )];
+        };
+        if now < g["end_time"].as_f64().unwrap_or(0.0) {
+            return vec![(
+                "DispatchMessageCommand".to_string(),
+                json!({"messageType": 6}),
+            )];
+        }
+        let rid = g["id"].as_i64().unwrap_or(0).to_string();
+        let got = self.rewards(&rid, cal, rng, now);
+        p.d["dispatch"]["sent"]
+            .as_object_mut()
+            .map(|o| o.shift_remove(&slot));
+        p.mark_dirty();
+        let text = got
+            .iter()
+            .map(|(l, n)| format!("'{l}': {n}"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        log(&format!(
+            "   Dispatch: {} collected {{{text}}}",
+            self.d["collectors"][&rid]["code"].as_str().unwrap_or("")
+        ));
+        let mut msgs: Vec<Msg> = Vec::new();
+        for (l, n) in &got {
+            msgs.extend(
+                shop.prize(
+                    items,
+                    modules,
+                    skills,
+                    settings,
+                    Some(cal),
+                    p,
+                    rng,
+                    menu,
+                    l,
+                    *n,
+                    "mod",
+                    now,
+                    log,
+                )
+                .unwrap_or_default(),
+            );
+        }
+        msgs.push((
+            "DispatchLootMessageCommand".to_string(),
+            json!({
+                "messageType": 1,
+                "loots": got.iter().map(|(l, n)| Self::loot(l, *n)).collect::<Vec<_>>(),
+            }),
+        ));
+        msgs.push(self.slot_info(p));
+        msgs.extend(
+            self.retriever_list(p, settings, cal, IN_PROGRESS, now)
+                .into_iter()
+                .take(1),
+        );
+        msgs
+    }
+
+    /// `dispatch_day`: Monday and Friday (the Dispatch Day multiplier).
+    fn dispatch_day(&self, cal: &EventCalendar, now: f64) -> bool {
+        cal.is_active("dispatch_day", now)
+    }
+
     /// `handle`: the requests ported so far.
     #[allow(clippy::too_many_arguments)]
     pub fn handle(

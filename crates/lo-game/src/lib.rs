@@ -1137,7 +1137,8 @@ impl Session {
             }
             "DispatchSendRetrieverRequest"
             | "DispatchInstantCompleteRequest"
-            | "DispatchBuySlotRequest" => {
+            | "DispatchBuySlotRequest"
+            | "DispatchCollectRetrieverRequest" => {
                 let kind = name.to_string();
                 let msgs = {
                     let game = self.game.clone();
@@ -1192,6 +1193,20 @@ impl Session {
                             &game.cal,
                             &f,
                             now,
+                        ),
+                        "DispatchCollectRetrieverRequest" => game.dispatch.collect(
+                            &game.shop,
+                            &game.items,
+                            &game.ship_modules,
+                            &game.skill_tree,
+                            &game.settings,
+                            &game.cal,
+                            &mut p,
+                            &mut self.rng,
+                            &self.menu.status_cache,
+                            &f,
+                            now,
+                            &log,
                         ),
                         _ => game.dispatch.buy_slot(
                             &game.items,
