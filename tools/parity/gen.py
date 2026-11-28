@@ -79,6 +79,8 @@ DONE = {
     'PetRequest': "`tools/game_diff` pet_request (sans P.E.T. : silence identique) ; P.E.T. en vol non porté",
     'PetGearActivationRequest': "`tools/game_diff` pet_gear (sans P.E.T. : silence identique)",
     'QuestGiverApproachedRequest': "`tools/game_diff` quest_giver (liste des quêtes renvoyée, identique octet pour octet) ; événement du donneur non porté",
+    'QuestAcceptRequest': "`tools/game_diff` quest_accept (hors portée du donneur : texte et liste identiques) ; acceptation réelle et événements à porter",
+    'QuestCancelRequest': "`tools/game_diff` quest_cancel (aucune quête en cours : envoi vide journalisé, identique) ; annulation réelle à porter",
     'CollectBoxRequest': "`tools/game_diff` collect_box (hash inconnu : silence identique) ; collecte réelle non portée",
     'HarvestRequest': "`tools/game_diff` harvest (hash inconnu : silence identique) ; récolte réelle non portée",
     'AttackLaserRequest': "`tools/game_diff` attack_laser (cible inconnue : silence identique) ; combat non porté",

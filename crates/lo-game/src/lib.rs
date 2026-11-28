@@ -1686,6 +1686,32 @@ impl Session {
                     }
                 }
             }
+            "QuestAcceptRequest" => {
+                // not next to the quest giver: the fork's text and the quest list
+                let id = d.msg.int("questId").unwrap_or(0);
+                self.game.log(&format!(
+                    "   quest not taken: far from the quest giver ({id})"
+                ));
+                let msgs = {
+                    let game = self.game.clone();
+                    let p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let now = lo_core::pytime::now();
+                    let ctx = quest::QuestCtx {
+                        data: &game.quests,
+                        links: &game.links,
+                        cal: &game.cal,
+                        settings: &game.settings,
+                        now,
+                    };
+                    let (n, m) = game.items.legacy("0|A|STM|msg_maybe_quest_at_nyx");
+                    vec![(n.to_string(), m), self.quest.list_cmd(&ctx, &p)]
+                };
+                self.send_bundle(msgs, "quest: far away").await
+            }
+            "QuestCancelRequest" => {
+                // no quest running (the quest engine is not ported): the fork still logs the empty send
+                self.send_bundle(Vec::new(), "quest: cancel").await
+            }
             "MapAssetActivationRequest" => {
                 // a Clan Battle Station asset: cbs.py is not ported, the fork answers nothing for other assets
                 Ok(())

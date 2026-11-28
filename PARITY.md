@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **124 / 295** cases cochées, soit **115 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **126 / 295** cases cochées, soit **117 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **3 / 6** clés faites.
 - Modules Python : **12 complets**, 15 partiels,
   88 à faire.
@@ -199,8 +199,8 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `PetGearActivationRequest` — `tools/game_diff` pet_gear (sans P.E.T. : silence identique)
 - [x] `PetRequest` — `tools/game_diff` pet_request (sans P.E.T. : silence identique) ; P.E.T. en vol non porté
 - [x] `ProActionBarOpenStateChangeRequest` — aucune réponse ni journal, comme le fork
-- [ ] `QuestAcceptRequest`
-- [ ] `QuestCancelRequest`
+- [x] `QuestAcceptRequest` — `tools/game_diff` quest_accept (hors portée du donneur : texte et liste identiques) ; acceptation réelle et événements à porter
+- [x] `QuestCancelRequest` — `tools/game_diff` quest_cancel (aucune quête en cours : envoi vide journalisé, identique) ; annulation réelle à porter
 - [x] `QuestGiverApproachedRequest` — `tools/game_diff` quest_giver (liste des quêtes renvoyée, identique octet pour octet) ; événement du donneur non porté
 - [x] `QuestGiverWindowClosedRequest` — aucune réponse ni journal, comme le fork
 - [x] `QuestInfoRequest` — `tools/game_diff` quest_info (définitions identiques octet pour octet, envoi silencieux)

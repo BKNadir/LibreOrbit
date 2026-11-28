@@ -320,6 +320,15 @@ Le réglage « messages de confirmation » est lu et écrit dans `profile.auctio
 Vérification : `tools/game_diff … "version,login,ready,namflag_get,namflag_set:1,namflag_get,namflag_set:0,
 namflag_get,auction_test"` — six réponses identiques octet pour octet et mêmes lignes de journal.
 
+## Quêtes, accepter et annuler (`QuestAcceptRequest`, `QuestCancelRequest`)
+
+Loin du donneur, `QuestAcceptRequest` journalise `quest not taken: far from the quest giver (id)` et renvoie le texte
+`msg_maybe_quest_at_nyx` avec la liste des quêtes (label `quest: far away`). `QuestCancelRequest` sans quête en
+cours renvoie un envoi vide, journalisé `quest: cancel (0 messages, 0 bytes)` comme le fork. Non portés :
+l'acceptation réelle (donneur proche, événements `level`/`map`) et l'annulation d'une quête active. Vérification :
+`tools/game_diff … "version,login,ready,quest_accept:2,quest_cancel:2,quest_accept:999999"` — messages identiques
+octet pour octet et mêmes lignes de journal.
+
 ## Assets, P.E.T. et donneur de quêtes (`MapAssetActivationRequest`, `PetRequest`, `PetGearActivationRequest`, `QuestGiverApproachedRequest`)
 
 Sans Clan Battle Station, l'activation d'un asset ne répond pas (comme le fork hors CBS) ; sans P.E.T., les deux
