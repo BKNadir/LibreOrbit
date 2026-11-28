@@ -241,6 +241,262 @@ pub fn box_cmd(p: &Profile, inbox: bool, start: Option<&Value>) -> crate::bundle
     )
 }
 
+/// `Mail.find`: the ids of the box that the request names, in the box's order.
+fn find(p: &Profile, inbox: bool, ids: &[i64]) -> Vec<i64> {
+    let key = if inbox { "incoming" } else { "outgoing" };
+    p.d["mailer"][key]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|r| r["id"].as_i64())
+        .filter(|i| ids.contains(i))
+        .collect()
+}
+
+/// `Mail.delete`: the messages go, and the box's first page comes back so the client rebuilds its list.
+pub fn delete(
+    p: &mut Profile,
+    shop: &crate::shop::Shop,
+    inbox: bool,
+    ids: &Value,
+) -> Vec<crate::bundles::Msg> {
+    let want = ids
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|v| lo_save::hangar::num(v).map(|n| n as i64))
+        .collect::<Vec<_>>();
+    let drop: Vec<i64> = find(p, inbox, &want);
+    let key = if inbox { "incoming" } else { "outgoing" };
+    let bx = p.d["mailer"][key].as_array_mut().expect("box");
+    bx.retain(|r| !r["id"].as_i64().is_some_and(|i| drop.contains(&i)));
+    p.mark_dirty();
+    let mut sorted = drop.clone();
+    sorted.sort_unstable();
+    let page = box_cmd(p, inbox, Some(&json!(0)));
+    let count = p.d["mailer"][key].as_array().map_or(0, Vec::len);
+    vec![(
+        "UserMessageDeleteCommand".to_string(),
+        json!({
+            "inbox": inbox, "count": count, "textCommand": shop.stack_msg("empty"),
+            "titleCommand": shop.stack_msg("empty"), "deleteIds": sorted,
+            "unreadCount": unread(p), "success": !drop.is_empty(),
+            "messageInfoCommands": page.1["userMessageInfoCommandList"].clone(),
+        }),
+    )]
+}
+
+/// `Mail.status`: messages read (3) or unread (1).
+pub fn status(
+    p: &mut Profile,
+    shop: &crate::shop::Shop,
+    inbox: bool,
+    st: i64,
+    ids: &Value,
+) -> Vec<crate::bundles::Msg> {
+    let want = ids
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|v| lo_save::hangar::num(v).map(|n| n as i64))
+        .collect::<Vec<_>>();
+    let rows = find(p, inbox, &want);
+    let key = if inbox { "incoming" } else { "outgoing" };
+    for r in p.d["mailer"][key].as_array_mut().into_iter().flatten() {
+        if r["id"].as_i64().is_some_and(|i| rows.contains(&i)) {
+            r["state"] = json!(st);
+        }
+    }
+    p.mark_dirty();
+    vec![(
+        "UserMessageUpdateStatusCommand".to_string(),
+        json!({
+            "unreadCount": unread(p), "textCommand": shop.stack_msg("empty"), "status": st,
+            "ids": rows, "inbox": inbox, "success": !rows.is_empty(),
+            "titleCommand": shop.stack_msg("empty"), "count": rows.len(),
+        }),
+    )]
+}
+
+fn note_cmd(n: &Value) -> Value {
+    json!({
+        "_": "UserMessageNoteInfoCommand", "insertDate": n["date"], "noteId": n["id"],
+        "body": n["text"], "subject": n["subject"],
+    })
+}
+
+fn note_list(p: &Profile) -> Vec<Value> {
+    p.d["mailer"]["notes"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(note_cmd)
+        .collect()
+}
+
+/// `Mail.notes`: the notes list, add, update and delete.
+pub fn notes(
+    p: &mut Profile,
+    shop: &crate::shop::Shop,
+    name: &str,
+    f: &Value,
+    now: f64,
+) -> Vec<crate::bundles::Msg> {
+    if name == "UserMessageNoteListRequest" {
+        return vec![(
+            "UserMessageNoteListCommand".to_string(),
+            json!({"noteInfoCommandList": note_list(p)}),
+        )];
+    }
+    if name == "UserMessageNoteAddRequest" {
+        let limit = NOTE_LIMIT_PREMIUM;
+        let len = p.d["mailer"]["notes"].as_array().map_or(0, Vec::len) as i64;
+        if len >= limit {
+            return vec![(
+                "UserMessageNoteAddCommand".to_string(),
+                json!({
+                    "commandList": note_list(p),
+                    "titleCommand": shop.stack_msg("messaging_errorLayer_notesLimitReached_title"),
+                    "success": false,
+                    "textCommand": shop.stack_msg_args(
+                        "messaging_errorLayer_notesLimitReached_text",
+                        &[("_notesLimit_", &limit.to_string())],
+                    ),
+                }),
+            )];
+        }
+        let subject: String = f
+            .get("subject")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .chars()
+            .take(50)
+            .collect();
+        let body: String = f
+            .get("body")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .chars()
+            .take(5000)
+            .collect();
+        let nid = p.d["mailer"]["order"].as_i64().unwrap_or(1);
+        p.d["mailer"]["order"] = json!(nid + 1);
+        let rec = json!({"id": nid, "date": stamp(now), "subject": subject, "text": body});
+        if let Some(a) = p.d["mailer"]["notes"].as_array_mut() {
+            a.insert(0, rec);
+        }
+        p.mark_dirty();
+        return vec![(
+            "UserMessageNoteAddCommand".to_string(),
+            json!({"commandList": note_list(p), "titleCommand": shop.stack_msg("empty"),
+                   "success": true, "textCommand": shop.stack_msg("empty")}),
+        )];
+    }
+    let nid = f
+        .get("noteId")
+        .and_then(lo_save::hangar::num)
+        .unwrap_or(0.0) as i64;
+    let exists = p.d["mailer"]["notes"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .any(|n| n["id"].as_i64() == Some(nid));
+    if name == "UserMessageNoteUpdateRequest" {
+        if exists {
+            let subject: String = f
+                .get("subject")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .chars()
+                .take(50)
+                .collect();
+            let body: String = f
+                .get("body")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .chars()
+                .take(5000)
+                .collect();
+            for n in p.d["mailer"]["notes"].as_array_mut().into_iter().flatten() {
+                if n["id"].as_i64() == Some(nid) {
+                    n["subject"] = json!(subject);
+                    n["text"] = json!(body);
+                    n["date"] = json!(stamp(now));
+                }
+            }
+            p.mark_dirty();
+        }
+        return vec![(
+            "UserMessageNoteUpdateCommand".to_string(),
+            json!({"textCommand": shop.stack_msg("empty"), "titleCommand": shop.stack_msg("empty"),
+                   "noteInfoCommandList": note_list(p), "success": exists}),
+        )];
+    }
+    if name == "UserMessageNoteDeleteRequest" {
+        if exists && let Some(a) = p.d["mailer"]["notes"].as_array_mut() {
+            a.retain(|n| n["id"].as_i64() != Some(nid));
+            p.mark_dirty();
+        }
+        return vec![(
+            "UserMessageNoteDeleteCommand".to_string(),
+            json!({"noteId": nid, "commandList": note_list(p), "success": exists,
+                   "textCommand": shop.stack_msg("empty"), "titleCommand": shop.stack_msg("empty")}),
+        )];
+    }
+    Vec::new()
+}
+
+/// `Mail.blacklist`: the list, add and delete.
+pub fn blacklist(
+    p: &mut Profile,
+    shop: &crate::shop::Shop,
+    name: &str,
+    f: &Value,
+) -> Vec<crate::bundles::Msg> {
+    let uid = f
+        .get("blackUserId")
+        .and_then(lo_save::hangar::num)
+        .unwrap_or(0.0) as i64;
+    let me = p.d["pilot"]["userId"].as_i64().unwrap_or(0);
+    let has = |p: &Profile, uid: i64| {
+        p.d["mailer"]["blacklist"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|x| x["id"].as_i64() == Some(uid))
+    };
+    let mut ok = false;
+    if name == "BlackListAddRequest" && uid != 0 && uid != me && !has(p, uid) {
+        if let Some(a) = p.d["mailer"]["blacklist"].as_array_mut() {
+            a.push(json!({"id": uid, "name": uid.to_string()}));
+            ok = true;
+        }
+    } else if name == "BlackListDeleteRequest" && has(p, uid) {
+        if let Some(a) = p.d["mailer"]["blacklist"].as_array_mut() {
+            a.retain(|x| x["id"].as_i64() != Some(uid));
+            ok = true;
+        }
+    }
+    p.mark_dirty();
+    let bl = p.d["mailer"]["blacklist"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>();
+    let ids: Vec<Value> = bl.iter().map(|x| x["id"].clone()).collect();
+    let names: Vec<Value> = bl.iter().map(|x| x["name"].clone()).collect();
+    let cmd = if name == "BlackListAddRequest" {
+        "BlackListAddCommand"
+    } else {
+        "BlackListDeleteCommand"
+    };
+    vec![(
+        cmd.to_string(),
+        json!({"textCommand": shop.stack_msg("empty"), "titleCommand": shop.stack_msg("empty"),
+               "success": ok, "blackList": ids, "blackNameList": names, "blackUserId": uid}),
+    )]
+}
+
 /// `UserMessageGetTargetCommand`: the sending conditions.
 pub fn targets() -> crate::bundles::Msg {
     let list: Vec<Value> = [

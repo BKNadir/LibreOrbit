@@ -274,10 +274,13 @@ ready,button:settings,logout_cancel,logout,wait:7"` — mêmes lignes de journal
 
 `mail.rs` reprend `Mail.info` (champs communs, pièces jointes `LootModule`, `isReceived` 0/1/2, les quatre types
 d'expéditeur), `init_cmd` (compteurs, limite de notes Premium), `box` (15 par page depuis `startIndex`), les
-conditions d'envoi (`UserMessageTargetInfoCommand`) et la liste noire (`BlackListGetCommand`). Envoi, suppression,
-statut, récupération des pièces jointes et notes restent à porter. Vérification : `tools/game_diff …
-"version,login,ready,mail_init,mail_targets,mail_inbox:0,mail_inbox:15,mail_outbox:0,blacklist"` — réponses
-identiques (le message de bienvenue à son horodatage près).
+conditions d'envoi (`UserMessageTargetInfoCommand`) et la liste noire (`BlackListGetCommand`). Suppression (page de
+la boîte renvoyée), statut lu/non lu, notes (liste, ajout avec la limite Premium et son texte à argument, mise à
+jour, suppression) et liste noire (ajout/suppression) sont portés. Envoi et récupération des pièces jointes restent
+à porter. Vérification : `tools/game_diff … "version,login,ready,mail_init,mail_targets,mail_inbox:0,mail_inbox:15,
+mail_outbox:0,blacklist,note_list,note_add,note_update:1,note_delete:1,note_list,blacklist_add:42,blacklist,
+blacklist_add:1,blacklist_del:42,blacklist,mail_read:1,mail_inbox:0,mail_delete:1,mail_inbox:0"` — toutes les
+réponses identiques, horodatages des messages et des notes mis à part.
 
 ## Blocage des invitations (`GroupInvitationBlockToggleRequest`)
 

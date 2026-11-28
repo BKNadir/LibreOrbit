@@ -584,6 +584,45 @@ impl Shop {
         })
     }
 
+    /// `stack_msg(key, **args)`: the same text with `ArgStackCommand` placeholders (`_notesLimit_`, `XXX`, …).
+    pub fn stack_msg_args(&self, key: &str, args: &[(&str, &str)]) -> Value {
+        const ARG_KEYS: [(&str, i64); 16] = [
+            ("_COOLDOWN_", 0),
+            ("_BOOSTERNAME_", 1),
+            ("_module_", 2),
+            ("_level_", 3),
+            ("_date_", 4),
+            ("_userlevel_", 5),
+            ("_maxMessages_", 6),
+            ("_notesLimit_", 7),
+            ("_MINIMUM_BID_", 8),
+            ("_NAME_", 9),
+            ("_AMOUNT_", 10),
+            ("_CURRENCY_", 11),
+            ("XXX", 12),
+            ("YYY", 13),
+            ("DATETIME", 14),
+            ("_MAX_BID_", 15),
+        ];
+        let list: Vec<Value> = args
+            .iter()
+            .map(|(k, v)| {
+                let key = ARG_KEYS
+                    .iter()
+                    .find(|(a, _)| a == k)
+                    .map_or(0, |(_, i)| *i);
+                json!({"_": "ArgStackCommand", "type": 0, "value2": Value::Null, "key": key, "value": v})
+            })
+            .collect();
+        json!({
+            "type": 0,
+            "enumBaseKey": self.basekeys.get(key).cloned().unwrap_or(json!(0)),
+            "stringBasekey": "",
+            "argsList": list,
+            "_": "BaseStackCommand",
+        })
+    }
+
     /// `change_formation`: a formation from the shortcut bar (`MenuActionRequest drone_formation_*`). The wait between
     /// two changes reads the profile's cooldown group; starting it needs the world's item timers, which are not ported,
     /// so a change does not start a timer yet.

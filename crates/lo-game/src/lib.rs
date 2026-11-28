@@ -1792,10 +1792,20 @@ impl Session {
             | "UserMessageGetTargetRequest"
             | "UserMessageInboxListRequest"
             | "UserMessageOutboxListRequest"
-            | "BlackListGetRequest" => {
+            | "BlackListGetRequest"
+            | "UserMessageDeleteRequest"
+            | "UserMessageUpdateStatusRequest"
+            | "UserMessageNoteListRequest"
+            | "UserMessageNoteAddRequest"
+            | "UserMessageNoteUpdateRequest"
+            | "UserMessageNoteDeleteRequest"
+            | "BlackListAddRequest"
+            | "BlackListDeleteRequest" => {
                 let msgs = {
                     let game = self.game.clone();
-                    let p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
                     match name {
                         "UserMessageInitRequest" => vec![mail::init_cmd(&p)],
                         "UserMessageGetTargetRequest" => vec![mail::targets()],
@@ -1806,6 +1816,27 @@ impl Session {
                         "UserMessageOutboxListRequest" => {
                             let f = d.msg.to_json(true);
                             vec![mail::box_cmd(&p, false, f.get("startIndex"))]
+                        }
+                        "UserMessageDeleteRequest" => mail::delete(
+                            &mut p,
+                            &game.shop,
+                            f.get("inbox").is_some_and(truthy),
+                            f.get("deleteIds").unwrap_or(&Value::Null),
+                        ),
+                        "UserMessageUpdateStatusRequest" => mail::status(
+                            &mut p,
+                            &game.shop,
+                            f.get("inbox").is_some_and(truthy),
+                            f.get("status")
+                                .and_then(Value::as_i64)
+                                .unwrap_or(mail::READ),
+                            f.get("ids").unwrap_or(&Value::Null),
+                        ),
+                        n if n.starts_with("UserMessageNote") => {
+                            mail::notes(&mut p, &game.shop, n, &f, now)
+                        }
+                        "BlackListAddRequest" | "BlackListDeleteRequest" => {
+                            mail::blacklist(&mut p, &game.shop, name, &f)
                         }
                         _ => vec![mail::blacklist_get(&p)],
                     }

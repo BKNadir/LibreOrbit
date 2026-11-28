@@ -316,6 +316,52 @@ fn main() {
                 let start: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
                 p.send(Struct::new("UserMessageOutboxListRequest").with("startIndex", start));
             }
+            "mail_read" => {
+                // mail_read:<id>: mark read
+                let id: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(
+                    Struct::new("UserMessageUpdateStatusRequest")
+                        .with("inbox", true)
+                        .with("status", 3i32)
+                        .with("ids", lo_protocol::Value::List(vec![id.into()])),
+                );
+            }
+            "mail_delete" => {
+                // mail_delete:<id>
+                let id: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(
+                    Struct::new("UserMessageDeleteRequest")
+                        .with("inbox", true)
+                        .with("deleteIds", lo_protocol::Value::List(vec![id.into()])),
+                );
+            }
+            "note_list" => p.send(Struct::new("UserMessageNoteListRequest")),
+            "note_add" => p.send(
+                Struct::new("UserMessageNoteAddRequest")
+                    .with("subject", "Note")
+                    .with("body", "A note to self"),
+            ),
+            "note_update" => {
+                let id: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(
+                    Struct::new("UserMessageNoteUpdateRequest")
+                        .with("noteId", id)
+                        .with("subject", "Changed")
+                        .with("body", "Changed body"),
+                );
+            }
+            "note_delete" => {
+                let id: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(Struct::new("UserMessageNoteDeleteRequest").with("noteId", id));
+            }
+            "blacklist_add" => {
+                let id: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(Struct::new("BlackListAddRequest").with("blackUserId", id));
+            }
+            "blacklist_del" => {
+                let id: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(Struct::new("BlackListDeleteRequest").with("blackUserId", id));
+            }
             "blacklist" => p.send(Struct::new("BlackListGetRequest")),
             "invite_block" => p.send(Struct::new("GroupInvitationBlockToggleRequest")),
             "rank_reward" => {
