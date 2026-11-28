@@ -27,6 +27,8 @@ ITEMS = [a.split('=', 1)[1] for a in sys.argv[6:] if a.startswith('--item=')]
 # `--unstable`: give the `--item`s a fixed unstable record (the module's attributes and a previous roll), so that the
 # Restabilize paths that do not draw new attributes can be compared byte for byte
 UNSTABLE = '--unstable' in sys.argv[6:]
+# `--armory=N`: lock this period's first Mega Draw ship with N draws, so that the cumulative rewards can be claimed
+ARMORY = next((int(a.split('=', 1)[1]) for a in sys.argv[6:] if a.startswith('--armory=')), None)
 SERVER = os.path.join(OO, 'server')
 STARTUP = ('settings:', 'world:', 'chat listening', 'gs listening')
 
@@ -107,7 +109,7 @@ def run(kind, base):
 
 # Counters that follow the clock: the two servers run a few seconds apart, so these may differ by that much (unit: tolerance).
 CLOCK = {'timeLeft': 120000, 'timestamp': 120000, 'nextMonthSeconds': 120, 'timeToEndEvent': 120,
-         'weekSubSec': 120, 'hourSubSec': 120, 'daySubSec': 120}
+         'weekSubSec': 120, 'hourSubSec': 120, 'daySubSec': 120, 'eventRemainSeconds': 120}
 
 
 def clock_only(x, y, key=None):
@@ -137,6 +139,14 @@ def main():
         profile.setdefault('other_items', {})[loot] = n
     if BANK is not None:
         profile['bank'] = BANK
+    if ARMORY is not None:
+        # this period's first Mega Draw ship (the rotation formula of armory.py) with ARMORY draws
+        arm = json.load(open(os.path.join(LO_ROOT, 'data', 'new_systems.json'), encoding='utf8'))['armory']
+        period = arm['period_days'] * 86400
+        n = int((time.time() - 1767225600) // period)
+        ship = arm['ships'][(n * 3) % len(arm['ships'])]
+        profile['armory'] = {'lock': {'ship': ship, 'top': 'helios' if n % 2 == 0 else 'nidhogg',
+                                      'spin': ARMORY, 'claimed': []}, 'lucky': 0, 'mega': ARMORY}
     if ITEMS:
         next_id = int(profile.get('next_id') or 1)
         for n, loot in enumerate(ITEMS):
@@ -151,7 +161,7 @@ def main():
                     'previous': {'attribute': [['damage', 0.4]]},
                 }
         profile['next_id'] = next_id + len(ITEMS)
-    if ORES is not None or MONEY is not None or LOOT or BANK is not None or ITEMS:
+    if ORES is not None or MONEY is not None or LOOT or BANK is not None or ITEMS or ARMORY is not None:
         with open(profile_path, 'w', encoding='utf8') as fh:
             json.dump(profile, fh)
     py, pyl = run('python', base)

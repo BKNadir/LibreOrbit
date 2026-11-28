@@ -39,6 +39,11 @@ DONE = {
     'DailyLoginClaimTodayRequest': "`tools/game_diff` daily_claim (récompense du jour, `DailyLoginClaimTodayCommand` identique, profil identique ; 2e appel refusé)",
     'QuestPrivilegeRequest': "`tools/game_diff` quest_privilege (`QuestPrivilegeCommand` identique, envoi silencieux)",
 
+    'ArmoryUnlockInfoRequest': "`tools/game_diff` armory_info (13690 octets identiques : pools, probabilités, groupes, comptes)",
+    'ArmoryUnlockSelectGroupRequest': "`tools/game_diff` armory_select (verrou posé, refus de changer de vaisseau avec `armoryunlock_draw_prompt`, groupe hors plage : `ArmoryUnlockInfoCommand` identiques)",
+    'ArmoryUnlockDrawRequest': "`tools/game_diff` armory_draw (refus sans jeton et Mega Draw sans verrou identiques ; tirage réussi non comparable octet pour octet, `random` global non semé)",
+    'ArmoryUnlockClaimRequest': "`tools/game_diff` armory_claim (refus et récompense cumulative en jetons avec `--armory=120` identiques ; récompenses de canons à comparer avec `particle.py`)",
+
     'SlotBarConfigSetRequest': "`tools/game_diff` slotbar (échange et retrait, `MenuInitializationCommand` identique octet pour octet) ; événements de quête `slot_bar` non portés",
     'EvoucherHistoryListRequest': "`tools/game_diff` evoucher (`EvoucherHistoryListCommand` liste vide identique)",
     'UridiumBankClaimRequest': "`tools/game_diff` bank (refus sans accumulation, achat avec `--bank` : journal, monnaie et `UridiumBankInfoCommand` identiques) ; `BANK.accrue` suit `Profile.gain` (quêtes/monde), non porté",
@@ -177,6 +182,7 @@ DONE_MODULES = {
     'web.py': 'lo-web (`tools/web_diff`)',
     'mail.py': 'lo-game::mail (`tools/game_diff` mail_*)',
     'contacts.py': "lo-game::contacts (`tools/game_diff` contact_list/contact_request) — en solo ; le serveur d'amis reste à faire",
+    'armory.py': 'lo-game::armory (`tools/game_diff` armory_*)',
 }
 
 # Modules ported for the part the login needs; their requests are still to do.
@@ -184,7 +190,7 @@ PARTIAL_MODULES = {
     'game.py': 'boucle, connexion et chargement de la carte ; les autres requêtes ne répondent pas encore',
     'shop.py': 'connexion, `ShopItemListRequest`, étoile et équipement du hangar, détail, achats (munitions, ressources, vaisseaux, drones, formations, équipement, boosters, achat rapide) ; packages, P.E.T., déplacer/vendre/configs et labo à faire',
     'pet.py': 'connexion (réparation, HEAT) ; requêtes et monde à faire',
-    'ship_module.py': 'données, tirage instable et connexion ; requêtes Recycle à faire',
+    'ship_module.py': 'données, tirage instable, connexion et requêtes de Restabilize ; canons et briseurs (`particle.py`) à faire',
     'quest.py': 'liste et offres à la connexion ; accepter/progresser à faire',
     'mail.py': 'boîtes à la connexion ; requêtes à faire',
     'social.py': 'connexion (tchat local, bienvenue) ; requêtes à faire',

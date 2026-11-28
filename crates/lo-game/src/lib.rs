@@ -5,6 +5,7 @@
 //! come next (see `docs/portage-jeu.md`). A request the server does not handle yet is logged as such and left unanswered.
 
 pub mod admin_mode;
+pub mod armory;
 pub mod assembly;
 pub mod auction;
 pub mod autopilot;
@@ -144,6 +145,8 @@ pub struct Game {
     pub ship_modules: ship_module::ShipModules,
     /// The Assembly's recipes and states (`assembly.py`).
     pub assembly: assembly::Assembly,
+    /// The Armory Unlock's pools and draws (`armory.py`).
+    pub armory: armory::Armory,
     /// The shop data and the login item builders (`shop.py`).
     pub shop: shop::Shop,
     /// The pilot skill tree's login state (`skill_tree.py`).
@@ -202,6 +205,7 @@ impl Game {
         let ship_modules = ship_module::ShipModules::load(&data)?;
         let shop = shop::Shop::load(&data)?;
         let assembly = assembly::Assembly::load(&data)?;
+        let armory = armory::Armory::load(&data)?;
         let auction = auction::Auction::load(&data)?;
         let autopilot = autopilot::Autopilot::load(&data)?;
         let gates = gates::Gates::load(&data)?;
@@ -237,6 +241,7 @@ impl Game {
             world_data,
             ship_modules,
             assembly,
+            armory,
             auction,
             autopilot,
             gates,
@@ -1119,6 +1124,62 @@ impl Session {
                         .await?;
                 }
                 Ok(())
+            }
+            "ArmoryUnlockInfoRequest"
+            | "ArmoryUnlockSelectGroupRequest"
+            | "ArmoryUnlockDrawRequest"
+            | "ArmoryUnlockClaimRequest" => {
+                let kind = name.to_string();
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    let log = |s: &str| game.log(s);
+                    match kind.as_str() {
+                        "ArmoryUnlockInfoRequest" => {
+                            vec![game.armory.info_cmd(&p, &game.items, now)]
+                        }
+                        "ArmoryUnlockSelectGroupRequest" => game.armory.select(
+                            &mut p,
+                            &game.items,
+                            now,
+                            f.get("group").and_then(Value::as_i64).unwrap_or(0),
+                            &log,
+                        ),
+                        "ArmoryUnlockDrawRequest" => game.armory.draw(
+                            &game.shop,
+                            &game.items,
+                            &game.ship_modules,
+                            &game.skill_tree,
+                            &game.settings,
+                            Some(&game.cal),
+                            &mut p,
+                            &mut self.rng,
+                            &self.menu.status_cache,
+                            now,
+                            f.get("count").and_then(Value::as_i64).unwrap_or(1),
+                            f.get("type").and_then(Value::as_i64).unwrap_or(1),
+                            &log,
+                        ),
+                        _ => game.armory.claim(
+                            &game.shop,
+                            &game.items,
+                            &game.ship_modules,
+                            &game.skill_tree,
+                            &game.settings,
+                            Some(&game.cal),
+                            &mut p,
+                            &mut self.rng,
+                            &self.menu.status_cache,
+                            now,
+                            f.get("index").and_then(Value::as_i64).unwrap_or(0),
+                            &log,
+                        ),
+                    }
+                };
+                self.send_bundle(msgs, &format!("yeni sistem: {name}"))
+                    .await
             }
             "AssemblyBuildRequest" | "AssemblySkipRequest" => {
                 let is_build = name == "AssemblyBuildRequest";

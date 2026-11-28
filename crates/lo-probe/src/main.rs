@@ -863,6 +863,26 @@ fn main() {
                 let slot = parts.get(1).copied().unwrap_or("");
                 p.send(Struct::new("HangarShipUnlockSlotRequest").with("slotset", slot));
             }
+            "armory_info" => {
+                p.send(Struct::new("ArmoryUnlockInfoRequest"));
+            }
+            "armory_select" => {
+                let g: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(Struct::new("ArmoryUnlockSelectGroupRequest").with("group", g));
+            }
+            "armory_draw" => {
+                let n: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(1);
+                let t: i64 = parts.get(2).and_then(|v| v.parse().ok()).unwrap_or(1);
+                p.send(
+                    Struct::new("ArmoryUnlockDrawRequest")
+                        .with("count", n)
+                        .with("type", t),
+                );
+            }
+            "armory_claim" => {
+                let i: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(Struct::new("ArmoryUnlockClaimRequest").with("index", i));
+            }
             "restab_reroll" | "restab_recycle" => {
                 let iid: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
                 let class = if parts[0] == "restab_recycle" {

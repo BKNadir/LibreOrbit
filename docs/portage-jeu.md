@@ -943,3 +943,21 @@ systèmes du jeu.
    jusqu'à zéro pour l'étape `version,login,ready`.
 3. Les valeurs qui dépendent du moment (heure, positions aléatoires des aliens et des minerais) sont masquées ou
    comparées par leur forme, pas par leur valeur.
+
+## Armory Unlock (`ArmoryUnlockInfoRequest`, `ArmoryUnlockSelectGroupRequest`, `ArmoryUnlockDrawRequest`, `ArmoryUnlockClaimRequest`)
+
+`armory.rs` reprend `armory.py` : les pools et probabilités de `new_systems.json` (`armory.normal` et `.mega`), les
+récompenses cumulatives, les quinze vaisseaux et le remplacement Nidhogg (`fill`), les périodes de trois jours
+(époque 2026-01-01 UTC) et leurs trois vaisseaux tournants (`rotation`, bille Helios ou Nidhogg un période sur deux),
+le verrou du Mega Draw (`armory.lock` : vaisseau, bille, tirages, récompenses réclamées), les compteurs `lucky` et
+`mega`, et les quatre requêtes : information (listes montrées, probabilités, récompenses et progression), choix du
+vaisseau (refus si des récompenses cumulatives restent à réclamer), tirage (1 ou 10, jetons dépensés, tirages pondérés
+par `pyrandom::choices`) et réclamation d'une récompense (refus si le nombre de tirages est insuffisant). Le journal
+suit le fork (`Armory: not enough tokens (...)`, `Armory cumulative reward ...`) et les réponses partent avec la note
+`yeni sistem: <requête>`.
+
+Vérifié sans aléa : `armory_info` (13 690 octets identiques), `armory_select` (groupe hors plage, pose du verrou,
+refus de changer de vaisseau avec `armoryunlock_draw_prompt`), les refus de tirage (sans jeton, Mega Draw sans verrou)
+et la réclamation de la récompense en jetons (`--armory=120`) avec son second appel refusé. Le tirage réussi et les
+récompenses de canons ne sont pas comparables octet pour octet : le fork tire avec le `random` global non semé, et
+les canons passent par `particle.py`, qui n'est pas porté.

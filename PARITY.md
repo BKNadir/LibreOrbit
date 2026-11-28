@@ -11,10 +11,10 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **138 / 295** cases cochées, soit **127 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **142 / 295** cases cochées, soit **131 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **3 / 6** clés faites.
-- Modules Python : **12 complets**, 15 partiels,
-  88 à faire.
+- Modules Python : **13 complets**, 15 partiels,
+  87 à faire.
 
 ## 1. Protocole du serveur de jeu
 
@@ -22,10 +22,10 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 
 ### 1.1 `armory.py` (4)
 
-- [ ] `ArmoryUnlockClaimRequest`
-- [ ] `ArmoryUnlockDrawRequest`
-- [ ] `ArmoryUnlockInfoRequest`
-- [ ] `ArmoryUnlockSelectGroupRequest`
+- [x] `ArmoryUnlockClaimRequest` — `tools/game_diff` armory_claim (refus et récompense cumulative en jetons avec `--armory=120` identiques ; récompenses de canons à comparer avec `particle.py`)
+- [x] `ArmoryUnlockDrawRequest` — `tools/game_diff` armory_draw (refus sans jeton et Mega Draw sans verrou identiques ; tirage réussi non comparable octet pour octet, `random` global non semé)
+- [x] `ArmoryUnlockInfoRequest` — `tools/game_diff` armory_info (13690 octets identiques : pools, probabilités, groupes, comptes)
+- [x] `ArmoryUnlockSelectGroupRequest` — `tools/game_diff` armory_select (verrou posé, refus de changer de vaisseau avec `armoryunlock_draw_prompt`, groupe hors plage : `ArmoryUnlockInfoCommand` identiques)
 
 ### 1.2 `assembly.py` (6)
 
@@ -438,7 +438,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [ ] | `alien.py` | 956 | à porter |
 | [ ] | `apotheosis.py` | 632 | à porter |
 | [ ] | `arena.py` | 442 | à porter |
-| [ ] | `armory.py` | 200 | à porter |
+| [x] | `armory.py` | 200 | lo-game::armory (`tools/game_diff` armory_*) |
 | [ ] | `assembly.py` | 431 | à porter |
 | [ ] | `astral.py` | 511 | à porter |
 | [ ] | `auction.py` | 487 | à porter |
@@ -527,7 +527,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [x] | `settings.py` | 561 | lo-core::settings (`tools/settings_diff`) |
 | [ ] | `shared_maps.py` | 232 | à porter |
 | [~] | `ship_ability.py` | 781 | partie profil |
-| [~] | `ship_module.py` | 330 | données, tirage instable et connexion ; requêtes Recycle à faire |
+| [~] | `ship_module.py` | 330 | données, tirage instable, connexion et requêtes de Restabilize ; canons et briseurs (`particle.py`) à faire |
 | [ ] | `ship_warp.py` | 126 | à porter |
 | [~] | `shop.py` | 2615 | connexion, `ShopItemListRequest`, étoile et équipement du hangar, détail, achats (munitions, ressources, vaisseaux, drones, formations, équipement, boosters, achat rapide) ; packages, P.E.T., déplacer/vendre/configs et labo à faire |
 | [~] | `skill_tree.py` | 181 | lecture des compétences |
