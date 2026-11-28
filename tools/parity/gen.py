@@ -37,6 +37,9 @@ DONE = {
     'HangarShipMoveItemsRequest': '`tools/game_diff` hangar_move (retirer, remettre, sur un drone)',
     'HangarShipSellItemRequest': '`tools/game_diff` sell (objet acheté, munitions)',
     'HangarShipSellDroneRequest': '`tools/game_diff` sell_drone (drone acheté)',
+    'HangarShipClearConfigRequest': '`tools/game_diff` config_clear',
+    'HangarShipSaveConfigRequest': '`tools/game_diff` config_save',
+    'HangarShipLoadConfigRequest': '`tools/game_diff` config_load (sauver, vider, recharger)',
     'HangarShipDetailRequest': '`tools/game_diff` detail + `tools/inventory_diff` detail_cmd (tous les vaisseaux)',
 }
 

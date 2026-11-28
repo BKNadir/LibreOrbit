@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **12 / 269** identiques.
+- Requêtes du protocole : **15 / 269** identiques.
 - Modules Python : **10 complets**, 15 partiels,
   89 à faire.
 
@@ -331,15 +331,15 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 ### 1.26 `shop.py` (19)
 
 - [ ] `HangarListRequest`
-- [ ] `HangarShipClearConfigRequest`
+- [x] `HangarShipClearConfigRequest` — `tools/game_diff` config_clear
 - [x] `HangarShipDetailRequest` — `tools/game_diff` detail + `tools/inventory_diff` detail_cmd (tous les vaisseaux)
 - [x] `HangarShipEquipmentRequest` — `tools/game_diff` equipment + `tools/inventory_diff` equipment_cmd (tous les vaisseaux)
 - [x] `HangarShipFavouriteRequest` — `tools/game_diff` favourite (ajout/retrait, liste du hangar renvoyée)
 - [ ] `HangarShipImportConfigRequest`
-- [ ] `HangarShipLoadConfigRequest`
+- [x] `HangarShipLoadConfigRequest` — `tools/game_diff` config_load (sauver, vider, recharger)
 - [x] `HangarShipMoveItemsRequest` — `tools/game_diff` hangar_move (retirer, remettre, sur un drone)
 - [ ] `HangarShipRenamePetRequest`
-- [ ] `HangarShipSaveConfigRequest`
+- [x] `HangarShipSaveConfigRequest` — `tools/game_diff` config_save
 - [x] `HangarShipSellDroneRequest` — `tools/game_diff` sell_drone (drone acheté)
 - [x] `HangarShipSellItemRequest` — `tools/game_diff` sell (objet acheté, munitions)
 - [ ] `HangarShipUnlockSlotRequest`

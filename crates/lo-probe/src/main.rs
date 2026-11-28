@@ -235,6 +235,27 @@ fn main() {
                         .with("sourceType", 0),
                 );
             }
+            "config_clear" => {
+                // config_clear:<shipId>:<configId>
+                let sid: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                let cid: i64 = parts.get(2).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(
+                    Struct::new("HangarShipClearConfigRequest")
+                        .with("wipe", 0)
+                        .with("shipId", sid)
+                        .with("configId", cid),
+                );
+            }
+            "config_load" => {
+                // config_load:<shipId>
+                let sid: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(Struct::new("HangarShipLoadConfigRequest").with("shipId", sid));
+            }
+            "config_save" => {
+                // config_save:<shipId>
+                let sid: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(Struct::new("HangarShipSaveConfigRequest").with("shipId", sid));
+            }
             "sell_drone" => {
                 // sell_drone:<droneId>
                 let uid: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);

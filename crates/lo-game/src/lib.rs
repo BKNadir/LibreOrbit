@@ -692,6 +692,98 @@ impl Session {
                     }
                 }
             }
+            "HangarShipLoadConfigRequest" => {
+                let docked = self.docked();
+                if !docked {
+                    self.game
+                        .log("   hangar: HangarShipLoadConfigRequest refused (not at a station)");
+                    let msg = (
+                        "HangarShipLoadConfigCommand".to_string(),
+                        json!({
+                            "title": self.game.shop.stack_msg("eqt_error_generic"),
+                            "description": self.game.shop.stack_msg("eqt_error_playerMayNotEquip2"),
+                            "resultId": 0,
+                        }),
+                    );
+                    return self
+                        .send_bundle(vec![msg], "shop/hangar: HangarShipLoadConfigRequest")
+                        .await;
+                }
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let log = |s: &str| game.log(s);
+                    game.shop.load_config(
+                        &game.items,
+                        &game.ship_modules,
+                        &game.skill_tree,
+                        &game.settings,
+                        Some(&game.cal),
+                        &mut p,
+                        &mut self.rng,
+                        &f,
+                        lo_core::pytime::now(),
+                        &log,
+                    )
+                };
+                self.send_bundle(msgs, "shop/hangar: HangarShipLoadConfigRequest")
+                    .await
+            }
+            "HangarShipClearConfigRequest" => {
+                let docked = self.docked();
+                if !docked {
+                    self.game
+                        .log("   hangar: HangarShipClearConfigRequest refused (not at a station)");
+                    let msg = (
+                        "HangarShipClearConfigCommand".to_string(),
+                        json!({"resultId": 0, "errorMessage": self.game.shop.stack_msg("eqt_error_playerMayNotEquip2")}),
+                    );
+                    return self
+                        .send_bundle(vec![msg], "shop/hangar: HangarShipClearConfigRequest")
+                        .await;
+                }
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let log = |s: &str| game.log(s);
+                    game.shop.clear_config(
+                        &game.items,
+                        &game.ship_modules,
+                        &game.skill_tree,
+                        &game.settings,
+                        Some(&game.cal),
+                        &mut p,
+                        &mut self.rng,
+                        &f,
+                        lo_core::pytime::now(),
+                        &log,
+                    )
+                };
+                match msgs {
+                    Some(msgs) => {
+                        self.send_bundle(msgs, "shop/hangar: HangarShipClearConfigRequest")
+                            .await
+                    }
+                    None => {
+                        self.game
+                            .log("   LibreOrbit: this config clear is not ported yet, no reply");
+                        Ok(())
+                    }
+                }
+            }
+            "HangarShipSaveConfigRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let log = |s: &str| game.log(s);
+                    game.shop.save_config(&mut p, &f, &log)
+                };
+                self.send_bundle(msgs, "shop/hangar: HangarShipSaveConfigRequest")
+                    .await
+            }
             "HangarShipSellDroneRequest" => {
                 let msgs = {
                     let game = self.game.clone();

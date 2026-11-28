@@ -194,6 +194,22 @@ Vérification : `tools/game_diff/compare.py … buy:equipment_weapon_laser_lf-1:
 `… buy:ammunition_laser_lcb-10:100:…,sell:@last:50` et `… buy:drone_flax:1:drone:drone,sell_drone:1` — ventes
 identiques (messages et journal). L'étape `@last` du sonde rejoue l'identifiant du dernier objet annoncé.
 
+## Hangar : configurations (`Clear` / `Save` / `Load` / `Import`)
+
+* `HangarShipClearConfigRequest` : la configuration vidée par `move` (vaisseau, drones et P.E.T. de cette config), puis
+  `HangarShipClearConfigCommand`.
+* `HangarShipSaveConfigRequest` : `saved_config`, `saved_drone_config`, `saved_drone_design` et (si un P.E.T. existe)
+  `saved_pet_config` sont recopiés de la configuration courante.
+* `HangarShipLoadConfigRequest` : les emplacements du vaisseau sont d'abord vidés, puis le relevé est remis en place —
+  les objets vendus, sur un autre vaisseau ou déjà utilisés dans cette configuration sont comptés comme manquants
+  (`incomplete_load`), drones, designs et P.E.T. compris ; messages `HangarShipLoadConfigCommand`,
+  `HangarShipEquipmentCommand`, mises à jour des objets touchés, `apply_stats` et drones de l'espace pour le vaisseau
+  actif.
+* `HangarShipImportConfigRequest` (transfert vers un autre vaisseau) n'est pas porté : la requête ne répond pas.
+
+Les trois premières sont refusées hors d'une station (`docked`). Vérification : `tools/game_diff/compare.py …
+equipment,config_save:0,config_clear:0:0,config_load:0,equipment` — messages et journal identiques au fork.
+
 ## Monde de la carte (premier morceau)
 
 `lo_game::world` reprend le début de `world.py` : à la première `ReadyRequest`, les aliens de la carte (`npc.json`,
