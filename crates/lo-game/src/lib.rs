@@ -31,6 +31,7 @@ pub mod pet;
 pub mod quest;
 pub mod rankings;
 pub mod ranks;
+pub mod resonator;
 pub mod settings_requests;
 pub mod ship_ability;
 pub mod ship_module;
@@ -167,6 +168,8 @@ pub struct Game {
     pub rankings: rankings::Rankings,
     /// `daily_login.json`: the months' rewards of the daily login calendar.
     pub daily_months: Value,
+    /// The Xeno Resonators (`resonator.py`).
+    pub resonator: resonator::Resonator,
     /// The Rankings window's Events page (`title_hunt.py`, `world_boss.py`).
     pub event_rankings: event_rankings::EventRankings,
     /// The chat server (port 7771), started with the game server (`game.py`).
@@ -214,6 +217,7 @@ impl Game {
         let armory = armory::Armory::load(&data)?;
         let dispatch = dispatch::Dispatch::load(&data)?;
         let event_rankings = event_rankings::EventRankings::load(&data)?;
+        let resonator = resonator::Resonator::load(&data)?;
         let auction = auction::Auction::load(&data)?;
         let autopilot = autopilot::Autopilot::load(&data)?;
         let gates = gates::Gates::load(&data)?;
@@ -252,6 +256,7 @@ impl Game {
             armory,
             dispatch,
             event_rankings,
+            resonator,
             auction,
             autopilot,
             gates,
@@ -1282,6 +1287,39 @@ impl Session {
                         let note =
                             format!("{}: {name}", name.split("Request").next().unwrap_or(name));
                         self.send_bundle(msgs, &note).await
+                    }
+                    Some(_) => Ok(()),
+                    None => {
+                        self.game.log(&format!("   unanswered: {name}"));
+                        Ok(())
+                    }
+                }
+            }
+            "XenoResonatorConfigRequest"
+            | "XenoResonatorInventoryRequest"
+            | "XenoResonatorUpgradeRequest"
+            | "XenoResonatorEffectRequest" => {
+                let kind = name.to_string();
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let log = |s: &str| game.log(s);
+                    game.resonator.handle(
+                        &kind,
+                        &f,
+                        &game.shop,
+                        &game.items,
+                        &game.ship_modules,
+                        &mut p,
+                        &mut self.rng,
+                        &log,
+                    )
+                };
+                match msgs {
+                    Some(msgs) if !msgs.is_empty() => {
+                        self.send_bundle(msgs, &format!("yeni sistem: {name}"))
+                            .await
                     }
                     Some(_) => Ok(()),
                     None => {

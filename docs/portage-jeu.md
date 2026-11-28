@@ -1053,3 +1053,16 @@ ne répondent rien, comme le fork.
 Vérification : `tools/game_diff … "version,login,rankings_events:0,rankings_events:1,rankings_events:2,
 rankings_events:3,rankings_events:4"` — `WorldBossRankingInfoCommand` (types 0-2) et
 `TitleFrenzyRankingInfoCommand` (type 3) identiques octet pour octet, aucune réponse pour le type 4.
+
+## Xeno Resonators (`XenoResonatorConfigRequest`, `XenoResonatorInventoryRequest`, `XenoResonatorUpgradeRequest`, `XenoResonatorEffectRequest`)
+
+`resonator.rs` porte d'abord la table de configuration (`XenoResonatorConfigResult` : types, niveaux avec leurs
+pourcentages de dégâts/effet/réussite et le loot de chaque niveau, effets avec poids, niveau maximal, valeurs et
+matière) et l'inventaire par lots de 100 (`XenoResonatorInventoryResult`, un lot vide sur une sauvegarde neuve, les
+objets en forme d'objet de hangar). L'Intensify (`upgrade`) et les opérations d'effet (`effect`) ne portent que leurs
+refus, identiques au fork : objet principal absent ou non libre, matières invalides (`XenoResonatorUpgradeResult`
+`status` 3 et journal), objet inconnu, niveau non maximal ou objet équipé pour Activate/Select/Calibrate. Les succès
+(tirage de réussite, effet aléatoire, jetons, attributs) viendront avec `particle.py`/la Synthesis.
+
+Vérification : `tools/game_diff … "version,login,xeno_config,xeno_inventory,xeno_upgrade:999,xeno_effect:999:1"` —
+quatre réponses identiques octet pour octet.

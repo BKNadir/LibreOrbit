@@ -266,6 +266,29 @@ fn main() {
                 let slot: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(1);
                 p.send(Struct::new("DispatchInstantCompleteRequest").with("slotId", slot));
             }
+            "xeno_config" => {
+                p.send(Struct::new("XenoResonatorConfigRequest"));
+            }
+            "xeno_inventory" => {
+                p.send(Struct::new("XenoResonatorInventoryRequest"));
+            }
+            "xeno_upgrade" => {
+                let id: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(
+                    Struct::new("XenoResonatorUpgradeRequest")
+                        .with("mainItemId", id)
+                        .with("materialItemIds", Vec::<i64>::new()),
+                );
+            }
+            "xeno_effect" => {
+                let id: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                let op: i64 = parts.get(2).and_then(|v| v.parse().ok()).unwrap_or(1);
+                p.send(
+                    Struct::new("XenoResonatorEffectRequest")
+                        .with("itemId", id)
+                        .with("operation", op),
+                );
+            }
             "rankings_events" => {
                 let k: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
                 p.send(Struct::new("RankingsEventsInfoRequest").with("rankType", k));

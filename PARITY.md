@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **157 / 295** cases cochées, soit **145 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **161 / 295** cases cochées, soit **149 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
 - Modules Python : **14 complets**, 15 partiels,
   86 à faire.
@@ -304,10 +304,10 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 
 ### 1.21 `resonator.py` (4)
 
-- [ ] `XenoResonatorConfigRequest`
-- [ ] `XenoResonatorEffectRequest`
-- [ ] `XenoResonatorInventoryRequest`
-- [ ] `XenoResonatorUpgradeRequest`
+- [x] `XenoResonatorConfigRequest` — `tools/game_diff` xeno_config (`XenoResonatorConfigResult` identique octet pour octet : types, niveaux et effets)
+- [x] `XenoResonatorEffectRequest` — `tools/game_diff` xeno_effect (objet inconnu, niveau non maximal, objet équipé : refus identiques) ; opérations et jetons non portés
+- [x] `XenoResonatorInventoryRequest` — `tools/game_diff` xeno_inventory (`XenoResonatorInventoryResult` identique : un lot vide sur une sauvegarde neuve)
+- [x] `XenoResonatorUpgradeRequest` — `tools/game_diff` xeno_upgrade (objet principal absent ou non libre, matières invalides : journal et `XenoResonatorUpgradeResult` identiques) ; succès (tirage et effet) non porté
 
 ### 1.22 `return_pass.py` (6)
 
