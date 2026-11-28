@@ -123,6 +123,13 @@ for q in queries:
         import pet as PETM
         PETM.time.time = lambda now=q['now']: now
         ans = [[n, f] for n, f in shop(p).favourite(q['f'])]
+    elif op == 'contents':
+        r = shop(p).contents(q['loot'], q.get('amount', 1))
+        ans = None if r is None else [[l, n] for l, n in r]
+    elif op == 'owned_unique':
+        ans = shop(p).owned_unique(q['loot'])
+    elif op == 'drone_slots':
+        ans = shop(p).drone_slots(q['loot'])
     else:
         raise SystemExit('unknown op %r' % op)
     out.append(ans)

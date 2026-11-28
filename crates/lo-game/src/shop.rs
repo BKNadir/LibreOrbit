@@ -518,6 +518,184 @@ impl Shop {
         ]
     }
 
+    /// `contents`: what is given on purchase, or `None` when the server cannot give it yet.
+    pub fn contents(
+        &self,
+        items: &ItemData,
+        p: &Profile,
+        loot: &str,
+        amount: i64,
+    ) -> Option<Vec<(String, i64)>> {
+        if NO_EFFECT.contains(&loot) {
+            return None;
+        }
+        if let Some(pk) = items.e["payment_packages"]
+            .get(loot)
+            .and_then(Value::as_array)
+        {
+            for pair in pk {
+                let l = pair.get(0).and_then(Value::as_str).unwrap_or("");
+                if l.starts_with("ship_")
+                    && design_base(l).is_none()
+                    && items.e["ships"].get(l).is_none()
+                {
+                    return None;
+                }
+            }
+            let mut out = Vec::new();
+            for pair in pk {
+                let Some(l) = pair.get(0).and_then(Value::as_str) else {
+                    continue;
+                };
+                let n = pair.get(1).and_then(Value::as_i64).unwrap_or(0);
+                out.push((
+                    l.to_string(),
+                    if l.starts_with("ship_") {
+                        1
+                    } else {
+                        n * amount
+                    },
+                ));
+            }
+            return Some(out);
+        }
+        let hull = items.e["pet"]["hp_upgrade"]["loot"].as_str().unwrap_or("");
+        let pet_loot = items.e["pet"]["loot"].as_str().unwrap_or("");
+        if loot.starts_with("ship_")
+            && (items.e["ships"].get(loot).is_some() || design_base(loot).is_some())
+        {
+            return Some(vec![(loot.to_string(), 1)]);
+        }
+        if items.e["drones"].get(loot).is_some()
+            || items.e["formations"].get(loot).is_some()
+            || loot == pet_loot
+            || loot == hull
+        {
+            return Some(vec![(loot.to_string(), 1)]);
+        }
+        if items.e["pet"]["designs"].get(loot).is_some() {
+            return Some(vec![(loot.to_string(), amount)]);
+        }
+        if is_booster(items, loot)
+            || loot == "resource_logfile"
+            || loot == "resource_key_access-dse"
+            || loot == PET_FUEL
+            || PASS_ITEMS.contains(&loot)
+            || EVENT_ITEMS.contains(&loot)
+            || NEW_RESOURCES.contains(&loot)
+            || loot.starts_with("captain_")
+            || loot.starts_with("resource_collectable_energy-")
+            || (self.assembly_ingredients.contains(loot) && loot.starts_with("resource_"))
+            || rs_sources(items).contains(loot)
+            || loot.starts_with("ammunition_")
+            || slot_of(loot).is_some()
+            || items.e["drone_designs"].get(loot).is_some()
+            || matches!(pet_slot_for(loot), Some("gears") | Some("protocols"))
+            || items.e["technology"]["items"].get(loot).is_some()
+        {
+            return Some(vec![(loot.to_string(), amount)]);
+        }
+        None
+    }
+
+    /// `drone_slots`: how many more drones of this type can be bought.
+    pub fn drone_slots(&self, items: &ItemData, p: &Profile, loot: &str) -> i64 {
+        let drones = p.d["drones"].as_array().cloned().unwrap_or_default();
+        let single = items.e["drones"][loot].get("single").is_some_and(truthy);
+        if single {
+            return i64::from(!drones.iter().any(|x| x["lootId"].as_str() == Some(loot)));
+        }
+        let max = items.e["max_drones"].as_i64().unwrap_or(8);
+        let used = drones
+            .iter()
+            .filter(|x| {
+                !items.e["drones"][x["lootId"].as_str().unwrap_or("")]
+                    .get("single")
+                    .is_some_and(truthy)
+            })
+            .count() as i64;
+        (max - used).max(0)
+    }
+
+    /// `owned_unique`: a unique item the player already has.
+    pub fn owned_unique(
+        &self,
+        items: &ItemData,
+        settings: &Settings,
+        p: &Profile,
+        loot: &str,
+    ) -> bool {
+        let pet_loot = items.e["pet"]["loot"].as_str().unwrap_or("");
+        if loot == pet_loot {
+            return p.d.get("pet").is_some_and(truthy);
+        }
+        if loot.starts_with("ship_") {
+            if design_base(loot).is_some() {
+                return p.d["ships"]
+                    .as_object()
+                    .into_iter()
+                    .flatten()
+                    .any(|(_, s)| {
+                        s.get("designs")
+                            .and_then(Value::as_array)
+                            .is_some_and(|a| a.iter().any(|d| d.as_str() == Some(loot)))
+                    });
+            }
+            return p.d["ships"]
+                .as_object()
+                .into_iter()
+                .flatten()
+                .any(|(_, s)| s.get("lootId").and_then(Value::as_str) == Some(loot));
+        }
+        if items.e["formations"].get(loot).is_some() {
+            return loot == "drone_formation_default"
+                || p.d
+                    .get("formations")
+                    .and_then(Value::as_array)
+                    .is_some_and(|a| a.iter().any(|f| f.as_str() == Some(loot)));
+        }
+        if items.e["drones"].get(loot).is_some()
+            && items.e["drones"][loot].get("single").is_some_and(truthy)
+        {
+            return self.drone_slots(items, p, loot) == 0;
+        }
+        if loot.starts_with("package_") || loot.starts_with("deal_") {
+            return self.package_done(items, settings, p, loot);
+        }
+        false
+    }
+
+    /// `package_done`: a unique package bought once (or all its unique contents owned).
+    pub fn package_done(
+        &self,
+        items: &ItemData,
+        settings: &Settings,
+        p: &Profile,
+        loot: &str,
+    ) -> bool {
+        if !settings.switch("pack_limit") {
+            return false;
+        }
+        let unique: Vec<String> = self
+            .contents(items, p, loot, 1)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|(g, _)| g)
+            .filter(|g| unique_loot(items, g))
+            .collect();
+        if unique.is_empty() {
+            return false;
+        }
+        let listed =
+            p.d.get("unique_packages")
+                .and_then(Value::as_array)
+                .is_some_and(|a| a.iter().any(|x| x.as_str() == Some(loot)));
+        listed
+            || unique
+                .iter()
+                .all(|g| self.owned_unique(items, settings, p, g))
+    }
+
     /// `ships_cmd`: the hangar list (`HangarShipsCommand`) with the ships, designs, inventory, drones and P.E.T. panel.
     #[allow(clippy::too_many_arguments)]
     pub fn ships_cmd(
@@ -1099,6 +1277,120 @@ fn currency_missing_line(currency: &str) -> Value {
         "textStyle": 0,
         "_": "MessageKeyListWildcardModule",
     })
+}
+
+/// The P.E.T. fuel's loot.
+const PET_FUEL: &str = "resource_pet-fuel";
+/// Products that do nothing (hidden in the shop).
+const NO_EFFECT: [&str; 1] = ["equipment_extra_cpu_rd-x"];
+const NEW_RESOURCES: [&str; 11] = [
+    "resource_collectable_evocation-chip",
+    "resource_collectable_calling-chip",
+    "resource_collectable_luminaflux-alloy",
+    "resource_collectable_armory-token",
+    "resource_collectable_armory-token-mega",
+    "resource_collectable_optigrad-chip",
+    "resource_collectable_horizon-shard",
+    "resource_collectable_containment-node",
+    "resource_collectable_pulse-core",
+    "resource_ignishard-l01",
+    "resource_beacon-crystal",
+];
+const PASS_ITEMS: [&str; 5] = [
+    "resource_season-pass-point",
+    "resource_gold-pass",
+    "resource_ext-gold-pass",
+    "resource_battle-pass",
+    "resource_monthly-deluxe",
+];
+const EVENT_ITEMS: [&str; 5] = [
+    "resource_collectable_voyagers-oath-token",
+    "resource_voyagers-vip-badge",
+    "resource_ftl-key",
+    "resource_collectable_galaxy-coupon",
+    "resource_lottery-capsule",
+];
+/// The ship slot prefixes (`SLOTS`), in OpenOrbit's order.
+const SLOT_PREFIXES: [(&str, &str); 10] = [
+    ("equipment_weapon_laser_", "laser"),
+    ("equipment_weapon_rocketlauncher_", "rocket"),
+    ("equipment_generator_", "generators"),
+    ("equipment_extra_", "extra"),
+    ("equipment_shipupgrade_", "upgrades"),
+    ("equipment_core_", "QuantumFluidCore"),
+    ("equipment_weapon_cannon_", "cannon"),
+    ("equipment_cannon_shield_", "cannonShield"),
+    ("equipment_weapon_drive_", "drive"),
+    ("equipment_lens_", "lens"),
+];
+/// The P.E.T. slot prefixes (`SLOTS` of pet.py).
+const PET_SLOT_PREFIXES: [(&str, &str); 5] = [
+    ("equipment_weapon_laser_", "lasers"),
+    ("equipment_generator_shield_", "generators"),
+    ("equipment_petgear_", "gears"),
+    ("equipment_aiprotocol_", "protocols"),
+    ("pet_designs_", "visual"),
+];
+
+/// `design_base`: ship design -> the ship it belongs to.
+pub fn design_base(loot: &str) -> Option<String> {
+    (loot.starts_with("ship_") && loot.contains("_design_"))
+        .then(|| loot.split("_design_").next().unwrap_or("").to_string())
+}
+
+fn slot_of(loot: &str) -> Option<&'static str> {
+    SLOT_PREFIXES
+        .iter()
+        .find(|(p, _)| loot.starts_with(p))
+        .map(|(_, s)| *s)
+}
+
+fn pet_slot_for(loot: &str) -> Option<&'static str> {
+    PET_SLOT_PREFIXES
+        .iter()
+        .find(|(p, _)| loot.starts_with(p))
+        .map(|(_, s)| *s)
+}
+
+/// `booster.is_booster`.
+fn is_booster(items: &ItemData, loot: &str) -> bool {
+    items.booster_kinds.contains_key(loot) || items.o6["boosters"]["alias"].get(loot).is_some()
+}
+
+/// `resonator.SOURCES`: the Xeno Resonator window's resources.
+fn rs_sources(items: &ItemData) -> HashSet<String> {
+    let d = &items.o6["resonator"];
+    let mut out = HashSet::new();
+    for rows in d["effects"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .map(|(_, rows)| rows)
+    {
+        for e in rows.as_array().into_iter().flatten() {
+            if let Some(m) = e["material"].as_str() {
+                out.insert(m.to_string());
+            }
+        }
+    }
+    for v in d["chips"].as_object().into_iter().flatten().map(|(_, v)| v) {
+        if let Some(s) = v.as_str() {
+            out.insert(s.to_string());
+        }
+    }
+    if let Some(f) = d["fragments"].as_str() {
+        out.insert(f.to_string());
+    }
+    out
+}
+
+/// `unique_loot`: an item owned once.
+fn unique_loot(items: &ItemData, g: &str) -> bool {
+    g.starts_with("ship_")
+        || items.e["formations"].get(g).is_some()
+        || g == items.e["pet"]["loot"].as_str().unwrap_or("")
+        || (items.e["drones"].get(g).is_some()
+            && items.e["drones"][g].get("single").is_some_and(truthy))
 }
 
 /// `isPaymentItem`: a product sold for real money (here, for uridium).

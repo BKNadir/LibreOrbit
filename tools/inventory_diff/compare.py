@@ -313,6 +313,29 @@ def main():
                'now': 1000000.0, 'seed': 42})
     qs.append({'op': 'favourite', 'profile': limit_doc, 'f': {'shipId': 12, 'favourite': True},
                'now': 1000000.0, 'seed': 42})
+    ou_doc = json.loads(json.dumps(pet_doc))
+    designs = list(items.get('designs', {}))
+    if designs:
+        ou_doc['ships']['1']['designs'] = designs[:1]
+    forms = [f for f in items['formations'] if f != 'drone_formation_default']
+    ou_doc['formations'] = forms[:1]
+    ou_doc['unique_packages'] = []
+    content_loots = ([k for k in items['payment_packages'] if not k.startswith('_')][:8]
+                     + list(items['ships'])[:5] + designs[:3]
+                     + list(pet['gears'])[:2] + list(pet['protocols'])[:2]
+                     + list(pet['designs'])[:2]
+                     + list(items['drones'])[:3] + forms[:3]
+                     + list(items['boosters']['kinds'])[:3]
+                     + list(items['technology']['items'])[:2]
+                     + [pet['loot'], pet['hp_upgrade']['loot'], 'resource_logfile',
+                        'resource_pet-fuel', 'equipment_extra_cpu_rd-x', 'nope']
+                     + list(items['ores']['kinds'].values())[:2]
+                     + list(items['drone_designs'])[:2])
+    for loot in content_loots:
+        qs.append({'op': 'contents', 'profile': ou_doc, 'loot': loot, 'amount': 2})
+        qs.append({'op': 'owned_unique', 'profile': ou_doc, 'loot': loot})
+        if loot in items['drones']:
+            qs.append({'op': 'drone_slots', 'profile': ou_doc, 'loot': loot})
     needs = [
         {'currency_credits': 10},
         {'currency_credits': 1000},
