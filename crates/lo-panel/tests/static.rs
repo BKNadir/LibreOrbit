@@ -117,7 +117,10 @@ async fn the_languages_and_the_token() {
     let v: serde_json::Value = serde_json::from_slice(&body).unwrap();
     let langs = v["languages"].as_array().unwrap();
     assert_eq!(langs.len(), 8);
-    assert_eq!(langs[0]["code"], "tr");
+    // LibreOrbit's test order: English first, French second.
+    assert_eq!(langs[0]["code"], "en");
     assert_eq!(langs[0]["coverage"], 100);
-    assert_eq!(langs[2]["coverage"], 50);
+    assert_eq!(langs[1]["code"], "fr");
+    assert_eq!(langs[3]["code"], "de");
+    assert_eq!(langs[3]["coverage"], 50);
 }

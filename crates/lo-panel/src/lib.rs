@@ -341,7 +341,7 @@ fn log_cmd(dir: &Path, name: &str, row: i64) -> Option<serde_json::Value> {
 /// `config.DEFAULTS` (`panel.py`'s `config.py`).
 fn defaults() -> serde_json::Map<String, serde_json::Value> {
     let v = serde_json::json!({
-        "lang": null, "setup_done": false, "active_save": null, "client_folder": null,
+        "lang": "en", "setup_done": false, "active_save": null, "client_folder": null,
         "window_mode": "windowed", "width": 1440, "height": 900, "monitor": 0,
         "extra_args": "", "backup_on_launch": true, "backup_count": 10,
         "backup_interval_min": 30, "when_client_closes": "close", "rotate_logs": true,
@@ -488,12 +488,13 @@ fn replace_token(body: &[u8], token: &str) -> Vec<u8> {
 
 /// `lang.entries`: the UI's language choice, with the share of translated texts.
 fn languages(front: &Path) -> serde_json::Value {
+    // LibreOrbit's test order: English first (and the default), French second.
     const LANGS: [(&str, &str, &str); 8] = [
-        ("tr", "Türkçe", "tr-TR"),
         ("en", "English", "en-US"),
+        ("fr", "Français", "fr-FR"),
+        ("tr", "Türkçe", "tr-TR"),
         ("de", "Deutsch", "de-DE"),
         ("es", "Español", "es-ES"),
-        ("fr", "Français", "fr-FR"),
         ("pl", "Polski", "pl-PL"),
         ("pt", "Português (Brasil)", "pt-BR"),
         ("ru", "Русский", "ru-RU"),
