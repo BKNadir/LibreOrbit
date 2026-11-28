@@ -13,8 +13,8 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 - Requêtes du protocole : **305 / 308** cases cochées, 3 BLOQUÉES, soit **292 / 295** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
-- Modules Python : **37 complets**, 26 partiels,
-  52 à faire.
+- Modules Python : **38 complets**, 26 partiels,
+  51 à faire.
 
 ## 1. Protocole du serveur de jeu
 
@@ -548,7 +548,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [ ] | `pve_modes.py` | 250 | à porter |
 | [~] | `qfc.py` | 229 | enregistrements (vaisseau lié, premier attribut), liste du Hyperforge, forge avec Luminaflux (montée de niveau, attributs, paliers 5/10), recyclage, récompenses (cœur, ligne de hangar, liste) ; `tools/game_diff` qfc* et `--qfc-fixed` ; équipement dans le hangar, effet sur le vaisseau et coffres d'écho du monde à faire |
 | [~] | `quest.py` | 589 | liste et offres à la connexion ; accepter/progresser à faire |
-| [ ] | `quest_tracker.py` | 211 | à porter |
+| [x] | `quest_tracker.py` | 211 | lo-game::quest_tracker (mesure des événements, sous-conditions ON_MAP/DURING_EVENT, avance des conditions, mises à jour et états, `ammo_kind`, `counted`, `with_state` ; fixture `quest_tracker`, 270 mesures et 5 avances) ; les appels par les systèmes de quêtes et le monde restent à brancher |
 | [x] | `rankings.py` | 71 | lo-game::rankings (`tools/game_diff` rank_reward ; plages et titres de set dans les fenêtres EBL/Astral) — `confirmation` portée, exercée par les portes d'événement à venir |
 | [x] | `ranks.py` | 638 | lo-game::ranks (`tools/profile_diff`) |
 | [~] | `refraction_zone.py` | 31 | requêtes de veille (file et inscription) et état de file renvoyé au départ du monde (attach) ; rechargement de carte à faire |

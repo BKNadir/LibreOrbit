@@ -98,7 +98,7 @@ fn each_condition_mut(case: &mut Value, f: &mut dyn FnMut(&mut Value)) {
 }
 
 /// The condition value limited by the target (unlimited for a target-less condition) (`cap`).
-fn cap(c: &Value, v: &Value) -> Value {
+pub(crate) fn cap(c: &Value, v: &Value) -> Value {
     if truthy(&c["targetValue"]) {
         py_min(v, &c["targetValue"])
     } else {

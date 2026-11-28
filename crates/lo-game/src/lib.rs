@@ -55,6 +55,7 @@ pub mod particle;
 pub mod pet;
 pub mod qfc;
 pub mod quest;
+pub mod quest_tracker;
 pub mod rankings;
 pub mod ranks;
 pub mod resonator;

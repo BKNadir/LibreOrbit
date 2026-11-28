@@ -372,6 +372,7 @@ DONE_MODULES = {
     'extras.py': "lo-game::extras (équipement, propriétés, bonus, facteurs cargo/roquettes/mines, utilisations et charges, munitions attachées, usage)",
     'fever.py': "lo-game::fever (créneaux hebdomadaires, fenêtre et compte à rebours, vaisseau et carte, effets lus par `stats`, commandes et tick ; fixture `fever`, 336 instants)",
     'platform_compat.py': "`listen_address` et `is_local` portés dans `lo-web` (ports < 1024 sur macOS en 0.0.0.0 filtré) ; les certificats macOS ne concernent que Python (le serveur Rust ne fait pas de requêtes HTTPS)",
+    'quest_tracker.py': "lo-game::quest_tracker (mesure des événements, sous-conditions ON_MAP/DURING_EVENT, avance des conditions, mises à jour et états, `ammo_kind`, `counted`, `with_state` ; fixture `quest_tracker`, 270 mesures et 5 avances) ; les appels par les systèmes de quêtes et le monde restent à brancher",
     'mode_passes.py': "lo-game::mode_passes (fenêtres Voyagers/Trinity, points et ratio VIP, statuts, réclamation simple et tout-réclamer, achat VIP, OS Trinity, report du mois précédent `pay_carry` ; `tools/game_diff` voyagers_* et `--passes-old`)",
     'ship_module.py': "lo-game::ship_module (`tools/game_diff` restab_* sur les modules instables et les canons/briseurs ; fixtures `particle` et `tools/game_diff` : listes, reroll, retour, recyclage, équipement et effets)",
 }

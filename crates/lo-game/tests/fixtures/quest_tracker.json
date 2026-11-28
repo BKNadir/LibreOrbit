@@ -1,0 +1,5143 @@
+{
+ "measure": [
+  {
+   "c": {
+    "id": 1,
+    "type": 6,
+    "matches": [
+     "event_hitac_minion"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "kill",
+   "kw": {
+    "npc": "event_hitac_minion",
+    "avatar": "NPC"
+   },
+   "map_id": null,
+   "result": 1
+  },
+  {
+   "c": {
+    "id": 1,
+    "type": 6,
+    "matches": [
+     "event_hitac_minion"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "kill",
+   "kw": {
+    "npc": "other",
+    "avatar": "NPC"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 1,
+    "type": 6,
+    "matches": [
+     "event_hitac_minion"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "kill",
+   "kw": {
+    "npc": "event_hitac_minion",
+    "avatar": "Human"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 1,
+    "type": 6,
+    "matches": [
+     "event_hitac_minion"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "loot",
+   "kw": {
+    "loot": "resource_collectable_bif",
+    "amount": 3
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 1,
+    "type": 6,
+    "matches": [
+     "event_hitac_minion"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "level",
+   "kw": {
+    "value": 7
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 1,
+    "type": 6,
+    "matches": [
+     "event_hitac_minion"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "map",
+   "kw": {
+    "map": 2
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 1,
+    "type": 6,
+    "matches": [
+     "event_hitac_minion"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "map",
+   "kw": {
+    "map": 3
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 1,
+    "type": 6,
+    "matches": [
+     "event_hitac_minion"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "gate",
+   "kw": {
+    "type": "STARTER_GATE"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 1,
+    "type": 6,
+    "matches": [
+     "event_hitac_minion"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "gate",
+   "kw": {
+    "type": "ALPHA_GATE"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 1,
+    "type": 6,
+    "matches": [
+     "event_hitac_minion"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "ore_update",
+   "kw": {
+    "type": "LASER",
+    "ore": "resource_ore_prometium",
+    "amount": 50
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 1,
+    "type": 6,
+    "matches": [
+     "event_hitac_minion"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "sell",
+   "kw": {
+    "ore": 0,
+    "amount": 20
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 1,
+    "type": 6,
+    "matches": [
+     "event_hitac_minion"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "ammo",
+   "kw": {
+    "loot": "ammunition_laser_mcb-25",
+    "count": 100
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 1,
+    "type": 6,
+    "matches": [
+     "event_hitac_minion"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "loot",
+   "kw": {
+    "loot": "resource_ore_prometium",
+    "amount": 2,
+    "box": true
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 1,
+    "type": 6,
+    "matches": [
+     "event_hitac_minion"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "minute",
+   "kw": {},
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 1,
+    "type": 6,
+    "matches": [
+     "event_hitac_minion"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "login",
+   "kw": {},
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 1,
+    "type": 6,
+    "matches": [
+     "event_hitac_minion"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "jump",
+   "kw": {},
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 1,
+    "type": 6,
+    "matches": [
+     "event_hitac_minion"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "damage",
+   "kw": {
+    "npc": "x",
+    "count": 12
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 1,
+    "type": 6,
+    "matches": [
+     "event_hitac_minion"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "map",
+   "kw": {},
+   "map_id": 2,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 2,
+    "type": 67,
+    "matches": [
+     "resource_collectable_bif"
+    ],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 10
+   },
+   "kind": "kill",
+   "kw": {
+    "npc": "event_hitac_minion",
+    "avatar": "NPC"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 2,
+    "type": 67,
+    "matches": [
+     "resource_collectable_bif"
+    ],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 10
+   },
+   "kind": "kill",
+   "kw": {
+    "npc": "other",
+    "avatar": "NPC"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 2,
+    "type": 67,
+    "matches": [
+     "resource_collectable_bif"
+    ],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 10
+   },
+   "kind": "kill",
+   "kw": {
+    "npc": "event_hitac_minion",
+    "avatar": "Human"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 2,
+    "type": 67,
+    "matches": [
+     "resource_collectable_bif"
+    ],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 10
+   },
+   "kind": "loot",
+   "kw": {
+    "loot": "resource_collectable_bif",
+    "amount": 3
+   },
+   "map_id": null,
+   "result": 3
+  },
+  {
+   "c": {
+    "id": 2,
+    "type": 67,
+    "matches": [
+     "resource_collectable_bif"
+    ],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 10
+   },
+   "kind": "level",
+   "kw": {
+    "value": 7
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 2,
+    "type": 67,
+    "matches": [
+     "resource_collectable_bif"
+    ],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 10
+   },
+   "kind": "map",
+   "kw": {
+    "map": 2
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 2,
+    "type": 67,
+    "matches": [
+     "resource_collectable_bif"
+    ],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 10
+   },
+   "kind": "map",
+   "kw": {
+    "map": 3
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 2,
+    "type": 67,
+    "matches": [
+     "resource_collectable_bif"
+    ],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 10
+   },
+   "kind": "gate",
+   "kw": {
+    "type": "STARTER_GATE"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 2,
+    "type": 67,
+    "matches": [
+     "resource_collectable_bif"
+    ],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 10
+   },
+   "kind": "gate",
+   "kw": {
+    "type": "ALPHA_GATE"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 2,
+    "type": 67,
+    "matches": [
+     "resource_collectable_bif"
+    ],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 10
+   },
+   "kind": "ore_update",
+   "kw": {
+    "type": "LASER",
+    "ore": "resource_ore_prometium",
+    "amount": 50
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 2,
+    "type": 67,
+    "matches": [
+     "resource_collectable_bif"
+    ],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 10
+   },
+   "kind": "sell",
+   "kw": {
+    "ore": 0,
+    "amount": 20
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 2,
+    "type": 67,
+    "matches": [
+     "resource_collectable_bif"
+    ],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 10
+   },
+   "kind": "ammo",
+   "kw": {
+    "loot": "ammunition_laser_mcb-25",
+    "count": 100
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 2,
+    "type": 67,
+    "matches": [
+     "resource_collectable_bif"
+    ],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 10
+   },
+   "kind": "loot",
+   "kw": {
+    "loot": "resource_ore_prometium",
+    "amount": 2,
+    "box": true
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 2,
+    "type": 67,
+    "matches": [
+     "resource_collectable_bif"
+    ],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 10
+   },
+   "kind": "minute",
+   "kw": {},
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 2,
+    "type": 67,
+    "matches": [
+     "resource_collectable_bif"
+    ],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 10
+   },
+   "kind": "login",
+   "kw": {},
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 2,
+    "type": 67,
+    "matches": [
+     "resource_collectable_bif"
+    ],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 10
+   },
+   "kind": "jump",
+   "kw": {},
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 2,
+    "type": 67,
+    "matches": [
+     "resource_collectable_bif"
+    ],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 10
+   },
+   "kind": "damage",
+   "kw": {
+    "npc": "x",
+    "count": 12
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 2,
+    "type": 67,
+    "matches": [
+     "resource_collectable_bif"
+    ],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 10
+   },
+   "kind": "map",
+   "kw": {},
+   "map_id": 2,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 3,
+    "type": 53,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 5
+   },
+   "kind": "kill",
+   "kw": {
+    "npc": "event_hitac_minion",
+    "avatar": "NPC"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 3,
+    "type": 53,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 5
+   },
+   "kind": "kill",
+   "kw": {
+    "npc": "other",
+    "avatar": "NPC"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 3,
+    "type": 53,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 5
+   },
+   "kind": "kill",
+   "kw": {
+    "npc": "event_hitac_minion",
+    "avatar": "Human"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 3,
+    "type": 53,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 5
+   },
+   "kind": "loot",
+   "kw": {
+    "loot": "resource_collectable_bif",
+    "amount": 3
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 3,
+    "type": 53,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 5
+   },
+   "kind": "level",
+   "kw": {
+    "value": 7
+   },
+   "map_id": null,
+   "result": [
+    "set",
+    7
+   ]
+  },
+  {
+   "c": {
+    "id": 3,
+    "type": 53,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 5
+   },
+   "kind": "map",
+   "kw": {
+    "map": 2
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 3,
+    "type": 53,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 5
+   },
+   "kind": "map",
+   "kw": {
+    "map": 3
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 3,
+    "type": 53,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 5
+   },
+   "kind": "gate",
+   "kw": {
+    "type": "STARTER_GATE"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 3,
+    "type": 53,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 5
+   },
+   "kind": "gate",
+   "kw": {
+    "type": "ALPHA_GATE"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 3,
+    "type": 53,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 5
+   },
+   "kind": "ore_update",
+   "kw": {
+    "type": "LASER",
+    "ore": "resource_ore_prometium",
+    "amount": 50
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 3,
+    "type": 53,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 5
+   },
+   "kind": "sell",
+   "kw": {
+    "ore": 0,
+    "amount": 20
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 3,
+    "type": 53,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 5
+   },
+   "kind": "ammo",
+   "kw": {
+    "loot": "ammunition_laser_mcb-25",
+    "count": 100
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 3,
+    "type": 53,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 5
+   },
+   "kind": "loot",
+   "kw": {
+    "loot": "resource_ore_prometium",
+    "amount": 2,
+    "box": true
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 3,
+    "type": 53,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 5
+   },
+   "kind": "minute",
+   "kw": {},
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 3,
+    "type": 53,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 5
+   },
+   "kind": "login",
+   "kw": {},
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 3,
+    "type": 53,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 5
+   },
+   "kind": "jump",
+   "kw": {},
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 3,
+    "type": 53,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 5
+   },
+   "kind": "damage",
+   "kw": {
+    "npc": "x",
+    "count": 12
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 3,
+    "type": 53,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 5
+   },
+   "kind": "map",
+   "kw": {},
+   "map_id": 2,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 4,
+    "type": 34,
+    "matches": [
+     "2"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "kill",
+   "kw": {
+    "npc": "event_hitac_minion",
+    "avatar": "NPC"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 4,
+    "type": 34,
+    "matches": [
+     "2"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "kill",
+   "kw": {
+    "npc": "other",
+    "avatar": "NPC"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 4,
+    "type": 34,
+    "matches": [
+     "2"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "kill",
+   "kw": {
+    "npc": "event_hitac_minion",
+    "avatar": "Human"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 4,
+    "type": 34,
+    "matches": [
+     "2"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "loot",
+   "kw": {
+    "loot": "resource_collectable_bif",
+    "amount": 3
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 4,
+    "type": 34,
+    "matches": [
+     "2"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "level",
+   "kw": {
+    "value": 7
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 4,
+    "type": 34,
+    "matches": [
+     "2"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "map",
+   "kw": {
+    "map": 2
+   },
+   "map_id": null,
+   "result": 1
+  },
+  {
+   "c": {
+    "id": 4,
+    "type": 34,
+    "matches": [
+     "2"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "map",
+   "kw": {
+    "map": 3
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 4,
+    "type": 34,
+    "matches": [
+     "2"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "gate",
+   "kw": {
+    "type": "STARTER_GATE"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 4,
+    "type": 34,
+    "matches": [
+     "2"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "gate",
+   "kw": {
+    "type": "ALPHA_GATE"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 4,
+    "type": 34,
+    "matches": [
+     "2"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "ore_update",
+   "kw": {
+    "type": "LASER",
+    "ore": "resource_ore_prometium",
+    "amount": 50
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 4,
+    "type": 34,
+    "matches": [
+     "2"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "sell",
+   "kw": {
+    "ore": 0,
+    "amount": 20
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 4,
+    "type": 34,
+    "matches": [
+     "2"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "ammo",
+   "kw": {
+    "loot": "ammunition_laser_mcb-25",
+    "count": 100
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 4,
+    "type": 34,
+    "matches": [
+     "2"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "loot",
+   "kw": {
+    "loot": "resource_ore_prometium",
+    "amount": 2,
+    "box": true
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 4,
+    "type": 34,
+    "matches": [
+     "2"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "minute",
+   "kw": {},
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 4,
+    "type": 34,
+    "matches": [
+     "2"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "login",
+   "kw": {},
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 4,
+    "type": 34,
+    "matches": [
+     "2"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "jump",
+   "kw": {},
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 4,
+    "type": 34,
+    "matches": [
+     "2"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "damage",
+   "kw": {
+    "npc": "x",
+    "count": 12
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 4,
+    "type": 34,
+    "matches": [
+     "2"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "map",
+   "kw": {},
+   "map_id": 2,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 5,
+    "type": 68,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "kill",
+   "kw": {
+    "npc": "event_hitac_minion",
+    "avatar": "NPC"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 5,
+    "type": 68,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "kill",
+   "kw": {
+    "npc": "other",
+    "avatar": "NPC"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 5,
+    "type": 68,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "kill",
+   "kw": {
+    "npc": "event_hitac_minion",
+    "avatar": "Human"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 5,
+    "type": 68,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "loot",
+   "kw": {
+    "loot": "resource_collectable_bif",
+    "amount": 3
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 5,
+    "type": 68,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "level",
+   "kw": {
+    "value": 7
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 5,
+    "type": 68,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "map",
+   "kw": {
+    "map": 2
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 5,
+    "type": 68,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "map",
+   "kw": {
+    "map": 3
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 5,
+    "type": 68,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "gate",
+   "kw": {
+    "type": "STARTER_GATE"
+   },
+   "map_id": null,
+   "result": 1
+  },
+  {
+   "c": {
+    "id": 5,
+    "type": 68,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "gate",
+   "kw": {
+    "type": "ALPHA_GATE"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 5,
+    "type": 68,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "ore_update",
+   "kw": {
+    "type": "LASER",
+    "ore": "resource_ore_prometium",
+    "amount": 50
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 5,
+    "type": 68,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "sell",
+   "kw": {
+    "ore": 0,
+    "amount": 20
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 5,
+    "type": 68,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "ammo",
+   "kw": {
+    "loot": "ammunition_laser_mcb-25",
+    "count": 100
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 5,
+    "type": 68,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "loot",
+   "kw": {
+    "loot": "resource_ore_prometium",
+    "amount": 2,
+    "box": true
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 5,
+    "type": 68,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "minute",
+   "kw": {},
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 5,
+    "type": 68,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "login",
+   "kw": {},
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 5,
+    "type": 68,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "jump",
+   "kw": {},
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 5,
+    "type": 68,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "damage",
+   "kw": {
+    "npc": "x",
+    "count": 12
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 5,
+    "type": 68,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "map",
+   "kw": {},
+   "map_id": 2,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 6,
+    "type": 72,
+    "matches": [
+     "LASER",
+     "PROMETIUM"
+    ],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 80
+   },
+   "kind": "kill",
+   "kw": {
+    "npc": "event_hitac_minion",
+    "avatar": "NPC"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 6,
+    "type": 72,
+    "matches": [
+     "LASER",
+     "PROMETIUM"
+    ],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 80
+   },
+   "kind": "kill",
+   "kw": {
+    "npc": "other",
+    "avatar": "NPC"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 6,
+    "type": 72,
+    "matches": [
+     "LASER",
+     "PROMETIUM"
+    ],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 80
+   },
+   "kind": "kill",
+   "kw": {
+    "npc": "event_hitac_minion",
+    "avatar": "Human"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 6,
+    "type": 72,
+    "matches": [
+     "LASER",
+     "PROMETIUM"
+    ],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 80
+   },
+   "kind": "loot",
+   "kw": {
+    "loot": "resource_collectable_bif",
+    "amount": 3
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 6,
+    "type": 72,
+    "matches": [
+     "LASER",
+     "PROMETIUM"
+    ],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 80
+   },
+   "kind": "level",
+   "kw": {
+    "value": 7
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 6,
+    "type": 72,
+    "matches": [
+     "LASER",
+     "PROMETIUM"
+    ],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 80
+   },
+   "kind": "map",
+   "kw": {
+    "map": 2
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 6,
+    "type": 72,
+    "matches": [
+     "LASER",
+     "PROMETIUM"
+    ],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 80
+   },
+   "kind": "map",
+   "kw": {
+    "map": 3
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 6,
+    "type": 72,
+    "matches": [
+     "LASER",
+     "PROMETIUM"
+    ],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 80
+   },
+   "kind": "gate",
+   "kw": {
+    "type": "STARTER_GATE"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 6,
+    "type": 72,
+    "matches": [
+     "LASER",
+     "PROMETIUM"
+    ],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 80
+   },
+   "kind": "gate",
+   "kw": {
+    "type": "ALPHA_GATE"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 6,
+    "type": 72,
+    "matches": [
+     "LASER",
+     "PROMETIUM"
+    ],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 80
+   },
+   "kind": "ore_update",
+   "kw": {
+    "type": "LASER",
+    "ore": "resource_ore_prometium",
+    "amount": 50
+   },
+   "map_id": null,
+   "result": 50
+  },
+  {
+   "c": {
+    "id": 6,
+    "type": 72,
+    "matches": [
+     "LASER",
+     "PROMETIUM"
+    ],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 80
+   },
+   "kind": "sell",
+   "kw": {
+    "ore": 0,
+    "amount": 20
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 6,
+    "type": 72,
+    "matches": [
+     "LASER",
+     "PROMETIUM"
+    ],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 80
+   },
+   "kind": "ammo",
+   "kw": {
+    "loot": "ammunition_laser_mcb-25",
+    "count": 100
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 6,
+    "type": 72,
+    "matches": [
+     "LASER",
+     "PROMETIUM"
+    ],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 80
+   },
+   "kind": "loot",
+   "kw": {
+    "loot": "resource_ore_prometium",
+    "amount": 2,
+    "box": true
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 6,
+    "type": 72,
+    "matches": [
+     "LASER",
+     "PROMETIUM"
+    ],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 80
+   },
+   "kind": "minute",
+   "kw": {},
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 6,
+    "type": 72,
+    "matches": [
+     "LASER",
+     "PROMETIUM"
+    ],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 80
+   },
+   "kind": "login",
+   "kw": {},
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 6,
+    "type": 72,
+    "matches": [
+     "LASER",
+     "PROMETIUM"
+    ],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 80
+   },
+   "kind": "jump",
+   "kw": {},
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 6,
+    "type": 72,
+    "matches": [
+     "LASER",
+     "PROMETIUM"
+    ],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 80
+   },
+   "kind": "damage",
+   "kw": {
+    "npc": "x",
+    "count": 12
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 6,
+    "type": 72,
+    "matches": [
+     "LASER",
+     "PROMETIUM"
+    ],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 80
+   },
+   "kind": "map",
+   "kw": {},
+   "map_id": 2,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 7,
+    "type": 52,
+    "matches": [
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "kill",
+   "kw": {
+    "npc": "event_hitac_minion",
+    "avatar": "NPC"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 7,
+    "type": 52,
+    "matches": [
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "kill",
+   "kw": {
+    "npc": "other",
+    "avatar": "NPC"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 7,
+    "type": 52,
+    "matches": [
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "kill",
+   "kw": {
+    "npc": "event_hitac_minion",
+    "avatar": "Human"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 7,
+    "type": 52,
+    "matches": [
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "loot",
+   "kw": {
+    "loot": "resource_collectable_bif",
+    "amount": 3
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 7,
+    "type": 52,
+    "matches": [
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "level",
+   "kw": {
+    "value": 7
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 7,
+    "type": 52,
+    "matches": [
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "map",
+   "kw": {
+    "map": 2
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 7,
+    "type": 52,
+    "matches": [
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "map",
+   "kw": {
+    "map": 3
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 7,
+    "type": 52,
+    "matches": [
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "gate",
+   "kw": {
+    "type": "STARTER_GATE"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 7,
+    "type": 52,
+    "matches": [
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "gate",
+   "kw": {
+    "type": "ALPHA_GATE"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 7,
+    "type": 52,
+    "matches": [
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "ore_update",
+   "kw": {
+    "type": "LASER",
+    "ore": "resource_ore_prometium",
+    "amount": 50
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 7,
+    "type": 52,
+    "matches": [
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "sell",
+   "kw": {
+    "ore": 0,
+    "amount": 20
+   },
+   "map_id": null,
+   "result": 20
+  },
+  {
+   "c": {
+    "id": 7,
+    "type": 52,
+    "matches": [
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "ammo",
+   "kw": {
+    "loot": "ammunition_laser_mcb-25",
+    "count": 100
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 7,
+    "type": 52,
+    "matches": [
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "loot",
+   "kw": {
+    "loot": "resource_ore_prometium",
+    "amount": 2,
+    "box": true
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 7,
+    "type": 52,
+    "matches": [
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "minute",
+   "kw": {},
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 7,
+    "type": 52,
+    "matches": [
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "login",
+   "kw": {},
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 7,
+    "type": 52,
+    "matches": [
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "jump",
+   "kw": {},
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 7,
+    "type": 52,
+    "matches": [
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "damage",
+   "kw": {
+    "npc": "x",
+    "count": 12
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 7,
+    "type": 52,
+    "matches": [
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "map",
+   "kw": {},
+   "map_id": 2,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 8,
+    "type": 20,
+    "matches": [
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "kill",
+   "kw": {
+    "npc": "event_hitac_minion",
+    "avatar": "NPC"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 8,
+    "type": 20,
+    "matches": [
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "kill",
+   "kw": {
+    "npc": "other",
+    "avatar": "NPC"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 8,
+    "type": 20,
+    "matches": [
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "kill",
+   "kw": {
+    "npc": "event_hitac_minion",
+    "avatar": "Human"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 8,
+    "type": 20,
+    "matches": [
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "loot",
+   "kw": {
+    "loot": "resource_collectable_bif",
+    "amount": 3
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 8,
+    "type": 20,
+    "matches": [
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "level",
+   "kw": {
+    "value": 7
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 8,
+    "type": 20,
+    "matches": [
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "map",
+   "kw": {
+    "map": 2
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 8,
+    "type": 20,
+    "matches": [
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "map",
+   "kw": {
+    "map": 3
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 8,
+    "type": 20,
+    "matches": [
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "gate",
+   "kw": {
+    "type": "STARTER_GATE"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 8,
+    "type": 20,
+    "matches": [
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "gate",
+   "kw": {
+    "type": "ALPHA_GATE"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 8,
+    "type": 20,
+    "matches": [
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "ore_update",
+   "kw": {
+    "type": "LASER",
+    "ore": "resource_ore_prometium",
+    "amount": 50
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 8,
+    "type": 20,
+    "matches": [
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "sell",
+   "kw": {
+    "ore": 0,
+    "amount": 20
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 8,
+    "type": 20,
+    "matches": [
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "ammo",
+   "kw": {
+    "loot": "ammunition_laser_mcb-25",
+    "count": 100
+   },
+   "map_id": null,
+   "result": 100
+  },
+  {
+   "c": {
+    "id": 8,
+    "type": 20,
+    "matches": [
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "loot",
+   "kw": {
+    "loot": "resource_ore_prometium",
+    "amount": 2,
+    "box": true
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 8,
+    "type": 20,
+    "matches": [
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "minute",
+   "kw": {},
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 8,
+    "type": 20,
+    "matches": [
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "login",
+   "kw": {},
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 8,
+    "type": 20,
+    "matches": [
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "jump",
+   "kw": {},
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 8,
+    "type": 20,
+    "matches": [
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "damage",
+   "kw": {
+    "npc": "x",
+    "count": 12
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 8,
+    "type": 20,
+    "matches": [
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "map",
+   "kw": {},
+   "map_id": 2,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 9,
+    "type": 23,
+    "matches": [
+     "",
+     "",
+     "",
+     "",
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "kill",
+   "kw": {
+    "npc": "event_hitac_minion",
+    "avatar": "NPC"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 9,
+    "type": 23,
+    "matches": [
+     "",
+     "",
+     "",
+     "",
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "kill",
+   "kw": {
+    "npc": "other",
+    "avatar": "NPC"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 9,
+    "type": 23,
+    "matches": [
+     "",
+     "",
+     "",
+     "",
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "kill",
+   "kw": {
+    "npc": "event_hitac_minion",
+    "avatar": "Human"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 9,
+    "type": 23,
+    "matches": [
+     "",
+     "",
+     "",
+     "",
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "loot",
+   "kw": {
+    "loot": "resource_collectable_bif",
+    "amount": 3
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 9,
+    "type": 23,
+    "matches": [
+     "",
+     "",
+     "",
+     "",
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "level",
+   "kw": {
+    "value": 7
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 9,
+    "type": 23,
+    "matches": [
+     "",
+     "",
+     "",
+     "",
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "map",
+   "kw": {
+    "map": 2
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 9,
+    "type": 23,
+    "matches": [
+     "",
+     "",
+     "",
+     "",
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "map",
+   "kw": {
+    "map": 3
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 9,
+    "type": 23,
+    "matches": [
+     "",
+     "",
+     "",
+     "",
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "gate",
+   "kw": {
+    "type": "STARTER_GATE"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 9,
+    "type": 23,
+    "matches": [
+     "",
+     "",
+     "",
+     "",
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "gate",
+   "kw": {
+    "type": "ALPHA_GATE"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 9,
+    "type": 23,
+    "matches": [
+     "",
+     "",
+     "",
+     "",
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "ore_update",
+   "kw": {
+    "type": "LASER",
+    "ore": "resource_ore_prometium",
+    "amount": 50
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 9,
+    "type": 23,
+    "matches": [
+     "",
+     "",
+     "",
+     "",
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "sell",
+   "kw": {
+    "ore": 0,
+    "amount": 20
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 9,
+    "type": 23,
+    "matches": [
+     "",
+     "",
+     "",
+     "",
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "ammo",
+   "kw": {
+    "loot": "ammunition_laser_mcb-25",
+    "count": 100
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 9,
+    "type": 23,
+    "matches": [
+     "",
+     "",
+     "",
+     "",
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "loot",
+   "kw": {
+    "loot": "resource_ore_prometium",
+    "amount": 2,
+    "box": true
+   },
+   "map_id": null,
+   "result": 2
+  },
+  {
+   "c": {
+    "id": 9,
+    "type": 23,
+    "matches": [
+     "",
+     "",
+     "",
+     "",
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "minute",
+   "kw": {},
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 9,
+    "type": 23,
+    "matches": [
+     "",
+     "",
+     "",
+     "",
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "login",
+   "kw": {},
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 9,
+    "type": 23,
+    "matches": [
+     "",
+     "",
+     "",
+     "",
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "jump",
+   "kw": {},
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 9,
+    "type": 23,
+    "matches": [
+     "",
+     "",
+     "",
+     "",
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "damage",
+   "kw": {
+    "npc": "x",
+    "count": 12
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 9,
+    "type": 23,
+    "matches": [
+     "",
+     "",
+     "",
+     "",
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "map",
+   "kw": {},
+   "map_id": 2,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 10,
+    "type": 1,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 60000
+   },
+   "kind": "kill",
+   "kw": {
+    "npc": "event_hitac_minion",
+    "avatar": "NPC"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 10,
+    "type": 1,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 60000
+   },
+   "kind": "kill",
+   "kw": {
+    "npc": "other",
+    "avatar": "NPC"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 10,
+    "type": 1,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 60000
+   },
+   "kind": "kill",
+   "kw": {
+    "npc": "event_hitac_minion",
+    "avatar": "Human"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 10,
+    "type": 1,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 60000
+   },
+   "kind": "loot",
+   "kw": {
+    "loot": "resource_collectable_bif",
+    "amount": 3
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 10,
+    "type": 1,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 60000
+   },
+   "kind": "level",
+   "kw": {
+    "value": 7
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 10,
+    "type": 1,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 60000
+   },
+   "kind": "map",
+   "kw": {
+    "map": 2
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 10,
+    "type": 1,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 60000
+   },
+   "kind": "map",
+   "kw": {
+    "map": 3
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 10,
+    "type": 1,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 60000
+   },
+   "kind": "gate",
+   "kw": {
+    "type": "STARTER_GATE"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 10,
+    "type": 1,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 60000
+   },
+   "kind": "gate",
+   "kw": {
+    "type": "ALPHA_GATE"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 10,
+    "type": 1,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 60000
+   },
+   "kind": "ore_update",
+   "kw": {
+    "type": "LASER",
+    "ore": "resource_ore_prometium",
+    "amount": 50
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 10,
+    "type": 1,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 60000
+   },
+   "kind": "sell",
+   "kw": {
+    "ore": 0,
+    "amount": 20
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 10,
+    "type": 1,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 60000
+   },
+   "kind": "ammo",
+   "kw": {
+    "loot": "ammunition_laser_mcb-25",
+    "count": 100
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 10,
+    "type": 1,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 60000
+   },
+   "kind": "loot",
+   "kw": {
+    "loot": "resource_ore_prometium",
+    "amount": 2,
+    "box": true
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 10,
+    "type": 1,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 60000
+   },
+   "kind": "minute",
+   "kw": {},
+   "map_id": null,
+   "result": 60000
+  },
+  {
+   "c": {
+    "id": 10,
+    "type": 1,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 60000
+   },
+   "kind": "login",
+   "kw": {},
+   "map_id": null,
+   "result": 1
+  },
+  {
+   "c": {
+    "id": 10,
+    "type": 1,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 60000
+   },
+   "kind": "jump",
+   "kw": {},
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 10,
+    "type": 1,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 60000
+   },
+   "kind": "damage",
+   "kw": {
+    "npc": "x",
+    "count": 12
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 10,
+    "type": 1,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 60000
+   },
+   "kind": "map",
+   "kw": {},
+   "map_id": 2,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 11,
+    "type": 96,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "kill",
+   "kw": {
+    "npc": "event_hitac_minion",
+    "avatar": "NPC"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 11,
+    "type": 96,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "kill",
+   "kw": {
+    "npc": "other",
+    "avatar": "NPC"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 11,
+    "type": 96,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "kill",
+   "kw": {
+    "npc": "event_hitac_minion",
+    "avatar": "Human"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 11,
+    "type": 96,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "loot",
+   "kw": {
+    "loot": "resource_collectable_bif",
+    "amount": 3
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 11,
+    "type": 96,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "level",
+   "kw": {
+    "value": 7
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 11,
+    "type": 96,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "map",
+   "kw": {
+    "map": 2
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 11,
+    "type": 96,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "map",
+   "kw": {
+    "map": 3
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 11,
+    "type": 96,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "gate",
+   "kw": {
+    "type": "STARTER_GATE"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 11,
+    "type": 96,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "gate",
+   "kw": {
+    "type": "ALPHA_GATE"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 11,
+    "type": 96,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "ore_update",
+   "kw": {
+    "type": "LASER",
+    "ore": "resource_ore_prometium",
+    "amount": 50
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 11,
+    "type": 96,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "sell",
+   "kw": {
+    "ore": 0,
+    "amount": 20
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 11,
+    "type": 96,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "ammo",
+   "kw": {
+    "loot": "ammunition_laser_mcb-25",
+    "count": 100
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 11,
+    "type": 96,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "loot",
+   "kw": {
+    "loot": "resource_ore_prometium",
+    "amount": 2,
+    "box": true
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 11,
+    "type": 96,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "minute",
+   "kw": {},
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 11,
+    "type": 96,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "login",
+   "kw": {},
+   "map_id": null,
+   "result": 1
+  },
+  {
+   "c": {
+    "id": 11,
+    "type": 96,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "jump",
+   "kw": {},
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 11,
+    "type": 96,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "damage",
+   "kw": {
+    "npc": "x",
+    "count": 12
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 11,
+    "type": 96,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "map",
+   "kw": {},
+   "map_id": 2,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 12,
+    "type": 42,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "kill",
+   "kw": {
+    "npc": "event_hitac_minion",
+    "avatar": "NPC"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 12,
+    "type": 42,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "kill",
+   "kw": {
+    "npc": "other",
+    "avatar": "NPC"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 12,
+    "type": 42,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "kill",
+   "kw": {
+    "npc": "event_hitac_minion",
+    "avatar": "Human"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 12,
+    "type": 42,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "loot",
+   "kw": {
+    "loot": "resource_collectable_bif",
+    "amount": 3
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 12,
+    "type": 42,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "level",
+   "kw": {
+    "value": 7
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 12,
+    "type": 42,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "map",
+   "kw": {
+    "map": 2
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 12,
+    "type": 42,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "map",
+   "kw": {
+    "map": 3
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 12,
+    "type": 42,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "gate",
+   "kw": {
+    "type": "STARTER_GATE"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 12,
+    "type": 42,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "gate",
+   "kw": {
+    "type": "ALPHA_GATE"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 12,
+    "type": 42,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "ore_update",
+   "kw": {
+    "type": "LASER",
+    "ore": "resource_ore_prometium",
+    "amount": 50
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 12,
+    "type": 42,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "sell",
+   "kw": {
+    "ore": 0,
+    "amount": 20
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 12,
+    "type": 42,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "ammo",
+   "kw": {
+    "loot": "ammunition_laser_mcb-25",
+    "count": 100
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 12,
+    "type": 42,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "loot",
+   "kw": {
+    "loot": "resource_ore_prometium",
+    "amount": 2,
+    "box": true
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 12,
+    "type": 42,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "minute",
+   "kw": {},
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 12,
+    "type": 42,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "login",
+   "kw": {},
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 12,
+    "type": 42,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "jump",
+   "kw": {},
+   "map_id": null,
+   "result": 1
+  },
+  {
+   "c": {
+    "id": 12,
+    "type": 42,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "damage",
+   "kw": {
+    "npc": "x",
+    "count": 12
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 12,
+    "type": 42,
+    "matches": [],
+    "mandatory": true,
+    "subConditions": []
+   },
+   "kind": "map",
+   "kw": {},
+   "map_id": 2,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 13,
+    "type": 80,
+    "matches": [
+     "2",
+     "alpha",
+     "beta"
+    ],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 3
+   },
+   "kind": "kill",
+   "kw": {
+    "npc": "event_hitac_minion",
+    "avatar": "NPC"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 13,
+    "type": 80,
+    "matches": [
+     "2",
+     "alpha",
+     "beta"
+    ],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 3
+   },
+   "kind": "kill",
+   "kw": {
+    "npc": "other",
+    "avatar": "NPC"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 13,
+    "type": 80,
+    "matches": [
+     "2",
+     "alpha",
+     "beta"
+    ],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 3
+   },
+   "kind": "kill",
+   "kw": {
+    "npc": "event_hitac_minion",
+    "avatar": "Human"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 13,
+    "type": 80,
+    "matches": [
+     "2",
+     "alpha",
+     "beta"
+    ],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 3
+   },
+   "kind": "loot",
+   "kw": {
+    "loot": "resource_collectable_bif",
+    "amount": 3
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 13,
+    "type": 80,
+    "matches": [
+     "2",
+     "alpha",
+     "beta"
+    ],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 3
+   },
+   "kind": "level",
+   "kw": {
+    "value": 7
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 13,
+    "type": 80,
+    "matches": [
+     "2",
+     "alpha",
+     "beta"
+    ],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 3
+   },
+   "kind": "map",
+   "kw": {
+    "map": 2
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 13,
+    "type": 80,
+    "matches": [
+     "2",
+     "alpha",
+     "beta"
+    ],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 3
+   },
+   "kind": "map",
+   "kw": {
+    "map": 3
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 13,
+    "type": 80,
+    "matches": [
+     "2",
+     "alpha",
+     "beta"
+    ],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 3
+   },
+   "kind": "gate",
+   "kw": {
+    "type": "STARTER_GATE"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 13,
+    "type": 80,
+    "matches": [
+     "2",
+     "alpha",
+     "beta"
+    ],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 3
+   },
+   "kind": "gate",
+   "kw": {
+    "type": "ALPHA_GATE"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 13,
+    "type": 80,
+    "matches": [
+     "2",
+     "alpha",
+     "beta"
+    ],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 3
+   },
+   "kind": "ore_update",
+   "kw": {
+    "type": "LASER",
+    "ore": "resource_ore_prometium",
+    "amount": 50
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 13,
+    "type": 80,
+    "matches": [
+     "2",
+     "alpha",
+     "beta"
+    ],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 3
+   },
+   "kind": "sell",
+   "kw": {
+    "ore": 0,
+    "amount": 20
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 13,
+    "type": 80,
+    "matches": [
+     "2",
+     "alpha",
+     "beta"
+    ],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 3
+   },
+   "kind": "ammo",
+   "kw": {
+    "loot": "ammunition_laser_mcb-25",
+    "count": 100
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 13,
+    "type": 80,
+    "matches": [
+     "2",
+     "alpha",
+     "beta"
+    ],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 3
+   },
+   "kind": "loot",
+   "kw": {
+    "loot": "resource_ore_prometium",
+    "amount": 2,
+    "box": true
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 13,
+    "type": 80,
+    "matches": [
+     "2",
+     "alpha",
+     "beta"
+    ],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 3
+   },
+   "kind": "minute",
+   "kw": {},
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 13,
+    "type": 80,
+    "matches": [
+     "2",
+     "alpha",
+     "beta"
+    ],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 3
+   },
+   "kind": "login",
+   "kw": {},
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 13,
+    "type": 80,
+    "matches": [
+     "2",
+     "alpha",
+     "beta"
+    ],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 3
+   },
+   "kind": "jump",
+   "kw": {},
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 13,
+    "type": 80,
+    "matches": [
+     "2",
+     "alpha",
+     "beta"
+    ],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 3
+   },
+   "kind": "damage",
+   "kw": {
+    "npc": "x",
+    "count": 12
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 13,
+    "type": 80,
+    "matches": [
+     "2",
+     "alpha",
+     "beta"
+    ],
+    "mandatory": true,
+    "subConditions": [],
+    "targetValue": 3
+   },
+   "kind": "map",
+   "kw": {},
+   "map_id": 2,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 14,
+    "type": 34,
+    "matches": [
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": [
+     {
+      "type": 77,
+      "matches": [
+       2
+      ]
+     }
+    ]
+   },
+   "kind": "kill",
+   "kw": {
+    "npc": "event_hitac_minion",
+    "avatar": "NPC"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 14,
+    "type": 34,
+    "matches": [
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": [
+     {
+      "type": 77,
+      "matches": [
+       2
+      ]
+     }
+    ]
+   },
+   "kind": "kill",
+   "kw": {
+    "npc": "other",
+    "avatar": "NPC"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 14,
+    "type": 34,
+    "matches": [
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": [
+     {
+      "type": 77,
+      "matches": [
+       2
+      ]
+     }
+    ]
+   },
+   "kind": "kill",
+   "kw": {
+    "npc": "event_hitac_minion",
+    "avatar": "Human"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 14,
+    "type": 34,
+    "matches": [
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": [
+     {
+      "type": 77,
+      "matches": [
+       2
+      ]
+     }
+    ]
+   },
+   "kind": "loot",
+   "kw": {
+    "loot": "resource_collectable_bif",
+    "amount": 3
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 14,
+    "type": 34,
+    "matches": [
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": [
+     {
+      "type": 77,
+      "matches": [
+       2
+      ]
+     }
+    ]
+   },
+   "kind": "level",
+   "kw": {
+    "value": 7
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 14,
+    "type": 34,
+    "matches": [
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": [
+     {
+      "type": 77,
+      "matches": [
+       2
+      ]
+     }
+    ]
+   },
+   "kind": "map",
+   "kw": {
+    "map": 2
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 14,
+    "type": 34,
+    "matches": [
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": [
+     {
+      "type": 77,
+      "matches": [
+       2
+      ]
+     }
+    ]
+   },
+   "kind": "map",
+   "kw": {
+    "map": 3
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 14,
+    "type": 34,
+    "matches": [
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": [
+     {
+      "type": 77,
+      "matches": [
+       2
+      ]
+     }
+    ]
+   },
+   "kind": "gate",
+   "kw": {
+    "type": "STARTER_GATE"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 14,
+    "type": 34,
+    "matches": [
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": [
+     {
+      "type": 77,
+      "matches": [
+       2
+      ]
+     }
+    ]
+   },
+   "kind": "gate",
+   "kw": {
+    "type": "ALPHA_GATE"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 14,
+    "type": 34,
+    "matches": [
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": [
+     {
+      "type": 77,
+      "matches": [
+       2
+      ]
+     }
+    ]
+   },
+   "kind": "ore_update",
+   "kw": {
+    "type": "LASER",
+    "ore": "resource_ore_prometium",
+    "amount": 50
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 14,
+    "type": 34,
+    "matches": [
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": [
+     {
+      "type": 77,
+      "matches": [
+       2
+      ]
+     }
+    ]
+   },
+   "kind": "sell",
+   "kw": {
+    "ore": 0,
+    "amount": 20
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 14,
+    "type": 34,
+    "matches": [
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": [
+     {
+      "type": 77,
+      "matches": [
+       2
+      ]
+     }
+    ]
+   },
+   "kind": "ammo",
+   "kw": {
+    "loot": "ammunition_laser_mcb-25",
+    "count": 100
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 14,
+    "type": 34,
+    "matches": [
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": [
+     {
+      "type": 77,
+      "matches": [
+       2
+      ]
+     }
+    ]
+   },
+   "kind": "loot",
+   "kw": {
+    "loot": "resource_ore_prometium",
+    "amount": 2,
+    "box": true
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 14,
+    "type": 34,
+    "matches": [
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": [
+     {
+      "type": 77,
+      "matches": [
+       2
+      ]
+     }
+    ]
+   },
+   "kind": "minute",
+   "kw": {},
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 14,
+    "type": 34,
+    "matches": [
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": [
+     {
+      "type": 77,
+      "matches": [
+       2
+      ]
+     }
+    ]
+   },
+   "kind": "login",
+   "kw": {},
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 14,
+    "type": 34,
+    "matches": [
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": [
+     {
+      "type": 77,
+      "matches": [
+       2
+      ]
+     }
+    ]
+   },
+   "kind": "jump",
+   "kw": {},
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 14,
+    "type": 34,
+    "matches": [
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": [
+     {
+      "type": 77,
+      "matches": [
+       2
+      ]
+     }
+    ]
+   },
+   "kind": "damage",
+   "kw": {
+    "npc": "x",
+    "count": 12
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 14,
+    "type": 34,
+    "matches": [
+     "1"
+    ],
+    "mandatory": true,
+    "subConditions": [
+     {
+      "type": 77,
+      "matches": [
+       2
+      ]
+     }
+    ]
+   },
+   "kind": "map",
+   "kw": {},
+   "map_id": 2,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 15,
+    "type": 6,
+    "matches": [
+     "x"
+    ],
+    "mandatory": true,
+    "subConditions": [
+     {
+      "type": 97,
+      "matches": [
+       "HitacAssault2016"
+      ]
+     }
+    ]
+   },
+   "kind": "kill",
+   "kw": {
+    "npc": "event_hitac_minion",
+    "avatar": "NPC"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 15,
+    "type": 6,
+    "matches": [
+     "x"
+    ],
+    "mandatory": true,
+    "subConditions": [
+     {
+      "type": 97,
+      "matches": [
+       "HitacAssault2016"
+      ]
+     }
+    ]
+   },
+   "kind": "kill",
+   "kw": {
+    "npc": "other",
+    "avatar": "NPC"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 15,
+    "type": 6,
+    "matches": [
+     "x"
+    ],
+    "mandatory": true,
+    "subConditions": [
+     {
+      "type": 97,
+      "matches": [
+       "HitacAssault2016"
+      ]
+     }
+    ]
+   },
+   "kind": "kill",
+   "kw": {
+    "npc": "event_hitac_minion",
+    "avatar": "Human"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 15,
+    "type": 6,
+    "matches": [
+     "x"
+    ],
+    "mandatory": true,
+    "subConditions": [
+     {
+      "type": 97,
+      "matches": [
+       "HitacAssault2016"
+      ]
+     }
+    ]
+   },
+   "kind": "loot",
+   "kw": {
+    "loot": "resource_collectable_bif",
+    "amount": 3
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 15,
+    "type": 6,
+    "matches": [
+     "x"
+    ],
+    "mandatory": true,
+    "subConditions": [
+     {
+      "type": 97,
+      "matches": [
+       "HitacAssault2016"
+      ]
+     }
+    ]
+   },
+   "kind": "level",
+   "kw": {
+    "value": 7
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 15,
+    "type": 6,
+    "matches": [
+     "x"
+    ],
+    "mandatory": true,
+    "subConditions": [
+     {
+      "type": 97,
+      "matches": [
+       "HitacAssault2016"
+      ]
+     }
+    ]
+   },
+   "kind": "map",
+   "kw": {
+    "map": 2
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 15,
+    "type": 6,
+    "matches": [
+     "x"
+    ],
+    "mandatory": true,
+    "subConditions": [
+     {
+      "type": 97,
+      "matches": [
+       "HitacAssault2016"
+      ]
+     }
+    ]
+   },
+   "kind": "map",
+   "kw": {
+    "map": 3
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 15,
+    "type": 6,
+    "matches": [
+     "x"
+    ],
+    "mandatory": true,
+    "subConditions": [
+     {
+      "type": 97,
+      "matches": [
+       "HitacAssault2016"
+      ]
+     }
+    ]
+   },
+   "kind": "gate",
+   "kw": {
+    "type": "STARTER_GATE"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 15,
+    "type": 6,
+    "matches": [
+     "x"
+    ],
+    "mandatory": true,
+    "subConditions": [
+     {
+      "type": 97,
+      "matches": [
+       "HitacAssault2016"
+      ]
+     }
+    ]
+   },
+   "kind": "gate",
+   "kw": {
+    "type": "ALPHA_GATE"
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 15,
+    "type": 6,
+    "matches": [
+     "x"
+    ],
+    "mandatory": true,
+    "subConditions": [
+     {
+      "type": 97,
+      "matches": [
+       "HitacAssault2016"
+      ]
+     }
+    ]
+   },
+   "kind": "ore_update",
+   "kw": {
+    "type": "LASER",
+    "ore": "resource_ore_prometium",
+    "amount": 50
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 15,
+    "type": 6,
+    "matches": [
+     "x"
+    ],
+    "mandatory": true,
+    "subConditions": [
+     {
+      "type": 97,
+      "matches": [
+       "HitacAssault2016"
+      ]
+     }
+    ]
+   },
+   "kind": "sell",
+   "kw": {
+    "ore": 0,
+    "amount": 20
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 15,
+    "type": 6,
+    "matches": [
+     "x"
+    ],
+    "mandatory": true,
+    "subConditions": [
+     {
+      "type": 97,
+      "matches": [
+       "HitacAssault2016"
+      ]
+     }
+    ]
+   },
+   "kind": "ammo",
+   "kw": {
+    "loot": "ammunition_laser_mcb-25",
+    "count": 100
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 15,
+    "type": 6,
+    "matches": [
+     "x"
+    ],
+    "mandatory": true,
+    "subConditions": [
+     {
+      "type": 97,
+      "matches": [
+       "HitacAssault2016"
+      ]
+     }
+    ]
+   },
+   "kind": "loot",
+   "kw": {
+    "loot": "resource_ore_prometium",
+    "amount": 2,
+    "box": true
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 15,
+    "type": 6,
+    "matches": [
+     "x"
+    ],
+    "mandatory": true,
+    "subConditions": [
+     {
+      "type": 97,
+      "matches": [
+       "HitacAssault2016"
+      ]
+     }
+    ]
+   },
+   "kind": "minute",
+   "kw": {},
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 15,
+    "type": 6,
+    "matches": [
+     "x"
+    ],
+    "mandatory": true,
+    "subConditions": [
+     {
+      "type": 97,
+      "matches": [
+       "HitacAssault2016"
+      ]
+     }
+    ]
+   },
+   "kind": "login",
+   "kw": {},
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 15,
+    "type": 6,
+    "matches": [
+     "x"
+    ],
+    "mandatory": true,
+    "subConditions": [
+     {
+      "type": 97,
+      "matches": [
+       "HitacAssault2016"
+      ]
+     }
+    ]
+   },
+   "kind": "jump",
+   "kw": {},
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 15,
+    "type": 6,
+    "matches": [
+     "x"
+    ],
+    "mandatory": true,
+    "subConditions": [
+     {
+      "type": 97,
+      "matches": [
+       "HitacAssault2016"
+      ]
+     }
+    ]
+   },
+   "kind": "damage",
+   "kw": {
+    "npc": "x",
+    "count": 12
+   },
+   "map_id": null,
+   "result": 0
+  },
+  {
+   "c": {
+    "id": 15,
+    "type": 6,
+    "matches": [
+     "x"
+    ],
+    "mandatory": true,
+    "subConditions": [
+     {
+      "type": 97,
+      "matches": [
+       "HitacAssault2016"
+      ]
+     }
+    ]
+   },
+   "kind": "map",
+   "kw": {},
+   "map_id": 2,
+   "result": 0
+  }
+ ],
+ "ammo": [
+  [
+   "ammunition_laser_mcb-50",
+   "1"
+  ],
+  [
+   "ammunition_rocket_plt-2021",
+   "2"
+  ],
+  [
+   "ammunition_mine_acm-01",
+   "3"
+  ],
+  [
+   "ammunition_specialammo_x",
+   "4"
+  ]
+ ],
+ "root": {
+  "ordered": false,
+  "mandatoryCount": 0,
+  "modifier": [
+   {
+    "condition": {
+     "id": 101,
+     "type": 6,
+     "matches": [
+      "event_hitac_minion"
+     ],
+     "mandatory": true,
+     "subConditions": [],
+     "targetValue": 2
+    },
+    "questCase": {
+     "id": 0,
+     "modifier": []
+    }
+   },
+   {
+    "condition": {
+     "id": 102,
+     "type": 67,
+     "matches": [
+      "resource_collectable_bif"
+     ],
+     "mandatory": true,
+     "subConditions": [],
+     "targetValue": 10
+    },
+    "questCase": {
+     "id": 0,
+     "modifier": []
+    }
+   }
+  ]
+ },
+ "vals0": {
+  "101": 0,
+  "102": 0
+ },
+ "profile": {
+  "pilot": {
+   "level": 1
+  }
+ },
+ "advance": [
+  {
+   "kind": "kill",
+   "kw": {
+    "npc": "event_hitac_minion",
+    "avatar": "NPC"
+   },
+   "map_id": null,
+   "messages": [
+    [
+     "QuestConditionUpdateCommand",
+     {
+      "questConditionId": 101,
+      "state": {
+       "currentValue": 1,
+       "active": true,
+       "completed": false,
+       "_": "QuestConditionStateModule"
+      }
+     }
+    ]
+   ],
+   "vals": {
+    "101": 1,
+    "102": 0
+   },
+   "done": false
+  },
+  {
+   "kind": "kill",
+   "kw": {
+    "npc": "event_hitac_minion",
+    "avatar": "NPC"
+   },
+   "map_id": null,
+   "messages": [
+    [
+     "QuestConditionUpdateCommand",
+     {
+      "questConditionId": 101,
+      "state": {
+       "currentValue": 2,
+       "active": true,
+       "completed": false,
+       "_": "QuestConditionStateModule"
+      }
+     }
+    ],
+    [
+     "QuestConditionUpdateCommand",
+     {
+      "questConditionId": 101,
+      "state": {
+       "currentValue": 2,
+       "active": false,
+       "completed": true,
+       "_": "QuestConditionStateModule"
+      }
+     }
+    ]
+   ],
+   "vals": {
+    "101": 2,
+    "102": 0
+   },
+   "done": false
+  },
+  {
+   "kind": "kill",
+   "kw": {
+    "npc": "event_hitac_minion",
+    "avatar": "NPC"
+   },
+   "map_id": null,
+   "messages": [],
+   "vals": {
+    "101": 2,
+    "102": 0
+   },
+   "done": false
+  },
+  {
+   "kind": "loot",
+   "kw": {
+    "loot": "resource_collectable_bif",
+    "amount": 4
+   },
+   "map_id": null,
+   "messages": [
+    [
+     "QuestConditionUpdateCommand",
+     {
+      "questConditionId": 102,
+      "state": {
+       "currentValue": 4,
+       "active": true,
+       "completed": false,
+       "_": "QuestConditionStateModule"
+      }
+     }
+    ]
+   ],
+   "vals": {
+    "101": 2,
+    "102": 4
+   },
+   "done": false
+  },
+  {
+   "kind": "loot",
+   "kw": {
+    "loot": "resource_collectable_bif",
+    "amount": 9
+   },
+   "map_id": null,
+   "messages": [
+    [
+     "QuestConditionUpdateCommand",
+     {
+      "questConditionId": 102,
+      "state": {
+       "currentValue": 10,
+       "active": true,
+       "completed": false,
+       "_": "QuestConditionStateModule"
+      }
+     }
+    ],
+    [
+     "QuestConditionUpdateCommand",
+     {
+      "questConditionId": 102,
+      "state": {
+       "currentValue": 10,
+       "active": false,
+       "completed": true,
+       "_": "QuestConditionStateModule"
+      }
+     }
+    ]
+   ],
+   "vals": {
+    "101": 2,
+    "102": 10
+   },
+   "done": true
+  }
+ ]
+}
