@@ -562,6 +562,8 @@ struct Session {
     play_start: Option<f64>,
     /// The gate info the client holds (`Gates.sent`).
     gates_sent: Option<String>,
+    /// The R-Zone is queued (`refraction_zone.queued`); the world's start sends it again.
+    rzone_queued: bool,
 }
 
 impl Session {
@@ -598,6 +600,7 @@ impl Session {
             contacts_last: Some(contacts::Rows::new()),
             play_start: None,
             gates_sent: None,
+            rzone_queued: false,
         }
     }
 
@@ -1899,6 +1902,7 @@ impl Session {
             | "RzoneConfirmRequest"
             | "RzoneCancelRequest"
             | "RzoneLeaveMapRequest" => {
+                self.rzone_queued = name == "RzoneSignUpRequest";
                 let kind = name.to_string();
                 let msgs = {
                     let game = self.game.clone();
@@ -4668,6 +4672,14 @@ impl Session {
         let msgs = w.take(now);
         if !msgs.is_empty() {
             let _ = self.write(game.encode_msgs(msgs));
+        }
+        // refraction_zone.attach: a queued pilot sees the Queueing state again when the map opens
+        if self.rzone_queued {
+            let (n, m) = (
+                "RzoneStatusCommand".to_string(),
+                json!({"statusType": {"_": "RzoneQueueingStatusModule"}}),
+            );
+            let _ = self.write(game.encode_msgs(vec![(n, m)]));
         }
         let w = Arc::new(Mutex::new(w));
         self.world = Some(w.clone());

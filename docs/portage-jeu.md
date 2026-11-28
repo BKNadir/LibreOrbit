@@ -1507,3 +1507,19 @@ période, `NormalTipsCommand`). Vérification : `crates/lo-game/tests/tips.rs` c
 par `tools/tips_diff/gen_fixture.py` (fenêtres, fermeture, niveaux 1 à 13, fonctions utilisées, notifications) —
 messages, journaux et états identiques. Les appels par la montée de niveau (`world.py`/quêtes) et par les
 notifications d'événement (`event_maps.py`) restent à brancher.
+
+## Enchères, rivaux virtuels (`auction.py`)
+
+`auction.rs` complète les rivaux virtuels : `plan` (intérêt, budget selon le prix ou la fourchette, pas de mise,
+moment des mises, nom et identifiant, tous tirés par `random.Random('<type>|<loot>|<fin>|<niveau>')`), `rival`
+(mises du plan jusqu'à `now`, blocage des Timid/Moderate sur la mise du joueur, réponse des Competitive/Aggressive
+après un délai de réaction tiré par `random.Random('<graine>|<instant>')`, au plus tard 5 s avant la fin), et
+l'intégration au calcul des fenêtres (`highestBid`, nom et identifiant du plus offrant). Vérification :
+`crates/lo-game/tests/auction_rivals.rs` contre `tests/fixtures/auction_rivals.json` écrit par
+`tools/auction_diff/gen_fixture.py` (trois lots heure/jour/semaine × quatre niveaux, plans et mises à trois instants
+avec et sans mise du joueur) — identiques. Restent le règlement de fin de période (récompense, courrier), les
+auto-enchères et alarmes du panneau et les événements.
+
+`refraction_zone.py` : l'état de file est conservé par la session (`rzone_queued`) et renvoyé par le paquet de départ
+du monde (`attach`) comme `RzoneStatusCommand` avec `RzoneQueueingStatusModule` ; les annulations le remettent à
+l'état d'inscription (vérifié par les requêtes ; le paquet « ready » complet reste à comparer avec le monde).

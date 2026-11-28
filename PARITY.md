@@ -13,8 +13,8 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 - Requêtes du protocole : **305 / 308** cases cochées, 3 BLOQUÉES, soit **292 / 295** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
-- Modules Python : **27 complets**, 27 partiels,
-  61 à faire.
+- Modules Python : **27 complets**, 28 partiels,
+  60 à faire.
 
 ## 1. Protocole du serveur de jeu
 
@@ -475,7 +475,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [x] | `armory.py` | 200 | lo-game::armory (`tools/game_diff` armory_*) |
 | [x] | `assembly.py` | 431 | lo-game::assembly (`tools/game_diff` asm_* ; liste de connexion, onglet Upgrade et filtres compris) |
 | [ ] | `astral.py` | 511 | à porter |
-| [ ] | `auction.py` | 487 | à porter |
+| [~] | `auction.py` | 487 | listes, offres, achat immédiat, drapeau de courrier et rivaux virtuels (plans et mises semés) ; règlement de fin de période, courrier, auto-enchères et alarmes à faire |
 | [~] | `autopilot.py` | 181 | info et sauvegarde du pilote automatique ; vol automatique à faire |
 | [x] | `bank.py` | 48 | lo-game::bank (`tools/game_diff` bank_claim ; l'accumulation des gains d'uridium de la boutique est portée) |
 | [ ] | `battle_pass.py` | 309 | à porter |
@@ -551,7 +551,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [ ] | `quest_tracker.py` | 211 | à porter |
 | [x] | `rankings.py` | 71 | lo-game::rankings (`tools/game_diff` rank_reward ; plages et titres de set dans les fenêtres EBL/Astral) — `confirmation` portée, exercée par les portes d'événement à venir |
 | [x] | `ranks.py` | 638 | lo-game::ranks (`tools/profile_diff`) |
-| [~] | `refraction_zone.py` | 31 | requêtes de veille (file et inscription) ; état de file dans le paquet ready (changement de carte) à faire |
+| [~] | `refraction_zone.py` | 31 | requêtes de veille (file et inscription) et état de file renvoyé au départ du monde (attach) ; rechargement de carte à faire |
 | [ ] | `resonator.py` | 337 | à porter |
 | [ ] | `return_pass.py` | 412 | à porter |
 | [x] | `reward_renewal.py` | 166 | lo-game::reward_renewal (`crates/lo-game/tests/reward_renewal.rs`, fixture de `tools/reward_diff/gen_fixture.py`) |

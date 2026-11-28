@@ -74,6 +74,154 @@ impl Auction {
     }
 
     /// `unit_price`: the instant-buy price (a drone's rises with the ones owned).
+    /// `plan`: the virtual rival's plan for this period (`None` when there is none).
+    pub fn plan(
+        &self,
+        lot: &(String, String, String, i64, bool, i64),
+        end: i64,
+        level: i64,
+    ) -> Option<Plan> {
+        let cfg = self.d["rivals"]["levels"].get(level.to_string())?;
+        let (loot, _, kind, _, instant, price) = lot;
+        let seed = format!("{kind}|{loot}|{end}|{level}");
+        let mut r = lo_core::pyrandom::Random::from_str_seed(&seed);
+        if r.random() >= cfg.get("interest").and_then(Value::as_f64).unwrap_or(0.0) {
+            return None;
+        }
+        let pair = |k: &str| {
+            let a = cfg.get(k).and_then(Value::as_array);
+            (
+                a.and_then(|a| a.first())
+                    .and_then(Value::as_f64)
+                    .unwrap_or(0.0),
+                a.and_then(|a| a.get(1))
+                    .and_then(Value::as_f64)
+                    .unwrap_or(0.0),
+            )
+        };
+        let budget = if *instant && *price != 0 {
+            let (lo, hi) = pair("multiplier");
+            *price as f64 * r.uniform(lo, hi)
+        } else {
+            let (lo, hi) = pair("unpriced");
+            r.uniform(lo, hi)
+        };
+        let least = self.d["min_bid"].as_i64().unwrap_or(0);
+        let step = self.d["increase"].as_i64().unwrap_or(0);
+        let budget = (least + step).max(round4(budget));
+        let (lo, hi) = pair("last");
+        let last = round4(budget as f64 * r.uniform(lo, hi));
+        let final_ = least.max(last.min(budget - step));
+        let span = match kind.as_str() {
+            "hour" => 3600.0,
+            "day" => 86400.0,
+            _ => 7.0 * 86400.0,
+        };
+        let steps_max = cfg.get("step").and_then(Value::as_i64).unwrap_or(1);
+        let mut times: Vec<f64> = (0..r.randint(1, steps_max))
+            .map(|_| end as f64 - span + span * r.uniform(0.0, 0.95))
+            .collect();
+        times.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+        let mut fracs: Vec<f64> = times
+            .iter()
+            .take(times.len().saturating_sub(1))
+            .map(|_| r.uniform(0.2, 1.0))
+            .collect();
+        fracs.push(1.0);
+        fracs.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+        let mut steps: Vec<(f64, i64)> = Vec::new();
+        let mut last_bid = 0;
+        for (t, fr) in times.into_iter().zip(fracs) {
+            let a = least.max(round4(final_ as f64 * fr));
+            if a > last_bid {
+                steps.push((t, a));
+                last_bid = a;
+            }
+        }
+        let names = self.d["rivals"]["names"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        let attach = self.d["rivals"]["attachments"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        let name = format!(
+            "{}{}",
+            names
+                .get(r.randbelow(names.len() as u64) as usize)
+                .and_then(Value::as_str)
+                .unwrap_or(""),
+            attach
+                .get(r.randbelow(attach.len() as u64) as usize)
+                .and_then(Value::as_str)
+                .unwrap_or("")
+        );
+        Some(Plan {
+            budget,
+            steps,
+            name,
+            id: 900_000 + r.randbelow(100_000) as i64,
+            seed,
+            outbids: cfg.get("outbids").is_some_and(lo_core::settings::truthy),
+            reaction: pair("reaction"),
+        })
+    }
+
+    /// `rival`: the rival's bid at `now` -> `(bid, name, id)`; `(0, "", 0)` without a rival.
+    pub fn rival(
+        &self,
+        lot: &(String, String, String, i64, bool, i64),
+        end: i64,
+        now: f64,
+        bid: Option<(i64, i64)>,
+        level: i64,
+    ) -> (i64, String, i64) {
+        if level == 0 {
+            return (0, String::new(), 0);
+        }
+        let Some(plan) = self.plan(lot, end, level) else {
+            return (0, String::new(), 0);
+        };
+        let at = |t: f64| {
+            plan.steps
+                .iter()
+                .filter(|(s, _)| *s <= t)
+                .map(|(_, a)| *a)
+                .max()
+                .unwrap_or(0)
+        };
+        let mut v = at(now);
+        if let Some((price, t0)) = bid
+            && price > 0
+        {
+            if !plan.outbids {
+                v = v.min(at(t0 as f64));
+            } else if price < plan.budget {
+                let mut r =
+                    lo_core::pyrandom::Random::from_str_seed(&format!("{}|{t0}", plan.seed));
+                let span = match lot.2.as_str() {
+                    "hour" => 3600.0,
+                    "day" => 86400.0,
+                    _ => 7.0 * 86400.0,
+                };
+                let delay = span * r.uniform(plan.reaction.0, plan.reaction.1);
+                let answer_at = (t0 as f64 + delay).min(end as f64 - LAST_SEC as f64);
+                if now >= answer_at {
+                    v = v.max(
+                        plan.budget
+                            .min(price + self.d["increase"].as_i64().unwrap_or(0)),
+                    );
+                }
+            }
+        }
+        if v > 0 {
+            (v, plan.name, plan.id)
+        } else {
+            (0, String::new(), 0)
+        }
+    }
+
     fn unit_price(
         &self,
         shop: &Shop,
@@ -375,4 +523,23 @@ fn thousands(n: i64) -> String {
         out.push(c);
     }
     if n < 0 { format!("-{out}") } else { out }
+}
+
+/// A rival's plan for a period (`auction.plan`).
+pub struct Plan {
+    pub budget: i64,
+    pub steps: Vec<(f64, i64)>,
+    pub name: String,
+    pub id: i64,
+    pub seed: String,
+    outbids: bool,
+    reaction: (f64, f64),
+}
+
+/// The rival answers at the latest this long before the period ends.
+const LAST_SEC: i64 = 5;
+
+/// Python's `round(v, -4)`: to the nearest ten thousand (ties to even).
+fn round4(v: f64) -> i64 {
+    (v / 10000.0).round_ties_even() as i64 * 10000
 }

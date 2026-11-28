@@ -1,0 +1,850 @@
+{
+ "cases": [
+  {
+   "lot": {
+    "loot": "ammunition_laser_mcb-25",
+    "group": "battery",
+    "type": "hour",
+    "count": 1000,
+    "instant": true,
+    "price": 500
+   },
+   "end": 1790001000,
+   "level": 1,
+   "plan": null,
+   "rivals": [
+    {
+     "now": 1789998000,
+     "bid": null,
+     "value": 0,
+     "name": "",
+     "id": 0
+    },
+    {
+     "now": 1789998000,
+     "bid": {
+      "bid": 30000,
+      "time": 1789999000
+     },
+     "value": 0,
+     "name": "",
+     "id": 0
+    },
+    {
+     "now": 1789998000,
+     "bid": {
+      "bid": 10000000,
+      "time": 1790000000
+     },
+     "value": 0,
+     "name": "",
+     "id": 0
+    },
+    {
+     "now": 1790000400,
+     "bid": null,
+     "value": 0,
+     "name": "",
+     "id": 0
+    },
+    {
+     "now": 1790000400,
+     "bid": {
+      "bid": 30000,
+      "time": 1789999000
+     },
+     "value": 0,
+     "name": "",
+     "id": 0
+    },
+    {
+     "now": 1790000400,
+     "bid": {
+      "bid": 10000000,
+      "time": 1790000000
+     },
+     "value": 0,
+     "name": "",
+     "id": 0
+    },
+    {
+     "now": 1790000990,
+     "bid": null,
+     "value": 0,
+     "name": "",
+     "id": 0
+    },
+    {
+     "now": 1790000990,
+     "bid": {
+      "bid": 30000,
+      "time": 1789999000
+     },
+     "value": 0,
+     "name": "",
+     "id": 0
+    },
+    {
+     "now": 1790000990,
+     "bid": {
+      "bid": 10000000,
+      "time": 1790000000
+     },
+     "value": 0,
+     "name": "",
+     "id": 0
+    }
+   ]
+  },
+  {
+   "lot": {
+    "loot": "ammunition_laser_mcb-25",
+    "group": "battery",
+    "type": "hour",
+    "count": 1000,
+    "instant": true,
+    "price": 500
+   },
+   "end": 1790001000,
+   "level": 2,
+   "plan": {
+    "budget": 20000,
+    "steps": [
+     [
+      1789997931.290211,
+      10000
+     ]
+    ],
+    "name": "RavenHunter",
+    "id": 960910
+   },
+   "rivals": [
+    {
+     "now": 1789998000,
+     "bid": null,
+     "value": 10000,
+     "name": "RavenHunter",
+     "id": 960910
+    },
+    {
+     "now": 1789998000,
+     "bid": {
+      "bid": 30000,
+      "time": 1789999000
+     },
+     "value": 10000,
+     "name": "RavenHunter",
+     "id": 960910
+    },
+    {
+     "now": 1789998000,
+     "bid": {
+      "bid": 10000000,
+      "time": 1790000000
+     },
+     "value": 10000,
+     "name": "RavenHunter",
+     "id": 960910
+    },
+    {
+     "now": 1790000400,
+     "bid": null,
+     "value": 10000,
+     "name": "RavenHunter",
+     "id": 960910
+    },
+    {
+     "now": 1790000400,
+     "bid": {
+      "bid": 30000,
+      "time": 1789999000
+     },
+     "value": 10000,
+     "name": "RavenHunter",
+     "id": 960910
+    },
+    {
+     "now": 1790000400,
+     "bid": {
+      "bid": 10000000,
+      "time": 1790000000
+     },
+     "value": 10000,
+     "name": "RavenHunter",
+     "id": 960910
+    },
+    {
+     "now": 1790000990,
+     "bid": null,
+     "value": 10000,
+     "name": "RavenHunter",
+     "id": 960910
+    },
+    {
+     "now": 1790000990,
+     "bid": {
+      "bid": 30000,
+      "time": 1789999000
+     },
+     "value": 10000,
+     "name": "RavenHunter",
+     "id": 960910
+    },
+    {
+     "now": 1790000990,
+     "bid": {
+      "bid": 10000000,
+      "time": 1790000000
+     },
+     "value": 10000,
+     "name": "RavenHunter",
+     "id": 960910
+    }
+   ]
+  },
+  {
+   "lot": {
+    "loot": "ammunition_laser_mcb-25",
+    "group": "battery",
+    "type": "hour",
+    "count": 1000,
+    "instant": true,
+    "price": 500
+   },
+   "end": 1790001000,
+   "level": 3,
+   "plan": {
+    "budget": 20000,
+    "steps": [
+     [
+      1789997787.1953886,
+      10000
+     ]
+    ],
+    "name": "Quasar-EIC",
+    "id": 975944
+   },
+   "rivals": [
+    {
+     "now": 1789998000,
+     "bid": null,
+     "value": 10000,
+     "name": "Quasar-EIC",
+     "id": 975944
+    },
+    {
+     "now": 1789998000,
+     "bid": {
+      "bid": 30000,
+      "time": 1789999000
+     },
+     "value": 10000,
+     "name": "Quasar-EIC",
+     "id": 975944
+    },
+    {
+     "now": 1789998000,
+     "bid": {
+      "bid": 10000000,
+      "time": 1790000000
+     },
+     "value": 10000,
+     "name": "Quasar-EIC",
+     "id": 975944
+    },
+    {
+     "now": 1790000400,
+     "bid": null,
+     "value": 10000,
+     "name": "Quasar-EIC",
+     "id": 975944
+    },
+    {
+     "now": 1790000400,
+     "bid": {
+      "bid": 30000,
+      "time": 1789999000
+     },
+     "value": 10000,
+     "name": "Quasar-EIC",
+     "id": 975944
+    },
+    {
+     "now": 1790000400,
+     "bid": {
+      "bid": 10000000,
+      "time": 1790000000
+     },
+     "value": 10000,
+     "name": "Quasar-EIC",
+     "id": 975944
+    },
+    {
+     "now": 1790000990,
+     "bid": null,
+     "value": 10000,
+     "name": "Quasar-EIC",
+     "id": 975944
+    },
+    {
+     "now": 1790000990,
+     "bid": {
+      "bid": 30000,
+      "time": 1789999000
+     },
+     "value": 10000,
+     "name": "Quasar-EIC",
+     "id": 975944
+    },
+    {
+     "now": 1790000990,
+     "bid": {
+      "bid": 10000000,
+      "time": 1790000000
+     },
+     "value": 10000,
+     "name": "Quasar-EIC",
+     "id": 975944
+    }
+   ]
+  },
+  {
+   "lot": {
+    "loot": "ammunition_laser_mcb-25",
+    "group": "battery",
+    "type": "hour",
+    "count": 1000,
+    "instant": true,
+    "price": 500
+   },
+   "end": 1790001000,
+   "level": 4,
+   "plan": {
+    "budget": 90000,
+    "steps": [
+     [
+      1789997839.610365,
+      20000
+     ],
+     [
+      1789999992.5057905,
+      30000
+     ],
+     [
+      1790000644.9310365,
+      50000
+     ],
+     [
+      1790000691.4242759,
+      60000
+     ]
+    ],
+    "name": "Astra_01",
+    "id": 956527
+   },
+   "rivals": [
+    {
+     "now": 1789998000,
+     "bid": null,
+     "value": 20000,
+     "name": "Astra_01",
+     "id": 956527
+    },
+    {
+     "now": 1789998000,
+     "bid": {
+      "bid": 30000,
+      "time": 1789999000
+     },
+     "value": 20000,
+     "name": "Astra_01",
+     "id": 956527
+    },
+    {
+     "now": 1789998000,
+     "bid": {
+      "bid": 10000000,
+      "time": 1790000000
+     },
+     "value": 20000,
+     "name": "Astra_01",
+     "id": 956527
+    },
+    {
+     "now": 1790000400,
+     "bid": null,
+     "value": 30000,
+     "name": "Astra_01",
+     "id": 956527
+    },
+    {
+     "now": 1790000400,
+     "bid": {
+      "bid": 30000,
+      "time": 1789999000
+     },
+     "value": 40000,
+     "name": "Astra_01",
+     "id": 956527
+    },
+    {
+     "now": 1790000400,
+     "bid": {
+      "bid": 10000000,
+      "time": 1790000000
+     },
+     "value": 30000,
+     "name": "Astra_01",
+     "id": 956527
+    },
+    {
+     "now": 1790000990,
+     "bid": null,
+     "value": 60000,
+     "name": "Astra_01",
+     "id": 956527
+    },
+    {
+     "now": 1790000990,
+     "bid": {
+      "bid": 30000,
+      "time": 1789999000
+     },
+     "value": 60000,
+     "name": "Astra_01",
+     "id": 956527
+    },
+    {
+     "now": 1790000990,
+     "bid": {
+      "bid": 10000000,
+      "time": 1790000000
+     },
+     "value": 60000,
+     "name": "Astra_01",
+     "id": 956527
+    }
+   ]
+  },
+  {
+   "lot": {
+    "loot": "module_hulm-1",
+    "group": "module",
+    "type": "day",
+    "count": 1,
+    "instant": false,
+    "price": 0
+   },
+   "end": 1790029800,
+   "level": 1,
+   "plan": null,
+   "rivals": [
+    {
+     "now": 1790026800,
+     "bid": null,
+     "value": 0,
+     "name": "",
+     "id": 0
+    },
+    {
+     "now": 1790026800,
+     "bid": {
+      "bid": 30000,
+      "time": 1790027800
+     },
+     "value": 0,
+     "name": "",
+     "id": 0
+    },
+    {
+     "now": 1790026800,
+     "bid": {
+      "bid": 10000000,
+      "time": 1790028800
+     },
+     "value": 0,
+     "name": "",
+     "id": 0
+    },
+    {
+     "now": 1790029200,
+     "bid": null,
+     "value": 0,
+     "name": "",
+     "id": 0
+    },
+    {
+     "now": 1790029200,
+     "bid": {
+      "bid": 30000,
+      "time": 1790027800
+     },
+     "value": 0,
+     "name": "",
+     "id": 0
+    },
+    {
+     "now": 1790029200,
+     "bid": {
+      "bid": 10000000,
+      "time": 1790028800
+     },
+     "value": 0,
+     "name": "",
+     "id": 0
+    },
+    {
+     "now": 1790029790,
+     "bid": null,
+     "value": 0,
+     "name": "",
+     "id": 0
+    },
+    {
+     "now": 1790029790,
+     "bid": {
+      "bid": 30000,
+      "time": 1790027800
+     },
+     "value": 0,
+     "name": "",
+     "id": 0
+    },
+    {
+     "now": 1790029790,
+     "bid": {
+      "bid": 10000000,
+      "time": 1790028800
+     },
+     "value": 0,
+     "name": "",
+     "id": 0
+    }
+   ]
+  },
+  {
+   "lot": {
+    "loot": "module_hulm-1",
+    "group": "module",
+    "type": "day",
+    "count": 1,
+    "instant": false,
+    "price": 0
+   },
+   "end": 1790029800,
+   "level": 2,
+   "plan": null,
+   "rivals": [
+    {
+     "now": 1790026800,
+     "bid": null,
+     "value": 0,
+     "name": "",
+     "id": 0
+    },
+    {
+     "now": 1790026800,
+     "bid": {
+      "bid": 30000,
+      "time": 1790027800
+     },
+     "value": 0,
+     "name": "",
+     "id": 0
+    },
+    {
+     "now": 1790026800,
+     "bid": {
+      "bid": 10000000,
+      "time": 1790028800
+     },
+     "value": 0,
+     "name": "",
+     "id": 0
+    },
+    {
+     "now": 1790029200,
+     "bid": null,
+     "value": 0,
+     "name": "",
+     "id": 0
+    },
+    {
+     "now": 1790029200,
+     "bid": {
+      "bid": 30000,
+      "time": 1790027800
+     },
+     "value": 0,
+     "name": "",
+     "id": 0
+    },
+    {
+     "now": 1790029200,
+     "bid": {
+      "bid": 10000000,
+      "time": 1790028800
+     },
+     "value": 0,
+     "name": "",
+     "id": 0
+    },
+    {
+     "now": 1790029790,
+     "bid": null,
+     "value": 0,
+     "name": "",
+     "id": 0
+    },
+    {
+     "now": 1790029790,
+     "bid": {
+      "bid": 30000,
+      "time": 1790027800
+     },
+     "value": 0,
+     "name": "",
+     "id": 0
+    },
+    {
+     "now": 1790029790,
+     "bid": {
+      "bid": 10000000,
+      "time": 1790028800
+     },
+     "value": 0,
+     "name": "",
+     "id": 0
+    }
+   ]
+  },
+  {
+   "lot": {
+    "loot": "module_hulm-1",
+    "group": "module",
+    "type": "day",
+    "count": 1,
+    "instant": false,
+    "price": 0
+   },
+   "end": 1790029800,
+   "level": 3,
+   "plan": {
+    "budget": 2620000,
+    "steps": [
+     [
+      1789975652.6046693,
+      920000
+     ],
+     [
+      1789976247.8418489,
+      1400000
+     ],
+     [
+      1789995021.2581885,
+      1530000
+     ]
+    ],
+    "name": "Zephyr77",
+    "id": 995379
+   },
+   "rivals": [
+    {
+     "now": 1790026800,
+     "bid": null,
+     "value": 1530000,
+     "name": "Zephyr77",
+     "id": 995379
+    },
+    {
+     "now": 1790026800,
+     "bid": {
+      "bid": 30000,
+      "time": 1790027800
+     },
+     "value": 1530000,
+     "name": "Zephyr77",
+     "id": 995379
+    },
+    {
+     "now": 1790026800,
+     "bid": {
+      "bid": 10000000,
+      "time": 1790028800
+     },
+     "value": 1530000,
+     "name": "Zephyr77",
+     "id": 995379
+    },
+    {
+     "now": 1790029200,
+     "bid": null,
+     "value": 1530000,
+     "name": "Zephyr77",
+     "id": 995379
+    },
+    {
+     "now": 1790029200,
+     "bid": {
+      "bid": 30000,
+      "time": 1790027800
+     },
+     "value": 1530000,
+     "name": "Zephyr77",
+     "id": 995379
+    },
+    {
+     "now": 1790029200,
+     "bid": {
+      "bid": 10000000,
+      "time": 1790028800
+     },
+     "value": 1530000,
+     "name": "Zephyr77",
+     "id": 995379
+    },
+    {
+     "now": 1790029790,
+     "bid": null,
+     "value": 1530000,
+     "name": "Zephyr77",
+     "id": 995379
+    },
+    {
+     "now": 1790029790,
+     "bid": {
+      "bid": 30000,
+      "time": 1790027800
+     },
+     "value": 1530000,
+     "name": "Zephyr77",
+     "id": 995379
+    },
+    {
+     "now": 1790029790,
+     "bid": {
+      "bid": 10000000,
+      "time": 1790028800
+     },
+     "value": 1530000,
+     "name": "Zephyr77",
+     "id": 995379
+    }
+   ]
+  },
+  {
+   "lot": {
+    "loot": "module_hulm-1",
+    "group": "module",
+    "type": "day",
+    "count": 1,
+    "instant": false,
+    "price": 0
+   },
+   "end": 1790029800,
+   "level": 4,
+   "plan": {
+    "budget": 4390000,
+    "steps": [
+     [
+      1789956869.8044407,
+      510000
+     ],
+     [
+      1789986713.9126453,
+      1390000
+     ],
+     [
+      1790017215.9142575,
+      2520000
+     ]
+    ],
+    "name": "SpectreX",
+    "id": 947781
+   },
+   "rivals": [
+    {
+     "now": 1790026800,
+     "bid": null,
+     "value": 2520000,
+     "name": "SpectreX",
+     "id": 947781
+    },
+    {
+     "now": 1790026800,
+     "bid": {
+      "bid": 30000,
+      "time": 1790027800
+     },
+     "value": 2520000,
+     "name": "SpectreX",
+     "id": 947781
+    },
+    {
+     "now": 1790026800,
+     "bid": {
+      "bid": 10000000,
+      "time": 1790028800
+     },
+     "value": 2520000,
+     "name": "SpectreX",
+     "id": 947781
+    },
+    {
+     "now": 1790029200,
+     "bid": null,
+     "value": 2520000,
+     "name": "SpectreX",
+     "id": 947781
+    },
+    {
+     "now": 1790029200,
+     "bid": {
+      "bid": 30000,
+      "time": 1790027800
+     },
+     "value": 2520000,
+     "name": "SpectreX",
+     "id": 947781
+    },
+    {
+     "now": 1790029200,
+     "bid": {
+      "bid": 10000000,
+      "time": 1790028800
+     },
+     "value": 2520000,
+     "name": "SpectreX",
+     "id": 947781
+    },
+    {
+     "now": 1790029790,
+     "bid": null,
+     "value": 2520000,
+     "name": "SpectreX",
+     "id": 947781
+    },
+    {
+     "now": 1790029790,
+     "bid": {
+      "bid": 30000,
+      "time": 1790027800
+     },
+     "value": 2520000,
+     "name": "SpectreX",
+     "id": 947781
+    },
+    {
+     "now": 1790029790,
+     "bid": {
+      "bid": 10000000,
+      "time": 1790028800
+     },
+     "value": 2520000,
+     "name": "SpectreX",
+     "id": 947781
+    }
+   ]
+  }
+ ]
+}
