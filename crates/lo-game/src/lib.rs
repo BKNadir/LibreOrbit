@@ -17,6 +17,7 @@ pub mod battle_pass;
 pub mod booster;
 pub mod bundles;
 pub mod cbs;
+pub mod chromin;
 pub mod clan;
 pub mod combat_items;
 pub mod contacts;
@@ -882,6 +883,8 @@ impl Session {
                         "RerollWindowSettingsModule".to_string(),
                         json!({"rerollPopupSettings": game.ship_modules.reroll_popup(&p)}),
                     ));
+                    // extra_events.login_msgs: the events' counters (Chromin Rush)
+                    msgs.extend(game.shop.chromin.login_msgs(&game.cal, &p, now));
                     // game.py: the monthly rankings' ended month pays at login
                     let log = |s: &str| game.log(s);
                     let rng = &mut self.rng;
@@ -5053,6 +5056,7 @@ impl Session {
             let mut timer = tokio::time::interval(std::time::Duration::from_secs(1));
             timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
             let mut rng = Random::default();
+            let mut crng = Random::default();
             while end_alive.load(std::sync::atomic::Ordering::SeqCst) {
                 timer.tick().await;
                 let now = lo_core::pytime::now();
@@ -5070,14 +5074,25 @@ impl Session {
                             n,
                         )
                     };
-                    end_game.event_end.tick(
+                    let mut msgs = end_game.shop.chromin.tick(
+                        &end_game.shop,
+                        &end_game.items,
+                        &end_game.ship_modules,
+                        &end_game.cal,
+                        &mut p,
+                        &mut crng,
+                        now,
+                        &log,
+                    );
+                    msgs.extend(end_game.event_end.tick(
                         &mut p,
                         &end_game.cal,
                         &end_game.items,
                         &mut resource,
                         now,
                         &log,
-                    )
+                    ));
+                    msgs
                 };
                 if !msgs.is_empty() && end_tx.send(end_game.encode_msgs(msgs)).is_err() {
                     break;

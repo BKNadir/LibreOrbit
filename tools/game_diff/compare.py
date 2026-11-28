@@ -54,6 +54,8 @@ SKYLAB_OFF = '--skylab-off' in sys.argv[6:]
 SKYLAB_UPGRADE = next((a.split('=', 1)[1] for a in sys.argv[6:] if a.startswith('--skylab-upgrade=')), None)
 # `--passes-old=<mode>`: a mode pass of a past month at 100,000 points, nothing claimed (the carry is paid at the next window)
 PASSES_OLD = next((a.split('=', 1)[1] for a in sys.argv[6:] if a.startswith('--passes-old=')), None)
+# `--chromin-old=N`: N Chromin from an ended event (the one-second tick converts it to honor)
+CHROMIN_OLD = next((int(a.split('=', 1)[1]) for a in sys.argv[6:] if a.startswith('--chromin-old=')), None)
 SERVER = os.path.join(OO, 'server')
 STARTUP = ('settings:', 'world:', 'chat listening', 'gs listening')
 
@@ -218,6 +220,9 @@ def main():
             for n in range(len(ITEMS)):
                 part[str(next_id + n)] = {'attribute': [['hitpoints', 4.3]], 'right': 5, 'star': 0}
         profile['next_id'] = next_id + len(ITEMS)
+    if CHROMIN_OLD is not None:
+        profile.setdefault('other_items', {})['resource_collectable_chromin'] = CHROMIN_OLD
+        profile['chromin'] = {'period': 1600000000, 'cap_warning': False}
     if PASSES_OLD:
         profile['passes'] = {PASSES_OLD: {'period': '2000-01', 'points': 100000, 'vip': False,
                                           'claimed': {'n': [], 'v': []}, 'carry': []}}
@@ -235,7 +240,7 @@ def main():
             mod, sec = SKYLAB_UPGRADE.rsplit(':', 1)
             m = profile['skylab']['modules'].setdefault(mod, {'level': 0, 'enabled': True, 'upgrade': None})
             m['upgrade'] = time.time() + float(sec)
-    if ORES is not None or MONEY is not None or LOOT or BANK is not None or ITEMS or ARMORY is not None or ENERGY is not None or GATE_BUILT is not None or AJP or GATE_DONE or SKYLAB_LAST is not None or PASSES_OLD:
+    if ORES is not None or MONEY is not None or LOOT or BANK is not None or ITEMS or ARMORY is not None or ENERGY is not None or GATE_BUILT is not None or AJP or GATE_DONE or SKYLAB_LAST is not None or PASSES_OLD or CHROMIN_OLD is not None:
         with open(profile_path, 'w', encoding='utf8') as fh:
             json.dump(profile, fh)
     py, pyl = run('python', base)

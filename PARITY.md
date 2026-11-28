@@ -13,8 +13,8 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 - Requêtes du protocole : **305 / 308** cases cochées, 3 BLOQUÉES, soit **292 / 295** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
-- Modules Python : **35 complets**, 23 partiels,
-  57 à faire.
+- Modules Python : **35 complets**, 24 partiels,
+  56 à faire.
 
 ## 1. Protocole du serveur de jeu
 
@@ -483,7 +483,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [ ] | `capture_beacon.py` | 306 | à porter |
 | [ ] | `cbs.py` | 2101 | à porter |
 | [ ] | `chat.py` | 633 | à porter |
-| [ ] | `chromin.py` | 123 | à porter |
+| [~] | `chromin.py` | 123 | compteur de connexion, gain avec plafond (excédent -> crédits pendant l'événement), fin d'événement -> honneur, tick d'une seconde (`tools/game_diff` `--chromin-old`) ; boîtes lâchées par les aliens des portes à faire avec le monde |
 | [ ] | `clan.py` | 1598 | à porter |
 | [~] | `combat_items.py` | 1443 | partie profil |
 | [ ] | `community.py` | 111 | à porter |

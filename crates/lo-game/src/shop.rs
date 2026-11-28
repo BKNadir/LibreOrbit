@@ -67,6 +67,8 @@ pub struct Shop {
     pub lang: String,
     /// The particle cannons and breakers (`particle.py`), for the Restabilize list of a chip reward.
     pub particle: crate::particle::Particle,
+    /// Chromin Rush (`chromin.py`): the currency's cap and conversions.
+    pub chromin: crate::chromin::Chromin,
 }
 
 impl Shop {
@@ -202,6 +204,7 @@ impl Shop {
             .unwrap_or_default();
         Ok(Shop {
             particle: crate::particle::Particle::load(data)?,
+            chromin: crate::chromin::Chromin::load(data)?,
             assembly_ingredients,
             lists,
             extra_entry,
@@ -3910,7 +3913,6 @@ impl Shop {
             || loot == "resource_pet-fuel"
             || loot == "resource_logfile"
             || loot == "resource_wordpuzzle-letter"
-            || loot == "resource_collectable_chromin"
             || loot == "resource_extra-energy"
             || loot == "resource_repairvoucher"
         {
@@ -3940,6 +3942,14 @@ impl Shop {
             let (name, line) = items.legacy(&format!("0|LM|ST|LOT|{loot}|{n}"));
             msgs.push((name.to_string(), line));
             return Some(msgs);
+        }
+        if loot == crate::chromin::LOOT {
+            // chromin.py: up to the cap into storage; the excess into credits while the event runs
+            let cal = cal?;
+            return Some(
+                self.chromin
+                    .gain(self, items, modules, cal, p, rng, now, n, log),
+            );
         }
         let mut msgs: Vec<Msg> = Vec::new();
         let currency = match loot {
