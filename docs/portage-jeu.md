@@ -1013,3 +1013,22 @@ refus de changer de vaisseau avec `armoryunlock_draw_prompt`), les refus de tira
 et la réclamation de la récompense en jetons (`--armory=120`) avec son second appel refusé. Le tirage réussi et les
 récompenses de canons ne sont pas comparables octet pour octet : le fork tire avec le `random` global non semé, et
 les canons passent par `particle.py`, qui n'est pas porté.
+
+## Dispatch (`DispatchGetRetrieverListRequest`, `DispatchGetGateListRequest`, `DispatchGetRewardPackageRequest`, `DispatchSendRetrieverRequest`, `DispatchInstantCompleteRequest`, `DispatchBuySlotRequest`)
+
+`dispatch.rs` reprend la première partie de `dispatch.py` : l'état du profil (`dispatch.slot`, `sent`, `gates`, deux
+emplacements au départ), la ligne `DispatchSlotInfoCommand`, l'événement actif (`dispatch_day` le lundi et le
+vendredi, `gg_double_reward` le dimanche), les collecteurs envoyables (durée du panneau) et en cours, la liste des dix
+portes envoyables avec leurs états et durées, le paquet de récompenses d'un collecteur (objets fixes de la série et du
+tier, objets aléatoires avec leur chance selon `sparse`, objets de l'événement en cours), l'envoi d'un collecteur
+(emplacement libre, frais débités, enregistrement de la fin, mises à jour d'inventaire, `DispatchMessageCommand`,
+`DispatchSlotInfoCommand`), la fin immédiate (coupon) et l'achat d'emplacement (prix 50 000 / 100 000 U, refus au-delà
+de cinq). Les notes de journal sont celles de `game.py`.
+
+Non portés : la collecte des récompenses (`collect`, qui tire au sort et passe par les multiplicateurs de prime de la
+boutique), l'envoi et la collecte d'une porte (`send_gate`, `collect_gate`, qui demandent `galaxy_gates.finish`) et le
+remplacement de `DispatchSlotInfoCommand` dans le paquet de connexion (les deux emplacements du modèle coïncident pour
+une sauvegarde neuve). Vérification : `tools/game_diff … "version,login,dispatch_retrievers:0,dispatch_retrievers:1,
+dispatch_gates,dispatch_package:1,dispatch_package:2"` — quatre commandes identiques octet pour octet ; et
+`"…,dispatch_send:1,dispatch_instant:1,dispatch_buyslot"` trois fois avec `--money=200000` — envoi, coupon manquant,
+trois achats de slot puis refus maximum identiques (le moteur de quêtes du fork ajoute ses messages de dépense).

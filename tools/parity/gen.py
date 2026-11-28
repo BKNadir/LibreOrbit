@@ -40,6 +40,12 @@ DONE = {
     'QuestPrivilegeRequest': "`tools/game_diff` quest_privilege (`QuestPrivilegeCommand` identique, envoi silencieux)",
 
     'GalaxyGateBuilderMultiEnergyRequest': "`tools/game_diff` gate_mult (refus : porte inconnue, montant nul, uridium insuffisant — identiques ; succès avec `--energy --money` : énergie libre, parties, multiplicateurs, récompenses et synchronisation ABG, mais tirages aléatoires non semés non comparables octet pour octet)",
+    'DispatchSendRetrieverRequest': "`tools/game_diff` dispatch_send (envoi avec `--money` : frais, liste, `DispatchMessageCommand` et journal identiques ; refus faute de ressources à comparer) ",
+    'DispatchInstantCompleteRequest': "`tools/game_diff` dispatch_instant (coupon manquant : `DispatchLootMessageCommand` identique ; fin réelle avec un coupon à comparer)",
+    'DispatchBuySlotRequest': "`tools/game_diff` dispatch_buyslot (trois achats puis refus de slot maximum avec `--money` : messages, `DispatchSlotInfoCommand` et journal identiques)",
+    'DispatchGetRetrieverListRequest': "`tools/game_diff` dispatch_retrievers (statuts 0 et 1 : `DispatchGetRetrieverListCommand` et `DispatchActiveEventCommand` identiques octet pour octet)",
+    'DispatchGetGateListRequest': "`tools/game_diff` dispatch_gates (les dix portes, états et durées identiques octet pour octet)",
+    'DispatchGetRewardPackageRequest': "`tools/game_diff` dispatch_package (paquet de récompenses des collecteurs 1 et 2 identique octet pour octet : fixes, chances, événements)",
     'GalaxyGateBuilderInfoRequest': "`tools/game_diff` gate_info (fenêtre identique octet pour octet, bonus de la période et pourcentages compris ; `countdown` à la tolérance d'horloge) ; spirales et préparation de porte à faire",
     'ArmoryUnlockInfoRequest': "`tools/game_diff` armory_info (13690 octets identiques : pools, probabilités, groupes, comptes)",
     'ArmoryUnlockSelectGroupRequest': "`tools/game_diff` armory_select (verrou posé, refus de changer de vaisseau avec `armoryunlock_draw_prompt`, groupe hors plage : `ArmoryUnlockInfoCommand` identiques)",

@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **146 / 295** cases cochées, soit **135 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **152 / 295** cases cochées, soit **141 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
 - Modules Python : **14 complets**, 15 partiels,
   86 à faire.
@@ -127,15 +127,15 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 
 ### 1.10 `dispatch.py` (9)
 
-- [ ] `DispatchBuySlotRequest`
+- [x] `DispatchBuySlotRequest` — `tools/game_diff` dispatch_buyslot (trois achats puis refus de slot maximum avec `--money` : messages, `DispatchSlotInfoCommand` et journal identiques)
 - [ ] `DispatchCollectGateRewardRequest`
 - [ ] `DispatchCollectRetrieverRequest`
-- [ ] `DispatchGetGateListRequest`
-- [ ] `DispatchGetRetrieverListRequest`
-- [ ] `DispatchGetRewardPackageRequest`
-- [ ] `DispatchInstantCompleteRequest`
+- [x] `DispatchGetGateListRequest` — `tools/game_diff` dispatch_gates (les dix portes, états et durées identiques octet pour octet)
+- [x] `DispatchGetRetrieverListRequest` — `tools/game_diff` dispatch_retrievers (statuts 0 et 1 : `DispatchGetRetrieverListCommand` et `DispatchActiveEventCommand` identiques octet pour octet)
+- [x] `DispatchGetRewardPackageRequest` — `tools/game_diff` dispatch_package (paquet de récompenses des collecteurs 1 et 2 identique octet pour octet : fixes, chances, événements)
+- [x] `DispatchInstantCompleteRequest` — `tools/game_diff` dispatch_instant (coupon manquant : `DispatchLootMessageCommand` identique ; fin réelle avec un coupon à comparer)
 - [ ] `DispatchSendGateRequest`
-- [ ] `DispatchSendRetrieverRequest`
+- [x] `DispatchSendRetrieverRequest` — `tools/game_diff` dispatch_send (envoi avec `--money` : frais, liste, `DispatchMessageCommand` et journal identiques ; refus faute de ressources à comparer) 
 
 ### 1.11 `fiesta.py` (3)
 

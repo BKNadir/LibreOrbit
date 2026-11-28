@@ -254,6 +254,28 @@ fn main() {
                 let id: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
                 p.send(Struct::new("GalaxyGateBuilderBuyLifeRequest").with("gateId", id));
             }
+            "dispatch_retrievers" => {
+                let st: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(Struct::new("DispatchGetRetrieverListRequest").with("statusType", st));
+            }
+            "dispatch_send" => {
+                let id: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(1);
+                p.send(Struct::new("DispatchSendRetrieverRequest").with("dispatchId", id));
+            }
+            "dispatch_instant" => {
+                let slot: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(1);
+                p.send(Struct::new("DispatchInstantCompleteRequest").with("slotId", slot));
+            }
+            "dispatch_buyslot" => {
+                p.send(Struct::new("DispatchBuySlotRequest"));
+            }
+            "dispatch_gates" => {
+                p.send(Struct::new("DispatchGetGateListRequest"));
+            }
+            "dispatch_package" => {
+                let id: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(1);
+                p.send(Struct::new("DispatchGetRewardPackageRequest").with("dispatchId", id));
+            }
             "jcpu_get" => {
                 p.send(Struct::new("LegacyModule").with("message", "JCPU|GET"));
             }

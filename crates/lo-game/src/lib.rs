@@ -14,6 +14,7 @@ pub mod booster;
 pub mod bundles;
 pub mod combat_items;
 pub mod contacts;
+pub mod dispatch;
 pub mod event_appearances;
 pub mod event_calendar;
 pub mod extras;
@@ -147,6 +148,8 @@ pub struct Game {
     pub assembly: assembly::Assembly,
     /// The Armory Unlock's pools and draws (`armory.py`).
     pub armory: armory::Armory,
+    /// Dispatch's retrievers and gates (`dispatch.py`).
+    pub dispatch: dispatch::Dispatch,
     /// The shop data and the login item builders (`shop.py`).
     pub shop: shop::Shop,
     /// The pilot skill tree's login state (`skill_tree.py`).
@@ -206,6 +209,7 @@ impl Game {
         let shop = shop::Shop::load(&data)?;
         let assembly = assembly::Assembly::load(&data)?;
         let armory = armory::Armory::load(&data)?;
+        let dispatch = dispatch::Dispatch::load(&data)?;
         let auction = auction::Auction::load(&data)?;
         let autopilot = autopilot::Autopilot::load(&data)?;
         let gates = gates::Gates::load(&data)?;
@@ -242,6 +246,7 @@ impl Game {
             ship_modules,
             assembly,
             armory,
+            dispatch,
             auction,
             autopilot,
             gates,
@@ -1129,6 +1134,109 @@ impl Session {
                         .await?;
                 }
                 Ok(())
+            }
+            "DispatchSendRetrieverRequest"
+            | "DispatchInstantCompleteRequest"
+            | "DispatchBuySlotRequest" => {
+                let kind = name.to_string();
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    let log = |s: &str| game.log(s);
+                    let daily = crate::login_calendar::fields(&mut p, now);
+                    let hook = |_: &str| None;
+                    let ctx = templates::Ctx {
+                        items: &game.items,
+                        maps: &game.links,
+                        markers: &game.markers,
+                        cal: &game.cal,
+                        settings: &game.settings,
+                        now,
+                        hook: &hook,
+                        daily: Some(daily),
+                    };
+                    let updates = |p: &mut Profile,
+                                   rng: &mut lo_core::pyrandom::Random,
+                                   loots: &[String],
+                                   removed: &[i64]| {
+                        crate::inventory::update_msgs(
+                            &game.shop,
+                            &game.ship_modules,
+                            &ctx,
+                            &self.menu,
+                            p,
+                            rng,
+                            loots,
+                            removed,
+                        )
+                    };
+                    match kind.as_str() {
+                        "DispatchSendRetrieverRequest" => game.dispatch.send(
+                            &game.items,
+                            &game.settings,
+                            &mut p,
+                            &mut self.rng,
+                            &updates,
+                            &f,
+                            now,
+                            &log,
+                        ),
+                        "DispatchInstantCompleteRequest" => game.dispatch.instant(
+                            &game.items,
+                            &game.settings,
+                            &mut p,
+                            &mut self.rng,
+                            &updates,
+                            &game.cal,
+                            &f,
+                            now,
+                        ),
+                        _ => game.dispatch.buy_slot(
+                            &game.items,
+                            &mut p,
+                            &mut self.rng,
+                            &updates,
+                            now,
+                            &log,
+                        ),
+                    }
+                };
+                let note = format!("{}: {name}", name.split("Request").next().unwrap_or(name));
+                self.send_bundle(msgs, &note).await
+            }
+            "DispatchGetRetrieverListRequest"
+            | "DispatchGetGateListRequest"
+            | "DispatchGetRewardPackageRequest" => {
+                let kind = name.to_string();
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    game.dispatch.handle(
+                        &kind,
+                        &f,
+                        &mut p,
+                        &game.gates,
+                        &game.settings,
+                        &game.cal,
+                        now,
+                    )
+                };
+                match msgs {
+                    Some(msgs) if !msgs.is_empty() => {
+                        let note =
+                            format!("{}: {name}", name.split("Request").next().unwrap_or(name));
+                        self.send_bundle(msgs, &note).await
+                    }
+                    Some(_) => Ok(()),
+                    None => {
+                        self.game.log(&format!("   unanswered: {name}"));
+                        Ok(())
+                    }
+                }
             }
             "ArmoryUnlockInfoRequest"
             | "ArmoryUnlockSelectGroupRequest"
