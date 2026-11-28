@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **28 / 282** cases cochées, soit **25 / 269** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **30 / 282** cases cochées, soit **26 / 269** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Modules Python : **10 complets**, 15 partiels,
   89 à faire.
 
@@ -185,7 +185,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `LoginRequest` — `tools/game_diff` login
 - [ ] `LogoutCancelRequest`
 - [ ] `MapAssetActivationRequest`
-- [ ] `MenuActionRequest`
+- [x] `MenuActionRequest` — `tools/game_diff` menu (achat rapide, formation de drones avec son minuteur)
 - [x] `MoveRequest` — `tools/game_diff` move (position + gs.log)
 - [ ] `PetGearActivationRequest`
 - [ ] `PetRequest`
@@ -346,7 +346,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [ ] `LabRefinementRequest`
 - [ ] `LabUpdateItemRequest`
 - [x] `LabUpdateRequest` — `tools/game_diff` lab
-- [ ] `MenuActionRequest`
+- [x] `MenuActionRequest` — `tools/game_diff` menu (achat rapide, formation de drones avec son minuteur)
 - [ ] `ShopItemBuyRequest`
 - [x] `ShopItemListRequest` — `tools/game_diff` shoplists (11 catégories)
 
