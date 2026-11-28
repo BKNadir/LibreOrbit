@@ -320,6 +320,14 @@ Le réglage « messages de confirmation » est lu et écrit dans `profile.auctio
 Vérification : `tools/game_diff … "version,login,ready,namflag_get,namflag_set:1,namflag_get,namflag_set:0,
 namflag_get,auction_test"` — six réponses identiques octet pour octet et mêmes lignes de journal.
 
+## Monde, refus silencieux (`CollectBoxRequest`, `HarvestRequest`, `AttackLaserRequest`, `AttackRocketRequest`)
+
+Pour un hash de boîte inconnu, un hash de minerai inconnu (ou une boîte passée à `harvest`), une cible inconnue
+ou amicale, le fork revient **sans un mot** : c'est ce que fait la session ; un vrai objet ou une cible hostile
+écrit une ligne « not ported yet » et ne répond pas (collecte, récolte et combat non portés). Vérification :
+`tools/game_diff … "version,login,ready,collect_box:nope,harvest:nope,attack_laser:999,attack_rocket_req:999"` —
+mêmes lignes de requête, aucune réponse ni ligne de plus.
+
 ## Écran de mort, réparation (`KillScreenRepairRequest`)
 
 Le vaisseau n'étant jamais détruit (pas de combat), la requête retombe sur le retour silencieux du fork

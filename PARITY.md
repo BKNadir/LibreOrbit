@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **114 / 295** cases cochées, soit **106 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **118 / 295** cases cochées, soit **110 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **3 / 6** clés faites.
 - Modules Python : **12 complets**, 15 partiels,
   88 à faire.
@@ -151,11 +151,11 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 
 - [ ] `AchievementListRequest`
 - [x] `AttackAbortLaserRequest` — `tools/game_diff` attack_abort (`AttackAbortLaserCommand` identique) ; attaque elle-même non portée
-- [ ] `AttackLaserRequest`
-- [ ] `AttackRocketRequest`
+- [x] `AttackLaserRequest` — `tools/game_diff` attack_laser (cible inconnue : silence identique) ; combat non porté
+- [x] `AttackRocketRequest` — `tools/game_diff` attack_rocket_req (cible inconnue : silence identique) ; combat non porté
 - [x] `BalanceInfoListRequest` — `tools/game_diff` balance (après un achat ; même historique, horodatage près)
 - [ ] `ChangeClanFirmaRequest`
-- [ ] `CollectBoxRequest`
+- [x] `CollectBoxRequest` — `tools/game_diff` collect_box (hash inconnu : silence identique) ; collecte réelle non portée
 - [x] `CommandCenterGetDontShowRequest` — `tools/game_diff` dontshow_get (réponse enregistrée, `inspected` forcé à vrai ; 6 octets)
 - [x] `CommandCenterNewsClickedRequest` — `tools/game_diff` news_click (`news_read` identique)
 - [x] `CommandCenterNewsInfoRequest` — `tools/game_diff` news_info (réponses identiques octet pour octet)
@@ -180,7 +180,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [ ] `HangarShipAutoBuyCpuAmmoRequest`
 - [x] `HangarShipChangeShipModelRequest` — `tools/game_diff` model (refus vaisseau inconnu, refus design inconnu, apparence inchangée ; rechargement du vaisseau à faire)
 - [x] `HangarShipMoveItemsRequest` — `tools/game_diff` hangar_move (retirer, remettre, sur un drone)
-- [ ] `HarvestRequest`
+- [x] `HarvestRequest` — `tools/game_diff` harvest (hash inconnu : silence identique) ; récolte réelle non portée
 - [x] `HintWindowClosedRequest` — `tools/game_diff` hint (aucune réponse ; `hints_closed` identique dans les deux profils)
 - [x] `InstantRepairRequest` — `tools/game_diff` instant_repair (refus : station de réparation absente, journal identique) ; réparation réelle à faire avec les assets de carte
 - [x] `InternalPilotBioRequest` — `tools/game_diff` bio_card (carte enregistrée + champs du profil + rang, identique octet pour octet ; `play_sec` mis à jour)

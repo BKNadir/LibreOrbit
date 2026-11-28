@@ -1686,6 +1686,65 @@ impl Session {
                     }
                 }
             }
+            "CollectBoxRequest" => {
+                // an unknown box: the fork returns without a word; taking a box needs the loot paths
+                let h = d.msg.str("itemHash").unwrap_or("").to_string();
+                let known = self.world.as_ref().is_some_and(|w| {
+                    w.lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .items
+                        .contains_key(&h)
+                });
+                if known {
+                    self.game
+                        .log("   LibreOrbit: box collection not ported yet (loot paths), no reply");
+                }
+                Ok(())
+            }
+            "HarvestRequest" => {
+                // an unknown ore (or a box hash): the fork returns without a word
+                let h = d.msg.str("itemHash").unwrap_or("").to_string();
+                let known_ore = self.world.as_ref().is_some_and(|w| {
+                    let w = w.lock().unwrap_or_else(|e| e.into_inner());
+                    w.items.get(&h).is_some_and(|i| i.ore)
+                });
+                if known_ore {
+                    self.game.log(
+                        "   LibreOrbit: ore harvesting not ported yet (timers, cargo), no reply",
+                    );
+                }
+                Ok(())
+            }
+            "AttackLaserRequest" => {
+                // an unknown or friendly target: the fork returns without a word
+                let tid = d.msg.int("targetId").unwrap_or(0);
+                let hostile = self.world.as_ref().is_some_and(|w| {
+                    let w = w.lock().unwrap_or_else(|e| e.into_inner());
+                    w.npcs.get(&tid).is_some_and(|n| {
+                        n.alive && !n.d.get("friendly").is_some_and(lo_core::settings::truthy)
+                    })
+                });
+                if hostile {
+                    self.game
+                        .log("   LibreOrbit: laser attack not ported yet (combat), no reply");
+                }
+                Ok(())
+            }
+            "AttackRocketRequest" => {
+                // the same for rockets
+                let tid = d.msg.int("targetId").unwrap_or(0);
+                let hostile = self.world.as_ref().is_some_and(|w| {
+                    let w = w.lock().unwrap_or_else(|e| e.into_inner());
+                    w.npcs.get(&tid).is_some_and(|n| {
+                        n.alive && !n.d.get("friendly").is_some_and(lo_core::settings::truthy)
+                    })
+                });
+                if hostile {
+                    self.game
+                        .log("   LibreOrbit: rocket attack not ported yet (combat), no reply");
+                }
+                Ok(())
+            }
             "KillScreenRepairRequest" => {
                 // the ship is not dead (no combat yet): the fork returns without a word
                 Ok(())

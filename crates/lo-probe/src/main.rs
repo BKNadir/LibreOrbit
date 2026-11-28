@@ -229,6 +229,29 @@ fn main() {
                 p.send(Struct::new("UpLevelSkillTreeRequest").with("id", id));
             }
             "skill_reset" => p.send(Struct::new("ResetSkillTreeRequest")),
+            "collect_box" => {
+                let h = parts.get(1).copied().unwrap_or("");
+                p.send(
+                    Struct::new("CollectBoxRequest")
+                        .with("itemHash", h)
+                        .with("boxX", 0i32)
+                        .with("boxY", 0i32)
+                        .with("posX", 0i32)
+                        .with("posY", 0i32),
+                );
+            }
+            "harvest" => {
+                let h = parts.get(1).copied().unwrap_or("");
+                p.send(Struct::new("HarvestRequest").with("itemHash", h));
+            }
+            "attack_laser" => {
+                let id: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(Struct::new("AttackLaserRequest").with("targetId", id));
+            }
+            "attack_rocket_req" => {
+                let id: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(Struct::new("AttackRocketRequest").with("targetId", id));
+            }
             "kill_repair" => {
                 let kind: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
                 p.send(Struct::new("KillScreenRepairRequest").with(
