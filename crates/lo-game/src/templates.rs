@@ -132,7 +132,7 @@ pub fn window_item(ctx: &Ctx, p: &Profile, item_id: &Value) -> Option<Map<String
         })
 }
 
-fn drop_line(st: &mut Map<String, Value>, key: &str) {
+pub(crate) fn drop_line(st: &mut Map<String, Value>, key: &str) {
     for k in ["toolTipSlotBar", "toolTipItemBar"] {
         if let Some(lines) = st
             .get_mut(k)

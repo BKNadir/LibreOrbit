@@ -1441,6 +1441,138 @@ impl Shop {
         out
     }
 
+    /// `own_ship`: the owned ship of this type (shipId) or `None` (Astral's rented ship does not count).
+    fn own_ship(p: &Profile, base: &str) -> Option<String> {
+        let loan =
+            p.d.get("pve")
+                .and_then(|v| v.get("astral"))
+                .and_then(|v| v.get("run"))
+                .and_then(|v| v.get("sid"))
+                .and_then(Value::as_str)
+                .map(str::to_string);
+        p.d["ships"].as_object().and_then(|ships| {
+            ships.iter().find_map(|(k, s)| {
+                (s.get("lootId").and_then(Value::as_str) == Some(base)
+                    && loan.as_deref() != Some(k.as_str()))
+                .then(|| k.clone())
+            })
+        })
+    }
+
+    /// `grant_design`: a ship design goes to the ship of its type -> `true`; otherwise it waits in the store.
+    fn grant_design(&self, p: &mut Profile, loot: &str, log: &dyn Fn(&str)) -> bool {
+        let Some(base) = design_base(loot) else {
+            return false;
+        };
+        let Some(sid) = Self::own_ship(p, &base) else {
+            return false;
+        };
+        let ship =
+            p.d.get_mut("ships")
+                .and_then(|s| s.get_mut(&sid))
+                .and_then(Value::as_object_mut);
+        if let Some(ship) = ship {
+            let ds = ship
+                .entry("designs")
+                .or_insert_with(|| json!([]))
+                .as_array_mut();
+            if let Some(ds) = ds
+                && !ds.iter().any(|d| d.as_str() == Some(loot))
+            {
+                ds.push(json!(loot));
+            }
+        }
+        p.mark_dirty();
+        log(&format!("   design reward: {loot}"));
+        true
+    }
+
+    /// `pending_designs`: a ship obtained gives the designs that waited in the store.
+    fn pending_designs(
+        &self,
+        items: &ItemData,
+        p: &mut Profile,
+        ship_loot: &str,
+        log: &dyn Fn(&str),
+    ) -> Vec<Msg> {
+        let waiting: Vec<String> =
+            p.d.get("other_items")
+                .and_then(Value::as_object)
+                .into_iter()
+                .flatten()
+                .filter(|(l, _)| design_base(l).as_deref() == Some(ship_loot))
+                .map(|(l, _)| l.clone())
+                .collect();
+        let mut msgs = Vec::new();
+        for loot in waiting {
+            if self.grant_design(p, &loot, log) {
+                let n = p.resource(&loot);
+                ranks::add_resource(items, p, &loot, -(n as i64));
+                msgs.push((
+                    "ShipDesignAddedCommand".to_string(),
+                    json!({"lootId": loot}),
+                ));
+            }
+        }
+        msgs
+    }
+
+    /// `drone_room`: can one more drone of this type be bought.
+    fn drone_room(&self, items: &ItemData, p: &Profile, loot: &str) -> bool {
+        self.drone_slots(items, p, loot) > 0
+    }
+
+    /// `formation_status_msgs`: the buttons of the owned formations that need a minimum number of drones.
+    fn formation_status_msgs(
+        &self,
+        items: &ItemData,
+        p: &mut Profile,
+        menu: &Map<String, Value>,
+    ) -> Vec<Msg> {
+        let mut out = Vec::new();
+        let cur = items.e["formations"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .find(|(_, v)| v.get("id") == p.d.get("formation"))
+            .map(|(k, _)| k.clone());
+        let need = cur
+            .as_deref()
+            .and_then(|c| items.e["formation_rules"].get(c))
+            .and_then(|r| r.get("min_drones"))
+            .and_then(num)
+            .unwrap_or(0.0);
+        let count = p.d["drones"].as_array().map_or(0, Vec::len) as f64;
+        if need > count {
+            p.d["formation"] = json!(0);
+            p.mark_dirty();
+            out.push((
+                "DroneFormationChangeCommand".to_string(),
+                json!({"uid": p.user_id().unwrap_or(0), "selectedFormationId": 0}),
+            ));
+            if let Some(st) = formation_menu_status(items, p, menu, "drone_formation_default") {
+                out.push(("MenuItemStatusCommand".to_string(), Value::Object(st)));
+            }
+        }
+        let owned: Vec<String> = p.d["formations"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .map(str::to_string)
+            .collect();
+        for k in owned {
+            let has_rule = items.e["formation_rules"]
+                .get(&k)
+                .and_then(|r| r.get("min_drones"))
+                .is_some_and(truthy);
+            if has_rule && let Some(st) = formation_menu_status(items, p, menu, &k) {
+                out.push(("MenuItemStatusCommand".to_string(), Value::Object(st)));
+            }
+        }
+        out
+    }
+
     /// `buy_cmd`: the purchase's answer (`ShopItemBuyCommand`), on success and on every refusal.
     #[allow(clippy::too_many_arguments)]
     pub fn buy_cmd(
@@ -1680,15 +1812,144 @@ impl Shop {
         };
         // the grant paths ported so far; anything else is left to OpenOrbit (no answer, no charge)
         let simple = |g: &str| {
-            (g.starts_with("ammunition_") || g.starts_with("resource_"))
+            ((g.starts_with("ammunition_") || g.starts_with("resource_"))
                 && g != fuel
                 && g != "resource_logfile"
                 && g != "resource_wordpuzzle-letter"
-                && g != "resource_collectable_chromin"
+                && g != "resource_collectable_chromin")
+                || design_base(g).is_some()
+                || items.e["ships"].get(g).is_some()
+                || items.e["drones"].get(g).is_some()
+                || items.e["formations"].get(g).is_some()
         };
         if !grants.iter().all(|(g, _)| simple(g)) {
             return None;
         }
+        let pet_loot = items.e["pet"]["loot"].as_str().unwrap_or("");
+        let hull = items.e["pet"]["hp_upgrade"]["loot"].as_str().unwrap_or("");
+        let owned_ships: HashSet<String> = p.d["ships"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .filter_map(|(_, s)| s["lootId"].as_str().map(str::to_string))
+            .collect();
+        // game.py: one ship of each type; a design only while its ship exists and is not worn yet
+        if grants.iter().any(|(g, _)| {
+            g.starts_with("ship_") && design_base(g).is_none() && owned_ships.contains(g)
+        }) {
+            log(&format!(
+                "   no purchase: {loot} (this ship already exists)"
+            ));
+            return Some(self.refuse(
+                items,
+                p,
+                loot,
+                category,
+                buy_category,
+                "items_shop_error_ship_contains_ship",
+                quick,
+                now,
+            ));
+        }
+        for (g, _) in &grants {
+            if let Some(base) = design_base(g) {
+                if !owned_ships.contains(&base) {
+                    log(&format!("   no purchase: {g} ({base} missing)"));
+                    return Some(self.refuse(
+                        items,
+                        p,
+                        loot,
+                        category,
+                        buy_category,
+                        "dse_ship_not_exist",
+                        quick,
+                        now,
+                    ));
+                }
+                if p.d["ships"]
+                    .as_object()
+                    .into_iter()
+                    .flatten()
+                    .any(|(_, s)| {
+                        s["designs"]
+                            .as_array()
+                            .is_some_and(|a| a.iter().any(|d| d.as_str() == Some(g.as_str())))
+                    })
+                {
+                    log(&format!("   no purchase: {g} (design already exists)"));
+                    return Some(self.refuse(
+                        items,
+                        p,
+                        loot,
+                        category,
+                        buy_category,
+                        "items_design_already_in_use",
+                        quick,
+                        now,
+                    ));
+                }
+            }
+            if items.e["drones"].get(g).is_some() && !self.drone_room(items, p, g) {
+                let max = items.e["max_drones"].as_i64().unwrap_or(8);
+                log(&format!("   no purchase: {g} (at most {max} drones)"));
+                return Some(self.refuse(
+                    items,
+                    p,
+                    loot,
+                    category,
+                    buy_category,
+                    "drone_have_max",
+                    quick,
+                    now,
+                ));
+            }
+            if items.e["formations"].get(g).is_some()
+                && (g == "drone_formation_default"
+                    || p.d["formations"]
+                        .as_array()
+                        .is_some_and(|a| a.iter().any(|x| x.as_str() == Some(g.as_str()))))
+            {
+                log(&format!("   no purchase: {g} (formation already exists)"));
+                return Some(self.refuse(
+                    items,
+                    p,
+                    loot,
+                    category,
+                    buy_category,
+                    "items_drone_formation_already_in_use",
+                    quick,
+                    now,
+                ));
+            }
+            if g == pet_loot && p.d.get("pet").is_some_and(truthy) {
+                log("   no purchase: P.E.T. already exists");
+                return Some(self.refuse(
+                    items,
+                    p,
+                    loot,
+                    category,
+                    buy_category,
+                    "eqt_error_generic",
+                    quick,
+                    now,
+                ));
+            }
+        }
+        // the contents also by one piece when something in them is unique
+        let mut grants = grants;
+        if amount != 1
+            && grants.iter().any(|(g, _)| {
+                g.starts_with("ship_")
+                    || items.e["drones"].get(g).is_some()
+                    || items.e["formations"].get(g).is_some()
+                    || g == pet_loot
+                    || g == hull
+            })
+        {
+            amount = 1;
+            grants = self.contents(items, p, loot, 1).unwrap_or_default();
+        }
+        // a second ship brings the changing-ships hint (`tips.py`, after the purchase)
         let (cur, unit) = pr;
         let unit = unit.as_f64().unwrap_or(0.0);
         let cost = (unit * amount as f64 - 1e-9).ceil() as i64;
@@ -1723,7 +1984,56 @@ impl Shop {
         msgs.extend(self.money_msgs(items, p));
         for (g, n) in &grants {
             let (g, n) = (g.as_str(), *n);
-            if g.starts_with("ammunition_") {
+            if let Some(base) = design_base(g) {
+                if self.grant_design(p, g, log) {
+                    msgs.push(("ShipDesignAddedCommand".to_string(), json!({"lootId": g})));
+                    let (name, line) = items.legacy(&format!("0|LM|ST|LOT|{g}|1"));
+                    msgs.push((name.to_string(), line));
+                } else {
+                    // the design waits in the store until its ship is bought
+                    if p.resource(g) == 0.0 {
+                        ranks::add_resource(items, p, g, 1);
+                    }
+                    log(&format!("   design stored: {g} ({base} missing)"));
+                }
+            } else if items.e["ships"].get(g).is_some() {
+                let sid = p.add_ship(g);
+                let (name, line) = items.legacy(&format!("0|LM|ST|LOT|{g}|1"));
+                msgs.push((name.to_string(), line));
+                msgs.extend(self.pending_designs(items, p, g, log));
+                msgs.extend(self.ship_count_msgs(items, p, &[g.to_string()]));
+                let hangar = p.d["ships"][sid.to_string()]["hangarId"].clone();
+                log(&format!(
+                    "   new ship: {g} (shipId {sid}, hangarId {hangar})"
+                ));
+            } else if items.e["drones"].get(g).is_some() {
+                let mut last = 0;
+                for _ in 0..n {
+                    last = p.add_drone(g);
+                    let drone = p.drone(last).cloned().unwrap_or(Value::Null);
+                    msgs.push(self.drone_item(p, &drone));
+                }
+                let (name, line) = items.legacy(&format!("0|LM|ST|LOT|{g}|{n}"));
+                msgs.push((name.to_string(), line));
+                msgs.extend(self.drone_msgs(items, p));
+                msgs.extend(self.formation_status_msgs(items, p, menu));
+                let total = p.d["drones"].as_array().map_or(0, Vec::len);
+                log(&format!(
+                    "   new drone: {g} x{n} (id {last}, total {total})"
+                ));
+            } else if items.e["formations"].get(g).is_some() {
+                p.d["formations"]
+                    .as_array_mut()
+                    .expect("formations")
+                    .push(json!(g));
+                p.mark_dirty();
+                if let Some(st) = formation_menu_status(items, p, menu, g) {
+                    msgs.push(("MenuItemStatusCommand".to_string(), Value::Object(st)));
+                }
+                let (name, line) = items.legacy(&format!("0|LM|ST|LOT|{g}|1"));
+                msgs.push((name.to_string(), line));
+                log(&format!("   new formation: {g}"));
+            } else if g.starts_with("ammunition_") {
                 let before = p.ammo(g);
                 let total = p.add_ammo(g, n as f64).round() as i64;
                 let iid = self.item_id(p, g);
@@ -1754,10 +2064,17 @@ impl Shop {
                 msgs.push((name.to_string(), line));
             }
         }
+        // a second ship brings the changing-ships hint (`tips.py`)
         let after = p.d["pilot"].get(&cur).and_then(num).unwrap_or(0.0) as i64;
         log(&format!(
             "   purchased: {loot} x{amount} = {cost} {cur} (remaining {after})"
         ));
+        for (g, _) in &grants {
+            let first_equipment = slot_of(g).is_some() && !g.starts_with("ammunition_");
+            if let Some(kind) = crate::tips::for_purchase(p, g, first_equipment) {
+                msgs.extend(crate::tips::show(settings, p, kind, log));
+            }
+        }
         if quick {
             return Some(msgs);
         }
@@ -2318,6 +2635,48 @@ fn thousands(n: i64) -> String {
         out.insert(0, '-');
     }
     out
+}
+
+/// `Profile.menu_status`'s drone formation branch: the owned formations are visible and available when the drones
+/// suffice (Arrow and Dome 4, Heart and Pincer 6), the selected one is the profile's formation.
+fn formation_menu_status(
+    items: &ItemData,
+    p: &Profile,
+    menu: &Map<String, Value>,
+    id: &str,
+) -> Option<Map<String, Value>> {
+    let mut st = menu.get(id)?.as_object().cloned()?;
+    let owned = id == "drone_formation_default"
+        || p.d["formations"]
+            .as_array()
+            .is_some_and(|f| f.iter().any(|x| x.as_str() == Some(id)));
+    let fid = items.e["formations"].get(id).map(|f| f["id"].clone());
+    let cur = p.d.get("formation").cloned().unwrap_or(json!(0));
+    let sel = fid.is_some_and(|f| num(&f).is_some() && num(&f) == num(&cur));
+    let need = items.e["formation_rules"]
+        .get(id)
+        .and_then(|r| r.get("min_drones"))
+        .and_then(num)
+        .unwrap_or(0.0);
+    let enough = p.d["drones"].as_array().map_or(0, Vec::len) as f64 >= need;
+    st.insert("visible".into(), json!(owned));
+    st.insert("available".into(), json!(owned && enough));
+    st.insert("activatable".into(), json!(owned && enough));
+    st.insert("selected".into(), json!(owned && sel));
+    if owned {
+        crate::templates::drop_line(&mut st, "ttip_item_not_owned");
+    }
+    if owned && !enough {
+        crate::combat_items::tips(
+            &mut st,
+            &[crate::combat_items::line(
+                "ttip_inactive_not_enough_drones",
+                &[],
+                5,
+            )],
+        );
+    }
+    Some(st)
 }
 
 /// `loot_line`: the log line of `n` items received (`legacy_protocol.py`): its own item type (BAT laser, RL launcher, ROK

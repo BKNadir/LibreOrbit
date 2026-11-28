@@ -28,6 +28,7 @@ pub mod skill_tree;
 pub mod social;
 pub mod technology;
 pub mod templates;
+pub mod tips;
 pub mod upgrades;
 pub mod world;
 
