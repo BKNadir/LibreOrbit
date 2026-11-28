@@ -2588,6 +2588,32 @@ impl Session {
                 };
                 self.send_bundle(msgs, "account history").await
             }
+            "AuctionQuickBuyRequest" => {
+                // the lot at once with uridium
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let log = |s: &str| game.log(s);
+                    let menu = self.menu.status_cache.clone();
+                    game.auction.quick(
+                        &game.shop,
+                        &game.items,
+                        &game.settings,
+                        &game.ship_modules,
+                        &game.skill_tree,
+                        Some(&game.cal),
+                        &mut p,
+                        &mut self.rng,
+                        &menu,
+                        &f,
+                        lo_core::pytime::now(),
+                        &log,
+                    )
+                };
+                self.send_bundle(msgs, "sosyal: AuctionQuickBuyRequest")
+                    .await
+            }
             "AuctionBidRequest" => {
                 // a bid on a lot (virtual rivals are off by default)
                 let msgs = {

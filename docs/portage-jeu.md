@@ -291,6 +291,16 @@ placer une offre, l'achat immédiat, le règlement des périodes et les rivaux. 
 "version,login,ready,auction_list"` — `AuctionListCommand` identique octet pour octet hors compteurs de période
 (tolérance de 120 s ajoutée à l'outil), `GetNamFlagCommand` identique.
 
+## Enchères, achat immédiat (`AuctionQuickBuyRequest`)
+
+`auction.rs::quick` reprend `Auction.quick` : lot invalide ou sans achat immédiat (`auction_buy_instant_invalid`), lot
+déjà possédé, uridium insuffisant (`not_enough_uridium`), sinon débit de l'uridium, offre en cours retirée et
+remboursée (`auction_bookMoneyBack`), journal `auction instant buy: …`, réponse `AuctionQuickBuyCommand`, liste des
+lots, monnaies et récompense du lot (`shop.reward`). Vérification : `tools/game_diff … "version,login,ready,
+auction_quick:hour:ammunition_laser_mcb-25,auction_bid:hour:ammunition_laser_mcb-50:20000,
+auction_quick:hour:ammunition_laser_mcb-50,auction_quick:week:nope,auction_list" --money=500000` — les 27 messages
+qui suivent la première requête sont identiques octet pour octet (hors compteurs de période).
+
 ## Enchères, offres (`AuctionBidRequest`)
 
 `auction.rs::bid` reprend `Auction.bid` avec les rivaux virtuels hors jeu : lot inconnu (`auction_error_generic`),

@@ -3849,14 +3849,10 @@ impl Shop {
             return Some(msgs);
         }
         if loot.starts_with("ammunition_") {
-            let before = p.ammo(loot);
             let total = p.add_ammo(loot, n as f64).round() as i64;
             let iid = self.item_id(p, loot);
             if let Some(st) = ammo_menu_status(items, p, menu, loot) {
                 msgs.push(("MenuItemStatusCommand".to_string(), Value::Object(st)));
-            }
-            if before == 0.0 {
-                msgs.push(("RefreshSelectedUICategoryCommand".to_string(), json!({})));
             }
             msgs.push(self.inv_item(p, iid, loot, total, 0, None));
             msgs.push(Shop::pack(vec![

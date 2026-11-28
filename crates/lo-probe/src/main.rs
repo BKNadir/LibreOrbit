@@ -193,6 +193,16 @@ fn main() {
                 }
                 continue;
             }
+            "auction_quick" => {
+                // auction_quick:<type>:<lootId>
+                let t = parts.get(1).copied().unwrap_or("hour");
+                let loot = parts.get(2).copied().unwrap_or("");
+                p.send(
+                    Struct::new("AuctionQuickBuyRequest")
+                        .with("type", t)
+                        .with("lootId", loot),
+                );
+            }
             "auction_bid" => {
                 // auction_bid:<type>:<lootId>:<price>
                 let t = parts.get(1).copied().unwrap_or("hour");

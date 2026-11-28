@@ -146,6 +146,89 @@ impl Auction {
         }
     }
 
+    /// `quick`: `AuctionQuickBuyRequest`, the lot at once with uridium.
+    #[allow(clippy::too_many_arguments)]
+    pub fn quick(
+        &self,
+        shop: &Shop,
+        items: &ItemData,
+        settings: &lo_core::settings::Settings,
+        modules: &crate::ship_module::ShipModules,
+        skills: &crate::skill_tree::SkillTree,
+        cal: Option<&crate::event_calendar::EventCalendar>,
+        p: &mut Profile,
+        rng: &mut lo_core::pyrandom::Random,
+        menu: &serde_json::Map<String, Value>,
+        f: &Value,
+        now: f64,
+        log: &dyn Fn(&str),
+    ) -> Vec<Msg> {
+        let kind = f.get("type").and_then(Value::as_str).unwrap_or("");
+        let loot = f.get("lootId").and_then(Value::as_str).unwrap_or("");
+        let lot = self
+            .lots()
+            .into_iter()
+            .find(|(l, _, t, _, _, _)| l == loot && t == kind);
+        let fail = |key: &str| {
+            vec![(
+                "AuctionQuickBuyCommand".to_string(),
+                json!({"success": false, "stack": shop.stack_msg(key)}),
+            )]
+        };
+        let Some(lot) = lot else {
+            return fail("auction_buy_instant_invalid");
+        };
+        if !lot.4 || lot.5 == 0 {
+            return fail("auction_buy_instant_invalid");
+        }
+        if self.owned(shop, items, settings, p, loot) {
+            return fail(if items.e["drones"].get(loot).is_some() {
+                "drone_have_max"
+            } else {
+                "items_shop_error_ship_contains_ship"
+            });
+        }
+        let price = self
+            .unit_price(shop, items, p, loot, lot.5)
+            .as_i64()
+            .unwrap_or(0);
+        let need = [("currency_uridium".to_string(), price)];
+        if crate::inventory::spend(items, p, &need, "buy_SPECIAL", loot).is_none() {
+            return fail("not_enough_uridium");
+        }
+        log(&format!(
+            "   auction instant buy: {loot} x{} ({price} U)",
+            lot.3
+        ));
+        if let Some(old) = self.bid_time(p, kind, loot, now)
+            && old.0 > 0
+        {
+            if let Some(b) = p.d["auction"]["bids"].as_object_mut() {
+                b.shift_remove(&format!("{kind}|{loot}"));
+                p.mark_dirty();
+            }
+            crate::ranks::gain_currency(p, "credits", old.0, Some("auction_bookMoneyBack"), loot);
+        }
+        let mut msgs: Vec<Msg> = vec![(
+            "AuctionQuickBuyCommand".to_string(),
+            json!({"success": true, "stack": shop.stack_msg("empty")}),
+        )];
+        // the quick-buy reply carries the lot list only (Auction.list_cmd, not the flag)
+        msgs.extend(
+            self.list_cmd(shop, items, settings, p, now)
+                .into_iter()
+                .take(1),
+        );
+        msgs.extend(shop.money_msgs(items, p));
+        msgs.extend(
+            shop.reward(
+                items, modules, skills, settings, cal, p, rng, menu, loot, lot.3, 1, now, log,
+            )
+            .unwrap_or_default(),
+        );
+        msgs
+    }
+
     /// `bid`: `AuctionBidRequest` (virtual rivals off: the lot's top is the player's own bid).
     #[allow(clippy::too_many_arguments)]
     pub fn bid(
