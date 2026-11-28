@@ -320,6 +320,14 @@ Le réglage « messages de confirmation » est lu et écrit dans `profile.auctio
 Vérification : `tools/game_diff … "version,login,ready,namflag_get,namflag_set:1,namflag_get,namflag_set:0,
 namflag_get,auction_test"` — six réponses identiques octet pour octet et mêmes lignes de journal.
 
+## Portails et attaque, arrêt (`JumpRequest`, `AttackAbortLaserRequest`)
+
+Sans portail à proximité, `JumpRequest` renvoie le texte du fork `jumpgate_failed_no_gate` et journalise
+`no jump: not near a portal` (le saut lui-même dépend des portails et changements de carte, non portés).
+`AttackAbortLaserRequest` envoie `AttackAbortLaserCommand {uid}` comme le fork (aucune attaque en cours ici).
+Vérification : `tools/game_diff … "version,login,ready,jump,attack_abort,attack_abort"` — message et journal
+identiques.
+
 ## Réparation immédiate (`InstantRepairRequest`)
 
 Les assets de carte (stations de réparation) ne sont pas portés : la requête tombe donc sur le refus du fork

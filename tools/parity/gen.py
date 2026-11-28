@@ -87,6 +87,8 @@ DONE = {
     'AuctionBidRequest': "`tools/game_diff` auction_bid (lot inconnu, offre trop basse, offre acceptée avec `--money` ; `myBidList` identique) ; offre rivale et règlement à porter",
     'AuctionQuickBuyRequest': "`tools/game_diff` auction_quick (achat à l'uridium, remboursement de l'offre en cours, lot invalide : messages identiques octet pour octet)",
     'InstantRepairRequest': "`tools/game_diff` instant_repair (refus : station de réparation absente, journal identique) ; réparation réelle à faire avec les assets de carte",
+    'JumpRequest': "`tools/game_diff` jump (aucun portail à proximité : texte `jumpgate_failed_no_gate` et ligne identiques) ; saut réel à faire avec les portails",
+    'AttackAbortLaserRequest': "`tools/game_diff` attack_abort (`AttackAbortLaserCommand` identique) ; attaque elle-même non portée",
     'CommandCenterNewsInfoRequest': "`tools/game_diff` news_info (réponses identiques octet pour octet)",
     'TrackVariableRequest': "aucune réponse ni journal, comme le fork (requête silencieuse)",
     'CommandCenterUpdateDontShowRequest': "aucune réponse ni journal, comme le fork",

@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **111 / 295** cases cochées, soit **103 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **113 / 295** cases cochées, soit **105 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **3 / 6** clés faites.
 - Modules Python : **12 complets**, 15 partiels,
   88 à faire.
@@ -150,7 +150,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 ### 1.13 `game.py` (73)
 
 - [ ] `AchievementListRequest`
-- [ ] `AttackAbortLaserRequest`
+- [x] `AttackAbortLaserRequest` — `tools/game_diff` attack_abort (`AttackAbortLaserCommand` identique) ; attaque elle-même non portée
 - [ ] `AttackLaserRequest`
 - [ ] `AttackRocketRequest`
 - [x] `BalanceInfoListRequest` — `tools/game_diff` balance (après un achat ; même historique, horodatage près)
@@ -187,7 +187,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `InternalPilotBioUpdateRequest` — `tools/game_diff` bio_update (`pilot_bio` identique, le texte de statut conservé)
 - [x] `InternalPilotBioUpdateStatusRequest` — `tools/game_diff` bio_status (réponse identique, texte limité à 200)
 - [x] `InternalPilotBioUpdateUserNameRequest` — `tools/game_diff` rename (nom court, nom interdit, succès, délai de 48 h : quatre réponses identiques octet pour octet)
-- [ ] `JumpRequest`
+- [x] `JumpRequest` — `tools/game_diff` jump (aucun portail à proximité : texte `jumpgate_failed_no_gate` et ligne identiques) ; saut réel à faire avec les portails
 - [ ] `KillScreenRepairRequest`
 - [x] `LogbookDataListRequest` — `tools/game_diff` logbook (page 0 identique)
 - [x] `LoginRequest` — `tools/game_diff` login

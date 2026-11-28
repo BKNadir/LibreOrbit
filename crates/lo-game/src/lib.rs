@@ -1686,6 +1686,25 @@ impl Session {
                     }
                 }
             }
+            "JumpRequest" => {
+                // no portal near the hero: the fork's text and log (the jump itself needs portals and map changes)
+                let (n, m) = self.game.items.legacy("0|A|STM|jumpgate_failed_no_gate");
+                self.write(self.game.encode_msgs(vec![(n.to_string(), m)]))?;
+                self.game.log("   no jump: not near a portal");
+                Ok(())
+            }
+            "AttackAbortLaserRequest" => {
+                // the attack ends (there is none yet): the client clears its attack state
+                let uid = {
+                    let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    p.user_id().unwrap_or(0)
+                };
+                self.write(self.game.encode_msgs(vec![(
+                    "AttackAbortLaserCommand".to_string(),
+                    json!({"uid": uid}),
+                )]))?;
+                Ok(())
+            }
             "InstantRepairRequest" => {
                 // the repair station's asset is not on the map yet (map assets are not ported): the fork's refusal
                 self.game
