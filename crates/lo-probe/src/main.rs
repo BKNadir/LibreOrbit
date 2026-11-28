@@ -219,6 +219,19 @@ fn main() {
                         .with("lootId", loot),
                 );
             }
+            "hint" => {
+                // hint:<content>[:archive]
+                let c: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                let archive = parts.get(2).copied() == Some("archive");
+                p.send(
+                    Struct::new("HintWindowClosedRequest")
+                        .with(
+                            "closedWindow",
+                            Struct::new("HintWindowModule").with("content", c),
+                        )
+                        .with("wasOpenedFromArchive", archive),
+                );
+            }
             "hangar" => p.send(Struct::new("HangarListRequest")),
             "favourite" => {
                 // favourite:<shipId>:<1|0>

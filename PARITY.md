@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **36 / 282** cases cochées, soit **32 / 269** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **40 / 282** cases cochées, soit **36 / 269** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **3 / 6** clés faites.
 - Modules Python : **10 complets**, 15 partiels,
   89 à faire.
@@ -174,7 +174,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `HangarShipChangeShipModelRequest` — `tools/game_diff` model (refus vaisseau inconnu, refus design inconnu, apparence inchangée ; rechargement du vaisseau à faire)
 - [x] `HangarShipMoveItemsRequest` — `tools/game_diff` hangar_move (retirer, remettre, sur un drone)
 - [ ] `HarvestRequest`
-- [ ] `HintWindowClosedRequest`
+- [x] `HintWindowClosedRequest` — `tools/game_diff` hint (aucune réponse ; `hints_closed` identique dans les deux profils)
 - [ ] `InstantRepairRequest`
 - [ ] `InternalPilotBioRequest`
 - [ ] `InternalPilotBioUpdateRequest`
@@ -344,11 +344,11 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `HangarShipSellDroneRequest` — `tools/game_diff` sell_drone (drone acheté)
 - [x] `HangarShipSellItemRequest` — `tools/game_diff` sell (objet acheté, munitions)
 - [x] `HangarShipUnlockSlotRequest` — `tools/game_diff` pet_unlock (sans P.E.T. vérifié ; achat à comparer)
-- [ ] `LabRefinementRequest`
-- [ ] `LabUpdateItemRequest`
+- [x] `LabRefinementRequest` — `tools/game_diff` refine (refus sans matières ; succès à comparer sur un profil avec minerai)
+- [x] `LabUpdateItemRequest` — `tools/game_diff` lab_upgrade (refus : minerai absent, pièce pleine ; succès à comparer)
 - [x] `LabUpdateRequest` — `tools/game_diff` lab
 - [x] `MenuActionRequest` — `tools/game_diff` menu (achat rapide, formation de drones avec son minuteur)
-- [ ] `ShopItemBuyRequest`
+- [x] `ShopItemBuyRequest` — `tools/game_diff` buy (munitions, ressources, vaisseaux, drones, formations, équipement, boosters, achat rapide ; refus) — livraisons non portées sans réponse
 - [x] `ShopItemListRequest` — `tools/game_diff` shoplists (11 catégories)
 
 ### 1.27 `skylab.py` (3)

@@ -1555,6 +1555,29 @@ impl Session {
                 }
                 Ok(())
             }
+            "HintWindowClosedRequest" => {
+                // the real server does not reply; a closed hint must not open again (hints_closed)
+                let c = d.msg.module("closedWindow").and_then(|m| m.int("content"));
+                let archive = d.msg.bool("wasOpenedFromArchive").unwrap_or(false);
+                if let Some(c) = c.filter(|_| !archive) {
+                    let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let lst = p.d["hints_closed"].as_array_mut();
+                    let lst = match lst {
+                        Some(a) => a,
+                        None => {
+                            p.d["hints_closed"] = json!([]);
+                            p.d["hints_closed"]
+                                .as_array_mut()
+                                .unwrap_or_else(|| unreachable!())
+                        }
+                    };
+                    if !lst.iter().any(|v| v.as_i64() == Some(c)) {
+                        lst.push(json!(c));
+                        p.mark_dirty();
+                    }
+                }
+                Ok(())
+            }
             "RerollWindowSettingsRequest" => {
                 // the Recycle window's "don't show again" choice (`RerollWindowSettingsRequest`)
                 let v = d

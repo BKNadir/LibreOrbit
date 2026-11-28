@@ -221,6 +221,13 @@ premier appel de la session (`sent_lists`, par session) avant `HangarShipsComman
 Les trois premières sont refusées hors d'une station (`docked`). Vérification : `tools/game_diff/compare.py …
 equipment,config_save:0,config_clear:0:0,config_load:0,equipment` — messages et journal identiques au fork.
 
+## Fenêtres d'aide (`HintWindowClosedRequest`)
+
+Une aide fermée par le joueur ne revient pas à la connexion : `HintWindowClosedRequest { closedWindow, wasOpenedFromArchive }`
+ajoute la valeur de `content` à `hints_closed` du profil (sauf si elle vient de l'archive) et ne répond pas, comme le
+fork. Vérification : `tools/game_diff … "version,login,ready,hint:4,hint:4,hint:7:archive"` — mêmes lignes de journal,
+aucune réponse, et `hints_closed` vaut `[4]` des deux côtés (le 7 de l'archive n'est pas enregistré).
+
 ## Protocole texte (`LegacyModule`)
 
 `legacy_protocol.parse` découpe le champ `message` (`S|CFG|2|1|c` → clé `S|CFG`, morceaux) ; la session traite :
