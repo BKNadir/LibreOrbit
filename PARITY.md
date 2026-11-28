@@ -13,8 +13,8 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 - Requêtes du protocole : **305 / 308** cases cochées, 3 BLOQUÉES, soit **292 / 295** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
-- Modules Python : **17 complets**, 19 partiels,
-  79 à faire.
+- Modules Python : **17 complets**, 29 partiels,
+  69 à faire.
 
 ## 1. Protocole du serveur de jeu
 
@@ -468,7 +468,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | Case | Module | Lignes | État |
 | --- | --- | ---: | --- |
 | [~] | `achievement.py` | 434 | état, synchronisation (niveau, P.E.T., vue 3D, équipement), niveaux, titres et liste ; les autres événements de jeu (combat, boîtes, portes, quêtes) viendront avec le monde |
-| [ ] | `admin_mode.py` | 120 | à porter |
+| [~] | `admin_mode.py` | 120 | rang admin, apparence et filtres de vaisseau, rôle de tchat ; panneau à faire |
 | [ ] | `alien.py` | 956 | à porter |
 | [ ] | `apotheosis.py` | 632 | à porter |
 | [ ] | `arena.py` | 442 | à porter |
@@ -476,7 +476,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [x] | `assembly.py` | 431 | lo-game::assembly (`tools/game_diff` asm_* ; liste de connexion, onglet Upgrade et filtres compris) |
 | [ ] | `astral.py` | 511 | à porter |
 | [ ] | `auction.py` | 487 | à porter |
-| [ ] | `autopilot.py` | 181 | à porter |
+| [~] | `autopilot.py` | 181 | info et sauvegarde du pilote automatique ; vol automatique à faire |
 | [x] | `bank.py` | 48 | lo-game::bank (`tools/game_diff` bank_claim ; l'accumulation des gains d'uridium de la boutique est portée) |
 | [ ] | `battle_pass.py` | 309 | à porter |
 | [~] | `booster.py` | 136 | partie profil |
@@ -500,7 +500,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [ ] | `event_maps.py` | 449 | à porter |
 | [ ] | `event_points.py` | 165 | à porter |
 | [ ] | `event_schedule.py` | 121 | à porter |
-| [ ] | `extra_events.py` | 186 | à porter |
+| [~] | `extra_events.py` | 186 | Fiesta, Vortex, boutiques d'événement, Galactic Trek et missions urgentes hors état, TDM/Sector Control ; événements ouverts et runs à faire |
 | [~] | `extras.py` | 127 | partie profil (CPU, utilisations) |
 | [ ] | `fever.py` | 177 | à porter |
 | [ ] | `fiesta.py` | 180 | à porter |
@@ -508,7 +508,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [ ] | `galaxy_gates.py` | 1352 | à porter |
 | [ ] | `galaxy_trek.py` | 284 | à porter |
 | [~] | `game.py` | 1669 | boucle, connexion et chargement de la carte ; les autres requêtes ne répondent pas encore |
-| [ ] | `game_data.py` | 150 | à porter |
+| [~] | `game_data.py` | 150 | chargement des JSON et des patches du monde par `lo_core::GameData` |
 | [ ] | `gm_console.py` | 396 | à porter |
 | [ ] | `group.py` | 520 | à porter |
 | [ ] | `hitac_lottery.py` | 207 | à porter |
@@ -518,7 +518,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [ ] | `labyrinth.py` | 321 | à porter |
 | [ ] | `lasers.py` | 151 | à porter |
 | [ ] | `launcher.py` | 115 | à porter |
-| [ ] | `legacy_protocol.py` | 88 | à porter |
+| [~] | `legacy_protocol.py` | 88 | réponses aux clés `S|CFG`, `AEQ`, `LF` et `JCPU` ; `i` et `XCP` à faire |
 | [ ] | `live_status.py` | 105 | à porter |
 | [x] | `login_calendar.py` | 79 | lo-game::login_calendar (`tools/profile_diff`) |
 | [ ] | `loot.py` | 123 | à porter |
@@ -528,15 +528,15 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [x] | `map_links.py` | 460 | lo-game::map_links (`tools/map_diff`) |
 | [ ] | `mimesis.py` | 575 | à porter |
 | [ ] | `mimesis_chest.py` | 117 | à porter |
-| [ ] | `mode_passes.py` | 128 | à porter |
+| [~] | `mode_passes.py` | 128 | fenêtres et réclamations des passes Voyagers et Trinity ; le reste des passes à vérifier |
 | [ ] | `monthly_rankings.py` | 144 | à porter |
 | [ ] | `multiplayer.py` | 677 | à porter |
 | [ ] | `name_log.py` | 225 | à porter |
-| [ ] | `new_systems.py` | 115 | à porter |
+| [~] | `new_systems.py` | 115 | Armory Unlock, Hyperforge (liste et refus), roster/ressources N.O.V.A., verrous sans drive ; QFC réel, capitaines et autopilote de carte à faire |
 | [ ] | `nova.py` | 297 | à porter |
 | [ ] | `panel_channel.py` | 593 | à porter |
 | [ ] | `particle.py` | 650 | à porter |
-| [ ] | `paths.py` | 77 | à porter |
+| [~] | `paths.py` | 77 | chemins de sauvegarde et de données par `lo_core::Layout` ; corbeille, panneau et templates à vérifier |
 | [ ] | `payment.py` | 190 | à porter |
 | [~] | `pet.py` | 1879 | connexion (réparation, HEAT) ; requêtes et monde à faire |
 | [ ] | `platform_compat.py` | 45 | à porter |
@@ -551,7 +551,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [ ] | `quest_tracker.py` | 211 | à porter |
 | [x] | `rankings.py` | 71 | lo-game::rankings (`tools/game_diff` rank_reward ; plages et titres de set dans les fenêtres EBL/Astral) — `confirmation` portée, exercée par les portes d'événement à venir |
 | [x] | `ranks.py` | 638 | lo-game::ranks (`tools/profile_diff`) |
-| [ ] | `refraction_zone.py` | 31 | à porter |
+| [~] | `refraction_zone.py` | 31 | requêtes de veille (file et inscription) ; état de file dans le paquet ready (changement de carte) à faire |
 | [ ] | `resonator.py` | 337 | à porter |
 | [ ] | `return_pass.py` | 412 | à porter |
 | [x] | `reward_renewal.py` | 166 | lo-game::reward_renewal (`crates/lo-game/tests/reward_renewal.rs`, fixture de `tools/reward_diff/gen_fixture.py`) |
@@ -562,7 +562,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [ ] | `shared_maps.py` | 232 | à porter |
 | [~] | `ship_ability.py` | 781 | partie profil |
 | [~] | `ship_module.py` | 330 | données, tirage instable, connexion et requêtes de Restabilize ; canons et briseurs (`particle.py`) à faire |
-| [ ] | `ship_warp.py` | 126 | à porter |
+| [~] | `ship_warp.py` | 126 | refus sans vaisseau favori et fenêtre du warp ; warp réel (paiement, décompte, changement de vaisseau) à faire |
 | [~] | `shop.py` | 2615 | connexion, `ShopItemListRequest`, étoile et équipement du hangar, détail, achats (munitions, ressources, vaisseaux, drones, formations, équipement, boosters, achat rapide) ; packages, P.E.T., déplacer/vendre/configs et labo à faire |
 | [~] | `skill_tree.py` | 181 | lecture des compétences |
 | [~] | `skylab.py` | 623 | état et son horloge, production hors ligne, page des modules, rafraîchissement et opération inconnue ; upgrade, robots et transport à faire |
