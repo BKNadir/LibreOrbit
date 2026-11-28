@@ -254,6 +254,12 @@ fn main() {
                 let id: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
                 p.send(Struct::new("GalaxyGateBuilderBuyLifeRequest").with("gateId", id));
             }
+            "jcpu_get" => {
+                p.send(Struct::new("LegacyModule").with("message", "JCPU|GET"));
+            }
+            "egg_trigger" => {
+                p.send(Struct::new("EggTriggerRequest").with("eggTriggerType", 0));
+            }
             "gate_setup" => {
                 let gid: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
                 p.send(Struct::new("GalaxyGateBuilderSetupGateRequest").with("gateId", gid));

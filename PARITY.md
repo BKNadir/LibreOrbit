@@ -11,8 +11,8 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **145 / 295** cases cochées, soit **134 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
-- Protocole texte (`LegacyModule`) : **3 / 6** clés faites.
+- Requêtes du protocole : **146 / 295** cases cochées, soit **135 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
 - Modules Python : **14 complets**, 15 partiels,
   86 à faire.
 
@@ -164,7 +164,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `DailyLoginClaimTodayRequest` — `tools/game_diff` daily_claim (récompense du jour, `DailyLoginClaimTodayCommand` identique, profil identique ; 2e appel refusé)
 - [x] `DailyLoginRewardDayRequest` — `tools/game_diff` daily_info (calendrier du jour ; `nextMonthSeconds` dépend de l'heure)
 - [x] `DisplaySettingsRequest` — `tools/game_diff` display_settings (`MenuInitializationCommand` des barres reconstruit, identique octet pour octet ; l'achèvement « display » n'envoie rien dans le fork)
-- [ ] `EggTriggerRequest`
+- [x] `EggTriggerRequest` — `tools/game_diff` egg_trigger (aucune réponse ni journal, comme le fork : `SILENT` et `UNLOGGED`)
 - [x] `EvoucherHistoryListRequest` — `tools/game_diff` evoucher (`EvoucherHistoryListCommand` liste vide identique)
 - [x] `GalaxyGateBuilderBuyLifeRequest` — `tools/game_diff` gate_life (refus ; avec `--gate-built --money`, cinq achats réels puis refus à la limite : commandes et journal identiques) ; portail de porte non ajouté
 - [x] `GalaxyGateBuilderGetGatePartsRequest` — `tools/game_diff` gate_parts (portes connues : liste vide et code 0, porte inconnue : code 2, identiques octet pour octet) ; parties réelles et spirales à porter
@@ -425,7 +425,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `S|CFG` — `tools/game_diff` cfg (bascule, refus pendant 5 s)
 - [x] `AEQ` — auto-équipement du profil, aucune réponse (comme le fork)
 - [x] `LF` — aucune réponse, comme le fork
-- [ ] `JCPU` — liste du CPU de saut avancé (AJP-01) ; sans AJP le fork ne répond pas non plus
+- [x] `JCPU` — `tools/game_diff` jcpu_get avec `--ajp` : `JCPU|I` (prix, verrous, cartes) et `JV` identiques octet pour octet ; sans AJP, aucune réponse ni journal comme le fork
 - [ ] `i` — renvoi d'une entité inconnue (`world.info_request`)
 - [ ] `XCP` — palladium -> énergie de portail (`world.trade_palladium`)
 

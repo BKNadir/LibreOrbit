@@ -47,6 +47,7 @@ DONE = {
     'ArmoryUnlockClaimRequest': "`tools/game_diff` armory_claim (refus et récompense cumulative en jetons avec `--armory=120` identiques ; récompenses de canons à comparer avec `particle.py`)",
 
     'SlotBarConfigSetRequest': "`tools/game_diff` slotbar (échange et retrait, `MenuInitializationCommand` identique octet pour octet) ; événements de quête `slot_bar` non portés",
+    'EggTriggerRequest': "`tools/game_diff` egg_trigger (aucune réponse ni journal, comme le fork : `SILENT` et `UNLOGGED`)",
     'EvoucherHistoryListRequest': "`tools/game_diff` evoucher (`EvoucherHistoryListCommand` liste vide identique)",
     'UridiumBankClaimRequest': "`tools/game_diff` bank (refus sans accumulation, achat avec `--bank` : journal, monnaie et `UridiumBankInfoCommand` identiques) ; `BANK.accrue` suit `Profile.gain` (quêtes/monde), non porté",
     'RankRewardRequest': "`tools/game_diff` rank_reward (tables 2/3/5/7/9/12 identiques octet pour octet, plage vide, type sans table -> `unanswered`)",
@@ -214,7 +215,7 @@ LEGACY = {
     'S|CFG': (True, "`tools/game_diff` cfg (bascule, refus pendant 5 s)"),
     'AEQ': (True, "auto-équipement du profil, aucune réponse (comme le fork)"),
     'LF': (True, "aucune réponse, comme le fork"),
-    'JCPU': (False, "liste du CPU de saut avancé (AJP-01) ; sans AJP le fork ne répond pas non plus"),
+    'JCPU': (True, "`tools/game_diff` jcpu_get avec `--ajp` : `JCPU|I` (prix, verrous, cartes) et `JV` identiques octet pour octet ; sans AJP, aucune réponse ni journal comme le fork"),
     'i': (False, "renvoi d'une entité inconnue (`world.info_request`)"),
     'XCP': (False, "palladium -> énergie de portail (`world.trade_palladium`)"),
 }

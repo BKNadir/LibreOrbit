@@ -585,11 +585,13 @@ aucune réponse, et `hints_closed` vaut `[4]` des deux côtés (le 7 de l'archiv
 
 * `S|CFG|n` : `shop.rs::switch_config` (voir ci-dessous), réponse « config switch » ;
 * `AEQ|1|0` : `auto_equip` du profil, sans réponse (réglage « Auto-equip new items » du client) ;
-* `LF|c` et `JCPU|GET` : aucune réponse, comme le fork (envoyés à chaque connexion) ;
+* `LF|c` : aucune réponse, comme le fork (envoyé à chaque connexion) ;
+* `JCPU|GET` avec un AJP-01 équipé : `combat_items::jcpu_list` (liste `0|A|JCPU|I|prix|cartes;…;`, prix par source
+  et destination ou forfait, verrou de niveau ou de X-1 ennemie, uridium insuffisant) et `vouchers_msg`
+  (`0|A|JV|n`), note « advanced jump list » ; sans AJP, aucune réponse ni journal, comme le fork ;
 * toute autre clé : la ligne `unanswered: LegacyModule <clé>` du fork.
 
-Restent `i|<id>` (`world.info_request`), `XCP|<n>` (`world.trade_palladium`) et `JCPU` avec un AJP-01
-(liste du CPU de saut), qui relèvent du monde/du combat.
+Restent `i|<id>` (`world.info_request`) et `XCP|<n>` (`world.trade_palladium`), qui relèvent du monde.
 
 ## Changement de configuration (`S|CFG|n`)
 

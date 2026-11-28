@@ -4,6 +4,7 @@
 //! cloak, trade drone, repair robot, on/off CPUs and the rocket launcher). The items in the world come with the map
 //! simulation.
 
+use crate::bundles::Msg;
 use crate::extras;
 use crate::items::ItemData;
 use crate::map_links::{MapLinks, SPECIAL};
@@ -693,4 +694,108 @@ pub fn vouchers_msg(items: &ItemData, p: &Profile) -> (&'static str, Value) {
             .unwrap_or_default(),
     );
     items.legacy(&format!("0|A|JV|{}", v as i64))
+}
+
+fn ajp(items: &ItemData) -> &Value {
+    &items.e["combat_items"]["advanced_jump"]
+}
+
+fn jump_cpu(items: &ItemData) -> &Value {
+    &items.e["combat_items"]["jump_cpu"]
+}
+
+/// `ajp_price`: the uridium price of a jump (0 with a coupon).
+pub fn ajp_price(
+    items: &ItemData,
+    links: &crate::map_links::MapLinks,
+    p: &Profile,
+    dest: i64,
+    here: i64,
+) -> i64 {
+    let c = ajp(items);
+    let voucher = c["voucher"].as_str().unwrap_or("");
+    if p.resource(voucher) > 0.0 {
+        return 0;
+    }
+    let src = links.name(here);
+    c["price_table"]
+        .get(&src)
+        .and_then(|row| row.get(links.name(dest)))
+        .and_then(Value::as_i64)
+        .unwrap_or_else(|| c["price"].as_i64().unwrap_or(0))
+}
+
+/// `ajp_locked`: the target's level is too low or it is an enemy company's X-1.
+pub fn ajp_locked(
+    items: &ItemData,
+    links: &crate::map_links::MapLinks,
+    settings: &lo_core::settings::Settings,
+    p: &Profile,
+    m: i64,
+) -> bool {
+    let fac = p.d["pilot"].get("factionId").and_then(Value::as_i64);
+    let homes = &jump_cpu(items)["main_map"];
+    let own_home = fac.map_or(0, |f| {
+        homes
+            .get(f.to_string())
+            .and_then(Value::as_i64)
+            .unwrap_or(0)
+    });
+    let is_home = homes
+        .as_object()
+        .into_iter()
+        .flatten()
+        .any(|(_, v)| v.as_i64() == Some(m));
+    (is_home && m != own_home)
+        || p.d["pilot"]
+            .get("level")
+            .and_then(Value::as_i64)
+            .unwrap_or(1)
+            < links.level_required(m, fac, settings)
+}
+
+/// `jcpu_list`: `0|A|JCPU|I|price|map;…;|…` (-1 locked, -2 not enough uridium).
+pub fn jcpu_list(
+    items: &ItemData,
+    links: &crate::map_links::MapLinks,
+    settings: &lo_core::settings::Settings,
+    p: &Profile,
+) -> Msg {
+    let here = p.d["position"]
+        .get("mapId")
+        .and_then(Value::as_i64)
+        .unwrap_or(0);
+    let money = p.d["pilot"]
+        .get("uridium")
+        .and_then(Value::as_f64)
+        .unwrap_or(0.0);
+    let mut groups: Vec<(i64, Vec<i64>)> = vec![(-1, Vec::new()), (-2, Vec::new())];
+    for (m, name) in &links.names {
+        if *m == here
+            || crate::map_links::SPECIAL.contains(m)
+            || name.starts_with("5-")
+            || name.starts_with("BL-")
+        {
+            continue;
+        }
+        let price = ajp_price(items, links, p, *m, here);
+        if ajp_locked(items, links, settings, p, *m) {
+            groups[0].1.push(*m);
+        } else if price > 0 && money < price as f64 {
+            groups[1].1.push(*m);
+        } else if let Some(g) = groups.iter_mut().find(|(k, _)| *k == price) {
+            g.1.push(*m);
+        } else {
+            groups.push((price, vec![*m]));
+        }
+    }
+    let mut parts: Vec<String> = vec!["0".into(), "A".into(), "JCPU".into(), "I".into()];
+    for (k, maps) in groups {
+        if !maps.is_empty() {
+            parts.push(k.to_string());
+            parts.push(maps.iter().map(|m| format!("{m};")).collect());
+        }
+    }
+    let (n, f) = items.legacy(&parts.join("|"));
+    (n.to_string(), f)
 }

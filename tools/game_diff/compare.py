@@ -33,6 +33,8 @@ ARMORY = next((int(a.split('=', 1)[1]) for a in sys.argv[6:] if a.startswith('--
 ENERGY = next((int(a.split('=', 1)[1]) for a in sys.argv[6:] if a.startswith('--energy=')), None)
 # `--gate-built=alpha`: fill a gate's parts so that it can be prepared (`GalaxyGateBuilderSetupGateRequest`)
 GATE_BUILT = next((a.split('=', 1)[1] for a in sys.argv[6:] if a.startswith('--gate-built=')), None)
+# `--ajp`: an AJP-01 fitted in the active config (the advanced jump CPU, `JCPU|GET`)
+AJP = '--ajp' in sys.argv[6:]
 SERVER = os.path.join(OO, 'server')
 STARTUP = ('settings:', 'world:', 'chat listening', 'gs listening')
 
@@ -143,6 +145,13 @@ def main():
         profile.setdefault('other_items', {})[loot] = n
     if BANK is not None:
         profile['bank'] = BANK
+    if AJP:
+        next_id = int(profile.get('next_id') or 1)
+        profile['items'][str(next_id)] = 'equipment_extra_cpu_ajp-01'
+        sid = str(profile['active_ship'])
+        cid = str(profile['ships'][sid].get('active_config') or '1')
+        profile['ships'][sid]['configs'][cid].setdefault('extra', []).append(next_id)
+        profile['next_id'] = next_id + 1
     if GATE_BUILT is not None:
         gates_data = json.load(open(os.path.join(LO_ROOT, 'data', 'gates.json'), encoding='utf8'))['gates']
         g = gates_data[GATE_BUILT]
@@ -174,7 +183,7 @@ def main():
                     'previous': {'attribute': [['damage', 0.4]]},
                 }
         profile['next_id'] = next_id + len(ITEMS)
-    if ORES is not None or MONEY is not None or LOOT or BANK is not None or ITEMS or ARMORY is not None or ENERGY is not None or GATE_BUILT is not None:
+    if ORES is not None or MONEY is not None or LOOT or BANK is not None or ITEMS or ARMORY is not None or ENERGY is not None or GATE_BUILT is not None or AJP:
         with open(profile_path, 'w', encoding='utf8') as fh:
             json.dump(profile, fh)
     py, pyl = run('python', base)

@@ -3554,8 +3554,35 @@ impl Session {
                     let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
                     p.d["auto_equip"] = json!(parts[1] == "1");
                     p.mark_dirty();
-                } else if key == "LF" || key == "JCPU" {
+                } else if key == "LF" {
                     // sent at every login; the real server does not reply either
+                } else if key == "JCPU" {
+                    // advanced jump (AJP-01): the map list and the coupons left; without AJP no reply either
+                    let msgs = {
+                        let game = self.game.clone();
+                        let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                        if combat_items::has_ajp(&game.items, &mut p)
+                            && parts.get(1) == Some(&"GET")
+                        {
+                            Some(vec![
+                                combat_items::jcpu_list(
+                                    &game.items,
+                                    &game.links,
+                                    &game.settings,
+                                    &p,
+                                ),
+                                {
+                                    let (n, f) = combat_items::vouchers_msg(&game.items, &p);
+                                    (n.to_string(), f)
+                                },
+                            ])
+                        } else {
+                            None
+                        }
+                    };
+                    if let Some(msgs) = msgs {
+                        self.send_bundle(msgs, "advanced jump list").await?;
+                    }
                 } else if key == "S|CFG" && parts.len() > 2 {
                     let Some(n) = parts[2].parse::<i64>().ok() else {
                         return Ok(());
