@@ -436,6 +436,13 @@ fn main() {
             "daily_deluxe" => {
                 p.send(Struct::new("MonthlyDeluxeClaimRequest"));
             }
+            "mini_claim" => {
+                p.send(Struct::new("MiniClientRewardClaimRequest"));
+            }
+            "unity_claim" => {
+                let q: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(Struct::new("ClaimUnityClientRewardRequest").with("questId", q));
+            }
             "store_req" => {
                 let n = parts
                     .get(1)

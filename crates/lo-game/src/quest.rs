@@ -150,6 +150,27 @@ fn flags(case: &Value, values: &Map<String, Value>) -> HashMap<String, (bool, bo
     out
 }
 
+/// `quest_tracker.with_state`: a copy of the quest definition with each condition's value and state (`completed`:
+/// every condition done, as a collected quest shows).
+pub fn with_state(definition: &Value, values: &Map<String, Value>, completed: bool) -> Value {
+    let mut d = definition.clone();
+    let fl = flags(&d["rootCase"], values);
+    each_condition_mut(&mut d["rootCase"], &mut |c| {
+        let id = py_str(&c["id"]);
+        let (active, comp) = fl.get(&id).copied().unwrap_or((false, false));
+        let v = cap(c, values.get(&id).unwrap_or(&json!(0)));
+        let (a, co, v) = if completed {
+            (false, true, c["targetValue"].clone())
+        } else {
+            (active, comp, v)
+        };
+        c["state"]["currentValue"] = v;
+        c["state"]["active"] = json!(a);
+        c["state"]["completed"] = json!(co);
+    });
+    d
+}
+
 fn date(now: f64) -> NaiveDate {
     pytime::from_timestamp(now).map_or(NaiveDate::MIN, |t| t.date())
 }

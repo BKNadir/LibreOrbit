@@ -11,10 +11,10 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **287 / 295** cases cochées, 0 BLOQUÉES, soit **274 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **289 / 295** cases cochées, 0 BLOQUÉES, soit **276 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
-- Modules Python : **14 complets**, 16 partiels,
-  85 à faire.
+- Modules Python : **15 complets**, 17 partiels,
+  83 à faire.
 
 ## 1. Protocole du serveur de jeu
 
@@ -121,9 +121,9 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 
 ### 1.9 `daily_rewards.py` (3)
 
-- [ ] `ClaimUnityClientRewardRequest`
-- [ ] `MiniClientRewardClaimRequest`
-- [x] `MonthlyDeluxeClaimRequest` — `tools/game_diff` daily_deluxe (sans abonnement : `MonthlyDeluxeDayInfoCommand` today -1, rien de réclamé, identique) ; abonnement réel à porter
+- [x] `ClaimUnityClientRewardRequest` — `tools/game_diff` unity_claim:501000 (quête non terminée : `EventUnityClientRewardQuestCommand` du jour, identique octet pour octet) ; quête terminée à comparer
+- [x] `MiniClientRewardClaimRequest` — `tools/game_diff` mini_claim (événement Thanksgiving ouvert : `MiniClientRewardDayInfoCommand` de la première journée, journal `Mini Client reward: day 1 …`, identique octet pour octet) ; la fenêtre de connexion vient de `daily_rewards.login_msgs`
+- [x] `MonthlyDeluxeClaimRequest` — `tools/game_diff` daily_deluxe (sans abonnement : `MonthlyDeluxeDayInfoCommand` jour -1, identique) ; abonnement réel et `deluxe_roll` à comparer
 
 ### 1.10 `dispatch.py` (9)
 
@@ -455,7 +455,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [ ] | `community.py` | 111 | à porter |
 | [x] | `contacts.py` | 269 | lo-game::contacts (`tools/game_diff` contact_list/contact_request) — en solo ; le serveur d'amis reste à faire |
 | [ ] | `control.py` | 310 | à porter |
-| [ ] | `daily_rewards.py` | 266 | à porter |
+| [~] | `daily_rewards.py` | 266 | fenêtres, connexion et réclamations (Mini Client, Monthly Deluxe, Unity) ; progression des quêtes Unity (`quest_tracker`) et achat de l'abonnement à faire |
 | [ ] | `dispatch.py` | 308 | à porter |
 | [ ] | `ebl.py` | 302 | à porter |
 | [ ] | `echoes.py` | 482 | à porter |
@@ -520,7 +520,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [ ] | `refraction_zone.py` | 31 | à porter |
 | [ ] | `resonator.py` | 337 | à porter |
 | [ ] | `return_pass.py` | 412 | à porter |
-| [ ] | `reward_renewal.py` | 166 | à porter |
+| [x] | `reward_renewal.py` | 166 | lo-game::reward_renewal (`crates/lo-game/tests/reward_renewal.rs`, fixture de `tools/reward_diff/gen_fixture.py`) |
 | [ ] | `save_migration.py` | 457 | à porter |
 | [ ] | `season.py` | 721 | à porter |
 | [ ] | `sector_control.py` | 854 | à porter |

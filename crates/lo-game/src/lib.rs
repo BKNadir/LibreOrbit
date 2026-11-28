@@ -47,6 +47,7 @@ pub mod rankings;
 pub mod ranks;
 pub mod resonator;
 pub mod return_pass;
+pub mod reward_renewal;
 pub mod season;
 pub mod settings_requests;
 pub mod ship_ability;
@@ -288,7 +289,7 @@ impl Game {
         let fiesta = fiesta::Fiesta::load(&data)?;
         let cbs = cbs::Cbs::new();
         let stores = stores::Stores::load(&data)?;
-        let daily_rewards = daily_rewards::DailyRewards::new();
+        let daily_rewards = daily_rewards::DailyRewards::load(&data)?;
         let mode_passes = mode_passes::ModePasses::load(&data)?;
         let expedition = expedition::Expedition::load(&data)?;
         let match_modes = match_modes::MatchModes::load(&data)?;
@@ -382,6 +383,7 @@ impl Game {
             quests: &self.quests,
             assembly: &self.assembly,
             battle_pass: &self.battle_pass,
+            daily_rewards: &self.daily_rewards,
             rankings: &self.rankings,
             ebl: &self.ebl,
             astral: &self.astral,
@@ -1593,7 +1595,31 @@ impl Session {
                 let msgs = {
                     let game = self.game.clone();
                     let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
-                    game.daily_rewards.handle(&kind, &mut p)
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    let log = |s: &str| game.log(s);
+                    let mut grant = |p: &mut Profile, loot: &str, n: i64| {
+                        game.shop
+                            .reward(
+                                &game.items,
+                                &game.ship_modules,
+                                &game.skill_tree,
+                                &game.settings,
+                                Some(&game.cal),
+                                p,
+                                &mut self.rng,
+                                &self.menu.status_cache,
+                                loot,
+                                n,
+                                1,
+                                now,
+                                &log,
+                            )
+                            .unwrap_or_default()
+                    };
+                    game.daily_rewards
+                        .handle(&kind, &f, &mut p, &game.cal, now, &mut grant, &log)
+                        .unwrap_or_default()
                 };
                 if msgs.is_empty() {
                     Ok(())

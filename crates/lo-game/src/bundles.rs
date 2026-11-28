@@ -240,6 +240,7 @@ pub struct World<'a> {
     pub quests: &'a QuestData,
     pub assembly: &'a crate::assembly::Assembly,
     pub battle_pass: &'a crate::battle_pass::BattlePass,
+    pub daily_rewards: &'a crate::daily_rewards::DailyRewards,
     pub rankings: &'a crate::rankings::Rankings,
     pub ebl: &'a crate::ebl::Ebl,
     pub astral: &'a crate::astral::Astral,
@@ -455,10 +456,40 @@ pub fn with_systems(w: &World, p: &mut Profile, quest: &mut Quests, msgs: Vec<Ms
     } else {
         Some(Vec::new())
     };
+    // game.py `PASS_LOGIN`, the daily reward group: the Monthly Deluxe, Unity and Mini Client windows
+    let reward_group = msgs.iter().any(|(n, _)| {
+        matches!(
+            n.as_str(),
+            "MonthlyDeluxeInfoCommand"
+                | "MiniClientRewardInfoCommand"
+                | "EventUnityClientRewardQuestCommand"
+        )
+    });
+    let reward = if reward_group {
+        Some(w.daily_rewards.login_msgs(w.cal, p, w.now))
+    } else {
+        None
+    };
+    let mut reward_done = false;
     let present: std::collections::BTreeSet<String> = msgs.iter().map(|(n, _)| n.clone()).collect();
     let mut out = Vec::with_capacity(msgs.len());
     for (n, f) in msgs {
         match n.as_str() {
+            "MonthlyDeluxeInfoCommand"
+            | "MiniClientRewardInfoCommand"
+            | "EventUnityClientRewardQuestCommand" => match &reward {
+                Some(live) => {
+                    if !reward_done {
+                        out.extend(
+                            live.iter()
+                                .filter(|(name, _)| present.contains(name))
+                                .cloned(),
+                        );
+                        reward_done = true;
+                    }
+                }
+                None => out.push((n, f)),
+            },
             "BattlePassInfoCommand"
             | "BattlePassKeyExchangeInfoCommand"
             | "BattlePassWindowSettingsModule" => match &ticket {

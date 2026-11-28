@@ -1210,13 +1210,29 @@ campagne, le profil reçoit `stores` vide, l'élément de menu `returnee_login` 
 campagne finie pose `off` vrai. Vérification : `tools/game_diff … store_req:<requête>` pour les neuf et
 `returnee_hide` — réponses et journaux identiques octet pour octet.
 
-## Récompenses quotidiennes, Monthly Deluxe sans abonnement (`MonthlyDeluxeClaimRequest`)
+## Récompenses quotidiennes (`daily_rewards.py`) et renouvellement des listes (`reward_renewal.py`)
 
-`daily_rewards.rs` répond à la réclamation du Monthly Deluxe quand le profil n'a pas d'abonnement
-(`monthly_deluxe` absent) : `MonthlyDeluxeDayInfoCommand` avec `today` -1, `daysClaimed` vide et `isClaimable` faux,
-comme `deluxe_day_msg`, avec la note `MonthlyDeluxeClaim`. Vérification : `tools/game_diff … daily_deluxe` — commande
-et journal identiques. L'abonnement réel (achat, 28 jours, récompenses) et les récompenses Mini Client / Unity
-restent à porter.
+`reward_renewal.rs` reproduit le renouvellement déterministe des listes : valeurs unitaires tirées des douze
+calendriers de connexion (`daily_login.json`), Monthly Deluxe gardé tel quel au mois enregistré (`2026-11`) puis
+réécrit chaque mois (mêmes genres, mêmes valeurs, dernier jour parmi les équipements réels), Bonus Calendar d'un
+événement réécrit depuis la liste enregistrée avec la monnaie de l'événement, tirages par
+`random.Random(zlib.crc32(repr(clé)))` (`lo_core::pyrandom`, `pycrc::crc32`). Vérification :
+`crates/lo-game/tests/reward_renewal.rs` contre `tests/fixtures/reward_renewal.json` écrit par
+`tools/reward_diff/gen_fixture.py` — six mois du Monthly Deluxe et huit Bonus Calendars identiques.
+
+`daily_rewards.rs` porte les trois fenêtres et leurs réclamations : Mini Client (`mini_event` par type
+`MiniClientReward`, état `mini_client` remis à zéro au changement de période, liste de l'événement ou renouvelée,
+`MiniClientRewardInfoCommand`, réclamation avec journal `   Mini Client reward: day N …`), Monthly Deluxe
+(`monthly_deluxe`, jour calculé depuis `start`, liste du mois de départ, `MonthlyDeluxeInfoCommand` avec
+`timeToPassEnd` négatif sans abonnement, `deluxe_roll` du mois en réserve, réclamation avec journal
+`   Monthly Deluxe day N: …`), Unity (`unity_reward`, sept jours de quêtes, états des conditions par
+`quest::with_state` — le moteur de conditions de `quest.py` —, `EventUnityClientRewardQuestCommand` du jour, avant
+et après, réclamation avec journal `   Unity client reward claimed: N`). Le groupe `PASS_LOGIN` « reward » de la
+connexion (Monthly Deluxe, Unity, Mini Client) vient de `login_msgs`, filtré par les messages présents dans
+l'enregistrement. Vérification : `tools/game_diff … version,login,mini_claim,unity_claim:501000,daily_deluxe` —
+fenêtres de connexion, jour Mini Client et journal, quêtes Unity, reçu du Monthly Deluxe et journaux identiques
+octet pour octet (`timeToPassEnd` à la tolérance d'horloge). La progression des quêtes Unity par les événements du
+jeu (`unity_event`, `quest_tracker.advance`) et l'achat de l'abonnement dans la boutique restent à porter.
 
 ## Passes de mode (`VoyagersUIRequest`, `TrinityTrialsUIRequest`)
 

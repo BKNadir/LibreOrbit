@@ -143,10 +143,12 @@ DONE = {
     'VIPMerchantExchangeRequest': "`tools/game_diff` store_req (`VIPMerchantExchangeInsufficientResourcesCommand`, identique)",
     'ReturneeLoginRewardClaimRequest': "`tools/game_diff` store_req (campagne absente : aucune réponse, comme le fork)",
     'ReturneeLoginBundleBuyRequest': "`tools/game_diff` store_req (`ExpeditionBuyTicketCommand` + écran, identiques)",
+    'MiniClientRewardClaimRequest': "`tools/game_diff` mini_claim (événement Thanksgiving ouvert : `MiniClientRewardDayInfoCommand` de la première journée, journal `Mini Client reward: day 1 …`, identique octet pour octet) ; la fenêtre de connexion vient de `daily_rewards.login_msgs`",
+    'ClaimUnityClientRewardRequest': "`tools/game_diff` unity_claim:501000 (quête non terminée : `EventUnityClientRewardQuestCommand` du jour, identique octet pour octet) ; quête terminée à comparer",
+    'MonthlyDeluxeClaimRequest': "`tools/game_diff` daily_deluxe (sans abonnement : `MonthlyDeluxeDayInfoCommand` jour -1, identique) ; abonnement réel et `deluxe_roll` à comparer",
     'ReturneeLoginHideUIItemRequest': "`tools/game_diff` returnee_hide (sans campagne : `WindowItemCommand` de `returnee_login` aux champs du menu, caché, identique octet pour octet ; `stores` créé comme `returnee_state`) ; campagne réelle (démarrage, récompenses, achats) à porter",
     'EventReturnOfHeroActionRequest': "`tools/game_diff` store_req (hors événement : aucune réponse, identique)",
     'EventANewHopeActionRequest': "`tools/game_diff` store_req (hors événement : aucune réponse, identique)",
-    'MonthlyDeluxeClaimRequest': "`tools/game_diff` daily_deluxe (sans abonnement : `MonthlyDeluxeDayInfoCommand` today -1, rien de réclamé, identique) ; abonnement réel à porter",
     'VoyagersUIRequest': "`tools/game_diff` voyagers_ui (`VoyagersPassCommand` identique octet pour octet : niveaux, deux pistes, statuts, VIP, restant du mois)",
     'TrinityTrialsUIRequest': "`tools/game_diff` trinity_ui:0/1/2 (`TrinityTrialsPassCommand`, `TrinityTrialsRewardDescriptionCommand` et `TrinityTrialsDropLevelCommand` identiques octet pour octet)",
     'TrinityTrialsDropLevelOptionalRequest': "`tools/game_diff` trinity_drop (sans Quantum Prism : refus ; avec `--loot` : amélioration OS lancée, fenêtre et journal identiques)",
@@ -329,6 +331,7 @@ DONE_MODULES = {
     'contacts.py': "lo-game::contacts (`tools/game_diff` contact_list/contact_request) — en solo ; le serveur d'amis reste à faire",
     'armory.py': 'lo-game::armory (`tools/game_diff` armory_*)',
     'assembly.py': 'lo-game::assembly (`tools/game_diff` asm_* ; liste de connexion, onglet Upgrade et filtres compris)',
+    'reward_renewal.py': 'lo-game::reward_renewal (`crates/lo-game/tests/reward_renewal.rs`, fixture de `tools/reward_diff/gen_fixture.py`)',
 }
 
 # Modules ported for the part the login needs; their requests are still to do.
@@ -348,6 +351,7 @@ PARTIAL_MODULES = {
     'ship_ability.py': 'partie profil',
     'combat_items.py': 'partie profil',
     'skill_tree.py': 'lecture des compétences',
+    "daily_rewards.py": "fenêtres, connexion et réclamations (Mini Client, Monthly Deluxe, Unity) ; progression des quêtes Unity (`quest_tracker`) et achat de l'abonnement à faire",
     'skylab.py': 'état et son horloge, production hors ligne, page des modules, rafraîchissement et opération inconnue ; upgrade, robots et transport à faire',
 }
 
