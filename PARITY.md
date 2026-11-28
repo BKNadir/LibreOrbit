@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **264 / 295** cases cochées, soit **251 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **265 / 295** cases cochées, soit **252 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
 - Modules Python : **14 complets**, 15 partiels,
   86 à faire.
@@ -278,7 +278,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 
 ### 1.19 `pve_modes.py` (19)
 
-- [ ] `EternalBlacklightChooseOptionRequest`
+- [x] `EternalBlacklightChooseOptionRequest` — `tools/game_diff` ebl_choose (sans run : `EternalBlacklightBoosterInfoCommand` à trois options vides, aucun point, identique) ; choix réel et run à porter
 - [x] `ExpeditionActivateShipRequest` — `tools/game_diff` exp_activate:0 (vaisseau hors roster : écran « This ship cannot be used. », identique) ; départ réel, permis et carte à porter
 - [ ] `ExpeditionBackRequest`
 - [ ] `ExpeditionBuyTicketRequest`

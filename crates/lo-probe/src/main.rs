@@ -287,6 +287,12 @@ fn main() {
                         .with("isVip", vip == 1),
                 );
             }
+            "ebl_choose" => {
+                let o: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(1);
+                p.send(
+                    Struct::new("EternalBlacklightChooseOptionRequest").with("choosenOption", o),
+                );
+            }
             "rl_select" => {
                 let id: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
                 p.send(Struct::new("RogueLiteSelectShipRequest").with("loadoutId", id));

@@ -1249,3 +1249,10 @@ cannot be selected. » ; sans run, `RogueLiteSelectRewardRequest` et `RogueLiteC
 liste vide, que `game.py` envoie et journalise tout de même (`mod: … (0 messages, 0 bytes)`). Vérification :
 `tools/game_diff … rl_select:0,rl_reward,rl_change` — écran, réponses vides et journaux identiques. La sélection
 réelle, le vaisseau prêté, les rifts, récompenses et classement restent à porter.
+
+## Eternal Black Light, choix sans run (`EternalBlacklightChooseOptionRequest`)
+
+`ebl.rs` répond au choix de booster quand aucun run n'existe : `EternalBlacklightBoosterInfoCommand` avec trois options
+vides (`boosterType` 0, `value` 0), `skillPoint` 0 et aucune liste de boosters actifs, comme `booster_cmd`. La note est
+`mod: <requête>`. Vérification : `tools/game_diff … ebl_choose:1` — commande et journal identiques octet pour octet.
+Le run EBL (vagues, points, boosters, carte) reste à porter.

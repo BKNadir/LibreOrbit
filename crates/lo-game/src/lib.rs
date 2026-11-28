@@ -21,6 +21,7 @@ pub mod combat_items;
 pub mod contacts;
 pub mod daily_rewards;
 pub mod dispatch;
+pub mod ebl;
 pub mod event_appearances;
 pub mod event_calendar;
 pub mod event_rankings;
@@ -188,6 +189,8 @@ pub struct Game {
     pub event_requests: event_requests::EventRequests,
     /// The Vortex of Greed's window and shop.
     pub vortex: vortex::Vortex,
+    /// Eternal Black Light (`ebl.py`), the booster choice without a run.
+    pub ebl: ebl::Ebl,
     /// Astral Ascension (`astral.py`), the first answers.
     pub astral: astral::Astral,
     /// Voyagers' Ascent and Trinity Trials entrances (`arena.py`).
@@ -281,6 +284,7 @@ impl Game {
         let expedition = expedition::Expedition::new();
         let arena = arena::Arena::load(&data)?;
         let astral = astral::Astral::load(&data)?;
+        let ebl = ebl::Ebl::new();
         let vortex = vortex::Vortex::load(&data)?;
         let auction = auction::Auction::load(&data)?;
         let autopilot = autopilot::Autopilot::load(&data)?;
@@ -336,6 +340,7 @@ impl Game {
             expedition,
             arena,
             astral,
+            ebl,
             vortex,
             auction,
             autopilot,
@@ -1419,6 +1424,20 @@ impl Session {
                         .drop_level(&game.shop, &kind, &f, &mut p, now, &log)
                 };
                 self.send_bundle(msgs, &format!("mod: {name}")).await
+            }
+            "EternalBlacklightChooseOptionRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    game.ebl.handle(name, &mut p)
+                };
+                match msgs {
+                    Some(msgs) => self.send_bundle(msgs, &format!("mod: {name}")).await,
+                    None => {
+                        self.game.log(&format!("   unanswered: {name}"));
+                        Ok(())
+                    }
+                }
             }
             _ if astral::Astral::handles(name) => {
                 let kind = name.to_string();
