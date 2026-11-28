@@ -26,6 +26,10 @@ pub struct ItemData {
     pub booster_kinds: Map<String, Value>,
     /// The client's item stack limits (`client_items.json` `stack`, below 10^12) (`player_profile.stack_cap`).
     pub stacks: HashMap<String, i64>,
+    /// `client_items.json` (the whole file: slots, upgrade classes, recipes, the client's items).
+    pub client_items: Value,
+    /// `items.json` `ores.kinds` reversed: lootId -> ore type (`inventory.ORES`).
+    pub ores: HashMap<String, i64>,
 }
 
 fn read(data: &GameData, f: &str) -> Result<Value, String> {
@@ -80,19 +84,29 @@ impl ItemData {
         for (k, v) in o6["boosters"]["kinds"].as_object().into_iter().flatten() {
             booster_kinds.entry(k.clone()).or_insert_with(|| v.clone());
         }
-        let stacks = data
-            .raw("client_items.json")
-            .ok()
-            .and_then(|c| c["items"].as_object().cloned())
+        let client_items = data.raw("client_items.json").unwrap_or(Value::Null);
+        let stacks = client_items["items"]
+            .as_object()
             .into_iter()
             .flatten()
             .filter_map(|(k, v)| {
                 let s = v.get("stack").and_then(Value::as_f64).unwrap_or(0.0);
-                (s > 0.0 && s < 1e12).then_some((k, s as i64))
+                (s > 0.0 && s < 1e12).then_some((k.clone(), s as i64))
+            })
+            .collect();
+        let ores = e["ores"]["kinds"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .filter_map(|(t, loot)| {
+                let loot = loot.as_str()?;
+                Some((loot.to_string(), t.trim().parse::<i64>().ok()?))
             })
             .collect();
         Ok(ItemData {
             stacks,
+            client_items,
+            ores,
             abilities: read(data, "ship_abilities.json")?,
             e,
             o6,

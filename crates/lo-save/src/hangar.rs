@@ -3,6 +3,7 @@
 
 use crate::Profile;
 use serde_json::{Map, Value, json};
+use std::collections::{HashMap, HashSet};
 
 /// The ship slots of a config (`loadout`).
 pub const SLOTS: [&str; 5] = ["laser", "generators", "extra", "rocket", "upgrades"];
@@ -166,5 +167,61 @@ impl Profile {
             .flat_map(|m| m.values())
             .filter_map(Value::as_str)
             .collect()
+    }
+
+    /// A ship's fitted item ids (`ship_items`): ship slots, drones, drone designs and P.E.T. (one config when `cid` is given).
+    pub fn ship_items(&self, sid: Option<&str>, cid: Option<&str>) -> Vec<i64> {
+        let s = self.ship(sid);
+        let keep = |c: &str| cid.is_none_or(|wanted| c == wanted);
+        let mut out = Vec::new();
+        for key in ["configs", "drone_config", "pet_config"] {
+            for (c, cfg) in s.get(key).and_then(Value::as_object).into_iter().flatten() {
+                if !keep(c) {
+                    continue;
+                }
+                for ids in cfg.as_object().into_iter().flatten().map(|(_, v)| v) {
+                    for i in ids.as_array().into_iter().flatten() {
+                        if let Some(n) = num(i) {
+                            out.push(n as i64);
+                        }
+                    }
+                }
+            }
+        }
+        for (c, cfg) in s
+            .get("drone_design")
+            .and_then(Value::as_object)
+            .into_iter()
+            .flatten()
+        {
+            if !keep(c) {
+                continue;
+            }
+            for per in cfg.as_object().into_iter().flatten().map(|(_, v)| v) {
+                for i in per.as_object().into_iter().flatten().map(|(_, v)| v) {
+                    if let Some(n) = num(i) {
+                        out.push(n as i64);
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    /// itemId -> hangarId of the ship it is fitted on (`hangar_map`).
+    pub fn hangar_map(&self) -> HashMap<i64, i64> {
+        let mut out = HashMap::new();
+        for (sid, s) in self.d["ships"].as_object().into_iter().flatten() {
+            let hangar = s.get("hangarId").and_then(num).unwrap_or(0.0) as i64;
+            for i in self.ship_items(Some(sid), None) {
+                out.insert(i, hangar);
+            }
+        }
+        out
+    }
+
+    /// Item ids fitted in any config of any ship (`equipped_ids`).
+    pub fn equipped_ids(&self) -> HashSet<i64> {
+        self.hangar_map().keys().copied().collect()
     }
 }
