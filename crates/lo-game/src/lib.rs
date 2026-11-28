@@ -1802,6 +1802,17 @@ impl Session {
                 self.write(self.game.encode_msgs(vec![msg]))?;
                 Ok(())
             }
+            "GalaxyGateBuilderBuyLifeRequest" => {
+                // buying a life (only once the gate is prepared; the refusal path is the one reachable here)
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    game.gates.ensure(&mut p);
+                    let f = d.msg.to_json(true);
+                    vec![game.gates.buy_life(&p, &f)]
+                };
+                self.send_bundle(msgs, "gate builder: lives").await
+            }
             "GalaxyGateBuilderSaveSpinAmountRequest" => {
                 // the spin amount chosen in the builder (no reply)
                 let f = d.msg.to_json(true);

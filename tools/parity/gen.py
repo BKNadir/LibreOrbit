@@ -155,6 +155,7 @@ DONE = {
     'HallOfFameTopRequest': "`tools/game_diff` hof_top (pages 18, 1, 2 : identiques octet pour octet) ; page des PNJ et clans non portée",
     'HallOfFamePagesRequest': "`tools/game_diff` hof_pages (types 1 et 2 : identiques octet pour octet)",
     'HallOfFameDataListRequest': "`tools/game_diff` hof_events (types 0, 2, 4 : identiques octet pour octet)",
+    'GalaxyGateBuilderBuyLifeRequest': "`tools/game_diff` gate_life (porte non préparée ou inconnue : refus identiques octet pour octet) ; achat réel à faire avec la préparation",
     'HangarShipChangeShipModelRequest': '`tools/game_diff` model (refus vaisseau inconnu, refus design inconnu, apparence inchangée ; rechargement du vaisseau à faire)',
 }
 

@@ -250,6 +250,10 @@ fn main() {
                 let id: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
                 p.send(Struct::new("GalaxyGateBuilderGetGatePartsRequest").with("gateId", id));
             }
+            "gate_life" => {
+                let id: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(Struct::new("GalaxyGateBuilderBuyLifeRequest").with("gateId", id));
+            }
             "gate_spin" => {
                 let n: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(1);
                 p.send(Struct::new("GalaxyGateBuilderSaveSpinAmountRequest").with("spinAmount", n));

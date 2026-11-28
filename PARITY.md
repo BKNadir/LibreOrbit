@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **135 / 295** cases cochées, soit **125 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **136 / 295** cases cochées, soit **126 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **3 / 6** clés faites.
 - Modules Python : **12 complets**, 15 partiels,
   88 à faire.
@@ -166,7 +166,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [ ] `DisplaySettingsRequest`
 - [ ] `EggTriggerRequest`
 - [x] `EvoucherHistoryListRequest` — `tools/game_diff` evoucher (`EvoucherHistoryListCommand` liste vide identique)
-- [ ] `GalaxyGateBuilderBuyLifeRequest`
+- [x] `GalaxyGateBuilderBuyLifeRequest` — `tools/game_diff` gate_life (porte non préparée ou inconnue : refus identiques octet pour octet) ; achat réel à faire avec la préparation
 - [x] `GalaxyGateBuilderGetGatePartsRequest` — `tools/game_diff` gate_parts (portes connues : liste vide et code 0, porte inconnue : code 2, identiques octet pour octet) ; parties réelles et spirales à porter
 - [ ] `GalaxyGateBuilderInfoRequest`
 - [ ] `GalaxyGateBuilderMultiEnergyRequest`

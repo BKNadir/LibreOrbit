@@ -595,6 +595,14 @@ connue, les drones de l'espace et le P.E.T. Vérification : `tools/game_diff …
 wait:6,cfg:1"` — les trois réponses (10 messages/171 octets, 1/40, 10/171), les lignes `config n: …` et
 `config switch waiting` sont identiques au fork.
 
+## Portes galactiques, vies (`GalaxyGateBuilderBuyLifeRequest`)
+
+`Gates::buy_life` calcule le prix de la vie suivante (`life_prices`, -1 tant que la porte n'est pas préparée) et
+répond `GalaxyGateBuilderBuyLifeCommand` (énergie, multiplicateur, porte, code d'erreur 2/1/0, prix, uridium, mode,
+vies restantes). Tant que la préparation de porte n'est pas portée, seule la branche de refus est atteinte ; elle
+est identique au fork (porte connue non préparée, porte inconnue, porte Bêta). Vérification : `tools/game_diff …
+"version,login,ready,gate_life:1,gate_life:99,gate_life:2"` — trois réponses identiques octet pour octet.
+
 ## Hall of Fame (`HallOfFameTopRequest`, `HallOfFamePagesRequest`, `HallOfFameDataListRequest`)
 
 `ranks.rs` reprend les classements : points « Top user » (`user_score`), gains des 7/30 derniers jours (`_since` sur

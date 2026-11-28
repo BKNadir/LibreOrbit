@@ -113,6 +113,65 @@ impl Gates {
         )
     }
 
+    /// `life_price`: the next life's price (-1 while the gate is not ready).
+    fn life_price(&self, p: &Profile, key: &str) -> i64 {
+        let g = &p.d["gates"]["gates"][key];
+        if !g["ready"].as_bool().unwrap_or(false) {
+            return -1;
+        }
+        let pr = self.d["life_prices"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        let n = g["lives_bought"].as_i64().unwrap_or(0) as usize;
+        pr.get(n.min(pr.len().saturating_sub(1)))
+            .and_then(Value::as_i64)
+            .unwrap_or(-1)
+    }
+
+    /// `buy_life`: `GalaxyGateBuilderBuyLifeRequest`.
+    pub fn buy_life(&self, p: &Profile, f: &Value) -> Msg {
+        let gid = f.get("gateId").and_then(Value::as_i64).unwrap_or(0);
+        let key = self
+            .by_id
+            .get(&gid.to_string())
+            .and_then(Value::as_str)
+            .map(str::to_string);
+        let price = key.as_deref().map_or(-1, |k| self.life_price(p, k));
+        let err = if price < 0 {
+            ERR_OTHER
+        } else {
+            let money = p.d["pilot"]
+                .get("uridium")
+                .and_then(lo_save::hangar::num)
+                .unwrap_or(0.0) as i64;
+            if money < price { 1 } else { ERR_NONE }
+        };
+        let g = key
+            .as_deref()
+            .map_or(json!(-1), |k| p.d["gates"]["gates"][k]["hp"].clone());
+        let mult = key.as_deref().map_or(0, |k| {
+            if ["alpha", "beta", "gamma"].contains(&k) {
+                p.d["gates"]["multiplier"].as_i64().unwrap_or(0)
+            } else {
+                p.d["gates"]["gates"][k]
+                    .get("multiplier")
+                    .and_then(Value::as_i64)
+                    .unwrap_or(0)
+            }
+        });
+        (
+            "GalaxyGateBuilderBuyLifeCommand".to_string(),
+            json!({
+                "samples": p.d["gates"]["energy"].as_i64().unwrap_or(0),
+                "multiplier": mult, "gateId": gid, "errorCode": err,
+                "lifePrice": price,
+                "money": p.d["pilot"].get("uridium").cloned().unwrap_or(json!(0)),
+                "gateMode": key.unwrap_or_default(), "livesLeft": g,
+            }),
+        )
+    }
+
     /// `save_spin`: the spin amount chosen in the builder (no reply).
     pub fn save_spin(&self, p: &mut Profile, f: &Value) {
         let n = f.get("spinAmount").cloned().unwrap_or(Value::Null);
