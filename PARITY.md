@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **15 / 269** identiques.
+- Requêtes du protocole : **16 / 269** identiques.
 - Modules Python : **10 complets**, 15 partiels,
   89 à faire.
 
@@ -345,7 +345,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [ ] `HangarShipUnlockSlotRequest`
 - [ ] `LabRefinementRequest`
 - [ ] `LabUpdateItemRequest`
-- [ ] `LabUpdateRequest`
+- [x] `LabUpdateRequest` — `tools/game_diff` lab
 - [ ] `MenuActionRequest`
 - [ ] `ShopItemBuyRequest`
 - [x] `ShopItemListRequest` — `tools/game_diff` shoplists (11 catégories)

@@ -235,6 +235,50 @@ fn main() {
                         .with("sourceType", 0),
                 );
             }
+            "refine" => {
+                // refine:<oreType>:<count>
+                let t: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                let n: i64 = parts.get(2).and_then(|v| v.parse().ok()).unwrap_or(0);
+                let ore = lo_protocol::Struct::new("OreCountModule")
+                    .with(
+                        "oreType",
+                        lo_protocol::Value::Struct(Box::new(
+                            Struct::new("OreTypeModule").with("typeValue", t),
+                        )),
+                    )
+                    .with("count", n);
+                p.send(
+                    Struct::new("LabRefinementRequest")
+                        .with("toProduce", lo_protocol::Value::Struct(Box::new(ore))),
+                );
+            }
+            "lab_upgrade" => {
+                // lab_upgrade:<part>:<oreType>:<count>
+                let part: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                let t: i64 = parts.get(2).and_then(|v| v.parse().ok()).unwrap_or(0);
+                let n: i64 = parts.get(3).and_then(|v| v.parse().ok()).unwrap_or(0);
+                let ore = lo_protocol::Struct::new("OreCountModule")
+                    .with(
+                        "oreType",
+                        lo_protocol::Value::Struct(Box::new(
+                            Struct::new("OreTypeModule").with("typeValue", t),
+                        )),
+                    )
+                    .with("count", n);
+                p.send(
+                    Struct::new("LabUpdateItemRequest")
+                        .with(
+                            "itemToUpdate",
+                            lo_protocol::Value::Struct(Box::new(
+                                Struct::new("LabItemModule").with("itemValue", part),
+                            )),
+                        )
+                        .with("updateWith", lo_protocol::Value::Struct(Box::new(ore))),
+                );
+            }
+            "lab" => {
+                p.send(Struct::new("LabUpdateRequest"));
+            }
             "config_clear" => {
                 // config_clear:<shipId>:<configId>
                 let sid: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);

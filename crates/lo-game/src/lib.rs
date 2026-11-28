@@ -692,6 +692,60 @@ impl Session {
                     }
                 }
             }
+            "LabRefinementRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let log = |s: &str| game.log(s);
+                    game.shop.refine(
+                        &game.items,
+                        &game.ship_modules,
+                        &game.settings,
+                        &mut p,
+                        &mut self.rng,
+                        &f,
+                        &log,
+                    )
+                };
+                if msgs.is_empty() {
+                    Ok(())
+                } else {
+                    self.send_bundle(msgs, "shop/hangar: LabRefinementRequest")
+                        .await
+                }
+            }
+            "LabUpdateItemRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let log = |s: &str| game.log(s);
+                    game.shop.upgrade(
+                        &game.items,
+                        &game.ship_modules,
+                        &game.skill_tree,
+                        &game.settings,
+                        Some(&game.cal),
+                        &mut p,
+                        &mut self.rng,
+                        &f,
+                        lo_core::pytime::now(),
+                        &log,
+                    )
+                };
+                self.send_bundle(msgs, "shop/hangar: LabUpdateItemRequest")
+                    .await
+            }
+            "LabUpdateRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    vec![game.shop.lab_cmd(&p)]
+                };
+                self.send_bundle(msgs, "shop/hangar: LabUpdateRequest")
+                    .await
+            }
             "HangarShipLoadConfigRequest" => {
                 let docked = self.docked();
                 if !docked {

@@ -210,6 +210,19 @@ identiques (messages et journal). L'étape `@last` du sonde rejoue l'identifiant
 Les trois premières sont refusées hors d'une station (`docked`). Vérification : `tools/game_diff/compare.py …
 equipment,config_save:0,config_clear:0:0,config_load:0,equipment` — messages et journal identiques au fork.
 
+## Laboratoire (`LabRefinementRequest`, `LabUpdateItemRequest`, `LabUpdateRequest`)
+
+`shop.rs::refine` et `shop.rs::upgrade` reprennent `Shop.refine` / `Shop.upgrade` : recettes du client (matières
+déduites, produit ajouté), minerai chargé dans une pièce (`LAB['unit']`, plafond `LAB['maximum']`, même minerai qui
+s'ajoute, autre qui remplace, horloge du laboratoire), messages `AttributeOreCountUpdateCommand`,
+`InventoryItemPack`, `LabUpdateItemCommand`, `apply_stats` et le texte `lab_upgrade_*`. `LabUpdateRequest` renvoie
+l'état (`LabUpdateItemCommand`).
+
+Vérifié : `LabUpdateRequest`, et les chemins d'échec de `refine` (recette sans matières) et `upgrade` (minerai absent
+ou pièce pleine) sont identiques au fork (messages et journal). **Chemins de succès non vérifiés** : le profil de test
+n'a pas de minerai et l'outil ne peut pas en ajouter sans que la migration d'OpenOrbit ne les raffine au chargement
+(`refine_ores`) ; à comparer quand un profil réel sera utilisé.
+
 ## Monde de la carte (premier morceau)
 
 `lo_game::world` reprend le début de `world.py` : à la première `ReadyRequest`, les aliens de la carte (`npc.json`,

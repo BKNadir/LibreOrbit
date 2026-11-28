@@ -13,6 +13,9 @@ STEPS = sys.argv[5] if len(sys.argv) > 5 else 'version,keepalive,version'
 ONLY = {n for a in sys.argv[6:] if a.startswith('--only=') for n in a[7:].split(',') if n}
 # `--keep`: leave the two temp folders in place (save, logs, probe.jsonl) and print their paths
 KEEP = '--keep' in sys.argv[6:]
+# `--ores=N`: give LibreOrbit's test profile N of the first six ore types (OpenOrbit migrates the ores at load,
+# so the two sides would start from different cargos; kept for the Rust side only)
+ORES = next((int(a.split('=', 1)[1]) for a in sys.argv[6:] if a.startswith('--ores=')), None)
 # `--money=N`: give the test profile N credits and N uridium (so purchases can be compared)
 MONEY = next((int(a.split('=', 1)[1]) for a in sys.argv[6:] if a.startswith('--money=')), None)
 SERVER = os.path.join(OO, 'server')
@@ -116,8 +119,11 @@ def main():
     profile = json.load(open(profile_path, encoding='utf8'))
     if '@ship' in STEPS:
         STEPS = STEPS.replace('@ship', next(iter(profile['ships'])))
+    if ORES is not None:
+        profile['ores'] = [{'oreType': {'typeValue': t}, 'count': ORES} for t in range(6)]
     if MONEY is not None:
         profile['pilot']['credits'] = profile['pilot']['uridium'] = MONEY
+    if ORES is not None or MONEY is not None:
         with open(profile_path, 'w', encoding='utf8') as fh:
             json.dump(profile, fh)
     py, pyl = run('python', base)

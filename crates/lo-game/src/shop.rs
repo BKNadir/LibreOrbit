@@ -3190,6 +3190,168 @@ impl Shop {
         msgs
     }
 
+    /// `lab_cmd`: the lab's loaded ores (`LabUpdateItemCommand`).
+    pub fn lab_cmd(&self, p: &Profile) -> Msg {
+        (
+            "LabUpdateItemCommand".to_string(),
+            json!({"itemsUpdatedInfo": crate::templates::lab_items(p)}),
+        )
+    }
+
+    /// `refine`: the raw materials of a recipe are spent, the product added (`LabRefinementRequest`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn refine(
+        &self,
+        items: &ItemData,
+        modules: &ShipModules,
+        settings: &Settings,
+        p: &mut Profile,
+        rng: &mut Random,
+        f: &Value,
+        log: &dyn Fn(&str),
+    ) -> Vec<Msg> {
+        let t = f["toProduce"]["oreType"]["typeValue"].as_i64().unwrap_or(0);
+        let n = f["toProduce"]["count"].as_i64().unwrap_or(0);
+        let lab = &items.e["lab"];
+        let Some(recipe) = lab["recipes"][t.to_string()].as_object() else {
+            return Vec::new();
+        };
+        if n <= 0 {
+            return Vec::new();
+        }
+        let need: Vec<(i64, i64)> = recipe
+            .iter()
+            .filter_map(|(k, v)| Some((k.parse::<i64>().ok()?, v.as_i64()? * n)))
+            .collect();
+        let short: Vec<i64> = need
+            .iter()
+            .filter(|(k, v)| p.ore_count(*k) < *v as f64)
+            .map(|(k, _)| *k)
+            .collect();
+        if !short.is_empty() {
+            log(&format!(
+                "   refining failed: {} x{n} (missing {})",
+                ore_name(items, t),
+                short
+                    .iter()
+                    .map(|k| ore_name(items, *k))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ));
+            return vec![(
+                "AttributeOreCountUpdateCommand".to_string(),
+                json!({"oreCountList": p.d["ores"]}),
+            )];
+        }
+        let neg: Vec<(i64, i64)> = need.iter().map(|(k, v)| (*k, -*v)).collect();
+        let _ = p.add_ores(&neg, settings);
+        let totals = p.add_ores(&[(t, n)], settings);
+        log(&format!(
+            "   rafine: {} x{n} ({})",
+            ore_name(items, t),
+            need.iter()
+                .map(|(k, v)| format!("{} {v}", ore_name(items, *k)))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+        let mut types: Vec<i64> = need.iter().map(|(k, _)| *k).collect();
+        types.sort_unstable();
+        types.push(t);
+        let mut msgs = vec![(
+            "AttributeOreCountUpdateCommand".to_string(),
+            json!({"oreCountList": totals}),
+        )];
+        msgs.push(self.ore_pack(items, modules, p, rng, &types));
+        msgs
+    }
+
+    /// `upgrade`: ore loaded into a part (`LabUpdateItemRequest`); the same ore adds, another replaces.
+    #[allow(clippy::too_many_arguments)]
+    pub fn upgrade(
+        &self,
+        items: &ItemData,
+        modules: &ShipModules,
+        skills: &crate::skill_tree::SkillTree,
+        settings: &Settings,
+        cal: Option<&EventCalendar>,
+        p: &mut Profile,
+        rng: &mut Random,
+        f: &Value,
+        now: f64,
+        log: &dyn Fn(&str),
+    ) -> Vec<Msg> {
+        let part = f["itemToUpdate"]["itemValue"].as_i64().unwrap_or(0);
+        let t = f["updateWith"]["oreType"]["typeValue"]
+            .as_i64()
+            .unwrap_or(0);
+        let mut n = f["updateWith"]["count"].as_i64().unwrap_or(0);
+        let lab = &items.e["lab"];
+        let unit = lab["unit"][part.to_string()].as_i64().unwrap_or(0);
+        if lab["bonuses"][part.to_string()]
+            .get(t.to_string())
+            .is_none()
+            || n <= 0
+            || p.ore_count(t) < n as f64
+        {
+            log(&format!(
+                "   upgrade failed: part {part}, ore {t} x{n} (have {})",
+                p.ore_count(t) as i64
+            ));
+            return vec![self.lab_cmd(p)];
+        }
+        let old = p.d["upgrades"].get(part.to_string()).cloned();
+        let have = old
+            .as_ref()
+            .and_then(|v| v.as_array())
+            .filter(|a| a.first().and_then(Value::as_i64) == Some(t))
+            .and_then(|a| a.get(1))
+            .and_then(num)
+            .unwrap_or(0.0) as i64;
+        let max = lab["maximum"].as_i64().unwrap_or(0);
+        n = n.min((max - have).max(0) / unit.max(1));
+        if n <= 0 {
+            log(&format!("   upgrade failed: part {part} is full ({have})"));
+            return vec![self.lab_cmd(p)];
+        }
+        let totals = p.add_ores(&[(t, -n)], settings);
+        let total = have + n * unit;
+        if p.d.get("upgrades").and_then(Value::as_object).is_none() {
+            p.d["upgrades"] = json!({});
+        }
+        p.d["upgrades"][part.to_string()] = json!([t, total]);
+        if have == 0 {
+            if p.d.get("lab_clock").and_then(Value::as_object).is_none() {
+                p.d["lab_clock"] = json!({});
+            }
+            p.d["lab_clock"][part.to_string()] = json!(now);
+        }
+        p.mark_dirty();
+        let key = match part {
+            1 => "lab_upgrade_laser",
+            2 => "lab_upgrade_rocket",
+            3 => "lab_upgrade_speed",
+            _ => "lab_upgrade_shield",
+        };
+        log(&format!(
+            "   upgrade: part {part} <- {} x{n} (total {total})",
+            ore_name(items, t)
+        ));
+        let mut msgs = vec![
+            (
+                "AttributeOreCountUpdateCommand".to_string(),
+                json!({"oreCountList": totals}),
+            ),
+            self.ore_pack(items, modules, p, rng, &[t]),
+            self.lab_cmd(p),
+        ];
+        msgs.extend(crate::stats::apply_stats(
+            items, modules, skills, settings, p, rng, now, cal,
+        ));
+        let (name, line) = items.legacy(&format!("0|A|STM|{key}"));
+        msgs.push((name.to_string(), line));
+        msgs
+    }
+
     /// `item_updates`: the item updates of a set of items (their hangar changed).
     pub fn item_updates(
         &self,
@@ -4733,6 +4895,14 @@ fn on_loan(
         }
     }
     (ships, items)
+}
+
+/// The ore's item name for an ore type (`ORES`).
+fn ore_name(items: &ItemData, t: i64) -> String {
+    items.e["ores"]["kinds"][t.to_string()]
+        .as_str()
+        .unwrap_or("")
+        .to_string()
 }
 
 /// `loot_line`: the log line of `n` items received (`legacy_protocol.py`): its own item type (BAT laser, RL launcher, ROK
