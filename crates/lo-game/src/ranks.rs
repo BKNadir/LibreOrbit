@@ -481,6 +481,41 @@ pub fn buy_desc(loot: &str) -> &'static str {
     "buy_SPECIAL"
 }
 
+/// `sell_desc`: a sale's description in the account history (`sell_*` keys).
+pub fn sell_desc(loot: &str) -> String {
+    if loot.starts_with("ammunition_laser_") {
+        return "sell_batteries".into();
+    }
+    if loot.starts_with("ammunition_rocket")
+        || loot.starts_with("ammunition_mine_")
+        || loot.starts_with("ammunition_specialammo_")
+    {
+        return "sell_rockets".into();
+    }
+    if loot.starts_with("equipment_weapon_laser_") {
+        return "sell_laser".into();
+    }
+    if loot.starts_with("equipment_weapon_rocketlauncher_") {
+        return "sell_rocketlauncher".into();
+    }
+    if loot.starts_with("equipment_generator_") {
+        return "sell_generator".into();
+    }
+    if loot.starts_with("equipment_extra_repbot") {
+        return "sell_robot".into();
+    }
+    if loot.starts_with("drone_designs_") {
+        return format!(
+            "sell_drone_designs_{}",
+            loot.rsplit('_').next().unwrap_or("")
+        );
+    }
+    if loot.starts_with("drone_") {
+        return "sell_drone".into();
+    }
+    "sell_special".into()
+}
+
 /// `money`: a movement in the account history (spending when negative).
 pub fn money(
     p: &mut Profile,

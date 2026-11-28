@@ -692,6 +692,30 @@ impl Session {
                     }
                 }
             }
+            "HangarShipSellItemRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let log = |s: &str| game.log(s);
+                    game.shop.sell(
+                        &game.items,
+                        &game.ship_modules,
+                        &game.settings,
+                        &mut p,
+                        &self.menu.status_cache,
+                        &f,
+                        lo_core::pytime::now(),
+                        &log,
+                    )
+                };
+                if msgs.is_empty() {
+                    Ok(())
+                } else {
+                    self.send_bundle(msgs, "shop/hangar: HangarShipSellItemRequest")
+                        .await
+                }
+            }
             "HangarShipMoveItemsRequest" => {
                 let docked = self.docked();
                 if !docked {

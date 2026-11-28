@@ -23,6 +23,8 @@ struct Probe {
     framer: Framer,
     out: std::fs::File,
     pos: (i64, i64),
+    /// The last item id the server announced (`InventoryItemUpdatedCommand`), for `@last` in the steps.
+    last_item: i64,
     first: bool,
 }
 
@@ -76,6 +78,11 @@ impl Probe {
                     last = Some(Instant::now());
                     for p in self.framer.feed(&buf[..n]).expect("frame") {
                         let d = self.spec.decode(&p);
+                        if d.name == "InventoryItemUpdatedCommand"
+                            && let Some(id) = d.msg.to_json(true)["item"]["itemId"].as_i64()
+                        {
+                            self.last_item = id;
+                        }
                         if d.name == "ShipInitializationCommand" {
                             if let (Some(x), Some(y)) = (d.msg.int("x"), d.msg.int("y")) {
                                 self.pos = (x, y);
@@ -130,6 +137,7 @@ fn main() {
         framer: Framer::new(false),
         out: std::fs::File::create(pos[1]).expect("out"),
         pos: (0, 0),
+        last_item: 0,
         first: true,
     };
     for step in steps.split(',') {
@@ -225,6 +233,23 @@ fn main() {
                         .with("menuItemId", id)
                         .with("actionType", action)
                         .with("sourceType", 0),
+                );
+            }
+            "sell" => {
+                // sell:<itemId>:<quantity>
+                let iid: i64 = match parts.get(1).copied() {
+                    Some("@last") => p.last_item,
+                    v => v.and_then(|v| v.parse().ok()).unwrap_or(0),
+                };
+                let qty: i64 = parts.get(2).and_then(|v| v.parse().ok()).unwrap_or(1);
+                let pk = lo_protocol::Value::Struct(Box::new(
+                    Struct::new("InventoryItemSellPack")
+                        .with("itemId", iid)
+                        .with("quantity", qty),
+                ));
+                p.send(
+                    Struct::new("HangarShipSellItemRequest")
+                        .with("itemList", lo_protocol::Value::List(vec![pk])),
                 );
             }
             "hangar_move" => {

@@ -35,6 +35,7 @@ DONE = {
     'HangarShipFavouriteRequest': '`tools/game_diff` favourite (ajout/retrait, liste du hangar renvoyée)',
     'HangarShipEquipmentRequest': '`tools/game_diff` equipment + `tools/inventory_diff` equipment_cmd (tous les vaisseaux)',
     'HangarShipMoveItemsRequest': '`tools/game_diff` hangar_move (retirer, remettre, sur un drone)',
+    'HangarShipSellItemRequest': '`tools/game_diff` sell (objet acheté, munitions)',
     'HangarShipDetailRequest': '`tools/game_diff` detail + `tools/inventory_diff` detail_cmd (tous les vaisseaux)',
 }
 

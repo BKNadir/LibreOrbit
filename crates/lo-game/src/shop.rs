@@ -63,6 +63,8 @@ pub struct Shop {
     sp_level: (i64, Option<i64>),
     /// The Returnee campaign's length (`stores.RL['duration_days']`).
     returnee_days: i64,
+    /// The client's language (the chat's `ChatAuthenticateUserRequest`; the raw refusal texts are English until then).
+    pub lang: String,
 }
 
 impl Shop {
@@ -219,6 +221,7 @@ impl Shop {
             sp_pkg,
             sp_level,
             returnee_days,
+            lang: "en".into(),
         })
     }
 
@@ -2635,6 +2638,270 @@ impl Shop {
         Some(msgs)
     }
 
+    /// `reason`: the raw text of a refusal that has no client key (`REASONS`), in the client's language.
+    pub fn reason(&self, key: &str) -> Value {
+        let (en, tr) = REASONS
+            .iter()
+            .find(|(k, _)| *k == key)
+            .map_or(("", ""), |(_, v)| *v);
+        let text = if self.lang == "tr" { tr } else { en };
+        json!({
+            "_": "BaseStackCommand",
+            "type": 1,
+            "enumBaseKey": 0,
+            "stringBasekey": text,
+            "argsList": [],
+        })
+    }
+
+    /// A refused sale (`HangarShipSellItemCommand` with resultId 0).
+    fn refuse_sale(&self, cause: Option<&str>) -> Vec<Msg> {
+        vec![(
+            "HangarShipSellItemCommand".to_string(),
+            json!({
+                "errorMessage": match cause {
+                    Some(c) => self.reason(c),
+                    None => self.stack_msg("eqt_error_generic"),
+                },
+                "resultId": 0,
+            }),
+        )]
+    }
+
+    /// `sale_value`: what an item sells for -> (currency, amount). The client's own value (credits), the fixed
+    /// ship values, otherwise the shop price or the reference value times the sale ratio.
+    #[allow(clippy::too_many_arguments)]
+    pub fn sale_value(
+        &self,
+        items: &ItemData,
+        settings: &Settings,
+        p: &Profile,
+        loot: &str,
+        n: i64,
+    ) -> Option<(String, i64)> {
+        let selling = items.client_items["items"][loot]["selling"]
+            .as_f64()
+            .filter(|v| *v > 0.0);
+        if let Some(mut v) = selling {
+            let pr = self.price(items, p, loot, 1);
+            let cost = pr.as_ref().map_or(0.0, |(cur, val)| {
+                val.as_f64().unwrap_or(0.0) * if cur == "uridium" { 378.0 } else { 1.0 }
+            });
+            if cost > 0.0 && v >= cost {
+                v = cost * items.e["sale_ratio"].as_f64().unwrap_or(0.5);
+            }
+            return Some(("credits".to_string(), (v * n as f64) as i64));
+        }
+        if let Some(fixed) = items.e["ship_sale"].get(loot).and_then(Value::as_array) {
+            let cur = fixed.first().and_then(Value::as_str)?.to_string();
+            let v = fixed.get(1).and_then(num)?;
+            return Some((cur, (v * n as f64) as i64));
+        }
+        let pr = self
+            .price(items, p, loot, 1)
+            .or_else(|| self.ref_value(items, settings, p, loot))?;
+        Some((
+            pr.0,
+            (pr.1.as_f64().unwrap_or(0.0)
+                * n as f64
+                * items.e["sale_ratio"].as_f64().unwrap_or(0.5)) as i64,
+        ))
+    }
+
+    /// `ref_value`: the value of an item that is not in the shop, scaled against the strongest uridium item of its
+    /// table, otherwise the prefix table.
+    fn ref_value(
+        &self,
+        items: &ItemData,
+        settings: &Settings,
+        p: &Profile,
+        loot: &str,
+    ) -> Option<(String, Value)> {
+        let _ = settings;
+        for (table, key) in [
+            ("lasers", "damage"),
+            ("shield_generators", "shield"),
+            ("speed_generators", "speed"),
+        ] {
+            let value = items.e[table]
+                .get(loot)
+                .and_then(|r| r.get(key))
+                .and_then(num)
+                .unwrap_or(0.0);
+            if value == 0.0 {
+                continue;
+            }
+            let mut best: Option<(String, Value)> = None;
+            let mut best_key = 0.0;
+            for (l, r) in items.e[table].as_object().into_iter().flatten() {
+                if l == loot {
+                    continue;
+                }
+                let Some(k) = r.get(key).and_then(num) else {
+                    continue;
+                };
+                let Some((cur, val)) = self.price(items, p, l, 1).filter(|pr| pr.0 == "uridium")
+                else {
+                    continue;
+                };
+                if k > best_key {
+                    best_key = k;
+                    best = Some((cur, val));
+                }
+            }
+            if let Some((cur, val)) = best {
+                return Some((cur, json!(val.as_f64().unwrap_or(0.0) * value / best_key)));
+            }
+        }
+        items.e["sale_values"].as_object().and_then(|m| {
+            m.iter()
+                .find(|(k, _)| loot.starts_with(k.as_str()))
+                .and_then(|(_, v)| v.as_array())
+                .map(|a| {
+                    (
+                        a.first().and_then(Value::as_str).unwrap_or("").to_string(),
+                        a.get(1).cloned().unwrap_or(json!(0)),
+                    )
+                })
+        })
+    }
+
+    /// `sell`: items or ammo from the inventory (`HangarShipSellItemRequest`); all of them or none.
+    #[allow(clippy::too_many_arguments, clippy::too_many_lines)]
+    pub fn sell(
+        &self,
+        items: &ItemData,
+        modules: &ShipModules,
+        settings: &Settings,
+        p: &mut Profile,
+        menu: &Map<String, Value>,
+        f: &Value,
+        now: f64,
+        log: &dyn Fn(&str),
+    ) -> Vec<Msg> {
+        let equipped = p.equipped_ids();
+        let (_, rented) = on_loan(p);
+        let ammo_ids: HashMap<i64, String> = p.d["ammunition"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .map(|(l, _)| (self.item_id(p, l), l.clone()))
+            .collect();
+        let mut plan: Vec<(i64, String, i64, (String, i64))> = Vec::new();
+        for pk in f["itemList"].as_array().into_iter().flatten() {
+            let iid = pk["itemId"].as_i64().unwrap_or(0);
+            let mut q = pk["quantity"].as_i64().unwrap_or(1).max(1);
+            if plan.iter().any(|x| x.0 == iid) {
+                return self.refuse_sale(None);
+            }
+            let loot = match p.d["items"]
+                .get(iid.to_string())
+                .and_then(Value::as_str)
+                .map(str::to_string)
+            {
+                Some(l) => {
+                    if equipped.contains(&iid) {
+                        log(&format!("   no sale: {l} is fitted"));
+                        return self.refuse_sale(Some("equipped_sale"));
+                    }
+                    if rented.contains(&iid) {
+                        log(&format!("   no sale: {l} is rented"));
+                        return self.refuse_sale(Some("rented_sale"));
+                    }
+                    if crate::upgrades::busy(p, iid, false) {
+                        log(&format!("   no sale: {l} is being upgraded"));
+                        return self.refuse_sale(Some("upgrading"));
+                    }
+                    if l.starts_with("equipment_core_") {
+                        log(&format!("   no sale: {l} (QFC)"));
+                        return self.refuse_sale(Some("qfc_sale"));
+                    }
+                    q = 1;
+                    l
+                }
+                None => match ammo_ids.get(&iid) {
+                    Some(l) => {
+                        q = q.min(p.ammo(l) as i64);
+                        l.clone()
+                    }
+                    None => {
+                        log(&format!("   no sale: item {iid} (None)"));
+                        return self.refuse_sale(None);
+                    }
+                },
+            };
+            let val = if q > 0 {
+                self.sale_value(items, settings, p, &loot, q)
+            } else {
+                None
+            };
+            let Some(val) = val else {
+                log(&format!("   no sale: item {iid} ({loot})"));
+                return self.refuse_sale(None);
+            };
+            plan.push((iid, loot, q, val));
+        }
+        if plan.is_empty() {
+            return self.refuse_sale(None);
+        }
+        let mut msgs: Vec<Msg> = Vec::new();
+        let mut got: HashMap<String, i64> = HashMap::new();
+        for (iid, loot, q, (cur, amount)) in plan {
+            if p.d["items"].get(iid.to_string()).is_some() {
+                p.d["items"]
+                    .as_object_mut()
+                    .expect("items")
+                    .shift_remove(&iid.to_string());
+                forget(p, iid);
+                p.mark_dirty();
+                msgs.push((
+                    "InventoryItemRemovedCommand".to_string(),
+                    json!({"itemId": iid}),
+                ));
+            } else {
+                let total = p.add_ammo(&loot, -(q as f64)).round() as i64;
+                if let Some(st) = ammo_menu_status(items, p, menu, &loot) {
+                    msgs.push(("MenuItemStatusCommand".to_string(), Value::Object(st)));
+                }
+                let id = self.item_id(p, &loot);
+                msgs.push(self.inv_item(p, id, &loot, total, 0, None));
+                msgs.push(Shop::pack(vec![self.hangar_item(
+                    items,
+                    modules,
+                    p,
+                    &mut Random::default(),
+                    id,
+                    &loot,
+                    total,
+                    0,
+                    None,
+                )]));
+            }
+            *got.entry(cur.clone()).or_insert(0) += amount;
+            ranks::money(
+                p,
+                &cur,
+                amount,
+                &ranks::sell_desc(&loot),
+                &loot,
+                q,
+                Some(now),
+            );
+            log(&format!("   sold: {loot} x{q} = {amount} {cur}"));
+        }
+        for (cur, amount) in got {
+            let have = p.d["pilot"].get(&cur).and_then(num).unwrap_or(0.0);
+            p.d["pilot"][&cur] = json!(have + amount as f64);
+        }
+        p.mark_dirty();
+        msgs.extend(self.money_msgs(items, p));
+        msgs.push((
+            "HangarShipSellItemCommand".to_string(),
+            json!({"errorMessage": Value::Null, "resultId": 1}),
+        ));
+        msgs
+    }
+
     /// `buy`: one purchase (`ShopItemBuyRequest`). `log` receives OpenOrbit's gs.log lines. `None`: the product's
     /// grant path is not ported yet — nothing is charged and the session logs it. Ported: ammunition, the resource
     /// store's plain resources (`resource_msgs`), ships, drones, formations and boosters (with `apply_stats`); the
@@ -3707,6 +3974,137 @@ fn formation_menu_status(
         );
     }
     Some(st)
+}
+
+/// The refusal texts that have no key in the client (`REASONS`): English and Turkish.
+pub static REASONS: [(&str, (&str, &str)); 11] = [
+    (
+        "equipped_sale",
+        (
+            "Equipped items cannot be sold. Unequip it first (check both configurations).",
+            "Takılı eşya satılamaz; önce çıkar (iki config'e de bak).",
+        ),
+    ),
+    (
+        "rented_sale",
+        ("Rented items cannot be sold.", "Kiralık eşyalar satılamaz."),
+    ),
+    (
+        "upgrading",
+        (
+            "This item is being upgraded. Collect the upgrade first.",
+            "Bu eşya yükseltiliyor; önce yükseltmeyi teslim al.",
+        ),
+    ),
+    (
+        "qfc_sale",
+        (
+            "Quantum Fluid Cores cannot be sold. You can recycle them in the Hyperforge (Assembly).",
+            "Quantum Fluid Core satılamaz; Hyperforge'da (Assembly) geri dönüştürebilirsin.",
+        ),
+    ),
+    (
+        "fuel_full",
+        (
+            "Your P.E.T.'s fuel tank is full.",
+            "P.E.T.'inin yakıt deposu dolu.",
+        ),
+    ),
+    (
+        "name_cooldown",
+        (
+            "You can only rename your Pilot once every 48 hours. (Your last name change: %DATETIME%)",
+            "Pilotunun adını en fazla 48 saatte bir değiştirebilirsin. (Son ad değişikliğin: %DATETIME%)",
+        ),
+    ),
+    (
+        "name_banned",
+        (
+            "This Pilot name is not permitted.",
+            "Bu Pilot adına izin verilmiyor.",
+        ),
+    ),
+    (
+        "subscribed",
+        (
+            "You have subscribed to this booster. It will be bought again automatically.",
+            "Bu güçlendiriciye abone oldun; süresi bitmeden kendiliğinden yeniden alınacak.",
+        ),
+    ),
+    (
+        "subscription_ended",
+        (
+            "Your booster subscription has been cancelled.",
+            "Güçlendirici aboneliğin sona erdi.",
+        ),
+    ),
+    (
+        "pet_already",
+        (
+            "This item is already equipped on your P.E.T.",
+            "Bu eşya P.E.T.'inde zaten takılı.",
+        ),
+    ),
+    (
+        "pet_full",
+        (
+            "Your P.E.T. has no free slot for this item.",
+            "P.E.T.'inde bu eşya için boş yuva yok.",
+        ),
+    ),
+];
+
+/// `inventory.forget`: the item's own records go with it.
+fn forget(p: &mut Profile, iid: i64) {
+    for k in [
+        "item_level",
+        "upgrade_level",
+        "upgrade_paid",
+        "unstable",
+        "particle",
+        "qfc",
+        "resonators",
+    ] {
+        if let Some(m) = p.d.get_mut(k).and_then(Value::as_object_mut) {
+            m.shift_remove(&iid.to_string());
+        }
+    }
+}
+
+/// `inventory.on_loan`: the Astral run's rented ships and items (`(ships, items)`).
+fn on_loan(
+    p: &Profile,
+) -> (
+    std::collections::HashSet<String>,
+    std::collections::HashSet<i64>,
+) {
+    let r =
+        p.d.get("pve")
+            .and_then(|v| v.get("astral"))
+            .and_then(|v| v.get("run"))
+            .cloned()
+            .unwrap_or(json!({}));
+    let mut ships: std::collections::HashSet<String> = std::collections::HashSet::new();
+    if let Some(sid) = r.get("sid").filter(|v| truthy(v)) {
+        ships.insert(py_str(sid));
+    }
+    if r.get("inside").is_some_and(truthy)
+        && let Some(a) = r
+            .get("backup")
+            .and_then(|b| b.get("active"))
+            .filter(|v| !v.is_null())
+    {
+        ships.insert(py_str(a));
+    }
+    let mut items: std::collections::HashSet<i64> = std::collections::HashSet::new();
+    for k in ["items", "inventory"] {
+        for i in r.get(k).and_then(Value::as_array).into_iter().flatten() {
+            if let Some(i) = i.as_i64() {
+                items.insert(i);
+            }
+        }
+    }
+    (ships, items)
 }
 
 /// `loot_line`: the log line of `n` items received (`legacy_protocol.py`): its own item type (BAT laser, RL launcher, ROK

@@ -177,6 +177,19 @@ QFC et les objets de `particle.py`. La config n'est pas encore changée par les 
 Vérification : `tools/game_diff/compare.py … equipment,hangar_move:<ids>:<source>:<destination>:<config>:<hangar>:<drone>`
 — retirer un laser, le remettre, et le déplacer sur un drone donnent les mêmes messages que le fork.
 
+## Hangar : vendre (`HangarShipSellItemRequest`)
+
+`shop.rs::sell` reprend `Shop.sell` : un objet de l'inventaire (jamais équipé, jamais loué, pas en cours d'amélioration,
+pas un QFC) ou des munitions ; tout ou rien, `InventoryItemRemovedCommand` ou compteur d'armes, historique du compte
+(`ranks::sell_desc`), `HangarShipSellItemCommand` puis les messages d'argent. `sale_value` / `ref_value` suivent
+`shop.py` : valeur « selling » du client, valeur fixe des vaisseaux, prix de la boutique ou valeur de référence
+au plus fort objet uridium de la table, multipliés par `sale_ratio`. Les textes de refus sans clé client (`REASONS`)
+sont portés en anglais et en turc (`reason`, `raw_msg`).
+
+Vérification : `tools/game_diff/compare.py … buy:equipment_weapon_laser_lf-1:1:laser:laser,sell:@last:1` et
+`… buy:ammunition_laser_lcb-10:100:…,sell:@last:50` — ventes identiques (messages et journal). L'étape `@last` du
+sonde rejoue l'identifiant du dernier objet annoncé.
+
 ## Monde de la carte (premier morceau)
 
 `lo_game::world` reprend le début de `world.py` : à la première `ReadyRequest`, les aliens de la carte (`npc.json`,
