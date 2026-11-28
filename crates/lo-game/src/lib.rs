@@ -1686,6 +1686,12 @@ impl Session {
                     }
                 }
             }
+            "InstantRepairRequest" => {
+                // the repair station's asset is not on the map yet (map assets are not ported): the fork's refusal
+                self.game
+                    .log("   no instant repair: repair station not nearby");
+                Ok(())
+            }
             "TradeSellOreRequest" => {
                 // selling ore at the refinery: the refusal (not at a station, unknown ore, nothing held) is the path this
                 // world can reach; the sale itself needs the station's zone and the ore removal

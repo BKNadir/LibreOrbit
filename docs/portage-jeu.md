@@ -320,6 +320,13 @@ Le réglage « messages de confirmation » est lu et écrit dans `profile.auctio
 Vérification : `tools/game_diff … "version,login,ready,namflag_get,namflag_set:1,namflag_get,namflag_set:0,
 namflag_get,auction_test"` — six réponses identiques octet pour octet et mêmes lignes de journal.
 
+## Réparation immédiate (`InstantRepairRequest`)
+
+Les assets de carte (stations de réparation) ne sont pas portés : la requête tombe donc sur le refus du fork
+`no instant repair: repair station not nearby`, sans réponse. La réparation réelle (coupons, PV, texte
+`repair_voucher_used`, asset cliqué) suivra avec les assets. Vérification : `tools/game_diff … "version,login,
+ready,instant_repair:1"` — mêmes lignes de journal, aucune réponse.
+
 ## Vente de minerai (`TradeSellOreRequest`)
 
 Le refus suit `sell_ore` : pas de station, minerai inconnu, quantité nulle ou supérieure à la soute →
