@@ -593,6 +593,60 @@ impl Session {
                     }
                 }
             }
+            // game.py: `handles` -> quick buy (`buy_<loot>` on the shortcut bar) or a formation change
+            "MenuActionRequest" => {
+                let mid = d.msg.str("menuItemId").unwrap_or_default().to_string();
+                let action_type = d.msg.int("actionType").unwrap_or(0);
+                if mid.starts_with("buy_") && action_type == 1 {
+                    let loot = mid.trim_start_matches("buy_").to_string();
+                    // `quick_buy`: as many as the button's counter says (100 rockets, else 1000)
+                    let amount = self
+                        .menu
+                        .status_cache
+                        .get(&format!("buy_{loot}"))
+                        .and_then(|v| v.get("counterValue"))
+                        .and_then(Value::as_i64)
+                        .filter(|n| *n > 0)
+                        .unwrap_or(if loot.contains("rocket") { 100 } else { 1000 });
+                    let f = json!({
+                        "lootId": loot, "amount": amount, "category": "", "buyCategory": "",
+                    });
+                    let msgs = {
+                        let game = self.game.clone();
+                        let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                        let log = |s: &str| game.log(s);
+                        game.shop.buy(
+                            &game.items,
+                            &game.ship_modules,
+                            &game.settings,
+                            Some(&game.cal),
+                            &mut p,
+                            &self.menu.status_cache,
+                            &mut self.rng,
+                            &f,
+                            true,
+                            lo_core::pytime::now(),
+                            &log,
+                        )
+                    };
+                    return match msgs {
+                        Some(msgs) if !msgs.is_empty() => {
+                            self.send_bundle(msgs, "shop/hangar: MenuActionRequest")
+                                .await
+                        }
+                        Some(_) => Ok(()),
+                        None => {
+                            self.game
+                                .log("   LibreOrbit: this quick buy is not ported yet, no reply");
+                            Ok(())
+                        }
+                    };
+                }
+                self.game.log(
+                    "   LibreOrbit: MenuActionRequest (not a quick buy) not ported yet, no reply",
+                );
+                Ok(())
+            }
             "MoveRequest" => {
                 let g = |k: &str| d.msg.get(k).and_then(|v| v.as_f64()).unwrap_or(0.0);
                 self.game.log(&format!(

@@ -216,6 +216,17 @@ fn main() {
                         .with("buyCategory", buy_category),
                 );
             }
+            "menu" => {
+                // menu:<menuItemId>:<actionType>
+                let id = parts.get(1).copied().unwrap_or("");
+                let action: i64 = parts.get(2).and_then(|v| v.parse().ok()).unwrap_or(1);
+                p.send(
+                    Struct::new("MenuActionRequest")
+                        .with("menuItemId", id)
+                        .with("actionType", action)
+                        .with("sourceType", 0),
+                );
+            }
             "wait" => {
                 let s: f64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(1.0);
                 p.read(Some(Duration::from_secs_f64(s)));
