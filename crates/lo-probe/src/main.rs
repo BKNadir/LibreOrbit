@@ -287,6 +287,15 @@ fn main() {
                         .with("isVip", vip == 1),
                 );
             }
+            "exp_select" => {
+                p.send(
+                    Struct::new("ExpeditionSelectShipRequest").with("hangarId", Vec::<i64>::new()),
+                );
+            }
+            "exp_activate" => {
+                let h: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(Struct::new("ExpeditionActivateShipRequest").with("hangarId", h));
+            }
             "voyagers_ui" => {
                 p.send(Struct::new("VoyagersUIRequest"));
             }

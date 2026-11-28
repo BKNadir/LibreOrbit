@@ -23,6 +23,7 @@ pub mod event_appearances;
 pub mod event_calendar;
 pub mod event_rankings;
 pub mod event_requests;
+pub mod expedition;
 pub mod extras;
 pub mod fiesta;
 pub mod gates;
@@ -185,6 +186,8 @@ pub struct Game {
     pub event_requests: event_requests::EventRequests,
     /// The Vortex of Greed's window and shop.
     pub vortex: vortex::Vortex,
+    /// Deep Space Echoes (`echoes.py`), the first refusals.
+    pub expedition: expedition::Expedition,
     /// The mode passes (`mode_passes.py`), the lists.
     pub mode_passes: mode_passes::ModePasses,
     /// The daily reward windows (`daily_rewards.py`).
@@ -269,6 +272,7 @@ impl Game {
         let stores = stores::Stores::new();
         let daily_rewards = daily_rewards::DailyRewards::new();
         let mode_passes = mode_passes::ModePasses::load(&data)?;
+        let expedition = expedition::Expedition::new();
         let vortex = vortex::Vortex::load(&data)?;
         let auction = auction::Auction::load(&data)?;
         let autopilot = autopilot::Autopilot::load(&data)?;
@@ -321,6 +325,7 @@ impl Game {
             stores,
             daily_rewards,
             mode_passes,
+            expedition,
             vortex,
             auction,
             autopilot,
@@ -1402,6 +1407,14 @@ impl Session {
                     let log = |s: &str| game.log(s);
                     game.mode_passes
                         .drop_level(&game.shop, &kind, &f, &mut p, now, &log)
+                };
+                self.send_bundle(msgs, &format!("mod: {name}")).await
+            }
+            _ if expedition::Expedition::handles(name) => {
+                let kind = name.to_string();
+                let msgs = {
+                    let f = d.msg.to_json(true);
+                    self.game.expedition.handle(&kind, &self.game.shop, &f)
                 };
                 self.send_bundle(msgs, &format!("mod: {name}")).await
             }

@@ -1222,3 +1222,12 @@ donnée par `shop.reward`, niveaux marqués réclamés, fenêtre renvoyée, jour
 sinon. Vérification : `tools/game_diff … "version,login,voyagers_ui,trinity_ui:1"` — les deux commandes sont identiques octet
 pour octet (`remainSeconds` à la tolérance d'horloge) ; `voyagers_claim:1:0,voyagers_claim:0:0,trinity_claim:1:0,
 trinity_claim:0:0` — récompense du niveau 1, statuts, fenêtres et journaux identiques.
+
+## Deep Space Echoes, premiers refus (`echoes.py`)
+
+`expedition.rs` porte deux refus de l'expédition : une sélection de vaisseaux vide répond
+`ExpeditionSelectShipCommand` en échec (pile générique) et `ExpeditionShowUiCommand` type 6 (« choisissez un
+vaisseau ») ; un vaisseau hors du roster répond l'écran « This ship cannot be used. ». Les réponses partent avec la
+note `mod: <requête>`. Vérification : `tools/game_diff … exp_select,exp_activate:0` — commandes et journaux
+identiques octet pour octet. Le hall, la liste des vaisseaux, le roster valide, le départ réel (permis, niveau,
+carte) et les niveaux restent à porter.
