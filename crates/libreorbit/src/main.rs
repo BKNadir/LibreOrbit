@@ -112,14 +112,8 @@ fn main() -> ExitCode {
             let layout = lo_core::Layout::from_env();
             let front = opt("frontend")
                 .map(std::path::PathBuf::from)
-                .unwrap_or_else(|| {
-                    let copy = layout.root.join("frontend").join("openorbit");
-                    if copy.is_dir() {
-                        copy
-                    } else {
-                        layout.root.join("frontends").join("openorbit")
-                    }
-                });
+                // the local, git-ignored copy of OpenOrbit's interface (docs/frontend.md)
+                .unwrap_or_else(|| layout.root.join("frontend").join("openorbit"));
             if !front.join("index.html").is_file() {
                 eprintln!("panel front: {} has no index.html", front.display());
                 return ExitCode::FAILURE;
@@ -186,14 +180,8 @@ fn main() -> ExitCode {
             let root = lo_core::Layout::from_env().root;
             let front = opt("frontend")
                 .map(std::path::PathBuf::from)
-                .unwrap_or_else(|| {
-                    let copy = root.join("frontend").join("openorbit");
-                    if copy.is_dir() {
-                        copy
-                    } else {
-                        root.join("frontends").join("openorbit")
-                    }
-                });
+                // the local, git-ignored copy of OpenOrbit's interface (docs/frontend.md)
+                .unwrap_or_else(|| root.join("frontend").join("openorbit"));
             if !front.join("index.html").is_file() {
                 eprintln!("panel front: {} has no index.html", front.display());
                 return ExitCode::FAILURE;
