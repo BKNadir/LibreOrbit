@@ -1168,3 +1168,14 @@ de compagnie réussi (il crée le clan ou change la faction et la carte), ainsi 
 messages, diplomatie et station de combat (serveur d'amis). Vérification : `tools/game_diff …` avec
 `clan_req:<requête>` pour les recherches, listes, `ShowClanInfo`, candidatures, sortie et demandes de membre —
 réponses identiques octet pour octet, journal compris.
+
+## Fiesta Gate hors événement (`Birthday2025PointRewardRequest`, `Birthday2025ClaimRequest`, `Birthday2025GateEnterRequest`)
+
+`fiesta.rs` reprend la fenêtre des points (`Birthday2025PointRewardCommand` : niveau atteint, points du palier suivant,
+liste des 50 paliers, paliers réclamés), la réclamation (sans AP, aucun palier n'est atteint : fenêtre et mises à jour
+d'argent, comme le fork) et la fenêtre d'entrée hors événement (`Birthday2025GateWindowCommand` : cinq difficultés,
+coût en coupons, probabilités et lots). Les données viennent de `extra_events.json` (`fiesta`), l'état du profil
+(`fiesta.ap`, `claimed`, `on`) est créé à la demande. Vérification : `tools/game_diff … "version,login,
+fiesta_points:0,fiesta_points:1,fiesta_claim:0,fiesta_claim:1,fiesta_gate:1"` — fenêtre des points, silences,
+réclamation et fenêtre d'entrée identiques octet pour octet. Les paliers avec AP, l'entrée réelle et la carte de la
+Fiesta restent à porter avec le moteur de portes d'événement.

@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **233 / 295** cases cochées, soit **220 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **236 / 295** cases cochées, soit **223 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
 - Modules Python : **14 complets**, 15 partiels,
   86 à faire.
@@ -139,9 +139,9 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 
 ### 1.11 `fiesta.py` (3)
 
-- [ ] `Birthday2025ClaimRequest`
-- [ ] `Birthday2025GateEnterRequest`
-- [ ] `Birthday2025PointRewardRequest`
+- [x] `Birthday2025ClaimRequest` — `tools/game_diff` fiesta_claim (sans AP : fenêtre et argent identiques) ; paliers atteints (AP) à porter
+- [x] `Birthday2025GateEnterRequest` — `tools/game_diff` fiesta_gate (hors événement : `Birthday2025GateWindowCommand` des cinq difficultés avec probabilités, identique)
+- [x] `Birthday2025PointRewardRequest` — `tools/game_diff` fiesta_points (openWindow vrai hors événement : `Birthday2025PointRewardCommand` — niveau, points, récompenses des 50 paliers — identique ; sans fenêtre, silence)
 
 ### 1.12 `galactic_strife.py` (1)
 

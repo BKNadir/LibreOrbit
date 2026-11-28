@@ -22,6 +22,7 @@ pub mod event_calendar;
 pub mod event_rankings;
 pub mod event_requests;
 pub mod extras;
+pub mod fiesta;
 pub mod gates;
 pub mod gm_console;
 pub mod group;
@@ -180,6 +181,8 @@ pub struct Game {
     pub event_requests: event_requests::EventRequests,
     /// The Vortex of Greed's window and shop.
     pub vortex: vortex::Vortex,
+    /// The Fiesta Gate (Birthday) outside its event.
+    pub fiesta: fiesta::Fiesta,
     /// Clans (`clan.py`), clanless answers.
     pub clan: clan::Clan,
     /// Groups (`group.py`), single-player answers.
@@ -249,6 +252,7 @@ impl Game {
         let event_requests = event_requests::EventRequests::load(&data)?;
         let group = group::Group::new();
         let clan = clan::Clan::new();
+        let fiesta = fiesta::Fiesta::load(&data)?;
         let vortex = vortex::Vortex::load(&data)?;
         let auction = auction::Auction::load(&data)?;
         let autopilot = autopilot::Autopilot::load(&data)?;
@@ -296,6 +300,7 @@ impl Game {
             event_requests,
             group,
             clan,
+            fiesta,
             vortex,
             auction,
             autopilot,
@@ -1327,6 +1332,29 @@ impl Session {
                         let note =
                             format!("{}: {name}", name.split("Request").next().unwrap_or(name));
                         self.send_bundle(msgs, &note).await
+                    }
+                    Some(_) => Ok(()),
+                    None => {
+                        self.game.log(&format!("   unanswered: {name}"));
+                        Ok(())
+                    }
+                }
+            }
+            "Birthday2025PointRewardRequest"
+            | "Birthday2025ClaimRequest"
+            | "Birthday2025GateEnterRequest" => {
+                let kind = name.to_string();
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    game.fiesta
+                        .handle(&kind, &f, &game.shop, &game.items, &game.cal, &mut p, now)
+                };
+                match msgs {
+                    Some(msgs) if !msgs.is_empty() => {
+                        self.send_bundle(msgs, &format!("event: {name}")).await
                     }
                     Some(_) => Ok(()),
                     None => {
