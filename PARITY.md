@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **278 / 295** cases cochées, soit **265 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **279 / 295** cases cochées, soit **266 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
 - Modules Python : **14 complets**, 15 partiels,
   86 à faire.
@@ -320,7 +320,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 
 ### 1.23 `season.py` (4)
 
-- [ ] `SeasonPassLevelPurchaseRequest`
+- [x] `SeasonPassLevelPurchaseRequest` — `tools/game_diff` season_level (aucun niveau ou uridium insuffisant : `SeasonPassLevelPurchaseCommand` en échec et journal identiques) ; achat réel et grille à porter
 - [ ] `SeasonPassRefreshRequest`
 - [ ] `SeasonPassRewardClaimAllRequest`
 - [ ] `SeasonPassRewardClaimRequest`

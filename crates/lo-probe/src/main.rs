@@ -324,6 +324,10 @@ fn main() {
                         .with("difficulty", lv),
                 );
             }
+            "season_level" => {
+                let n: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(Struct::new("SeasonPassLevelPurchaseRequest").with("amount", n));
+            }
             "tdm_detail" => {
                 let m: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(999);
                 p.send(Struct::new("TeamDeathMatchDetailRequest").with("matchId", m));

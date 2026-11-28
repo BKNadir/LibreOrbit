@@ -47,6 +47,7 @@ pub mod rankings;
 pub mod ranks;
 pub mod resonator;
 pub mod return_pass;
+pub mod season;
 pub mod settings_requests;
 pub mod ship_ability;
 pub mod ship_module;
@@ -200,6 +201,8 @@ pub struct Game {
     pub match_modes: match_modes::MatchModes,
     /// Deep Space Echoes (`echoes.py`), the first refusals.
     pub expedition: expedition::Expedition,
+    /// The Season Pass (`season.py`), the level purchase refusal.
+    pub season: season::Season,
     /// The mode passes (`mode_passes.py`), the lists.
     pub mode_passes: mode_passes::ModePasses,
     /// The daily reward windows (`daily_rewards.py`).
@@ -286,6 +289,7 @@ impl Game {
         let mode_passes = mode_passes::ModePasses::load(&data)?;
         let expedition = expedition::Expedition::load(&data)?;
         let match_modes = match_modes::MatchModes::load(&data)?;
+        let season = season::Season::load(&data)?;
         let arena = arena::Arena::load(&data)?;
         let astral = astral::Astral::load(&data)?;
         let ebl = ebl::Ebl::new();
@@ -343,6 +347,7 @@ impl Game {
             mode_passes,
             expedition,
             match_modes,
+            season,
             arena,
             astral,
             ebl,
@@ -1478,6 +1483,26 @@ impl Session {
                     Ok(())
                 } else {
                     self.send_bundle(msgs, &format!("mod: {name}")).await
+                }
+            }
+            _ if season::Season::handles(name) => {
+                let kind = name.to_string();
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let log = |s: &str| game.log(s);
+                    game.season.handle(&kind, &mut p, &f, &log)
+                };
+                match msgs {
+                    Some(msgs) => {
+                        let note = name.split("Request").next().unwrap_or(name).to_string();
+                        self.send_bundle(msgs, &note).await
+                    }
+                    None => {
+                        self.game.log(&format!("   unanswered: {name}"));
+                        Ok(())
+                    }
                 }
             }
             _ if match_modes::MatchModes::handles(name) => {

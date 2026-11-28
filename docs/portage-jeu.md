@@ -1272,3 +1272,11 @@ les réponses précédentes (ERR_ENDED ou fenêtre vide) restent. Les réponses 
 (extra_events). Vérification : `tools/game_diff … tdm_detail:999,tdm_join:1,tdm_draft,tdm_exit,sc_detail:999,
 sc_join:1,sc_draft,sc_exit` — erreurs et silences identiques octet pour octet. Les fenêtres d'aperçu et les matchs
 réels restent à porter.
+
+## Season Pass, achat de niveaux refusé (`SeasonPassLevelPurchaseRequest`)
+
+`season.rs` calcule l'achat comme `buy_levels` : nombre de niveaux borné au maximum, coût en uridium des niveaux
+suivants (`tickets.json` `season.uridium_cost`), et refuse un achat de zéro niveau ou sans uridium suffisant par
+`SeasonPassLevelPurchaseCommand` `success` faux, avec le journal `Season Pass level could not be bought: N levels, C U`.
+La note est `SeasonPassLevelPurchase` (nom de la commande). Un achat réel (points, grille, argent) n'est pas porté.
+Vérification : `tools/game_diff … season_level:0,season_level:1` — commandes et journaux identiques octet pour octet.
