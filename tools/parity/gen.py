@@ -83,6 +83,7 @@ DONE = {
     'GetNamFIagRequest': "`tools/game_diff` namflag_get (`GetNamFlagCommand` identique)",
     'UpdateNamFIagRequest': "`tools/game_diff` namflag_set (`UpdateNamFIagCommand` identique, profil identique)",
     'AuctionTestRequest': "`tools/game_diff` auction_test (`AuctionTestCommand` identique)",
+    'AuctionListRequest': "`tools/game_diff` auction_list (`AuctionListCommand` identique hors compteurs de période, tolérés) ; lots/offres/achat immédiat à porter",
     'CommandCenterNewsInfoRequest': "`tools/game_diff` news_info (réponses identiques octet pour octet)",
     'TrackVariableRequest': "aucune réponse ni journal, comme le fork (requête silencieuse)",
     'CommandCenterUpdateDontShowRequest': "aucune réponse ni journal, comme le fork",

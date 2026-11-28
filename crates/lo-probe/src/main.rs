@@ -193,6 +193,7 @@ fn main() {
                 }
                 continue;
             }
+            "auction_list" => p.send(Struct::new("AuctionListRequest")),
             "namflag_get" => p.send(Struct::new("GetNamFIagRequest")),
             "namflag_set" => {
                 let on = parts.get(1).copied() != Some("0");

@@ -6,6 +6,7 @@
 
 pub mod admin_mode;
 pub mod assembly;
+pub mod auction;
 pub mod bank;
 pub mod booster;
 pub mod bundles;
@@ -145,6 +146,8 @@ pub struct Game {
     pub shop: shop::Shop,
     /// The pilot skill tree's login state (`skill_tree.py`).
     pub skill_tree: skill_tree::SkillTree,
+    /// The auction (`auction.py`).
+    pub auction: auction::Auction,
     /// The Uridium Bank (`bank.py`).
     pub bank: bank::Bank,
     /// The ranking reward tables (`rankings.py`).
@@ -193,6 +196,7 @@ impl Game {
         let ship_modules = ship_module::ShipModules::load(&data)?;
         let shop = shop::Shop::load(&data)?;
         let assembly = assembly::Assembly::load(&data)?;
+        let auction = auction::Auction::load(&data)?;
         let bank = bank::Bank::load(&data)?;
         let rankings = rankings::Rankings::load(&data)?;
         let daily_months = data
@@ -225,6 +229,7 @@ impl Game {
             world_data,
             ship_modules,
             assembly,
+            auction,
             bank,
             rankings,
             daily_months,
@@ -2582,6 +2587,21 @@ impl Session {
                     vec![ranks::balance(&p, &f)]
                 };
                 self.send_bundle(msgs, "account history").await
+            }
+            "AuctionListRequest" => {
+                // the auction window's lots and periods
+                let msgs = {
+                    let game = self.game.clone();
+                    let p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    game.auction.list_cmd(
+                        &game.shop,
+                        &game.items,
+                        &game.settings,
+                        &p,
+                        lo_core::pytime::now(),
+                    )
+                };
+                self.send_bundle(msgs, "sosyal: AuctionListRequest").await
             }
             "GetNamFIagRequest" => {
                 // the auction's "confirmation messages" switch

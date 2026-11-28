@@ -328,7 +328,12 @@ impl Shop {
     }
 
     /// `drone_price`: by which drone of the same type it is.
-    fn drone_price(&self, items: &ItemData, p: &Profile, loot: &str) -> Option<(String, Value)> {
+    pub(crate) fn drone_price(
+        &self,
+        items: &ItemData,
+        p: &Profile,
+        loot: &str,
+    ) -> Option<(String, Value)> {
         let info = items.e["drones"].get(loot)?;
         let n = p.d["drones"]
             .as_array()

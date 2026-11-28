@@ -281,6 +281,16 @@ turc suivra avec la langue du tchat. Vérification : `tools/game_diff … "versi
 rename:admin,rename:NewName,rename:SecondName"` — quatre réponses identiques octet pour octet et mêmes lignes de
 journal.
 
+## Enchères, liste (`AuctionListRequest`)
+
+`auction.rs` reprend la liste : 87 lots de `social.json` dans l'ordre, `AuctionDataCommand` par lot (prix
+d'achat immédiat, prix unitaire des drones selon ceux possédés, groupe, quantité, type), les trois compteurs de
+période (heure/jour/semaine, UTC), l'historique et les offres du joueur (vides sans offre), la liste des lots déjà
+possédés exclue, puis `GetNamFlagCommand`. Les rivaux virtuels sont hors jeu par défaut (réglage 0). Non portés :
+placer une offre, l'achat immédiat, le règlement des périodes et les rivaux. Vérification : `tools/game_diff …
+"version,login,ready,auction_list"` — `AuctionListCommand` identique octet pour octet hors compteurs de période
+(tolérance de 120 s ajoutée à l'outil), `GetNamFlagCommand` identique.
+
 ## Enchères, confirmation par courrier (`GetNamFIagRequest`, `UpdateNamFIagRequest`, `AuctionTestRequest`)
 
 Le réglage « messages de confirmation » est lu et écrit dans `profile.auction.confirm_mail`

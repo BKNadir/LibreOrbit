@@ -101,7 +101,8 @@ def run(kind, base):
 
 
 # Counters that follow the clock: the two servers run a few seconds apart, so these may differ by that much (unit: tolerance).
-CLOCK = {'timeLeft': 120000, 'timestamp': 120000, 'nextMonthSeconds': 120, 'timeToEndEvent': 120}
+CLOCK = {'timeLeft': 120000, 'timestamp': 120000, 'nextMonthSeconds': 120, 'timeToEndEvent': 120,
+         'weekSubSec': 120, 'hourSubSec': 120, 'daySubSec': 120}
 
 
 def clock_only(x, y, key=None):
