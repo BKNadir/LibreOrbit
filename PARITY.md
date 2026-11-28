@@ -13,8 +13,8 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 - Requêtes du protocole : **305 / 308** cases cochées, 3 BLOQUÉES, soit **292 / 295** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
-- Modules Python : **36 complets**, 26 partiels,
-  53 à faire.
+- Modules Python : **37 complets**, 26 partiels,
+  52 à faire.
 
 ## 1. Protocole du serveur de jeu
 
@@ -539,7 +539,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [x] | `paths.py` | 77 | lo-core::Layout (`save`, `slots`, `slot_dir`, `panel.json`, `profile_path`, `settings_path`, `trash`, `legacy_profile`, templates) |
 | [ ] | `payment.py` | 190 | à porter |
 | [~] | `pet.py` | 1879 | connexion (réparation, HEAT) ; requêtes et monde à faire |
-| [ ] | `platform_compat.py` | 45 | à porter |
+| [x] | `platform_compat.py` | 45 | `listen_address` et `is_local` portés dans `lo-web` (ports < 1024 sur macOS en 0.0.0.0 filtré) ; les certificats macOS ne concernent que Python (le serveur Rust ne fait pas de requêtes HTTPS) |
 | [ ] | `player_combat.py` | 228 | à porter |
 | [x] | `player_profile.py` | 1288 | lo-save (`tools/save_diff`, octet pour octet) |
 | [ ] | `plutus_experiments.py` | 233 | à porter |
