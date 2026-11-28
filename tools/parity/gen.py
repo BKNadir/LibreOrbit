@@ -306,7 +306,12 @@ DONE = {
 }
 
 # Requests that cannot be finished before another module exists: "module.py|Request" -> reason (marked BLOQUÉ).
-BLOCKED = {}
+BLOCKED = {
+    'team_deathmatch.py|TeamDeathMatchOverviewInitRequest': "hors événement vérifié (ERR_ENDED identique) ; la fenêtre de l'événement ouvert liste les matchs des bots (`bot/modes.py`, lobby en temps réel et aléatoire, dépendant de `bot/`), non comparable octet pour octet avec la comparaison actuelle",
+    'team_deathmatch.py|TeamDeathMatchLeaveQueueRequest': "hors événement vérifié (ERR_ENDED identique) ; la fenêtre renvoyée ensuite vient du lobby des bots (`bot/`), non comparable octet pour octet",
+    'sector_control.py|SectorControlMatchOverviewRequest': "hors événement vérifié (fenêtre vide identique) ; la fenêtre de l'événement ouvert vient du lobby des bots (`bot/`), non comparable octet pour octet",
+    'sector_control.py|SectorControlMatchLeaveQueueRequest': "hors événement vérifié (aucune réponse, comme le fork) ; la fenêtre renvoyée ensuite vient du lobby des bots (`bot/`), non comparable octet pour octet",
+}
 
 # Modules whose behaviour is ported in full (comparison tool in parentheses).
 DONE_MODULES = {
@@ -463,6 +468,9 @@ def main():
         for n in names
         if f'{module}|{n}' in DONE or n in DONE
     )
+    blocked_cases = sum(
+        1 for module, names in reqs.items() for n in names if f'{module}|{n}' in BLOCKED
+    )
     L = []
     a = L.append
 
@@ -487,6 +495,7 @@ def main():
     )
     a(
         f'- Requêtes du protocole : **{done_cases} / {total_cases}** cases cochées, '
+        f'{blocked_cases} BLOQUÉES, '
         f'soit **{distinct_done} / {len(unique)}** requêtes distinctes (une requête traitée par deux modules a deux cases).'
     )
     legacy_done = sum(1 for d, _ in LEGACY.values() if d)

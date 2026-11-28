@@ -36,10 +36,14 @@ impl MatchModes {
             name,
             "TeamDeathMatchDetailRequest"
                 | "TeamDeathMatchJoinRequest"
+                | "TeamDeathMatchOverviewInitRequest"
+                | "TeamDeathMatchLeaveQueueRequest"
                 | "TeamDeathMatchDraftConfirmationRequest"
                 | "TeamDeathMatchExitRequest"
+                | "SectorControlMatchOverviewRequest"
                 | "SectorControlMatchDetailRequest"
                 | "SectorControlMatchJoinRequest"
+                | "SectorControlMatchLeaveQueueRequest"
                 | "SectorControlDraftConfirmationRequest"
                 | "SectorControlMatchExitRequest"
         )
@@ -68,6 +72,8 @@ impl MatchModes {
                 )]);
             }
             return match name {
+                // the lobby's first window and the queue rows need the bots' matches (bot/modes.py): not ported
+                "TeamDeathMatchOverviewInitRequest" | "TeamDeathMatchLeaveQueueRequest" => None,
                 "TeamDeathMatchDetailRequest" => {
                     let mid = f.get("matchId").and_then(Value::as_i64).unwrap_or(-1);
                     if !(1..=3).contains(&mid) {
@@ -107,6 +113,8 @@ impl MatchModes {
             return Some(Vec::new());
         }
         match name {
+            // the lobby's rows need the bots' matches (bot/modes.py): not ported
+            "SectorControlMatchOverviewRequest" | "SectorControlMatchLeaveQueueRequest" => None,
             // an unknown match: nothing to show
             "SectorControlMatchDetailRequest" => Some(Vec::new()),
             "SectorControlMatchJoinRequest" => {

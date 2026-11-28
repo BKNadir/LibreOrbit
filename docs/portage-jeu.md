@@ -1268,10 +1268,17 @@ Le run EBL (vagues, points, boosters, carte) reste à porter.
 répond `TeamDeathMatchErrorCommand` NO_MATCH ; une entrée avec un niveau hors des brackets répond
 `TeamDeathMatchErrorCommand`/`SectorControlErrorCommand` ERR_LEVEL ; sans file ni match, la confirmation de draft et
 la sortie ne répondent rien ; le détail d'un match inconnu de Sector Control ne répond rien non plus. Hors événement,
-les réponses précédentes (ERR_ENDED ou fenêtre vide) restent. Les réponses partent avec la note `event: <requête>`
-(extra_events). Vérification : `tools/game_diff … tdm_detail:999,tdm_join:1,tdm_draft,tdm_exit,sc_detail:999,
-sc_join:1,sc_draft,sc_exit` — erreurs et silences identiques octet pour octet. Les fenêtres d'aperçu et les matchs
-réels restent à porter.
+les réponses précédentes (ERR_ENDED ou fenêtre vide) restent, y compris pour l'aperçu TDM
+(`TeamDeathMatchOverviewInitRequest`) et les sorties de file (`…LeaveQueueRequest` : ERR_ENDED pour TDM, rien pour
+Sector Control). Les réponses partent avec la note `event: <requête>` (extra_events). Vérification :
+`tools/game_diff … tdm_detail:999,tdm_join:1,tdm_draft,tdm_exit,sc_detail:999,sc_join:1,sc_draft,sc_exit` — erreurs et
+silences identiques octet pour octet.
+
+BLOQUÉ : les fenêtres de l'événement ouvert (`TeamDeathMatchOverviewInitCommand`/`…OverviewCommand`,
+`SectorControlMatchOverviewCommand` et les fenêtres renvoyées après une sortie de file) listent les matchs des bots,
+tenus par `bot/modes.py` et `bot/manager.py` (lobby en temps réel, tirages aléatoires, sessions de bots). Elles ne
+sont pas comparables octet pour octet tant que `bot/` n'est pas porté, et le resteront difficilement (le lobby
+dépend de l'heure et du hasard) ; hors événement, les chemins sont vérifiés.
 
 ## Season Pass, achat de niveaux refusé (`SeasonPassLevelPurchaseRequest`)
 

@@ -350,6 +350,12 @@ fn main() {
                 let n: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
                 p.send(Struct::new("SeasonPassLevelPurchaseRequest").with("amount", n));
             }
+            "tdm_overview" => {
+                p.send(Struct::new("TeamDeathMatchOverviewInitRequest"));
+            }
+            "tdm_leave" => {
+                p.send(Struct::new("TeamDeathMatchLeaveQueueRequest"));
+            }
             "tdm_detail" => {
                 let m: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(999);
                 p.send(Struct::new("TeamDeathMatchDetailRequest").with("matchId", m));
@@ -365,6 +371,12 @@ fn main() {
             }
             "tdm_exit" => {
                 p.send(Struct::new("TeamDeathMatchExitRequest"));
+            }
+            "sc_overview" => {
+                p.send(Struct::new("SectorControlMatchOverviewRequest"));
+            }
+            "sc_leave" => {
+                p.send(Struct::new("SectorControlMatchLeaveQueueRequest"));
             }
             "sc_detail" => {
                 let m: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(999);
