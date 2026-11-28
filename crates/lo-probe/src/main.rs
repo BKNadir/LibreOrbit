@@ -499,6 +499,42 @@ fn main() {
                 let n: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
                 p.send(Struct::new("ChangeClanFirmaRequest").with("firma", n));
             }
+            "clan_found" => {
+                let tag = parts.get(1).copied().unwrap_or("T");
+                let name = parts.get(2).copied().unwrap_or("Tester");
+                p.send(
+                    Struct::new("FoundClanRequest")
+                        .with("clanTag", tag)
+                        .with("clanName", name)
+                        .with("clanDescription", ""),
+                );
+            }
+            "clan_found_empty" => {
+                p.send(
+                    Struct::new("FoundClanRequest")
+                        .with("clanTag", "")
+                        .with("clanName", "")
+                        .with("clanDescription", ""),
+                );
+            }
+            "clan_found_tag" => {
+                let tag = parts.get(1).copied().unwrap_or("TAG");
+                p.send(
+                    Struct::new("FoundClanRequest")
+                        .with("clanTag", tag)
+                        .with("clanName", "")
+                        .with("clanDescription", ""),
+                );
+            }
+            "clan_found_name" => {
+                let name = parts.get(1).copied().unwrap_or("Tester");
+                p.send(
+                    Struct::new("FoundClanRequest")
+                        .with("clanTag", "")
+                        .with("clanName", name)
+                        .with("clanDescription", ""),
+                );
+            }
             "clan_req" => {
                 let n = parts.get(1).copied().unwrap_or("ClanListRequest");
                 let mut m = Struct::new(n);

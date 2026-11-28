@@ -121,7 +121,7 @@ def run(kind, base):
 # Counters that follow the clock: the two servers run a few seconds apart, so these may differ by that much (unit: tolerance).
 CLOCK = {'timeLeft': 120000, 'timestamp': 120000, 'nextMonthSeconds': 120, 'timeToEndEvent': 120,
          'weekSubSec': 120, 'hourSubSec': 120, 'daySubSec': 120, 'eventRemainSeconds': 120, 'remainingTimeMillis': 120000, 'countdown': 120, 'remainSeconds': 120,
-         'buildSeconds': 120, 'timeToPassEnd': 120, 'timeToEventEnd': 120}
+         'buildSeconds': 120, 'timeToPassEnd': 120, 'timeToEventEnd': 120, 'currentServerTimestamp': 120000}
 
 
 def clock_only(x, y, key=None):
@@ -132,6 +132,13 @@ def clock_only(x, y, key=None):
         return len(x) == len(y) and all(clock_only(a, b, key) for a, b in zip(x, y))
     if x == y and type(x) is type(y):
         return True
+    if key == 'lastUpdate' and isinstance(x, str) and isinstance(y, str):
+        try:
+            a = time.mktime(time.strptime(x, '%Y-%m-%d %H:%M:%S'))
+            b = time.mktime(time.strptime(y, '%Y-%m-%d %H:%M:%S'))
+            return abs(a - b) <= 120
+        except ValueError:
+            return False
     return (key in CLOCK and type(x) is int and type(y) is int and abs(x - y) <= CLOCK[key])
 
 

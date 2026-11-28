@@ -16,12 +16,13 @@ use lo_save::Profile;
 use serde_json::{Map, Value, json};
 
 /// Feature bar windows of the modes: always visible (`MODE_WINDOWS`).
-pub const MODE_WINDOWS: [&str; 5] = [
+pub const MODE_WINDOWS: [&str; 6] = [
     "voyagers",
     "trinityTrials",
     "expedition",
     "eternal_blacklight",
     "rogue_lite",
+    "xeno_resonator",
 ];
 
 /// Event window -> the calendar's events it is tied to (`EVENT_WINDOWS`; `None`: found from the events' data).

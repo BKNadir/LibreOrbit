@@ -5,6 +5,7 @@
 use crate::bundles::Msg;
 use crate::items::ItemData;
 use crate::shop::Shop;
+use lo_core::settings::{Settings, truthy};
 use lo_save::Profile;
 use serde_json::{Value, json};
 
@@ -26,16 +27,20 @@ impl Clan {
     }
 
     /// `handle`: the clanless replies of `clan.handle`/`no_clan_reply`.
+    #[allow(clippy::too_many_arguments)]
     pub fn handle(
         &self,
         name: &str,
         f: &Value,
         shop: &Shop,
         items: &ItemData,
+        settings: &Settings,
+        now: f64,
         p: &mut Profile,
         log: &dyn Fn(&str),
     ) -> Option<Vec<Msg>> {
         match name {
+            "FoundClanRequest" => self.found(f, settings, shop, p, now),
             "LoginInitClanRequest" => {
                 let pl = &p.d["pilot"];
                 let counters = p.d.get("counters").cloned().unwrap_or_else(|| json!({}));
@@ -225,9 +230,122 @@ impl Clan {
             _ => None,
         }
     }
+
+    /// `found`: the refusals of a clan's creation (the clan itself comes with the friend server).
+    fn found(
+        &self,
+        f: &Value,
+        settings: &Settings,
+        shop: &Shop,
+        p: &mut Profile,
+        now: f64,
+    ) -> Option<Vec<Msg>> {
+        let text = |k: &str| {
+            f.get(k)
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .trim()
+                .to_string()
+        };
+        let tag = text("clanTag");
+        let cname = text("clanName");
+        let desc = f
+            .get("clanDescription")
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        let reply = |key: &str| {
+            vec![(
+                "FoundClanCommand".to_string(),
+                json!({"success": false, "clanId": 0, "errorMsg": shop.stack_msg(key)}),
+            )]
+        };
+        let in_clan = p.d.get("clan").is_some_and(|v| !v.is_null())
+            || p.d["pilot"]
+                .get("clanId")
+                .and_then(Value::as_i64)
+                .unwrap_or(0)
+                != 0;
+        if in_clan {
+            return Some(reply("err_user_in_clan"));
+        }
+        let left =
+            p.d.get("clan_left_at")
+                .and_then(Value::as_f64)
+                .unwrap_or(0.0);
+        if truthy(&settings.get("clan_cooldown")) && now < left + 48.0 * 3600.0 {
+            return Some(reply("clan_user_2dayblock"));
+        }
+        if tag.is_empty() || cname.is_empty() {
+            let key = if cname.is_empty() {
+                "clan_name"
+            } else {
+                "clan_tag"
+            };
+            let msg = shop.stack_msg_args(
+                "clan_errmsg_required",
+                &[("_NAME_", &format!(":res:{key}"))],
+            );
+            return Some(vec![(
+                "FoundClanCommand".to_string(),
+                json!({"success": false, "clanId": 0, "errorMsg": msg}),
+            )]);
+        }
+        if cname.chars().count() > 50 {
+            return Some(reply("clan_errmsg_to_long"));
+        }
+        if desc.chars().count() > 2000 {
+            return Some(reply("clan_errmsg_desc_to_long"));
+        }
+        if !valid_tag(&tag) {
+            return Some(reply("clan_errmsg_clantag_not_allowed"));
+        }
+        if crate::name_banned(&cname)
+            || crate::name_banned(&tag)
+            || cname.chars().any(char::is_control)
+        {
+            return Some(reply("clan_name_not_allowed"));
+        }
+        // no other clan on this server (`taken`)
+        let credits = p.d["pilot"]
+            .get("credits")
+            .and_then(Value::as_f64)
+            .unwrap_or(0.0);
+        if credits < 300000.0 {
+            return Some(reply("clan_errmsg_user_not_enough_money"));
+        }
+        None
+    }
 }
 
 /// The clan window's requests (`clan.REQUESTS` and the company/battle station extras).
+/// `valid_tag`: 1-4 letters/digits or `-_.!?*+`, not the reserved chat moderators' tag.
+fn valid_tag(tag: &str) -> bool {
+    let n = tag.chars().count();
+    (1..=4).contains(&n)
+        && tag
+            .chars()
+            .all(|c| c.is_alphanumeric() || "-_.!?*+".contains(c))
+        && !is_reserved(tag)
+}
+
+/// `is_reserved`: `[CM]` including the Greek/Cyrillic lookalikes (`_similar`).
+fn is_reserved(tag: &str) -> bool {
+    let t: String = tag
+        .chars()
+        .filter(|c| c.is_alphanumeric())
+        .collect::<String>()
+        .to_lowercase();
+    let mapped: String = t
+        .chars()
+        .map(|c| match c {
+            'ϲ' | 'σ' | 'ς' | 'с' | 'ᴄ' => 'c',
+            'μ' | 'м' | 'ᴍ' => 'm',
+            other => other,
+        })
+        .collect();
+    t == "cm" || mapped == "cm"
+}
+
 fn is_clan_request(name: &str) -> bool {
     const EXTRA: [&str; 8] = [
         "CompanyHierarchyRequest",

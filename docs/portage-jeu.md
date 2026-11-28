@@ -1167,6 +1167,15 @@ d'argent, et les demandes de membre (sortie, suppression, acceptation/refus, des
 salaire...) répondent le texte `err_clan_user_not_in_clan` ou rien, avec la ligne de journal `clan request while
 clanless: <requête>` du fork. Les réponses partent avec la note `sosyal: <requête>` (social.py).
 
+`FoundClanRequest` porte les refus de la création d'un clan : clan déjà présent (`err_user_in_clan`), délai de 48 h
+après une sortie (`clan_user_2dayblock`, réglage `clan_cooldown`), nom ou tag vide (`clan_errmsg_required` avec le
+placeholder `_NAME_` = `:res:clan_name`/`:res:clan_tag`), nom de plus de 50 caractères, description de plus de 2 000,
+tag invalide (`1` à `4` lettres/chiffres ou `-_.!?*+`, sans le tag réservé `[CM]` et ses sosies), nom interdit, et
+crédits insuffisants pour les 300 000 de fondation (`clan_errmsg_user_not_enough_money`). La création réelle (clan,
+membres, candidatures) reste à porter : au-delà des refus, la requête n'est pas traitée. Vérification :
+`tools/game_diff … clan_found_empty,clan_found_tag:TAG,clan_found_name:Tester,clan_found:T:Tester,
+clan_found:toolongtag:Tester,clan_found:T:admin` — `FoundClanCommand` et textes identiques octet pour octet.
+
 `LoginInitClanRequest` répond la fenêtre sans clan (`LoginInitMyApplyCommand` : candidatures et refus vides, coût de
 fondation, compagnie du pilote avec ses chiffres — membres, vaisseaux, EP, aliens, honneur, points).
 `ChangeClanFirmaRequest` porte ses refus (`firmChange_notavailable` pour une compagnie invalide ou identique,
@@ -1250,6 +1259,21 @@ sinon. Vérification : `tools/game_diff … "version,login,voyagers_ui,trinity_u
 pour octet (`remainSeconds` à la tolérance d'horloge) ; `voyagers_claim:1:0,voyagers_claim:0:0,trinity_claim:1:0,
 trinity_claim:0:0` — récompense du niveau 1, statuts, fenêtres et journaux identiques.
 
+## Achievements et titres (`achievement.py`)
+
+`achievement.rs` porte ce que demande `AchievementListRequest` : l'état du profil (`achievements` : scores, ensembles,
+niveaux, dates, titres, titre choisi), la synchronisation (`sync` : niveau du pilote et du P.E.T., vue 3D
+`displayUse2d`, objets équipés et designs de drones) mesurée comme le fork (`Level` avec l'incident `LEVEL`,
+`Uses3D`, `EquipItem`), les niveaux dont la condition est tenue (titres ajoutés, ligne de journal
+`   achievement: <id> level N (+P points, unvan …)`), et la liste (`AchievementListCommand` : achevés, en cours, sept
+suivants, `displayTitleId`, titres possédés). La requête applique d'abord un changement de titre (`displayTitleId` :
+`0` aucun, `-1` retrait avec le texte `0|n|trm`, l'id d'un titre possédé avec `0|n|t|…`, journal `unvan: …` ou
+`title not selected: …`), puis synchronise et renvoie la liste. Les notices de réussite (`0|A|ACG`) restent en
+attente tant que la carte n'est pas chargée, comme le fork. Les autres événements de jeu (combat, boîtes, portes,
+quêtes, temps de jeu…) viendront avec le monde : `measure` ne comprend encore que les classes de la synchronisation.
+Vérification : `tools/game_diff … achievements,achievements:1138,achievements:-1` — trois listes, les textes de titre
+et les journaux identiques octet pour octet (`lastUpdate` à la tolérance d'horloge).
+
 ## Deep Space Echoes, premiers refus (`echoes.py`)
 
 `expedition.rs` porte deux refus de l'expédition et la liste des vaisseaux : une sélection vide répond
@@ -1273,6 +1297,10 @@ ou « This arena or difficulty is not available right now. », avec le journal `
 (`pve.<mode>.day`, `entries`) et les fenêtres sont ceux du fork. Vérification : `tools/game_diff …
 voyagers_enter:0:0,trinity_enter:0:0` — fenêtres, écrans et journaux identiques octet pour octet. Les entrées réelles
 (carte, vagues, étoiles) restent à porter avec le monde.
+
+BLOQUÉ : `ExpeditionBackRequest` ne renvoie rien par lui-même ; la session change de carte (`game.change_map` :
+arrêt du monde, `JumpToServerCommand`, paquet d'entrée de la carte de la station et position enregistrée). Le
+changement de carte de `world.py` n'est pas porté, donc la requête ne peut pas être servie fidèlement.
 
 ## Astral Ascension, premières réponses (`astral.py`)
 

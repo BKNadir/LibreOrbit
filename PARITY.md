@@ -11,10 +11,10 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **292 / 295** cases cochées, 0 BLOQUÉES, soit **279 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **294 / 295** cases cochées, 1 BLOQUÉES, soit **281 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
-- Modules Python : **15 complets**, 18 partiels,
-  82 à faire.
+- Modules Python : **15 complets**, 19 partiels,
+  81 à faire.
 
 ## 1. Protocole du serveur de jeu
 
@@ -106,7 +106,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `EditClanInfoRequest` — `tools/game_diff` clan_req (sans clan : aucune réponse, journal `clan request while clanless`, identique)
 - [x] `EditClanMemberRequest` — `tools/game_diff` clan_req (sans clan : aucune réponse, journal `clan request while clanless`, identique)
 - [x] `EditClanRanksRequest` — `tools/game_diff` clan_req (sans clan : aucune réponse, journal `clan request while clanless`, identique)
-- [ ] `FoundClanRequest`
+- [x] `FoundClanRequest` — `tools/game_diff` clan_found (champs vides, nom ou tag vide, nom trop long, tag invalide, nom interdit, crédits insuffisants : `FoundClanCommand` et textes `BaseStackCommand` identiques octet pour octet) ; création réelle (clan, membres) à porter
 - [x] `LeaveClanRequest` — `tools/game_diff` clan_req (sans clan : aucune réponse, journal `clan request while clanless`, identique)
 - [x] `LoginInitClanRequest` — `tools/game_diff` clan_req (sans clan : `LoginInitMyApplyCommand` avec listes vides, coût de fondation 300000, compagnie du pilote (membres, vaisseaux, EP, aliens, honneur, points), identique)
 - [x] `PayoutClanRequest` — `tools/game_diff` clan_req (sans clan : aucune réponse, journal `clan request while clanless`, identique)
@@ -149,7 +149,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 
 ### 1.13 `game.py` (73)
 
-- [ ] `AchievementListRequest`
+- [x] `AchievementListRequest` — `tools/game_diff` achievements (liste de connexion : `list` (3D), `unlockAchievements1`/`nextAchievements` (niveau du pilote), `displayTitleId` -1, titre obtenu ; puis sélection du titre 1138 et retrait : `0|n|t`/`0|n|trm` et journaux identiques octet pour octet, `lastUpdate` à la tolérance d'horloge)
 - [x] `AttackAbortLaserRequest` — `tools/game_diff` attack_abort (`AttackAbortLaserCommand` identique) ; attaque elle-même non portée
 - [x] `AttackLaserRequest` — `tools/game_diff` attack_laser (cible inconnue : silence identique) ; combat non porté
 - [x] `AttackRocketRequest` — `tools/game_diff` attack_rocket_req (cible inconnue : silence identique) ; combat non porté
@@ -280,7 +280,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 
 - [x] `EternalBlacklightChooseOptionRequest` — `tools/game_diff` ebl_choose (sans run : `EternalBlacklightBoosterInfoCommand` à trois options vides, aucun point, identique) ; choix réel et run à porter
 - [x] `ExpeditionActivateShipRequest` — `tools/game_diff` exp_activate:0 (vaisseau hors roster : écran « This ship cannot be used. », identique) ; départ réel, permis et carte à porter
-- [ ] `ExpeditionBackRequest`
+- [!] `ExpeditionBackRequest` — BLOQUÉ : le fork ne renvoie rien lui-même : la session change de carte (`game.change_map` : arrêt du monde, `JumpToServerCommand`, paquet d'entrée de la carte de la station, position enregistrée), et le changement de carte de `world.py` n'est pas porté
 - [x] `ExpeditionBuyTicketRequest` — `tools/game_diff` exp_ticket (refus sans uridium ; achat avec `--money` : permis, argent et information identiques)
 - [x] `ExpeditionInfoRequest` — `tools/game_diff` exp_info (`ExpeditionInfoCommand` identique octet pour octet : niveau, permis, classement, récompenses, première fois, fin du mois)
 - [x] `ExpeditionJumpTargetLevelRequest` — `tools/game_diff` exp_jump:6 (saut impossible : `ExpeditionJumpTargetLevelCommand`, texte et information identiques) ; saut réel à comparer avec des niveaux atteints
@@ -433,7 +433,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 
 | Case | Module | Lignes | État |
 | --- | --- | ---: | --- |
-| [ ] | `achievement.py` | 434 | à porter |
+| [~] | `achievement.py` | 434 | état, synchronisation (niveau, P.E.T., vue 3D, équipement), niveaux, titres et liste ; les autres événements de jeu (combat, boîtes, portes, quêtes) viendront avec le monde |
 | [ ] | `admin_mode.py` | 120 | à porter |
 | [ ] | `alien.py` | 956 | à porter |
 | [ ] | `apotheosis.py` | 632 | à porter |

@@ -258,7 +258,11 @@ fn faction(p: &Profile) -> Option<i64> {
 
 /// A login marker (`Profile.generate`) -> (message name, fields).
 fn generate(w: &World, p: &mut Profile, marker: &str, station: Option<Station>) -> Option<Msg> {
-    let hook = |_: &str| None;
+    // the session's window hooks (game.py): no match and no urgent quest on this server
+    let hook = |id: &str| match id {
+        "diminish_quests" | "tdm" | "sectorcontrol" => Some(false),
+        _ => None,
+    };
     let (name, f) = match marker {
         "@gemi" => (
             "ShipInitializationCommand",
@@ -560,6 +564,25 @@ pub fn with_systems(
             }
             // the Halloween indicator in the record: the map event sends it
             "NpcEventInfoCommand" | "NpcEventBossInfoCommand" => {}
+            // cbs.login_replace: the star map's stations are ownerless (no clan asteroid state) and its stamp is now
+            "StarmapStationCommand" => {
+                let mut v = f;
+                if let Some(o) = v.as_object_mut() {
+                    o.shift_remove("_m");
+                    o.insert(
+                        "currentServerTimestamp".into(),
+                        json!((w.now * 1000.0) as i64),
+                    );
+                    if let Some(stations) = o.get_mut("stations").and_then(Value::as_array_mut) {
+                        for s in stations {
+                            if let Some(so) = s.as_object_mut() {
+                                so.insert("lastChangedTimestamp".into(), json!(0));
+                            }
+                        }
+                    }
+                }
+                out.push((n, v));
+            }
             // today's reward was claimed: the calendar does not open at login
             "DailyLoginRewardDayCommand" if login_calendar::claimed_today(p, w.now) => {}
             // the Assembly's recipe list, two empty lists and the filters (assembly.py)

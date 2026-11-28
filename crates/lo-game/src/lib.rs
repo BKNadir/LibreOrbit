@@ -4,6 +4,7 @@
 //! `LoginRequest` and `ReadyRequest` (`bundles`) with the systems ported so far; the map simulation and the other systems
 //! come next (see `docs/portage-jeu.md`). A request the server does not handle yet is logged as such and left unanswered.
 
+pub mod achievement;
 pub mod admin_mode;
 pub mod arena;
 pub mod armory;
@@ -227,6 +228,8 @@ pub struct Game {
     pub return_pass: return_pass::ReturnPass,
     /// The Battle Pass (`battle_pass.py`).
     pub battle_pass: battle_pass::BattlePass,
+    /// Achievements and titles (`achievement.py`).
+    pub achievement: achievement::Achievement,
     /// The Synthesis window (`synthesis.py`).
     pub synthesis: synthesis::Synthesis,
     /// The Xeno Resonators (`resonator.py`).
@@ -281,6 +284,7 @@ impl Game {
         let resonator = resonator::Resonator::load(&data)?;
         let synthesis = synthesis::Synthesis::load(&data)?;
         let battle_pass = battle_pass::BattlePass::load(&data)?;
+        let achievement = achievement::Achievement::load(&data)?;
         let return_pass = return_pass::ReturnPass::load(&data)?;
         let gm_console = gm_console::GmConsole::new();
         let event_requests = event_requests::EventRequests::load(&data)?;
@@ -340,6 +344,7 @@ impl Game {
             resonator,
             synthesis,
             battle_pass,
+            achievement,
             return_pass,
             gm_console,
             event_requests,
@@ -1766,9 +1771,18 @@ impl Session {
                     let game = self.game.clone();
                     let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
                     let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
                     let log = |s: &str| game.log(s);
-                    game.clan
-                        .handle(&kind, &f, &game.shop, &game.items, &mut p, &log)
+                    game.clan.handle(
+                        &kind,
+                        &f,
+                        &game.shop,
+                        &game.items,
+                        &game.settings,
+                        now,
+                        &mut p,
+                        &log,
+                    )
                 };
                 match msgs {
                     Some(msgs) if !msgs.is_empty() => {
@@ -4270,6 +4284,17 @@ impl Session {
                     );
                 }
                 Ok(())
+            }
+            "AchievementListRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    let log = |s: &str| game.log(s);
+                    game.achievement.request(&f, &mut p, &game.items, now, &log)
+                };
+                self.send_bundle(msgs, "achievements").await
             }
             "SkillTreeListRequest" => {
                 let msgs = {
