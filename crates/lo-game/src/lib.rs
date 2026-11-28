@@ -626,6 +626,100 @@ impl Session {
                 }
             }
             // game.py: `handles` -> quick buy (`buy_<loot>` on the shortcut bar) or a formation change
+            "UnstableModuleRerollRequest"
+            | "UnstableModuleRestabiliseRequest"
+            | "UnstableModuleRecycleRequest" => {
+                let kind = name.to_string();
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    let log = |s: &str| game.log(s);
+                    let daily = crate::login_calendar::fields(&mut p, now);
+                    let hook = |_: &str| None;
+                    let ctx = templates::Ctx {
+                        items: &game.items,
+                        maps: &game.links,
+                        markers: &game.markers,
+                        cal: &game.cal,
+                        settings: &game.settings,
+                        now,
+                        hook: &hook,
+                        daily: Some(daily),
+                    };
+                    let menu = &self.menu;
+                    let updates = |p: &mut Profile,
+                                   rng: &mut lo_core::pyrandom::Random,
+                                   loots: &[String],
+                                   removed: &[i64]| {
+                        crate::inventory::update_msgs(
+                            &game.shop,
+                            &game.ship_modules,
+                            &ctx,
+                            menu,
+                            p,
+                            rng,
+                            loots,
+                            removed,
+                        )
+                    };
+                    match kind.as_str() {
+                        "UnstableModuleRerollRequest" => game.ship_modules.reroll(
+                            &game.shop,
+                            &game.items,
+                            &game.skill_tree,
+                            &game.settings,
+                            Some(&game.cal),
+                            &mut p,
+                            &mut self.rng,
+                            &updates,
+                            &f,
+                            now,
+                            &log,
+                        ),
+                        "UnstableModuleRestabiliseRequest" => game.ship_modules.restabilise(
+                            &game.shop,
+                            &game.items,
+                            &game.skill_tree,
+                            &game.settings,
+                            Some(&game.cal),
+                            &mut p,
+                            &mut self.rng,
+                            &updates,
+                            &f,
+                            now,
+                            &log,
+                        ),
+                        _ => game.ship_modules.recycle(
+                            &game.shop,
+                            &game.items,
+                            &game.skill_tree,
+                            &game.settings,
+                            Some(&game.cal),
+                            &mut p,
+                            &mut self.rng,
+                            &self.menu.status_cache,
+                            &f,
+                            now,
+                            &log,
+                        ),
+                    }
+                };
+                match msgs {
+                    Some(msgs) if !msgs.is_empty() => {
+                        let note = format!("Restabilize: {kind}");
+                        self.send_bundle(msgs, &note).await
+                    }
+                    Some(_) => Ok(()),
+                    None => {
+                        self.game.log(
+                            "   LibreOrbit: this Restabilize action is not ported yet, no reply",
+                        );
+                        Ok(())
+                    }
+                }
+            }
             // social.py: `chat_login` — the player's endpoint and rooms to the chat server, and the welcome once
             "ChatAuthenticateUserRequest" => {
                 let chat = self

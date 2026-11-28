@@ -6,6 +6,7 @@
 //! (`UnstableModule*Request`) come with the shop and the inventory; the particle cannons and breakers (`particle.py`,
 //! stage 9b) are not ported yet and contribute no module.
 
+use crate::bundles::Msg;
 use lo_core::GameData;
 use lo_core::pyrandom::Random;
 use lo_core::settings::truthy;
@@ -593,5 +594,309 @@ mod tests {
         assert!((1..=3).contains(&n));
         let s = rec["ships"].as_array().map_or(0, Vec::len);
         assert!((1..=3).contains(&s));
+    }
+}
+
+/// The inventory updates a Restabilize action needs (`inventory.update_msgs`, bound by the session).
+pub type RestabUpdates<'a> =
+    dyn Fn(&mut Profile, &mut lo_core::pyrandom::Random, &[String], &[i64]) -> Vec<Msg> + 'a;
+
+impl ShipModules {
+    fn restab_result(&self, iid: i64, old: Value, new: Value, ok: bool) -> Msg {
+        (
+            "UnstableModuleRestabilizeResultCommand".to_string(),
+            json!({"itemId": iid, "oldModule": old, "newModule": new, "success": ok}),
+        )
+    }
+
+    /// `after`: the module's values again when it is fitted.
+    fn after(
+        &self,
+        shop: &crate::shop::Shop,
+        items: &crate::items::ItemData,
+        modules: &ShipModules,
+        skills: &crate::skill_tree::SkillTree,
+        settings: &lo_core::settings::Settings,
+        cal: Option<&crate::event_calendar::EventCalendar>,
+        p: &mut Profile,
+        rng: &mut lo_core::pyrandom::Random,
+        iid: i64,
+        msgs: Vec<Msg>,
+        now: f64,
+    ) -> Vec<Msg> {
+        let mut out = msgs;
+        let (name, f) = self.list_cmd(p, rng);
+        out.push((name, f));
+        if p.equipped_ids().contains(&iid) {
+            if let Some(eq) = shop.equipment_cmd(items, modules, p, None) {
+                out.push(eq);
+            }
+            out.extend(crate::stats::apply_stats(
+                items, modules, skills, settings, p, rng, now, cal,
+            ));
+        }
+        out
+    }
+
+    /// `reroll`: an Unstable Shard for new attributes (`UnstableModuleRerollRequest`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn reroll(
+        &self,
+        shop: &crate::shop::Shop,
+        items: &crate::items::ItemData,
+        skills: &crate::skill_tree::SkillTree,
+        settings: &lo_core::settings::Settings,
+        cal: Option<&crate::event_calendar::EventCalendar>,
+        p: &mut Profile,
+        rng: &mut lo_core::pyrandom::Random,
+        updates: &RestabUpdates<'_>,
+        f: &Value,
+        now: f64,
+        log: &dyn Fn(&str),
+    ) -> Option<Vec<Msg>> {
+        let iid = f["itemId"].as_i64().unwrap_or(0);
+        let loot = p.d["items"]
+            .get(iid.to_string())
+            .and_then(Value::as_str)
+            .map(str::to_string);
+        if loot
+            .as_deref()
+            .is_some_and(|l| items.o6["resonator"]["items"].get(l).is_some())
+        {
+            // the particle cannons' restabilize is not ported
+            return None;
+        }
+        if loot.as_deref().is_none_or(|l| !self.unstable(l)) {
+            let (n, m) = items.legacy("0|A|STM|msg_reroll_error_item");
+            return Some(vec![(n.to_string(), m)]);
+        }
+        let loot = loot.unwrap_or_default();
+        let rec = self.state(p, &iid.to_string(), rng)?;
+        if rec["right"].as_i64().unwrap_or(0) <= 0 {
+            let (n, m) = items.legacy("0|A|STM|msg_reroll_error_item");
+            return Some(vec![(n.to_string(), m)]);
+        }
+        let cost = self.restab(&loot)["charge"].as_i64().unwrap_or(0);
+        let need = std::collections::BTreeMap::from([(SHARD.to_string(), cost)]);
+        if !crate::inventory::missing(items, p, &need).is_empty() {
+            let mut out = Vec::new();
+            let (n, m) = items.legacy("0|A|STM|msg_reroll_error_shards");
+            out.push((n.to_string(), m));
+            out.push(self.list_cmd(p, rng));
+            return Some(out);
+        }
+        let old = self.module_msg(p, iid, rng).unwrap_or(Value::Null);
+        crate::ranks::add_resource(items, p, SHARD, -cost);
+        let rolled = self.roll(&loot, rng);
+        let rec = self.state(p, &iid.to_string(), rng)?;
+        let attr = rec["attribute"].clone();
+        let ships = rec["ships"].clone();
+        if let Some(rec) = p.d["unstable"].get_mut(&iid.to_string()) {
+            rec["previous"] = json!({"attribute": attr});
+            rec["attribute"] = rolled["attribute"].clone();
+            if let Some(r) = rec["right"].as_i64() {
+                rec["right"] = json!(r - 1);
+            }
+        }
+        p.mark_dirty();
+        log(&format!("   Restabilize: {loot} -> {attr} {ships}"));
+        crate::ranks::note(p, "his_rerolled_unstable_module", &loot, cost, Some(now));
+        let new = self.module_msg(p, iid, rng).unwrap_or(Value::Null);
+        let mut msgs = updates(p, rng, &[SHARD.to_string()], &[]);
+        msgs.extend(self.after(
+            shop,
+            items,
+            self,
+            skills,
+            settings,
+            cal,
+            p,
+            rng,
+            iid,
+            vec![self.restab_result(iid, old, new, true)],
+            now,
+        ));
+        Some(msgs)
+    }
+
+    /// `restabilise`: keep the new attributes or go back to the previous ones (`UnstableModuleRestabiliseRequest`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn restabilise(
+        &self,
+        shop: &crate::shop::Shop,
+        items: &crate::items::ItemData,
+        skills: &crate::skill_tree::SkillTree,
+        settings: &lo_core::settings::Settings,
+        cal: Option<&crate::event_calendar::EventCalendar>,
+        p: &mut Profile,
+        rng: &mut lo_core::pyrandom::Random,
+        updates: &RestabUpdates<'_>,
+        f: &Value,
+        now: f64,
+        log: &dyn Fn(&str),
+    ) -> Option<Vec<Msg>> {
+        let iid = f["itemId"].as_i64().unwrap_or(0);
+        let loot = p.d["items"]
+            .get(iid.to_string())
+            .and_then(Value::as_str)
+            .map(str::to_string);
+        if loot
+            .as_deref()
+            .is_some_and(|l| items.o6["resonator"]["items"].get(l).is_some())
+        {
+            return None;
+        }
+        if p.d
+            .get("unstable")
+            .and_then(|u| u.get(iid.to_string()))
+            .is_none()
+        {
+            return Some(Vec::new());
+        }
+        if !f["isSalvage"].as_bool().is_some_and(|b| b) {
+            if let Some(rec) = p.d["unstable"].get_mut(&iid.to_string()) {
+                if let Some(o) = rec.as_object_mut() {
+                    o.shift_remove("previous");
+                }
+            }
+            p.mark_dirty();
+            let (n, m) = self.list_cmd(p, rng);
+            return Some(vec![(n, m)]);
+        }
+        let has_previous = p.d["unstable"][&iid.to_string()]
+            .get("previous")
+            .is_some_and(truthy);
+        if !has_previous {
+            let (n, m) = self.list_cmd(p, rng);
+            return Some(vec![(n, m)]);
+        }
+        let retain: Vec<(String, i64)> = RETAIN.iter().map(|(l, n)| (l.to_string(), *n)).collect();
+        let need: std::collections::BTreeMap<String, i64> = retain.iter().cloned().collect();
+        if !crate::inventory::missing(items, p, &need).is_empty() {
+            let mut out = Vec::new();
+            let (n, m) = items.legacy("0|A|STM|msg_reroll_error_salvage");
+            out.push((n.to_string(), m));
+            out.push(self.list_cmd(p, rng));
+            return Some(out);
+        }
+        let old = self.module_msg(p, iid, rng).unwrap_or(Value::Null);
+        let removed = crate::inventory::spend(items, p, &retain, "buy_SPECIAL", "salvage")?;
+        if let Some(rec) = p.d["unstable"]
+            .get_mut(&iid.to_string())
+            .and_then(Value::as_object_mut)
+        {
+            if let Some(prev) = rec.remove("previous") {
+                if let Some(pv) = prev.as_object() {
+                    for (k, v) in pv {
+                        rec.insert(k.clone(), v.clone());
+                    }
+                }
+            }
+        }
+        p.mark_dirty();
+        log(&format!(
+            "   Salvage: {} returned to its previous attributes",
+            p.d["items"][iid.to_string()]
+        ));
+        let new = self.module_msg(p, iid, rng).unwrap_or(Value::Null);
+        let loots: Vec<String> = retain.iter().map(|(l, _)| l.clone()).collect();
+        let mut msgs = updates(p, rng, &loots, &removed);
+        msgs.extend(self.after(
+            shop,
+            items,
+            self,
+            skills,
+            settings,
+            cal,
+            p,
+            rng,
+            iid,
+            vec![self.restab_result(iid, old, new, true)],
+            now,
+        ));
+        Some(msgs)
+    }
+
+    /// `recycle`: the module is dismantled; the Unstable Shard comes back (`UnstableModuleRecycleRequest`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn recycle(
+        &self,
+        shop: &crate::shop::Shop,
+        items: &crate::items::ItemData,
+        skills: &crate::skill_tree::SkillTree,
+        settings: &lo_core::settings::Settings,
+        cal: Option<&crate::event_calendar::EventCalendar>,
+        p: &mut Profile,
+        rng: &mut lo_core::pyrandom::Random,
+        menu: &Map<String, Value>,
+        f: &Value,
+        now: f64,
+        log: &dyn Fn(&str),
+    ) -> Option<Vec<Msg>> {
+        let iid = f["itemId"].as_i64().unwrap_or(0);
+        let loot = p.d["items"]
+            .get(iid.to_string())
+            .and_then(Value::as_str)
+            .map(str::to_string);
+        if loot
+            .as_deref()
+            .is_some_and(|l| items.o6["resonator"]["items"].get(l).is_some())
+        {
+            return None;
+        }
+        let Some(loot) = loot.filter(|l| self.unstable(l)) else {
+            let (n, m) = items.legacy("0|A|STM|msg_reroll_error_item");
+            return Some(vec![(n.to_string(), m)]);
+        };
+        // remove it from any config it sits in
+        for sid in p.d["ships"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .map(|(k, _)| k.clone())
+            .collect::<Vec<_>>()
+        {
+            for cid in p.d["ships"][&sid]["configs"]
+                .as_object()
+                .into_iter()
+                .flatten()
+                .map(|(k, _)| k.clone())
+                .collect::<Vec<_>>()
+            {
+                for slot in crate::shop::Shop::EQUIP_SLOTS {
+                    if let Some(a) = p
+                        .config_mut(Some(&cid), Some(&sid))
+                        .get_mut(slot)
+                        .and_then(Value::as_array_mut)
+                    {
+                        a.retain(|x| x.as_i64() != Some(iid));
+                    }
+                }
+            }
+        }
+        p.d["items"].as_object_mut()?.shift_remove(&iid.to_string());
+        if let Some(u) = p.d.get_mut("unstable").and_then(Value::as_object_mut) {
+            u.shift_remove(&iid.to_string());
+        }
+        p.mark_dirty();
+        let back = self.restab(&loot)["refund"].as_i64().unwrap_or(0);
+        let mut msgs: Vec<Msg> = vec![(
+            "InventoryItemRemovedCommand".to_string(),
+            json!({"itemId": iid}),
+        )];
+        msgs.extend(
+            shop.reward(
+                items, self, skills, settings, cal, p, rng, menu, SHARD, back, 1, now, log,
+            )
+            .unwrap_or_default(),
+        );
+        log(&format!("   recycle: {loot} -> {back} shards"));
+        msgs.push((
+            "UnstableModuleRecycleResultCommand".to_string(),
+            json!({"itemId": iid, "shardCommand": self.shard_cmd(p)}),
+        ));
+        let (n, m) = self.list_cmd(p, rng);
+        msgs.push((n, m));
+        Some(msgs)
     }
 }

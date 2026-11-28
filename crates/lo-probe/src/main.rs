@@ -270,6 +270,24 @@ fn main() {
                         .with("targetItemId", 0),
                 );
             }
+            "restab_reroll" | "restab_recycle" => {
+                let iid: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                let class = if parts[0] == "restab_recycle" {
+                    "UnstableModuleRecycleRequest"
+                } else {
+                    "UnstableModuleRerollRequest"
+                };
+                p.send(Struct::new(class).with("itemId", iid));
+            }
+            "restab_salvage" => {
+                let iid: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                let on = parts.get(2).copied().unwrap_or("1") == "1";
+                p.send(
+                    Struct::new("UnstableModuleRestabiliseRequest")
+                        .with("itemId", iid)
+                        .with("isSalvage", on),
+                );
+            }
             "refine" => {
                 // refine:<oreType>:<count>
                 let t: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
