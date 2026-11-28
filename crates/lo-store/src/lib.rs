@@ -80,6 +80,12 @@ impl JsonFileStore {
         self.slot_dir(id).join("audit.jsonl")
     }
 
+    /// Synchronous save for callers outside async code (the game session's save timer).
+    pub fn save_now(&self, id: &SaveId, profile: &Profile) -> Result<(), StoreError> {
+        Self::write_atomic(&self.profile_path(id), &profile.text())?;
+        Ok(())
+    }
+
     fn write_atomic(path: &Path, text: &str) -> std::io::Result<()> {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir)?;

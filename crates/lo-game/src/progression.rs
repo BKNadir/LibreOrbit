@@ -4,10 +4,12 @@
 //! [`Progression`] subscriber in order (quests → achievements → passes → event points → tips), so one task only
 //! ever writes the profile.
 
+use crate::achievement::Achievement;
 use crate::ranks;
 use lo_core::GameEvent;
 use lo_save::Profile;
 use serde_json::{Map, Value, json};
+use std::sync::Arc;
 
 /// A message to send after a progression step (notices may be deferred until the "ready" bundle).
 pub type Msg = (String, Value);
@@ -24,10 +26,13 @@ pub struct Bus {
 }
 
 impl Bus {
-    /// A bus with the systems ported so far.
-    pub fn with_systems() -> Bus {
+    /// A bus with the systems ported so far: the rank counters, then the achievements.
+    pub fn with_systems(achievements: Option<Arc<Achievement>>) -> Bus {
         let mut bus = Bus::default();
         bus.add(Box::new(Counters));
+        if let Some(a) = achievements {
+            bus.add(Box::new(Achievements(a)));
+        }
         bus
     }
 
@@ -85,6 +90,16 @@ impl Progression for Counters {
     }
 }
 
+/// The achievements (`Achievement.sync`): they re-evaluate the profile after each game event.
+pub struct Achievements(Arc<Achievement>);
+
+impl Progression for Achievements {
+    fn on_event(&mut self, _ev: &GameEvent, p: &mut Profile, now: f64) -> Vec<Msg> {
+        self.0.sync(p, now, &|_| {});
+        Vec::new()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -97,7 +112,7 @@ mod tests {
             std::path::PathBuf::from("/tmp/progression-test.json"),
             json!({"pilot": {}, "ship": {}, "position": {}}),
         );
-        let mut bus = Bus::with_systems();
+        let mut bus = Bus::with_systems(None);
         bus.apply(
             &GameEvent::Kill {
                 by: PlayerId(1),

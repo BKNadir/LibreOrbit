@@ -171,7 +171,7 @@ pub struct Game {
     /// The Battle Pass (`battle_pass.py`).
     pub battle_pass: battle_pass::BattlePass,
     /// Achievements and titles (`achievement.py`).
-    pub achievement: achievement::Achievement,
+    pub achievement: Arc<achievement::Achievement>,
     /// Event systems outside their events (`galaxy_trek.py`, `urgent_quests.py`, `ship_warp.py`, `nova.py`, `qfc.py`).
     pub event_systems: event_systems::EventSystems,
     /// Event points and their end-of-event rewards (`event_points.py`).
@@ -192,6 +192,8 @@ pub struct Game {
     pub maps: lo_world::MapRegistry,
     /// The game events bus: quests, achievements and the other progression systems.
     pub progressions: Mutex<progression::Bus>,
+    /// The save store (phase 1: OpenOrbit's JSON files, byte for byte).
+    pub store: lo_store::JsonFileStore,
     /// The player's profile (the server's own player).
     pub profile: Mutex<Profile>,
 }
@@ -290,6 +292,7 @@ impl Game {
         }
         // nova.resume: the equipped captain does not spend during the server's downtime
         shop.nova.resume(&mut profile, lo_core::pytime::now());
+        let ach = Arc::new(achievement);
         Ok(Game {
             cfg,
             spec,
@@ -313,7 +316,7 @@ impl Game {
             resonator,
             synthesis,
             battle_pass,
-            achievement,
+            achievement: ach.clone(),
             event_systems,
             event_points,
             event_end,
@@ -347,7 +350,8 @@ impl Game {
             skill_tree,
             chat: Mutex::new(None),
             maps: lo_world::MapRegistry::new(),
-            progressions: Mutex::new(progression::Bus::with_systems()),
+            progressions: Mutex::new(progression::Bus::with_systems(Some(ach))),
+            store: lo_store::JsonFileStore::new(layout.save.clone()),
             profile: Mutex::new(profile),
         })
     }
@@ -408,8 +412,18 @@ impl Game {
     /// The profile to disk if it changed (`save_profile`); an error is logged and tried again later.
     pub fn save_profile(&self) {
         let mut p = self.profile.lock().unwrap_or_else(|e| e.into_inner());
-        if let Err(e) = p.save(false) {
-            self.log(&format!("   could not save the profile: {e}"));
+        if !p.is_dirty() {
+            return;
+        }
+        let slot = p
+            .path
+            .parent()
+            .and_then(|d| d.file_name())
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_else(|| "main".to_string());
+        match self.store.save_now(&lo_core::SaveId(slot), &p) {
+            Ok(()) => p.mark_saved(),
+            Err(e) => self.log(&format!("   could not save the profile: {e}")),
         }
     }
 
@@ -485,6 +499,9 @@ struct Session {
     rd: tokio::net::tcp::OwnedReadHalf,
     /// Frames to the writer task (the world loop sends through it too).
     tx: tokio::sync::mpsc::UnboundedSender<Vec<u8>>,
+    /// Frames queued but not written yet: a client that falls too far behind is disconnected, as the
+    /// architecture asks (`MAX_QUEUE`).
+    pending: Arc<std::sync::atomic::AtomicUsize>,
     /// The map world, started after the first ready bundle (`start_world`).
     world: Option<Arc<Mutex<world::World>>>,
     alive: Arc<std::sync::atomic::AtomicBool>,
@@ -534,17 +551,21 @@ impl Session {
         let _ = sock.set_nodelay(true);
         let (rd, mut wr) = sock.into_split();
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<Vec<u8>>();
+        let pending = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let pending_w = pending.clone();
         tokio::spawn(async move {
             while let Some(data) = rx.recv().await {
                 if wr.write_all(&data).await.is_err() {
                     break;
                 }
+                pending_w.fetch_sub(1, std::sync::atomic::Ordering::Relaxed);
             }
         });
         Session {
             game,
             rd,
             tx,
+            pending,
             world: None,
             alive: Arc::new(std::sync::atomic::AtomicBool::new(true)),
             addr,
@@ -5834,9 +5855,20 @@ impl Session {
     }
 
     fn write(&self, data: Vec<u8>) -> std::io::Result<()> {
-        self.tx
-            .send(data)
-            .map_err(|_| std::io::Error::new(std::io::ErrorKind::BrokenPipe, "connection closed"))
+        const MAX_QUEUE: usize = 1024;
+        if self.pending.load(std::sync::atomic::Ordering::Relaxed) >= MAX_QUEUE {
+            self.alive.store(false, std::sync::atomic::Ordering::SeqCst);
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::WouldBlock,
+                "client too slow",
+            ));
+        }
+        self.tx.send(data).map_err(|_| {
+            std::io::Error::new(std::io::ErrorKind::BrokenPipe, "connection closed")
+        })?;
+        self.pending
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        Ok(())
     }
 
     /// Sends messages logged one by one, as `send(msgs)` does in `game.py`.

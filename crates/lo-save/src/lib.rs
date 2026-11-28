@@ -204,6 +204,11 @@ impl Profile {
         }
     }
 
+    /// Marks the profile saved (the caller wrote it, e.g. through `SaveStore`).
+    pub fn mark_saved(&mut self) {
+        self.dirty = false;
+    }
+
     pub fn mark_dirty(&mut self) {
         self.dirty = true;
     }

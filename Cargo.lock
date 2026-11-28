@@ -556,6 +556,7 @@ dependencies = [
  "lo-game",
  "lo-protocol",
  "lo-save",
+ "lo-store",
  "lo-world",
  "serde_json",
  "tokio",

@@ -56,8 +56,11 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   système. Seule différence : une ligne de démarrage propre à la machine (« payment buttons: could not listen on 443 »),
   ajoutée aux lignes de démarrage ignorées. Sortie : `steps version,keepalive,version: 6 messages / 6, 8 log lines,
   0 differences`.
-- [ ] **2. Conformité architecture** — corriger les écarts de « LibreOrbit - Conformité architecture » (crates, tâche par
-  carte, `MapCmd`/`SessionMsg`, `Progression`, `SaveStore`).
+- [x] **2. Conformité architecture** — écarts audités dans « LibreOrbit - Conformité architecture » (Obsidian) :
+  `SaveStore` utilisé par la session (`Game.store`, `save_now`, `is_dirty`/`mark_saved`), file d'envoi bornée
+  (`MAX_QUEUE` 1024, client lent déconnecté), `Progression` étendue (`Counters` + `Achievements`), `MapCmd`/`SessionMsg`
+  complétés. Le `Arc<Mutex<World>>` de session reste : il disparaît aux étapes 3–6, quand combat/butin/IA passent dans
+  la carte. `lo-server` (assemblage) est différé hors jalon solo.
 - [ ] **3. Combat sans valeurs en dur** — dégâts, portée, cadence depuis `lasers.rs`/`GameData`, roquettes, bouclier, mines.
 - [ ] **4. Butin chiffré** — tables des boîtes, minerais, récompenses d'aliens, achat auto de clé verte.
 - [ ] **5. IA des aliens** — parité `alien.py` : poursuite, agressivité, vagues, respawn.
