@@ -479,7 +479,7 @@ fn cost(
 }
 
 /// `spent`: the materials spent on the item's upgrades.
-fn spent(
+pub(crate) fn spent(
     items: &ItemData,
     settings: &lo_core::settings::Settings,
     p: &Profile,

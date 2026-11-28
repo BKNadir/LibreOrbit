@@ -13,8 +13,8 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 - Requêtes du protocole : **305 / 308** cases cochées, 3 BLOQUÉES, soit **292 / 295** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
-- Modules Python : **27 complets**, 28 partiels,
-  60 à faire.
+- Modules Python : **27 complets**, 29 partiels,
+  59 à faire.
 
 ## 1. Protocole du serveur de jeu
 
@@ -535,7 +535,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [~] | `new_systems.py` | 115 | Armory Unlock, Hyperforge (liste et refus), roster/ressources N.O.V.A., verrous sans drive ; QFC réel, capitaines et autopilote de carte à faire |
 | [ ] | `nova.py` | 297 | à porter |
 | [ ] | `panel_channel.py` | 593 | à porter |
-| [ ] | `particle.py` | 650 | à porter |
+| [~] | `particle.py` | 650 | partie profil : rangs et qualité, tirage des attributs (`random.sample`/`uniform`), instances, sous-attributs des drives et lentilles, outil de hangar, Restabilize (liste, reroll, retour, recyclage), verrous du Singularity Drive (liste, reroll) ; fixture `particle` ; vol (`Shot` : slugs, GSP, effets visuels) à faire avec le monde |
 | [x] | `paths.py` | 77 | lo-core::Layout (`save`, `slots`, `slot_dir`, `panel.json`, `profile_path`, `settings_path`, `trash`, `legacy_profile`, templates) |
 | [ ] | `payment.py` | 190 | à porter |
 | [~] | `pet.py` | 1879 | connexion (réparation, HEAT) ; requêtes et monde à faire |
@@ -561,7 +561,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [x] | `settings.py` | 561 | lo-core::settings (`tools/settings_diff`) |
 | [ ] | `shared_maps.py` | 232 | à porter |
 | [~] | `ship_ability.py` | 781 | partie profil |
-| [~] | `ship_module.py` | 330 | données, tirage instable, connexion et requêtes de Restabilize ; canons et briseurs (`particle.py`) à faire |
+| [~] | `ship_module.py` | 330 | données, tirage instable, connexion et requêtes de Restabilize ; la partie profil de `particle.py` est portée (fixture `particle`), son intégration aux requêtes Restabilize reste à faire |
 | [~] | `ship_warp.py` | 126 | refus sans vaisseau favori et fenêtre du warp ; warp réel (paiement, décompte, changement de vaisseau) à faire |
 | [~] | `shop.py` | 2615 | connexion, `ShopItemListRequest`, étoile et équipement du hangar, détail, achats (munitions, ressources, vaisseaux, drones, formations, équipement, boosters, achat rapide) ; packages, P.E.T., déplacer/vendre/configs et labo à faire |
 | [~] | `skill_tree.py` | 181 | lecture des compétences |
