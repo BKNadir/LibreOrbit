@@ -53,6 +53,7 @@ DONE = {
     'assembly.py|AssemblySkipRequest': '`tools/game_diff` asm_skip',
     'assembly.py|AssemblyRecipeSelectRequest': '`tools/game_diff` asm_select',
     'HangarShipDetailRequest': '`tools/game_diff` detail + `tools/inventory_diff` detail_cmd (tous les vaisseaux)',
+    'HangarShipChangeShipModelRequest': '`tools/game_diff` model (refus vaisseau inconnu, refus design inconnu, apparence inchangée ; rechargement du vaisseau à faire)',
 }
 
 # Requests that cannot be finished before another module exists: "module.py|Request" -> reason (marked BLOQUÉ).

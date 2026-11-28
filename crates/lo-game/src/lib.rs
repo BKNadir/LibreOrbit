@@ -900,6 +900,35 @@ impl Session {
                     }
                 }
             }
+            "HangarShipChangeShipModelRequest" => {
+                let (msgs, reload) = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    let log = |s: &str| game.log(s);
+                    game.shop.change_model(
+                        &game.items,
+                        &game.ship_modules,
+                        &game.skill_tree,
+                        &game.settings,
+                        Some(&game.cal),
+                        &mut p,
+                        &mut self.rng,
+                        &f,
+                        now,
+                        &log,
+                    )
+                };
+                self.send_bundle(msgs, "hangar: design").await?;
+                if reload {
+                    // the design's own values on the ship; the full reload is the ship initialization, sent at login
+                    self.game.log(
+                        "   LibreOrbit: ship reload after a change of appearance not ported yet",
+                    );
+                }
+                Ok(())
+            }
             "AssemblyBuildRequest" | "AssemblySkipRequest" => {
                 let is_build = name == "AssemblyBuildRequest";
                 let msgs = {

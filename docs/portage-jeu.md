@@ -213,6 +213,17 @@ identiques (messages et journal). L'étape `@last` du sonde rejoue l'identifiant
 Les trois premières sont refusées hors d'une station (`docked`). Vérification : `tools/game_diff/compare.py …
 equipment,config_save:0,config_clear:0:0,config_load:0,equipment` — messages et journal identiques au fork.
 
+## Hangar : apparence (`HangarShipChangeShipModelRequest`)
+
+`shop.rs::change_model` reprend `Shop.change_model` : le menu de designs du hangar (vaisseau inconnu →
+`dse_ship_not_exist`, design absent → `eqt_error_generic` et la ligne `no design: …`), puis l'apparence du vaisseau
+(`design`, ou rien pour sa propre apparence) ; les lasers, générateurs et lanceurs au-delà des emplacements du design
+reviennent à l'inventaire (`HangarShipEquipmentCommand` et mises à jour des objets), et pour le vaisseau actif
+`typeId` et `apply_stats` suivent. Vérification : `tools/game_diff … "login,ready,model:0:ship_liberator,
+model:3710086:ship_liberator,model:3710086:ship_unknown"` — les trois réponses (`HangarShipChangeShipModelCommand`,
+20 et 11 octets) et les lignes `appearance:` / `no design:` sont identiques au fork. Le rechargement du vaisseau quand
+l'apparence change (`world.reload_ship`) relève de `world.py`, pas encore porté.
+
 ## Laboratoire (`LabRefinementRequest`, `LabUpdateItemRequest`, `LabUpdateRequest`)
 
 `shop.rs::refine` et `shop.rs::upgrade` reprennent `Shop.refine` / `Shop.upgrade` : recettes du client (matières

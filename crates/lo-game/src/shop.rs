@@ -3066,6 +3066,128 @@ impl Shop {
         Some(msgs)
     }
 
+    /// `change_model`: the ship's appearance (design) from the hangar (`HangarShipChangeShipModelRequest`). Returns the
+    /// messages and whether the ship must be reloaded (`active` and the look changed); reloading the client is not
+    /// ported yet.
+    #[allow(clippy::too_many_arguments)]
+    pub fn change_model(
+        &self,
+        items: &ItemData,
+        modules: &ShipModules,
+        skills: &crate::skill_tree::SkillTree,
+        settings: &Settings,
+        cal: Option<&EventCalendar>,
+        p: &mut Profile,
+        rng: &mut Random,
+        f: &Value,
+        now: f64,
+        log: &dyn Fn(&str),
+    ) -> (Vec<Msg>, bool) {
+        let sid = py_str(f.get("shipId").unwrap_or(&Value::Null));
+        let reply = |res: i64, err: Option<Value>| {
+            (
+                "HangarShipChangeShipModelCommand".to_string(),
+                json!({"resultId": res, "errorMessage": err}),
+            )
+        };
+        if p.d["ships"].get(&sid).is_none() {
+            return (
+                vec![reply(0, Some(self.stack_msg("dse_ship_not_exist")))],
+                false,
+            );
+        }
+        let loot = f["lootId"].as_str().unwrap_or("").to_string();
+        let mut designs = vec![
+            p.ship(Some(&sid))["lootId"]
+                .as_str()
+                .unwrap_or("")
+                .to_string(),
+        ];
+        designs.extend(
+            p.ship(Some(&sid))["designs"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .map(str::to_string),
+        );
+        if !designs.contains(&loot) {
+            log(&format!(
+                "   no design: {loot} ({})",
+                p.ship(Some(&sid))["lootId"].as_str().unwrap_or("")
+            ));
+            return (
+                vec![reply(0, Some(self.stack_msg("eqt_error_generic")))],
+                false,
+            );
+        }
+        let old = p.ship_look(Some(&sid));
+        let ship_loot = p.ship(Some(&sid))["lootId"]
+            .as_str()
+            .unwrap_or("")
+            .to_string();
+        if let Some(ship) = p.d["ships"].get_mut(&sid).and_then(Value::as_object_mut) {
+            ship.insert(
+                "design".into(),
+                if loot == ship_loot {
+                    Value::Null
+                } else {
+                    json!(loot)
+                },
+            );
+        }
+        // the worn design's slots: the excess goes to the inventory
+        let mut trimmed: Vec<i64> = Vec::new();
+        for cid in p.d["ships"][&sid]["configs"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .map(|(k, _)| k.clone())
+            .collect::<Vec<_>>()
+        {
+            for slot in ["laser", "generators", "rocket"] {
+                let cap = crate::stats::capacity(items, modules, p, slot, Some(&sid), None, None);
+                if let Some(a) = p
+                    .config_mut(Some(&cid), Some(&sid))
+                    .get_mut(slot)
+                    .and_then(Value::as_array_mut)
+                    && a.len() as i64 > cap
+                {
+                    while a.len() as i64 > cap {
+                        if let Some(i) = a.pop().and_then(|v| v.as_i64()) {
+                            trimmed.push(i);
+                        }
+                    }
+                }
+            }
+        }
+        let active = sid == p.ship_id(None);
+        if active {
+            let look = p.ship_look(Some(&sid));
+            p.d["ship"]["typeId"] = json!(look);
+            p.sync_equipment();
+        }
+        p.mark_dirty();
+        log(&format!(
+            "   appearance: {old} -> {}",
+            p.ship_look(Some(&sid))
+        ));
+        let mut msgs = vec![reply(1, None)];
+        if !trimmed.is_empty() {
+            if let Some(eq) = self.equipment_cmd(items, modules, p, Some(&sid)) {
+                msgs.push(eq);
+            }
+            msgs.extend(self.item_updates(items, modules, p, rng, &trimmed));
+        }
+        if active {
+            msgs.extend(crate::stats::apply_stats(
+                items, modules, skills, settings, p, rng, now, cal,
+            ));
+        }
+        let reload = active && old != p.ship_look(Some(&sid));
+        (msgs, reload)
+    }
+
     /// `clear_config`: every item of a config goes to the inventory (`HangarShipClearConfigRequest`).
     #[allow(clippy::too_many_arguments)]
     pub fn clear_config(

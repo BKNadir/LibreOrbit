@@ -197,6 +197,16 @@ fn main() {
                 let cat = parts.get(1).copied().unwrap_or("");
                 p.send(Struct::new("ShopItemListRequest").with("category", cat));
             }
+            "model" => {
+                // model:<shipId>:<lootId>
+                let sid: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                let loot = parts.get(2).copied().unwrap_or("");
+                p.send(
+                    Struct::new("HangarShipChangeShipModelRequest")
+                        .with("shipId", sid)
+                        .with("lootId", loot),
+                );
+            }
             "favourite" => {
                 // favourite:<shipId>:<1|0>
                 let sid: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
