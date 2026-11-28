@@ -1,0 +1,189 @@
+{
+ "steps": [
+  {
+   "step": "register",
+   "a": [
+    {
+     "t": 2,
+     "requestId": 2
+    },
+    {
+     "t": 2,
+     "requestId": 4
+    }
+   ],
+   "b": [
+    {
+     "t": 2,
+     "requestId": 2
+    }
+   ]
+  },
+  {
+   "step": "authA",
+   "a": [
+    {
+     "t": 8,
+     "path": "/endpoint/EP/serverStatus/",
+     "data": {
+      "type": "loggedIn",
+      "wordFilter": []
+     },
+     "endpointObject": {
+      "path": "/endpoint/EP/",
+      "endpoint": "EP",
+      "data": {}
+     }
+    },
+    {
+     "t": 8,
+     "path": "/endpoint/EP/changePredefinedRoom/",
+     "data": {
+      "roomType": "global",
+      "roomClass": "global",
+      "newRoomName": "local"
+     },
+     "endpointObject": {
+      "path": "/endpoint/EP/",
+      "endpoint": "EP",
+      "data": {}
+     }
+    }
+   ],
+   "b": []
+  },
+  {
+   "step": "authB",
+   "a": [],
+   "b": [
+    {
+     "t": 8,
+     "path": "/endpoint/EP/serverStatus/",
+     "data": {
+      "type": "loggedIn",
+      "wordFilter": []
+     },
+     "endpointObject": {
+      "path": "/endpoint/EP/",
+      "endpoint": "EP",
+      "data": {}
+     }
+    },
+    {
+     "t": 8,
+     "path": "/endpoint/EP/changePredefinedRoom/",
+     "data": {
+      "roomType": "global",
+      "roomClass": "global",
+      "newRoomName": "local"
+     },
+     "endpointObject": {
+      "path": "/endpoint/EP/",
+      "endpoint": "EP",
+      "data": {}
+     }
+    }
+   ]
+  },
+  {
+   "step": "rooms",
+   "a": [
+    {
+     "t": 2,
+     "requestId": 3
+    }
+   ],
+   "b": [
+    {
+     "t": 2,
+     "requestId": 3
+    }
+   ]
+  },
+  {
+   "step": "message",
+   "a": [
+    {
+     "t": 8,
+     "path": "/room/global/local/",
+     "data": {
+      "msg": "hello",
+      "sentAt": "0"
+     },
+     "endpointObject": {
+      "path": "/endpoint/EP/",
+      "endpoint": "EP",
+      "data": {
+       "userId": "Alice",
+       "id": "1",
+       "globalId": "1",
+       "role": "chatter",
+       "clanTag": "",
+       "factionId": "1",
+       "instanceId": "1"
+      }
+     }
+    },
+    {
+     "t": 2,
+     "requestId": 10
+    }
+   ],
+   "b": [
+    {
+     "t": 8,
+     "path": "/room/global/local/",
+     "data": {
+      "msg": "hello",
+      "sentAt": "0"
+     },
+     "endpointObject": {
+      "path": "/endpoint/EP/",
+      "endpoint": "EP",
+      "data": {
+       "userId": "Alice",
+       "id": "1",
+       "globalId": "1",
+       "role": "chatter",
+       "clanTag": "",
+       "factionId": "1",
+       "instanceId": "1"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "step": "whisper",
+   "a": [
+    {
+     "t": 8,
+     "path": "/whisper/1_Alice/",
+     "data": {
+      "msg": "psst",
+      "sentAt": "0"
+     },
+     "endpointObject": {
+      "path": "/endpoint/EP/",
+      "endpoint": "EP",
+      "data": {
+       "userId": "Bob",
+       "id": "2",
+       "globalId": "2",
+       "role": "chatter",
+       "clanTag": "",
+       "factionId": "1",
+       "instanceId": "1"
+      }
+     }
+    }
+   ],
+   "b": [
+    {
+     "t": 2,
+     "requestId": 11
+    }
+   ]
+  }
+ ]
+}

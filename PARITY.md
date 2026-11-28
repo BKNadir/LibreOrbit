@@ -13,8 +13,8 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 - Requêtes du protocole : **305 / 308** cases cochées, 3 BLOQUÉES, soit **292 / 295** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
-- Modules Python : **38 complets**, 26 partiels,
-  51 à faire.
+- Modules Python : **39 complets**, 26 partiels,
+  50 à faire.
 
 ## 1. Protocole du serveur de jeu
 
@@ -482,7 +482,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [~] | `booster.py` | 136 | partie profil |
 | [ ] | `capture_beacon.py` | 306 | à porter |
 | [ ] | `cbs.py` | 2101 | à porter |
-| [ ] | `chat.py` | 633 | à porter |
+| [x] | `chat.py` | 633 | lo-chat (`crates/lo-chat/tests/against_openorbit.rs`, fixture de `tools/chat_diff/gen_fixture.py` : poignée de main, InitConnector, enregistrements, authentification, message de salon, chuchotement ; salons privés, annonces et rapports couverts par les tests de socket) — le serveur est lancé par le serveur de jeu |
 | [~] | `chromin.py` | 123 | compteur de connexion, gain avec plafond (excédent -> crédits pendant l'événement), fin d'événement -> honneur, tick d'une seconde (`tools/game_diff` `--chromin-old`) ; boîtes lâchées par les aliens des portes à faire avec le monde |
 | [ ] | `clan.py` | 1598 | à porter |
 | [~] | `combat_items.py` | 1443 | partie profil |
@@ -876,12 +876,12 @@ aucune case cochée. Les interfaces statiques sont dans `frontend/openorbit/` (c
 ## 5. Tchat (`chat.py`)
 
 Le tchat est un serveur séparé démarré par le serveur de jeu (`ChatParamCommand` à la connexion est déjà
-produit). Reste le serveur lui-même et ses requêtes :
+produit). Le serveur est porté dans `lo-chat` ; ses échanges sont comparés à `chat.py` :
 
-- [ ] `ChatJoinRequest`
-- [ ] `ChatLeaveRequest`
-- [ ] `ChatMessageRequest`
-- [ ] `ChatWhisperRequest`
+- [x] `ChatJoinRequest` — `cargo test -p lo-chat --test against_openorbit` (deux clients, poignée de main, enregistrements, authentification, message de salon et chuchotement : trames identiques à `chat.py`, `tools/chat_diff/gen_fixture.py`) ; salons privés et annonces par les tests de socket
+- [x] `ChatLeaveRequest` — `cargo test -p lo-chat --test against_openorbit` (deux clients, poignée de main, enregistrements, authentification, message de salon et chuchotement : trames identiques à `chat.py`, `tools/chat_diff/gen_fixture.py`) ; salons privés et annonces par les tests de socket
+- [x] `ChatMessageRequest` — `cargo test -p lo-chat --test against_openorbit` (deux clients, poignée de main, enregistrements, authentification, message de salon et chuchotement : trames identiques à `chat.py`, `tools/chat_diff/gen_fixture.py`) ; salons privés et annonces par les tests de socket
+- [x] `ChatWhisperRequest` — `cargo test -p lo-chat --test against_openorbit` (deux clients, poignée de main, enregistrements, authentification, message de salon et chuchotement : trames identiques à `chat.py`, `tools/chat_diff/gen_fixture.py`) ; salons privés et annonces par les tests de socket
 
 ## 6. Front
 

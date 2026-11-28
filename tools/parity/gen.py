@@ -373,6 +373,7 @@ DONE_MODULES = {
     'fever.py': "lo-game::fever (créneaux hebdomadaires, fenêtre et compte à rebours, vaisseau et carte, effets lus par `stats`, commandes et tick ; fixture `fever`, 336 instants)",
     'platform_compat.py': "`listen_address` et `is_local` portés dans `lo-web` (ports < 1024 sur macOS en 0.0.0.0 filtré) ; les certificats macOS ne concernent que Python (le serveur Rust ne fait pas de requêtes HTTPS)",
     'quest_tracker.py': "lo-game::quest_tracker (mesure des événements, sous-conditions ON_MAP/DURING_EVENT, avance des conditions, mises à jour et états, `ammo_kind`, `counted`, `with_state` ; fixture `quest_tracker`, 270 mesures et 5 avances) ; les appels par les systèmes de quêtes et le monde restent à brancher",
+    'chat.py': "lo-chat (`crates/lo-chat/tests/against_openorbit.rs`, fixture de `tools/chat_diff/gen_fixture.py` : poignée de main, InitConnector, enregistrements, authentification, message de salon, chuchotement ; salons privés, annonces et rapports couverts par les tests de socket) — le serveur est lancé par le serveur de jeu",
     'mode_passes.py': "lo-game::mode_passes (fenêtres Voyagers/Trinity, points et ratio VIP, statuts, réclamation simple et tout-réclamer, achat VIP, OS Trinity, report du mois précédent `pay_carry` ; `tools/game_diff` voyagers_* et `--passes-old`)",
     'ship_module.py': "lo-game::ship_module (`tools/game_diff` restab_* sur les modules instables et les canons/briseurs ; fixtures `particle` et `tools/game_diff` : listes, reroll, retour, recyclage, équipement et effets)",
 }
@@ -635,10 +636,10 @@ def main():
     a('## 5. Tchat (`chat.py`)')
     a('')
     a('Le tchat est un serveur séparé démarré par le serveur de jeu (`ChatParamCommand` à la connexion est déjà')
-    a('produit). Reste le serveur lui-même et ses requêtes :')
+    a('produit). Le serveur est porté dans `lo-chat` ; ses échanges sont comparés à `chat.py` :')
     a('')
     for n in ['ChatJoinRequest', 'ChatLeaveRequest', 'ChatMessageRequest', 'ChatWhisperRequest']:
-        a(f'- {TODO} `{n}`')
+        a(f'- {TICK} `{n}` — `cargo test -p lo-chat --test against_openorbit` (deux clients, poignée de main, enregistrements, authentification, message de salon et chuchotement : trames identiques à `chat.py`, `tools/chat_diff/gen_fixture.py`) ; salons privés et annonces par les tests de socket')
     a('')
     a('## 6. Front')
     a('')
