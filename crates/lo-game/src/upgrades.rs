@@ -833,3 +833,43 @@ pub fn bonus_hour(cal: &EventCalendar, items: &ItemData, now: f64) -> f64 {
         0.0
     }
 }
+
+/// `recipes`: the login list's upgrade and Disassembly rows (each class once, then the running/ready upgrades with their
+/// targets, in the profile's sorted `assembly.upgrade` order).
+pub fn recipes(p: &Profile, items: &ItemData, now: f64) -> Vec<Value> {
+    let mut out: Vec<Value> = Vec::new();
+    for group in ["upgrades", "disassembly"] {
+        for (key, _) in items.client_items[group].as_object().into_iter().flatten() {
+            out.push(json!({
+                "_": "AssemblyRecipeModule",
+                "recipeLootId": key,
+                "targetItemId": 0,
+                "type": {"_": "AssemblyRecipeRegularTypeModule"},
+                "status": status(p, key, 0, now),
+            }));
+        }
+    }
+    let mut keys: Vec<String> =
+        p.d.get("assembly")
+            .and_then(|a| a.get("upgrade"))
+            .and_then(Value::as_object)
+            .into_iter()
+            .flatten()
+            .map(|(k, _)| k.clone())
+            .collect();
+    keys.sort();
+    for key_type in keys {
+        let Some((key, target)) = key_type.rsplit_once('|') else {
+            continue;
+        };
+        let tid = target.parse::<i64>().unwrap_or(0);
+        out.push(json!({
+            "_": "AssemblyRecipeModule",
+            "recipeLootId": key,
+            "targetItemId": tid,
+            "type": {"_": "AssemblyRecipeRegularTypeModule"},
+            "status": status(p, key, tid, now),
+        }));
+    }
+    out
+}

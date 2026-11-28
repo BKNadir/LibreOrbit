@@ -141,15 +141,15 @@ DONE = {
     'MenuActionRequest': '`tools/game_diff` menu (achat rapide, formation de drones avec son minuteur)',
     'HangarShipImportConfigRequest': '`tools/game_diff` config_import (liberator -> defcom)',
     # a request handled by several modules is ticked by "module.py|Request"
-    'assembly.py|AssemblyBuildRequest': "`tools/game_diff` asm_build (chemin d'échec faute de matières)",
+    'assembly.py|AssemblyBuildRequest': "`tools/game_diff` asm_build (chemin d'échec faute de matières ; liste de recettes de connexion identique)",
     'assembly.py|AssemblySkipRequest': '`tools/game_diff` asm_skip',
     'assembly.py|AssemblyRecipeSelectRequest': '`tools/game_diff` asm_select',
     'assembly.py|AssemblyCollectRequest': '`tools/game_diff` asm_collect (aucune production : état de la recette)',
     'assembly.py|AssemblyCollectAllRequest': '`tools/game_diff` asm_collectall',
     'assembly.py|AssemblySetFilterRequest': '`tools/game_diff` asm_filter (aucune réponse, comme le fork)',
     'upgrades.py|DisassemblyRequest': "`tools/game_diff` disassemble (refus et succès après une amélioration : frais, matières rendues, carnet de bord et ligne de recette identiques)",
-    'upgrades.py|AssemblyBuildRequest': "`tools/game_diff` up_build (cible absente, matières manquantes ; succès avec `--loot` : débit, inventaire et statut identiques, hors renvoi de la liste des recettes)",
-    'upgrades.py|AssemblyCollectRequest': "`tools/game_diff` up_collect (rien en cours ; succès après le minuteur : niveau posé, équipement et stats identiques, hors liste des recettes)",
+    'upgrades.py|AssemblyBuildRequest': "`tools/game_diff` up_build (cible absente, matières manquantes ; succès avec `--loot` : débit, inventaire, statut et liste des recettes identiques)",
+    'upgrades.py|AssemblyCollectRequest': "`tools/game_diff` up_collect (rien en cours ; succès après le minuteur : niveau posé, équipement, stats et liste des recettes identiques)",
     'upgrades.py|AssemblySkipRequest': "`tools/game_diff` up_skip (aucune amélioration en cours ; succès à comparer)",
     'HangarShipDetailRequest': '`tools/game_diff` detail + `tools/inventory_diff` detail_cmd (tous les vaisseaux)',
     'HangarShipActivateShipRequest': "`tools/game_diff` activate (vaisseau inconnu, vaisseau déjà actif, bascule vers un vaisseau acheté : réponses et stats identiques) ; rechargement du vaisseau (`ShipInitializationCommand`, monde) non porté",
@@ -183,6 +183,7 @@ DONE_MODULES = {
     'mail.py': 'lo-game::mail (`tools/game_diff` mail_*)',
     'contacts.py': "lo-game::contacts (`tools/game_diff` contact_list/contact_request) — en solo ; le serveur d'amis reste à faire",
     'armory.py': 'lo-game::armory (`tools/game_diff` armory_*)',
+    'assembly.py': 'lo-game::assembly (`tools/game_diff` asm_* ; liste de connexion, onglet Upgrade et filtres compris)',
 }
 
 # Modules ported for the part the login needs; their requests are still to do.

@@ -695,9 +695,14 @@ munitions, l'équipement (équipé s'il y a un emplacement), les vaisseaux, desi
 minerais, objets sans emplacement, ressources, monnaie et le carnet de bord (`ranks.note`) ; les branches non portées
 (P.E.T., réserves de saison, passes, technologies, portails) laissent la requête sans réponse.
 
-La **liste de connexion** n'est pas encore produite : elle dépend de `season.current_end` (six recettes datées) et de
-l'onglet Upgrade (`upgrades.py`, 27 entrées), non portés ; le `AssemblyRecipeContentModule` enregistré reste donc dans
-le paquet « ready », et les trois `AssemblyWindowSettingsModule` de connexion ne sont pas envoyés.
+La **liste de connexion** est maintenant produite (`assembly.login_msgs`) : les recettes visibles (`content`, avec
+leur type temporaire/événement et leur état), les 27 entrées de l'onglet Upgrade (`upgrades::recipes`, chaque classe
+une fois puis les améliorations en cours avec leur cible), deux listes vides, puis les trois filtres de la fenêtre.
+Pour les six recettes datées de la saison, `recorded_end` prend le début de saison du profil (`season.start`) ou, à
+défaut, le premier login, et la durée du panneau (`season_duration`, 90 jours) : les deux serveurs démarrent à
+quelques secondes d'écart, l'écart de `remainingTimeMillis` est absorbé par la tolérance d'horloge de `game_diff`
+(120 s). Le `AssemblyRecipeContentModule` enregistré et les trois `AssemblyWindowSettingsModule` du modèle sont
+remplacés par ces messages, comme `game.py` le fait pour le premier et supprime les deux autres.
 
 Vérification : `tools/game_diff/compare.py … asm_build:<recette>:1`, `asm_skip:<recette>`,
 `asm_select:<recette>`, `asm_collect:<recette>`, `asm_collectall:<recette>` (aucune production en cours : l'état de
@@ -709,10 +714,8 @@ la recette revient), `asm_filter:0` (aucune réponse, comme le fork) — mêmes 
 `upgrades.rs::disassemble` reprend la partie de `Upgrades.disassemble` qui ne dépend pas encore de l'onglet Upgrade :
 classe inconnue (journal `no Disassembly: <classe> item <id>` sans réponse), objet inconnu ou hors de la classe
 (journal + `AssemblyRecipeStatusUpdateCommand`), objet en cours d'amélioration (`busy`), objet équipé (texte
-`msg_cannot_disassemble_equipped_item` + mise à jour), niveau sans ligne de démontage, frais manquants. Le succès
-(objet retiré, frais débités, matières rendues, carnet de bord, Xeno Resonator) n'est pas porté : aucun objet ne peut
-atteindre un niveau tant que l'onglet Upgrade ne l'est pas, et la branche le dit dans `gs.log` plutôt que de
-l'approximer.
+`msg_cannot_disassemble_equipped_item` + mise à jour), niveau sans ligne de démontage, frais manquants. Le succès est porté et vérifié (objet retiré, frais débités,
+matières rendues, carnet de bord) ; seule la branche Xeno Resonator (recyclage de `resonator.py`) attend son module.
 
 L'**onglet Upgrade** est routé comme `Assembly.handle` : `AssemblyBuildRequest`, `AssemblyCollectRequest` et
 `AssemblySkipRequest` avec une clé `upgrade_…` passent à `upgrades.rs` (`build`, `collect`, `skip` : cible,
@@ -724,9 +727,8 @@ up_build:upgrade_upgrade-class0:0:1,up_build:upgrade_upgrade-class0:98780928:1,
 up_skip:upgrade_upgrade-class0:98780928,up_collect:upgrade_upgrade-class0:98780928"` — quatre réponses et quatre
 lignes identiques (cible absente, matières manquantes). Chemin de succès, avec `--money` et un `--loot` (nouvelle
 option de `tools/game_diff` : ressources stockées dans `other_items`) : le débit, les trois mises à jour
-d'inventaire, le paquet et la ligne de recette sont identiques ; il manque seulement le renvoi de la liste des
-recettes (`AssemblyRecipeContentModule`, `assembly.content()`) que le fork ajoute quand l'état d'une amélioration
-change — elle dépend de la liste de connexion (recettes de saison) encore à porter.
+d'inventaire, le paquet et la ligne de recette sont identiques, ainsi que le renvoi de la liste des recettes
+(`AssemblyRecipeContentModule`, `assembly.content()`) que le fork ajoute quand l'état d'une amélioration change.
 
 Avec la même option, le **succès du démontage** est vérifié : après une amélioration au niveau 1, l'objet est retiré,
 les frais débités, les matières rendues (ligne `0|LM|ST|LOT|…`), le carnet de bord écrit et la ligne de recette

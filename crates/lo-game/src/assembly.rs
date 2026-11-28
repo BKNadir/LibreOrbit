@@ -26,6 +26,8 @@ pub const NO_LIMIT: &str = "ALWAYS_USABLE";
 pub const PET_LEVEL: i64 = 4;
 const SKIP_U_PER_MIN: i64 = 1;
 const UNLOCK_TRUE: [&str; 1] = ["recipe_blueprint-immunizer-cpu"];
+/// The other recipe unlocked by a condition (`UNLOCK`): the Kronos gate has been finished.
+const UNLOCK_SPARTAN: &str = "recipe_blueprint-spartan";
 const NO_SOURCE: [&str; 1] = ["resource_collectable_flower-token"];
 const CHAMPION: &str = "resource_collectable_champion-token";
 const TEST: &str = "recipe_recipe-test";
@@ -84,6 +86,17 @@ impl Assembly {
         a
     }
 
+    /// `UNLOCK`'s condition: the Kronos gate has been built (`gates.gates.kronos.done`).
+    fn kronos_done(p: &Profile) -> bool {
+        p.d.get("gates")
+            .and_then(|g| g.get("gates"))
+            .and_then(|g| g.get("kronos"))
+            .and_then(|k| k.get("done"))
+            .and_then(Value::as_i64)
+            .unwrap_or(0)
+            > 0
+    }
+
     /// `visible`: the recorded recipes in the save's order, then the held draft recipes, the unlocked ones, the event
     /// recipes and those with a production in progress.
     pub fn visible(&self, p: &mut Profile, cal: &EventCalendar, now: f64) -> Vec<String> {
@@ -110,8 +123,9 @@ impl Assembly {
             .map(|(k, _)| k.clone())
             .collect();
         out.append(&mut extra);
-        for k in UNLOCK_TRUE {
-            if !out.iter().any(|x| x == k) {
+        for k in [UNLOCK_SPARTAN, UNLOCK_TRUE[0]] {
+            let ok = k == UNLOCK_TRUE[0] || Self::kronos_done(p);
+            if ok && !out.iter().any(|x| x == k) {
                 out.push(k.to_string());
             }
         }
@@ -186,6 +200,7 @@ impl Assembly {
                 .collect();
             if r.get("recorded").is_some()
                 || UNLOCK_TRUE.contains(&k.as_str())
+                || k == UNLOCK_SPARTAN
                 || k.starts_with(TEST)
                 || parts.iter().any(|l| NO_SOURCE.contains(&l.as_str()))
             {
@@ -857,5 +872,127 @@ impl Shop {
     /// The shop's `unique_loot` (the Assembly's usage check).
     pub fn unique_loot_of(&self, items: &ItemData, loot: &str) -> bool {
         unique_loot(items, loot)
+    }
+}
+
+impl Assembly {
+    /// `recorded_end`: the recorded end of a timed recipe (`season` from the profile, a number in the save) when it is
+    /// still ahead and the recipe is not tied to an event currency.
+    fn recorded_end(
+        &self,
+        r: &Value,
+        p: &Profile,
+        cal: &EventCalendar,
+        settings: &Settings,
+        now: f64,
+    ) -> Option<f64> {
+        let g = r.get("temporary").filter(|v| truthy(v))?;
+        let currency: std::collections::HashSet<&str> = cal
+            .event_keys()
+            .iter()
+            .flat_map(|k| {
+                cal.event(k)
+                    .and_then(|e| e.data.get("currency"))
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str)
+            })
+            .collect();
+        if r["parts"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .any(|(l, _)| currency.contains(l.as_str()))
+        {
+            return None;
+        }
+        let end = if g.as_str() == Some("season") {
+            let start =
+                p.d.get("season")
+                    .and_then(|s| s.get("start"))
+                    .and_then(Value::as_f64)
+                    .unwrap_or(now);
+            start + settings.get("season_duration").as_f64().unwrap_or(90.0) * 86400.0
+        } else {
+            g.as_f64().unwrap_or(0.0)
+        };
+        (end > now).then_some(end)
+    }
+
+    /// `recipe`: one row of the list (its type: event, recorded timer or regular).
+    #[allow(clippy::too_many_arguments)]
+    fn recipe_msg(
+        &self,
+        shop: &Shop,
+        items: &ItemData,
+        settings: &Settings,
+        p: &mut Profile,
+        cal: &EventCalendar,
+        key: &str,
+        now: f64,
+    ) -> Value {
+        let r = self.recipe(key).cloned().unwrap_or(json!({}));
+        let typ = if let Some(ev) = self.recipe_event(&r, cal, now) {
+            json!({"_": "AssemblyRecipeTemporaryTypeModule",
+                   "remainingTimeMillis": cal.time_left(&ev, now) * 1000})
+        } else if let Some(end) = self.recorded_end(&r, p, cal, settings, now) {
+            json!({"_": "AssemblyRecipeTemporaryTypeModule",
+                   "remainingTimeMillis": ((end - now) * 1000.0) as i64})
+        } else {
+            json!({"_": "AssemblyRecipeRegularTypeModule"})
+        };
+        json!({
+            "_": "AssemblyRecipeModule",
+            "recipeLootId": key,
+            "targetItemId": 0,
+            "type": typ,
+            "status": self.status(shop, items, settings, p, cal, key, now),
+        })
+    }
+
+    /// `content`: the recipe list at login, then the Upgrade tab's rows.
+    #[allow(clippy::too_many_arguments)]
+    pub fn content(
+        &self,
+        shop: &Shop,
+        items: &ItemData,
+        settings: &Settings,
+        p: &mut Profile,
+        cal: &EventCalendar,
+        now: f64,
+    ) -> Msg {
+        let keys = self.visible(p, cal, now);
+        let mut recipes: Vec<Value> = keys
+            .iter()
+            .map(|k| self.recipe_msg(shop, items, settings, p, cal, k, now))
+            .collect();
+        recipes.extend(crate::upgrades::recipes(p, items, now));
+        (
+            "AssemblyRecipeContentModule".to_string(),
+            json!({"recipes": recipes}),
+        )
+    }
+
+    /// `login_msgs`: the list, two empty lists and the window's filters (the official server's order).
+    #[allow(clippy::too_many_arguments)]
+    pub fn login_msgs(
+        &self,
+        shop: &Shop,
+        items: &ItemData,
+        settings: &Settings,
+        p: &mut Profile,
+        cal: &EventCalendar,
+        now: f64,
+    ) -> Vec<Msg> {
+        let mut out = vec![self.content(shop, items, settings, p, cal, now)];
+        for _ in 0..2 {
+            out.push((
+                "AssemblyRecipeContentModule".to_string(),
+                json!({"recipes": []}),
+            ));
+        }
+        out.extend(self.filter_msgs(p));
+        out
     }
 }

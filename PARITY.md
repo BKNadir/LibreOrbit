@@ -13,8 +13,8 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 - Requêtes du protocole : **142 / 295** cases cochées, soit **131 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **3 / 6** clés faites.
-- Modules Python : **13 complets**, 15 partiels,
-  87 à faire.
+- Modules Python : **14 complets**, 15 partiels,
+  86 à faire.
 
 ## 1. Protocole du serveur de jeu
 
@@ -29,7 +29,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 
 ### 1.2 `assembly.py` (6)
 
-- [x] `AssemblyBuildRequest` — `tools/game_diff` asm_build (chemin d'échec faute de matières)
+- [x] `AssemblyBuildRequest` — `tools/game_diff` asm_build (chemin d'échec faute de matières ; liste de recettes de connexion identique)
 - [x] `AssemblyCollectAllRequest` — `tools/game_diff` asm_collectall
 - [x] `AssemblyCollectRequest` — `tools/game_diff` asm_collect (aucune production : état de la recette)
 - [x] `AssemblyRecipeSelectRequest` — `tools/game_diff` asm_select
@@ -406,8 +406,8 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 
 ### 1.33 `upgrades.py` (4)
 
-- [x] `AssemblyBuildRequest` — `tools/game_diff` up_build (cible absente, matières manquantes ; succès avec `--loot` : débit, inventaire et statut identiques, hors renvoi de la liste des recettes)
-- [x] `AssemblyCollectRequest` — `tools/game_diff` up_collect (rien en cours ; succès après le minuteur : niveau posé, équipement et stats identiques, hors liste des recettes)
+- [x] `AssemblyBuildRequest` — `tools/game_diff` up_build (cible absente, matières manquantes ; succès avec `--loot` : débit, inventaire, statut et liste des recettes identiques)
+- [x] `AssemblyCollectRequest` — `tools/game_diff` up_collect (rien en cours ; succès après le minuteur : niveau posé, équipement, stats et liste des recettes identiques)
 - [x] `AssemblySkipRequest` — `tools/game_diff` up_skip (aucune amélioration en cours ; succès à comparer)
 - [x] `DisassemblyRequest` — `tools/game_diff` disassemble (refus et succès après une amélioration : frais, matières rendues, carnet de bord et ligne de recette identiques)
 
@@ -439,7 +439,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [ ] | `apotheosis.py` | 632 | à porter |
 | [ ] | `arena.py` | 442 | à porter |
 | [x] | `armory.py` | 200 | lo-game::armory (`tools/game_diff` armory_*) |
-| [ ] | `assembly.py` | 431 | à porter |
+| [x] | `assembly.py` | 431 | lo-game::assembly (`tools/game_diff` asm_* ; liste de connexion, onglet Upgrade et filtres compris) |
 | [ ] | `astral.py` | 511 | à porter |
 | [ ] | `auction.py` | 487 | à porter |
 | [ ] | `autopilot.py` | 181 | à porter |

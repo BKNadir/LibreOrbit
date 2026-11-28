@@ -265,6 +265,8 @@ impl Game {
             settings: &self.settings,
             bank: &self.bank,
             quests: &self.quests,
+            assembly: &self.assembly,
+            shop: &self.shop,
             seed,
             now,
             no_popups: self.cfg.no_popups,

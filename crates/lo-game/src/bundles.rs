@@ -238,6 +238,8 @@ pub struct World<'a> {
     pub settings: &'a Settings,
     pub bank: &'a crate::bank::Bank,
     pub quests: &'a QuestData,
+    pub assembly: &'a crate::assembly::Assembly,
+    pub shop: &'a crate::shop::Shop,
     pub seed: &'a Value,
     pub now: f64,
     /// `--no-popups`.
@@ -432,6 +434,7 @@ pub fn with_systems(w: &World, p: &mut Profile, quest: &mut Quests, msgs: Vec<Ms
         now: w.now,
     };
     let mut quests_done = false;
+    let mut assembly_done = false;
     let mut out = Vec::with_capacity(msgs.len());
     for (n, f) in msgs {
         match n.as_str() {
@@ -449,6 +452,16 @@ pub fn with_systems(w: &World, p: &mut Profile, quest: &mut Quests, msgs: Vec<Ms
             "NpcEventInfoCommand" | "NpcEventBossInfoCommand" => {}
             // today's reward was claimed: the calendar does not open at login
             "DailyLoginRewardDayCommand" if login_calendar::claimed_today(p, w.now) => {}
+            // the Assembly's recipe list, two empty lists and the filters (assembly.py)
+            "AssemblyRecipeContentModule" => {
+                if !assembly_done {
+                    out.extend(
+                        w.assembly
+                            .login_msgs(w.shop, w.items, w.settings, p, w.cal, w.now),
+                    );
+                    assembly_done = true;
+                }
+            }
             // the contacts window's list from the profile (contacts.py)
             "ContactListInitializationCommand" => out.push(contacts::login_cmd(p)),
             // the bank's accumulated uridium (bank.py)
