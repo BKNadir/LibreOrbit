@@ -277,6 +277,32 @@ fn main() {
                         .with("action", 0),
                 );
             }
+            "clan_req" => {
+                let n = parts.get(1).copied().unwrap_or("ClanListRequest");
+                let mut m = Struct::new(n);
+                if n == "ClanListRequest" {
+                    m = m.with("type", 0);
+                }
+                if n == "ShowClanInfoRequest" {
+                    m = m.with("clanId", 0);
+                }
+                if n == "ApplyClanRequest" {
+                    m = m.with("clanId", 0);
+                }
+                if n == "DeleteClanApplyRequest" {
+                    m = m.with("applyId", 0);
+                }
+                if n == "ClanSearchNameTagRequest" {
+                    m = m.with("lookup", "x");
+                }
+                if n == "BattleStationHistoryListRequest" {
+                    m = m.with("startIndex", 0);
+                }
+                if n == "ApplyAcceptRequest" || n == "ApplyDeclineRequest" {
+                    m = m.with("applyId", 0);
+                }
+                p.send(m);
+            }
             "group_invite_name" => {
                 let n = parts.get(1).copied().unwrap_or("Tester");
                 p.send(Struct::new("InvitationCreationRequest").with("name", n));

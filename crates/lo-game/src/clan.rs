@@ -1,0 +1,173 @@
+//! Clan (`clan.py`) without a clan: the searches and lists are empty, the member requests answer the client's "not in
+//! a clan" texts (or nothing), and a clan's info cannot be shown. Creating, joining and the clan itself come with the
+//! friend server.
+
+use crate::bundles::Msg;
+use crate::items::ItemData;
+use crate::shop::Shop;
+use lo_save::Profile;
+use serde_json::{Value, json};
+
+#[derive(Default)]
+pub struct Clan;
+
+impl Clan {
+    pub fn new() -> Clan {
+        Clan
+    }
+
+    fn err(shop: &Shop, key: &str) -> Value {
+        shop.stack_msg(key)
+    }
+
+    /// Whether the request belongs to the clan window (so it goes to [`Clan::handle`]).
+    pub fn is_handled(name: &str) -> bool {
+        is_clan_request(name)
+    }
+
+    /// `handle`: the clanless replies of `clan.handle`/`no_clan_reply`.
+    pub fn handle(
+        &self,
+        name: &str,
+        f: &Value,
+        shop: &Shop,
+        items: &ItemData,
+        p: &mut Profile,
+        log: &dyn Fn(&str),
+    ) -> Option<Vec<Msg>> {
+        match name {
+            "ClanFilterSearchRequest" => Some(vec![(
+                "ClanFilterSearchInfoCommand".to_string(),
+                json!({"list": [], "count": 0}),
+            )]),
+            "ClanSearchNameTagRequest" => Some(vec![(
+                "ClanSearchNameTagCommand".to_string(),
+                json!({"lookup": f.get("lookup").cloned().unwrap_or(json!("")), "infoCommandList": []}),
+            )]),
+            "ClanListRequest" => Some(vec![(
+                "ClanListCommand".to_string(),
+                json!({"type": f.get("type").and_then(Value::as_i64).unwrap_or(0),
+                       "infoCommandList": []}),
+            )]),
+            "ShowClanInfoRequest" => Some(vec![(
+                "ShowClanInfoCommand".to_string(),
+                json!({"success": false, "errorMsg": Self::err(shop, "err_clan_noClanID"),
+                       "clanInfoCommand": null}),
+            )]),
+            "ClanApplyInfoListRequest" => Some(vec![(
+                "ClanApplyInfoListCommand".to_string(),
+                json!({"applyClanInfoCommandList": []}),
+            )]),
+            "ClanBattleStationInfoRequest" => Some(vec![(
+                "ClanBattleStationInfoCommand".to_string(),
+                json!({"battleStationOverviewInfoCommands": [], "stationOwnedLongestTime": "0",
+                       "maxStationAtOnce": 0, "destroyedStations": 0, "stations": 0, "allStations": 0}),
+            )]),
+            "BattleStationHistoryListRequest" => Some(vec![(
+                "BattleStationHistoryListCommand".to_string(),
+                json!({"commandList": [],
+                       "startIndex": f.get("startIndex").and_then(Value::as_i64).unwrap_or(0),
+                       "total": 0}),
+            )]),
+            "CompanyHierarchyRequest" => {
+                let fac = p.d["pilot"]
+                    .get("factionId")
+                    .and_then(Value::as_i64)
+                    .unwrap_or(0);
+                Some(vec![(
+                    "CompanyHierarchyInitializationCommand".to_string(),
+                    json!({
+                        "mmoRanking": [], "eicRanking": [], "vruRanking": [],
+                        "ownRanking": {
+                            "_": "CompanyHierarchyRankingModule", "clanId": -1, "rank": 0,
+                            "clanName": "", "leaderName": "", "cbsNamesAndLocations": "",
+                            "rankingPoints": 0,
+                        },
+                        "ownFaction": {"_": "FactionModule", "faction": fac},
+                    }),
+                )])
+            }
+            "ApplyClanRequest" => Some(vec![(
+                "ApplyClanCommand".to_string(),
+                json!({"applyId": 0, "credits": 0, "errorMsg": Self::err(shop, "err_select_clan"),
+                       "clanId": f.get("clanId").and_then(Value::as_i64).unwrap_or(0),
+                       "success": false}),
+            )]),
+            "DeleteClanApplyRequest" => {
+                let aid = f.get("applyId").and_then(Value::as_i64).unwrap_or(0);
+                let mut out: Vec<Msg> = vec![(
+                    "DeleteClanApplyCommand".to_string(),
+                    json!({"success": false, "applyId": aid, "errorMsg": Self::err(shop, "err_clan_apply")}),
+                )];
+                out.extend(shop.money_msgs(items, p));
+                Some(out)
+            }
+            "LeaveClanRequest"
+            | "DeleteClanRequest"
+            | "DelClanRequest"
+            | "ApplyAcceptRequest"
+            | "ApplyDeclineRequest" => {
+                let e = Self::err(shop, "err_clan_user_not_in_clan");
+                let aid = f.get("applyId").and_then(Value::as_i64).unwrap_or(0);
+                let msg = match name {
+                    "LeaveClanRequest" => (
+                        "LeaveClanCommand".to_string(),
+                        json!({"errorMsg": e, "success": false}),
+                    ),
+                    "DeleteClanRequest" => (
+                        "DeleteClanCommand".to_string(),
+                        json!({"success": false, "errorMsg": e}),
+                    ),
+                    "DelClanRequest" => (
+                        "DelClanCommand".to_string(),
+                        json!({"success": false, "errorMsg": e}),
+                    ),
+                    "ApplyAcceptRequest" => (
+                        "ApplyAcceptCommand".to_string(),
+                        json!({"command": null, "errorMsg": e, "success": false, "applyId": aid}),
+                    ),
+                    _ => (
+                        "ApplyDeclineCommand".to_string(),
+                        json!({"errorMsg": e, "success": false, "applyId": aid}),
+                    ),
+                };
+                log(&format!("   clan request while clanless: {name}"));
+                Some(vec![msg])
+            }
+            // the remaining member requests answer nothing while clanless (the fork logs each one)
+            _ if is_clan_request(name)
+                && !matches!(
+                    name,
+                    "FoundClanRequest" | "LoginInitClanRequest" | "ChangeClanFirmaRequest"
+                ) =>
+            {
+                log(&format!("   clan request while clanless: {name}"));
+                Some(Vec::new())
+            }
+            _ => None,
+        }
+    }
+}
+
+/// The clan window's requests (`clan.REQUESTS` and the company/battle station extras).
+fn is_clan_request(name: &str) -> bool {
+    const EXTRA: [&str; 8] = [
+        "CompanyHierarchyRequest",
+        "ChangeClanFirmaRequest",
+        "BattleStationHistoryListRequest",
+        "ClanBattleStationInfoRequest",
+        "FoundClanRequest",
+        "ShowClanInfoRequest",
+        "LoginInitClanRequest",
+        "DeleteMyRankRequest",
+    ];
+    name.starts_with("Clan")
+        || name.starts_with("Apply")
+        || name.starts_with("EditClan")
+        || name.starts_with("ChangeClan")
+        || name.starts_with("DeleteClan")
+        || name.starts_with("DelClan")
+        || name.starts_with("LeaveClan")
+        || name.starts_with("PayoutClan")
+        || EXTRA.contains(&name)
+}

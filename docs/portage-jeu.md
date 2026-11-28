@@ -1147,3 +1147,20 @@ du profil (`vortex.earnings`, `claimed`, `week`) est tenu comme le fork. Un nom 
 Non portés : l'achat (`action` 1, échange de pièces), les runs sur la carte et le portail. Vérification :
 `tools/game_diff … "version,login,vortex_info,vortex_shop:StrikeAndExit,vortex_shop:Unknown"` — les deux commandes
 sont identiques octet pour octet, la boutique inconnue silencieuse.
+
+## Clans sans clan (`clan.py`)
+
+`clan.rs` reprend les réponses du mode sans clan : `ClanFilterSearchRequest`, `ClanSearchNameTagRequest` et
+`ClanListRequest` renvoient leurs listes vides, `ShowClanInfoRequest` échoue avec `err_clan_noClanID`,
+`ClanApplyInfoListRequest` et `ClanBattleStationInfoCommand` sont vides, `BattleStationHistoryListCommand` aussi,
+`CompanyHierarchyRequest` donne les trois classements vides et un rang personnel à zéro, une candidature à un clan
+inconnu répond `err_select_clan`, le retrait d'une candidature inexistante `err_clan_apply` avec les mises à jour
+d'argent, et les demandes de membre (sortie, suppression, acceptation/refus, descriptions, rangs, messages, diplomatie,
+salaire...) répondent le texte `err_clan_user_not_in_clan` ou rien, avec la ligne de journal `clan request while
+clanless: <requête>` du fork. Les réponses partent avec la note `sosyal: <requête>` (social.py).
+
+Non portés : `FoundClanRequest`, `LoginInitClanRequest` et `ChangeClanFirmaRequest` (création et changement de
+compagnie, qui demandent l'enregistrement du clan et la compagnie des joueurs), ainsi que le clan lui-même, ses
+membres, messages, diplomatie et station de combat (serveur d'amis). Vérification : `tools/game_diff …` avec
+`clan_req:<requête>` pour les recherches, listes, `ShowClanInfo`, candidatures, sortie et demandes de membre —
+réponses identiques octet pour octet, journal compris.

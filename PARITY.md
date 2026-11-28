@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **190 / 295** cases cochées, soit **178 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **230 / 295** cases cochées, soit **218 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
 - Modules Python : **14 complets**, 15 partiels,
   86 à faire.
@@ -68,49 +68,49 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 
 ### 1.7 `clan.py` (43)
 
-- [ ] `ApplyAcceptRequest`
-- [ ] `ApplyClanRequest`
-- [ ] `ApplyDeclineRequest`
-- [ ] `BattleStationHistoryListRequest`
-- [ ] `ChangeClanDescriptionRequest`
+- [x] `ApplyAcceptRequest` — `tools/game_diff` clan_req (sans clan : aucune réponse, journal `clan request while clanless`, identique)
+- [x] `ApplyClanRequest` — `tools/game_diff` clan_req (candidature à un clan inconnu : `ApplyClanCommand` `err_select_clan`, identique)
+- [x] `ApplyDeclineRequest` — `tools/game_diff` clan_req (sans clan : aucune réponse, journal `clan request while clanless`, identique)
+- [x] `BattleStationHistoryListRequest` — `tools/game_diff` clan_req (sans clan : `BattleStationHistoryListCommand` vide, identique)
+- [x] `ChangeClanDescriptionRequest` — `tools/game_diff` clan_req (sans clan : aucune réponse, journal `clan request while clanless`, identique)
 - [ ] `ChangeClanFirmaRequest`
-- [ ] `ChangeClanLeaderRequest`
-- [ ] `ChangeClanTaxRequest`
-- [ ] `ClanAddNewsRequest`
-- [ ] `ClanApplyInfoListRequest`
-- [ ] `ClanBattleStationInfoRequest`
-- [ ] `ClanDeleteAllMessageRequest`
-- [ ] `ClanDeleteDiploRequest`
-- [ ] `ClanDeleteMessageRequest`
-- [ ] `ClanDeleteOpenDiploRequest`
-- [ ] `ClanDeleteRankRequest`
-- [ ] `ClanEditDiploOfferRequest`
-- [ ] `ClanFilterSearchRequest`
-- [ ] `ClanListRequest`
-- [ ] `ClanMemberListRequest`
-- [ ] `ClanMessageListRequest`
-- [ ] `ClanNewDiplomacyRequest`
-- [ ] `ClanNewRankRequest`
-- [ ] `ClanNewsListRequest`
-- [ ] `ClanRankListRequest`
-- [ ] `ClanReportAdminRequest`
-- [ ] `ClanSearchNameTagRequest`
-- [ ] `ClanSendAllMessageRequest`
-- [ ] `ClanSendMessageRequest`
-- [ ] `CompanyHierarchyRequest`
-- [ ] `DelClanRequest`
-- [ ] `DeleteClanApplyRequest`
-- [ ] `DeleteClanMemberRequest`
-- [ ] `DeleteClanRequest`
-- [ ] `DeleteMyRankRequest`
-- [ ] `EditClanInfoRequest`
-- [ ] `EditClanMemberRequest`
-- [ ] `EditClanRanksRequest`
+- [x] `ChangeClanLeaderRequest` — `tools/game_diff` clan_req (sans clan : aucune réponse, journal `clan request while clanless`, identique)
+- [x] `ChangeClanTaxRequest` — `tools/game_diff` clan_req (sans clan : aucune réponse, journal `clan request while clanless`, identique)
+- [x] `ClanAddNewsRequest` — `tools/game_diff` clan_req (sans clan : aucune réponse, journal `clan request while clanless`, identique)
+- [x] `ClanApplyInfoListRequest` — `tools/game_diff` clan_req (sans clan : `ClanApplyInfoListCommand` vide, identique)
+- [x] `ClanBattleStationInfoRequest` — `tools/game_diff` clan_req (sans clan : `ClanBattleStationInfoCommand` vide, identique)
+- [x] `ClanDeleteAllMessageRequest` — `tools/game_diff` clan_req (sans clan : aucune réponse, journal `clan request while clanless`, identique)
+- [x] `ClanDeleteDiploRequest` — `tools/game_diff` clan_req (sans clan : aucune réponse, journal `clan request while clanless`, identique)
+- [x] `ClanDeleteMessageRequest` — `tools/game_diff` clan_req (sans clan : aucune réponse, journal `clan request while clanless`, identique)
+- [x] `ClanDeleteOpenDiploRequest` — `tools/game_diff` clan_req (sans clan : aucune réponse, journal `clan request while clanless`, identique)
+- [x] `ClanDeleteRankRequest` — `tools/game_diff` clan_req (sans clan : aucune réponse, journal `clan request while clanless`, identique)
+- [x] `ClanEditDiploOfferRequest` — `tools/game_diff` clan_req (sans clan : aucune réponse, journal `clan request while clanless`, identique)
+- [x] `ClanFilterSearchRequest` — `tools/game_diff` clan_req (sans clan : `ClanFilterSearchInfoCommand` vide, count 0, identique)
+- [x] `ClanListRequest` — `tools/game_diff` clan_req (sans clan : `ClanListCommand` vide, identique)
+- [x] `ClanMemberListRequest` — `tools/game_diff` clan_req (sans clan : aucune réponse, journal `clan request while clanless`, identique)
+- [x] `ClanMessageListRequest` — `tools/game_diff` clan_req (sans clan : aucune réponse, journal `clan request while clanless`, identique)
+- [x] `ClanNewDiplomacyRequest` — `tools/game_diff` clan_req (sans clan : aucune réponse, journal `clan request while clanless`, identique)
+- [x] `ClanNewRankRequest` — `tools/game_diff` clan_req (sans clan : aucune réponse, journal `clan request while clanless`, identique)
+- [x] `ClanNewsListRequest` — `tools/game_diff` clan_req (sans clan : aucune réponse, journal `clan request while clanless`, identique)
+- [x] `ClanRankListRequest` — `tools/game_diff` clan_req (sans clan : aucune réponse, journal `clan request while clanless`, identique)
+- [x] `ClanReportAdminRequest` — `tools/game_diff` clan_req (sans clan : aucune réponse, journal `clan request while clanless`, identique)
+- [x] `ClanSearchNameTagRequest` — `tools/game_diff` clan_req (sans clan : `ClanSearchNameTagCommand` vide, identique)
+- [x] `ClanSendAllMessageRequest` — `tools/game_diff` clan_req (sans clan : aucune réponse, journal `clan request while clanless`, identique)
+- [x] `ClanSendMessageRequest` — `tools/game_diff` clan_req (sans clan : aucune réponse, journal `clan request while clanless`, identique)
+- [x] `CompanyHierarchyRequest` — `tools/game_diff` clan_req (sans clan : `CompanyHierarchyInitializationCommand` listes vides et rang personnel à zéro, identique)
+- [x] `DelClanRequest` — `tools/game_diff` clan_req (sans clan : aucune réponse, journal `clan request while clanless`, identique)
+- [x] `DeleteClanApplyRequest` — `tools/game_diff` clan_req (retrait d'une candidature inexistante : commande et `money_msgs` identiques)
+- [x] `DeleteClanMemberRequest` — `tools/game_diff` clan_req (sans clan : aucune réponse, journal `clan request while clanless`, identique)
+- [x] `DeleteClanRequest` — `tools/game_diff` clan_req (sans clan : aucune réponse, journal `clan request while clanless`, identique)
+- [x] `DeleteMyRankRequest` — `tools/game_diff` clan_req (sans clan : aucune réponse, journal `clan request while clanless`, identique)
+- [x] `EditClanInfoRequest` — `tools/game_diff` clan_req (sans clan : aucune réponse, journal `clan request while clanless`, identique)
+- [x] `EditClanMemberRequest` — `tools/game_diff` clan_req (sans clan : aucune réponse, journal `clan request while clanless`, identique)
+- [x] `EditClanRanksRequest` — `tools/game_diff` clan_req (sans clan : aucune réponse, journal `clan request while clanless`, identique)
 - [ ] `FoundClanRequest`
-- [ ] `LeaveClanRequest`
+- [x] `LeaveClanRequest` — `tools/game_diff` clan_req (sans clan : aucune réponse, journal `clan request while clanless`, identique)
 - [ ] `LoginInitClanRequest`
-- [ ] `PayoutClanRequest`
-- [ ] `ShowClanInfoRequest`
+- [x] `PayoutClanRequest` — `tools/game_diff` clan_req (sans clan : aucune réponse, journal `clan request while clanless`, identique)
+- [x] `ShowClanInfoRequest` — `tools/game_diff` clan_req (sans clan : `ShowClanInfoCommand` en échec `err_clan_noClanID`, identique)
 
 ### 1.8 `contacts.py` (4)
 

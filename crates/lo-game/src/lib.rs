@@ -13,6 +13,7 @@ pub mod bank;
 pub mod battle_pass;
 pub mod booster;
 pub mod bundles;
+pub mod clan;
 pub mod combat_items;
 pub mod contacts;
 pub mod dispatch;
@@ -179,6 +180,8 @@ pub struct Game {
     pub event_requests: event_requests::EventRequests,
     /// The Vortex of Greed's window and shop.
     pub vortex: vortex::Vortex,
+    /// Clans (`clan.py`), clanless answers.
+    pub clan: clan::Clan,
     /// Groups (`group.py`), single-player answers.
     pub group: group::Group,
     /// The GM console (disabled unless the panel enables it).
@@ -245,6 +248,7 @@ impl Game {
         let gm_console = gm_console::GmConsole::new();
         let event_requests = event_requests::EventRequests::load(&data)?;
         let group = group::Group::new();
+        let clan = clan::Clan::new();
         let vortex = vortex::Vortex::load(&data)?;
         let auction = auction::Auction::load(&data)?;
         let autopilot = autopilot::Autopilot::load(&data)?;
@@ -291,6 +295,7 @@ impl Game {
             gm_console,
             event_requests,
             group,
+            clan,
             vortex,
             auction,
             autopilot,
@@ -1343,6 +1348,27 @@ impl Session {
                 match msgs {
                     Some(msgs) if !msgs.is_empty() => {
                         self.send_bundle(msgs, &format!("event: {name}")).await
+                    }
+                    Some(_) => Ok(()),
+                    None => {
+                        self.game.log(&format!("   unanswered: {name}"));
+                        Ok(())
+                    }
+                }
+            }
+            _ if clan::Clan::is_handled(name) => {
+                let kind = name.to_string();
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let log = |s: &str| game.log(s);
+                    game.clan
+                        .handle(&kind, &f, &game.shop, &game.items, &mut p, &log)
+                };
+                match msgs {
+                    Some(msgs) if !msgs.is_empty() => {
+                        self.send_bundle(msgs, &format!("sosyal: {name}")).await
                     }
                     Some(_) => Ok(()),
                     None => {
