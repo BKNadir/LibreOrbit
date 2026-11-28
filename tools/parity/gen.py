@@ -38,7 +38,7 @@ DONE = {
     'DailyLoginRewardDayRequest': "`tools/game_diff` daily_info (calendrier du jour ; `nextMonthSeconds` dépend de l'heure)",
     'DailyLoginClaimTodayRequest': "`tools/game_diff` daily_claim (récompense du jour, `DailyLoginClaimTodayCommand` identique, profil identique ; 2e appel refusé)",
     'QuestPrivilegeRequest': "`tools/game_diff` quest_privilege (`QuestPrivilegeCommand` identique, envoi silencieux)",
-    'player_profile.py|UIWindowUpdateRequest': "`tools/game_diff` window_update (position dans `ui` identique, sans réponse) ; fenêtres d'événement non portées",
+
     'SlotBarConfigSetRequest': "`tools/game_diff` slotbar (échange et retrait, `MenuInitializationCommand` identique octet pour octet) ; événements de quête `slot_bar` non portés",
     'EvoucherHistoryListRequest': "`tools/game_diff` evoucher (`EvoucherHistoryListCommand` liste vide identique)",
     'UridiumBankClaimRequest': "`tools/game_diff` bank (refus sans accumulation, achat avec `--bank` : journal, monnaie et `UridiumBankInfoCommand` identiques) ; `BANK.accrue` suit `Profile.gain` (quêtes/monde), non porté",
@@ -113,6 +113,7 @@ DONE = {
     'player_profile.py|QualitySettingsRequest': '`tools/game_diff` settings (profil identique)',
     'player_profile.py|WindowSettingsRequest': '`tools/game_diff` settings (`minmapScale`, profil identique)',
     'ResetSettingsRequest': "`tools/game_diff` reset_settings (touches du seed, identiques dans les deux profils)",
+    'UIWindowUpdateRequest': "`tools/game_diff` window_update (position/taille dans `ui` identiques, journal identique) ; fenêtres d'événement et bouton de paiement non portés",
     'ShopItemListRequest': '`tools/game_diff` shoplists (11 catégories)',
     'ShopItemBuyRequest': '`tools/game_diff` buy (munitions, ressources, vaisseaux, drones, formations, équipement, boosters, achat rapide ; refus) — livraisons non portées sans réponse',
     'HangarShipFavouriteRequest': '`tools/game_diff` favourite (ajout/retrait, liste du hangar renvoyée)',

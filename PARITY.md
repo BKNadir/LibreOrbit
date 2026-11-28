@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **127 / 295** cases cochées, soit **118 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **128 / 295** cases cochées, soit **118 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **3 / 6** clés faites.
 - Modules Python : **12 complets**, 15 partiels,
   88 à faire.
@@ -218,7 +218,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `TradeRequest` — `tools/game_diff` trade (`OreTradeInfoCommand` identique octet pour octet en vol, type 0) ; type station et traders P.E.T./drone non vérifiés
 - [x] `TradeSellOreRequest` — `tools/game_diff` sell_ore (refus : rien en soute, minerai inconnu, quantité nulle, journal identique) ; vente réelle (station + minerai) non portée
 - [x] `UIButtonTriggerRequest` — `tools/game_diff` button (aucune réponse ; sortie : décompte de 5 s, `0|l`, déconnexion) — fenêtres ship_warp/Plutus non portées
-- [ ] `UIWindowUpdateRequest`
+- [x] `UIWindowUpdateRequest` — `tools/game_diff` window_update (position/taille dans `ui` identiques, journal identique) ; fenêtres d'événement et bouton de paiement non portés
 - [x] `UpLevelSkillTreeRequest` — `tools/game_diff` skill_up (aucune compétence, prérequis : refus identiques octet pour octet) ; succès (points, Seprom du Skylab) sans réponse
 - [x] `UridiumBankClaimRequest` — `tools/game_diff` bank (refus sans accumulation, achat avec `--bank` : journal, monnaie et `UridiumBankInfoCommand` identiques) ; `BANK.accrue` suit `Profile.gain` (quêtes/monde), non porté
 - [x] `VersionRequest` — `tools/game_diff` version
@@ -273,7 +273,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `QualitySettingsRequest` — `tools/game_diff` settings (profil identique)
 - [x] `QuestSettingsRequest` — `tools/game_diff` quest_settings (profil identique, liste des quêtes silencieuse)
 - [x] `ResetSettingsRequest` — `tools/game_diff` reset_settings (touches du seed, identiques dans les deux profils)
-- [x] `UIWindowUpdateRequest` — `tools/game_diff` window_update (position dans `ui` identique, sans réponse) ; fenêtres d'événement non portées
+- [x] `UIWindowUpdateRequest` — `tools/game_diff` window_update (position/taille dans `ui` identiques, journal identique) ; fenêtres d'événement et bouton de paiement non portés
 - [x] `WindowSettingsRequest` — `tools/game_diff` settings (`minmapScale`, profil identique)
 
 ### 1.19 `pve_modes.py` (19)

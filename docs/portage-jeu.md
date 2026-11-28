@@ -504,6 +504,13 @@ portés. Vérification : `tools/game_diff … "version,login,ready,slotbar:<obje
 slotbar:<objet>:standardSlotBar:1::,slotbar:x:standardSlotBar:1:nope:3"` — trois `MenuInitializationCommand`
 identiques octet pour octet (604 006 octets), même `shortcuts` et même `selected` ; la barre invalide ne répond pas.
 
+## Fenêtre déplacée (`UIWindowUpdateRequest`, `game.py`)
+
+La branche de `game.py` passe par `profile.apply` (journal `profile written: UIWindowUpdateRequest`), puis
+`windows.opened` (bouton de paiement) et `extra.window_update` (fenêtres d'événement), non portés et sans effet sur
+une fenêtre ordinaire. Vérification : `tools/game_diff … "version,login,ready,window_update:settings:0,
+window_update:settings:1"` — même journal et même élément `ui`.
+
 ## Fenêtre déplacée (`UIWindowUpdateRequest`)
 
 `settings_requests::apply` écrit les champs de `WINDOW_KEYS` (position, taille, maximisé) dans l'élément de
