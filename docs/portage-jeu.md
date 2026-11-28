@@ -1421,3 +1421,20 @@ messages et journaux identiques octet pour octet.
 BLOQUÉ : `ApotheosisProgressRequest` (fenêtre du Kristallon Apotheosis, run de porte d'événement et monde non portés),
 `PublicWorldBossRequest` (raid de la Forteresse, run du monde et envoi différé de 0,5 s non portés) et
 `ExpeditionBackRequest` (changement de carte de `world.py`).
+
+## Lasers et boîtes à butin (`lasers.py`, `loot.py`)
+
+`lasers.rs` porte les propriétés des lasers (`items.json` `lasers`) : `name_match` avec frontière de mot, `hit` (plage
+de dégâts tirée au hasard, bonus alien, multiplicateur de cible, PvP), `flat_extra`, les munitions d'événement
+(`event_ammo`, multiplicateur le plus grand des événements ouverts), `set_bonus`, `crit_chance`/`crit_damage`,
+`overdrive`, `range_factor`, `hp_bonus`, `slow_proc` et le Fervor d'Asmodeus. Vérification :
+`crates/lo-game/tests/lasers.rs` contre `tests/fixtures/lasers.json` écrit par `tools/lasers_diff/gen_fixture.py`
+(tirs avec le même germe, tables de cibles, bonus, critiques, portée, PV, ralentissement, munitions, Fervor).
+
+`loot.rs` porte les boîtes à butin (`boxes.json` et les lignes locales d'`event_appearances.box_rows`) : apparition
+par carte et calendrier, délai de réapparition, objets uniques possédés, `design`/`gone`, tirage `pick_all`/`pick`
+(paquets épiques, designs locaux, cache Blacklight et ses 10 000 uridium si le design est déjà possédé, boîte Battle
+Pass sans événement qui rend la clé) et le compteur HUD `key_line`. Vérification : `crates/lo-game/tests/loot.rs`
+contre `tests/fixtures/loot.json` écrit par `tools/loot_diff/gen_fixture.py` (apparitions, délais, objets uniques,
+tirages avec le même germe, compteurs). La collecte réelle par le monde (`CollectBoxRequest` avec clés, achat
+automatique) reste à faire avec `world.py`.

@@ -1,0 +1,5167 @@
+{
+ "name_match": [
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Impulse",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxImpulsexx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Impulseit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "impulse",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "IMPULSE",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Attend",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxAttendxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Attendit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "attend",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "ATTEND",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Invoke",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxInvokexx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Invokeit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "invoke",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "INVOKE",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Behemoth",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxBehemothxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Behemothit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "behemoth",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "BEHEMOTH",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Purpose",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxPurposexx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Purposeit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "purpose",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "PURPOSE",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Abide",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxAbidexx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Abideit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "abide",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "ABIDE",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Steadfast",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxSteadfastxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Steadfastit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "steadfast",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "STEADFAST",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Strokelight",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxStrokelightxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Strokelightit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "strokelight",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "STROKELIGHT",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Mimesis",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxMimesisxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Mimesisit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "mimesis",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "MIMESIS",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Cyborg",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxCyborgxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Cyborgit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "cyborg",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "CYBORG",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Mimesis",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxMimesisxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Mimesisit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "mimesis",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "MIMESIS",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Cyborg",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxCyborgxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Cyborgit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "cyborg",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "CYBORG",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Sibelon",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Black Light Alien",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Impulse",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxImpulsexx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Impulseit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "impulse",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "IMPULSE",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Attend",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxAttendxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Attendit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "attend",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "ATTEND",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Invoke",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxInvokexx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Invokeit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "invoke",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "INVOKE",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Behemoth",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxBehemothxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Behemothit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "behemoth",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "BEHEMOTH",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Purpose",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxPurposexx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Purposeit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "purpose",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "PURPOSE",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Abide",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxAbidexx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Abideit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "abide",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "ABIDE",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Steadfast",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxSteadfastxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Steadfastit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "steadfast",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "STEADFAST",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Strokelight",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxStrokelightxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Strokelightit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "strokelight",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "STROKELIGHT",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Mimesis",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxMimesisxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Mimesisit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "mimesis",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "MIMESIS",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Cyborg",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxCyborgxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Cyborgit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "cyborg",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "CYBORG",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Mimesis",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxMimesisxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Mimesisit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "mimesis",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "MIMESIS",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Cyborg",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxCyborgxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Cyborgit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "cyborg",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "CYBORG",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Sibelon",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Black Light Alien",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Impulse",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxImpulsexx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Impulseit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "impulse",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "IMPULSE",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Attend",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxAttendxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Attendit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "attend",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "ATTEND",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Invoke",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxInvokexx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Invokeit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "invoke",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "INVOKE",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Behemoth",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxBehemothxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Behemothit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "behemoth",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "BEHEMOTH",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Purpose",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxPurposexx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Purposeit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "purpose",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "PURPOSE",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Abide",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxAbidexx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Abideit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "abide",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "ABIDE",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Steadfast",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxSteadfastxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Steadfastit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "steadfast",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "STEADFAST",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Strokelight",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxStrokelightxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Strokelightit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "strokelight",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "STROKELIGHT",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Mimesis",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxMimesisxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Mimesisit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "mimesis",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "MIMESIS",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Cyborg",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxCyborgxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Cyborgit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "cyborg",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "CYBORG",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Mimesis",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxMimesisxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Mimesisit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "mimesis",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "MIMESIS",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Cyborg",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxCyborgxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Cyborgit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "cyborg",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "CYBORG",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Sibelon",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Black Light Alien",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Impulse",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxImpulsexx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Impulseit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "impulse",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "IMPULSE",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Attend",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxAttendxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Attendit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "attend",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "ATTEND",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Invoke",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxInvokexx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Invokeit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "invoke",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "INVOKE",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Behemoth",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxBehemothxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Behemothit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "behemoth",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "BEHEMOTH",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Purpose",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxPurposexx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Purposeit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "purpose",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "PURPOSE",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Abide",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxAbidexx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Abideit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "abide",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "ABIDE",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Steadfast",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxSteadfastxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Steadfastit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "steadfast",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "STEADFAST",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Strokelight",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxStrokelightxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Strokelightit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "strokelight",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "STROKELIGHT",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Mimesis",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxMimesisxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Mimesisit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "mimesis",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "MIMESIS",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Cyborg",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxCyborgxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Cyborgit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "cyborg",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "CYBORG",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Mimesis",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxMimesisxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Mimesisit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "mimesis",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "MIMESIS",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Cyborg",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxCyborgxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Cyborgit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "cyborg",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "CYBORG",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Sibelon",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Black Light Alien",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Impulse",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxImpulsexx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Impulseit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "impulse",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "IMPULSE",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Attend",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxAttendxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Attendit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "attend",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "ATTEND",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Invoke",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxInvokexx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Invokeit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "invoke",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "INVOKE",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Behemoth",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxBehemothxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Behemothit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "behemoth",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "BEHEMOTH",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Purpose",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxPurposexx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Purposeit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "purpose",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "PURPOSE",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Abide",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxAbidexx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Abideit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "abide",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "ABIDE",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Steadfast",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxSteadfastxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Steadfastit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "steadfast",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "STEADFAST",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Strokelight",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxStrokelightxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Strokelightit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "strokelight",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "STROKELIGHT",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Mimesis",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxMimesisxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Mimesisit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "mimesis",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "MIMESIS",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Cyborg",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxCyborgxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Cyborgit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "cyborg",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "CYBORG",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Mimesis",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxMimesisxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Mimesisit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "mimesis",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "MIMESIS",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Cyborg",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxCyborgxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Cyborgit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "cyborg",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "CYBORG",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Sibelon",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Black Light Alien",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Impulse",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxImpulsexx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Impulseit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "impulse",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "IMPULSE",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Attend",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxAttendxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Attendit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "attend",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "ATTEND",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Invoke",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxInvokexx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Invokeit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "invoke",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "INVOKE",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Behemoth",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxBehemothxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Behemothit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "behemoth",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "BEHEMOTH",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Purpose",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxPurposexx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Purposeit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "purpose",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "PURPOSE",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Abide",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxAbidexx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Abideit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "abide",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "ABIDE",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Steadfast",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxSteadfastxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Steadfastit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "steadfast",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "STEADFAST",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Strokelight",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxStrokelightxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Strokelightit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "strokelight",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "STROKELIGHT",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Mimesis",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxMimesisxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Mimesisit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "mimesis",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "MIMESIS",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Cyborg",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxCyborgxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Cyborgit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "cyborg",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "CYBORG",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Mimesis",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxMimesisxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Mimesisit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "mimesis",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "MIMESIS",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Cyborg",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxCyborgxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Cyborgit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "cyborg",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "CYBORG",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Sibelon",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Black Light Alien",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Impulse",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxImpulsexx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Impulseit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "impulse",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "IMPULSE",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Attend",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxAttendxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Attendit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "attend",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "ATTEND",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Invoke",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxInvokexx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Invokeit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "invoke",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "INVOKE",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Behemoth",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxBehemothxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Behemothit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "behemoth",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "BEHEMOTH",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Purpose",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxPurposexx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Purposeit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "purpose",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "PURPOSE",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Abide",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxAbidexx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Abideit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "abide",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "ABIDE",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Steadfast",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxSteadfastxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Steadfastit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "steadfast",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "STEADFAST",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Strokelight",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxStrokelightxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Strokelightit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "strokelight",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "STROKELIGHT",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Mimesis",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxMimesisxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Mimesisit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "mimesis",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "MIMESIS",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Cyborg",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxCyborgxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Cyborgit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "cyborg",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "CYBORG",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Mimesis",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxMimesisxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Mimesisit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "mimesis",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "MIMESIS",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Cyborg",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxCyborgxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Cyborgit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "cyborg",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "CYBORG",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Sibelon",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Black Light Alien",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Impulse",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxImpulsexx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Impulseit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "impulse",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "IMPULSE",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Attend",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxAttendxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Attendit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "attend",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "ATTEND",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Invoke",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxInvokexx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Invokeit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "invoke",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "INVOKE",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Behemoth",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxBehemothxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Behemothit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "behemoth",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "BEHEMOTH",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Purpose",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxPurposexx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Purposeit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "purpose",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "PURPOSE",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Abide",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxAbidexx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Abideit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "abide",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "ABIDE",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Steadfast",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxSteadfastxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Steadfastit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "steadfast",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "STEADFAST",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Strokelight",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxStrokelightxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Strokelightit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "strokelight",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "STROKELIGHT",
+   "expected": 3.5
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Mimesis",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxMimesisxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Mimesisit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "mimesis",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "MIMESIS",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Cyborg",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxCyborgxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Cyborgit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "cyborg",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "CYBORG",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Mimesis",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxMimesisxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Mimesisit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "mimesis",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "MIMESIS",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Cyborg",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "xxCyborgxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Cyborgit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "cyborg",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "CYBORG",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Sibelon",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Black Light Alien",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "Impulse",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "xxImpulsexx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "Impulseit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "impulse",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "IMPULSE",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "Attend",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "xxAttendxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "Attendit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "attend",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "ATTEND",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "Invoke",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "xxInvokexx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "Invokeit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "invoke",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "INVOKE",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "Behemoth",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "xxBehemothxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "Behemothit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "behemoth",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "BEHEMOTH",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "Purpose",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "xxPurposexx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "Purposeit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "purpose",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "PURPOSE",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "Abide",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "xxAbidexx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "Abideit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "abide",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "ABIDE",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "Steadfast",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "xxSteadfastxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "Steadfastit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "steadfast",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "STEADFAST",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "Strokelight",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "xxStrokelightxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "Strokelightit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "strokelight",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "STROKELIGHT",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "Mimesis",
+   "expected": 1.6944
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "xxMimesisxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "Mimesisit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "mimesis",
+   "expected": 1.6944
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "MIMESIS",
+   "expected": 1.6944
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "Cyborg",
+   "expected": 1.6944
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "xxCyborgxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "Cyborgit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "cyborg",
+   "expected": 1.6944
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "CYBORG",
+   "expected": 1.6944
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "Mimesis",
+   "expected": 1.6944
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "xxMimesisxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "Mimesisit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "mimesis",
+   "expected": 1.6944
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "MIMESIS",
+   "expected": 1.6944
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "Cyborg",
+   "expected": 1.6944
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "xxCyborgxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "Cyborgit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "cyborg",
+   "expected": 1.6944
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "CYBORG",
+   "expected": 1.6944
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "Sibelon",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "Black Light Alien",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "Impulse",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "xxImpulsexx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "Impulseit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "impulse",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "IMPULSE",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "Attend",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "xxAttendxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "Attendit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "attend",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "ATTEND",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "Invoke",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "xxInvokexx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "Invokeit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "invoke",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "INVOKE",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "Behemoth",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "xxBehemothxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "Behemothit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "behemoth",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "BEHEMOTH",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "Purpose",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "xxPurposexx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "Purposeit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "purpose",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "PURPOSE",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "Abide",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "xxAbidexx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "Abideit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "abide",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "ABIDE",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "Steadfast",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "xxSteadfastxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "Steadfastit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "steadfast",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "STEADFAST",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "Strokelight",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "xxStrokelightxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "Strokelightit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "strokelight",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "STROKELIGHT",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "Mimesis",
+   "expected": 1.6944
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "xxMimesisxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "Mimesisit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "mimesis",
+   "expected": 1.6944
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "MIMESIS",
+   "expected": 1.6944
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "Cyborg",
+   "expected": 1.6944
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "xxCyborgxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "Cyborgit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "cyborg",
+   "expected": 1.6944
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "CYBORG",
+   "expected": 1.6944
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "Mimesis",
+   "expected": 1.6944
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "xxMimesisxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "Mimesisit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "mimesis",
+   "expected": 1.6944
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "MIMESIS",
+   "expected": 1.6944
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "Cyborg",
+   "expected": 1.6944
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "xxCyborgxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "Cyborgit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "cyborg",
+   "expected": 1.6944
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "CYBORG",
+   "expected": 1.6944
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "Sibelon",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aa-1",
+   "target": "Black Light Alien",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "Impulse",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "xxImpulsexx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "Impulseit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "impulse",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "IMPULSE",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "Attend",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "xxAttendxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "Attendit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "attend",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "ATTEND",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "Invoke",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "xxInvokexx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "Invokeit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "invoke",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "INVOKE",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "Behemoth",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "xxBehemothxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "Behemothit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "behemoth",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "BEHEMOTH",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "Purpose",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "xxPurposexx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "Purposeit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "purpose",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "PURPOSE",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "Abide",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "xxAbidexx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "Abideit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "abide",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "ABIDE",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "Steadfast",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "xxSteadfastxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "Steadfastit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "steadfast",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "STEADFAST",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "Strokelight",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "xxStrokelightxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "Strokelightit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "strokelight",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "STROKELIGHT",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "Mimesis",
+   "expected": 2.3333
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "xxMimesisxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "Mimesisit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "mimesis",
+   "expected": 2.3333
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "MIMESIS",
+   "expected": 2.3333
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "Cyborg",
+   "expected": 2.3333
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "xxCyborgxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "Cyborgit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "cyborg",
+   "expected": 2.3333
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "CYBORG",
+   "expected": 2.3333
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "Mimesis",
+   "expected": 2.3333
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "xxMimesisxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "Mimesisit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "mimesis",
+   "expected": 2.3333
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "MIMESIS",
+   "expected": 2.3333
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "Cyborg",
+   "expected": 2.3333
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "xxCyborgxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "Cyborgit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "cyborg",
+   "expected": 2.3333
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "CYBORG",
+   "expected": 2.3333
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "Sibelon",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "Black Light Alien",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "Impulse",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "xxImpulsexx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "Impulseit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "impulse",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "IMPULSE",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "Attend",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "xxAttendxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "Attendit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "attend",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "ATTEND",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "Invoke",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "xxInvokexx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "Invokeit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "invoke",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "INVOKE",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "Behemoth",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "xxBehemothxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "Behemothit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "behemoth",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "BEHEMOTH",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "Purpose",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "xxPurposexx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "Purposeit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "purpose",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "PURPOSE",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "Abide",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "xxAbidexx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "Abideit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "abide",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "ABIDE",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "Steadfast",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "xxSteadfastxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "Steadfastit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "steadfast",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "STEADFAST",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "Strokelight",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "xxStrokelightxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "Strokelightit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "strokelight",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "STROKELIGHT",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "Mimesis",
+   "expected": 2.3333
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "xxMimesisxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "Mimesisit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "mimesis",
+   "expected": 2.3333
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "MIMESIS",
+   "expected": 2.3333
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "Cyborg",
+   "expected": 2.3333
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "xxCyborgxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "Cyborgit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "cyborg",
+   "expected": 2.3333
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "CYBORG",
+   "expected": 2.3333
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "Mimesis",
+   "expected": 2.3333
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "xxMimesisxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "Mimesisit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "mimesis",
+   "expected": 2.3333
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "MIMESIS",
+   "expected": 2.3333
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "Cyborg",
+   "expected": 2.3333
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "xxCyborgxx",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "Cyborgit",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "cyborg",
+   "expected": 2.3333
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "CYBORG",
+   "expected": 2.3333
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "Sibelon",
+   "expected": null
+  },
+  {
+   "laser": "equipment_weapon_laser_aap-1",
+   "target": "Black Light Alien",
+   "expected": null
+  }
+ ],
+ "hit": [
+  {
+   "laser": "equipment_weapon_laser_lf-1",
+   "target": null,
+   "pvp": false,
+   "seed": 1000,
+   "expected": 65
+  },
+  {
+   "laser": "equipment_weapon_laser_lf-1",
+   "target": null,
+   "pvp": true,
+   "seed": 1000,
+   "expected": 65
+  },
+  {
+   "laser": "equipment_weapon_laser_lf-1",
+   "target": "Black Light Alien",
+   "pvp": false,
+   "seed": 1000,
+   "expected": 65
+  },
+  {
+   "laser": "equipment_weapon_laser_lf-1",
+   "target": "Black Light Alien",
+   "pvp": true,
+   "seed": 1000,
+   "expected": 65
+  },
+  {
+   "laser": "equipment_weapon_laser_lf-1",
+   "target": "Streuner",
+   "pvp": false,
+   "seed": 1000,
+   "expected": 65
+  },
+  {
+   "laser": "equipment_weapon_laser_lf-1",
+   "target": "Streuner",
+   "pvp": true,
+   "seed": 1000,
+   "expected": 65
+  },
+  {
+   "laser": "equipment_weapon_laser_lf-1",
+   "target": "Boss StreuneR",
+   "pvp": false,
+   "seed": 1000,
+   "expected": 65
+  },
+  {
+   "laser": "equipment_weapon_laser_lf-1",
+   "target": "Boss StreuneR",
+   "pvp": true,
+   "seed": 1000,
+   "expected": 65
+  },
+  {
+   "laser": "equipment_weapon_laser_lf-4-unstable",
+   "target": null,
+   "pvp": false,
+   "seed": 1001,
+   "expected": 135
+  },
+  {
+   "laser": "equipment_weapon_laser_lf-4-unstable",
+   "target": null,
+   "pvp": true,
+   "seed": 1001,
+   "expected": 135
+  },
+  {
+   "laser": "equipment_weapon_laser_lf-4-unstable",
+   "target": "Black Light Alien",
+   "pvp": false,
+   "seed": 1001,
+   "expected": 135
+  },
+  {
+   "laser": "equipment_weapon_laser_lf-4-unstable",
+   "target": "Black Light Alien",
+   "pvp": true,
+   "seed": 1001,
+   "expected": 135
+  },
+  {
+   "laser": "equipment_weapon_laser_lf-4-unstable",
+   "target": "Streuner",
+   "pvp": false,
+   "seed": 1001,
+   "expected": 135
+  },
+  {
+   "laser": "equipment_weapon_laser_lf-4-unstable",
+   "target": "Streuner",
+   "pvp": true,
+   "seed": 1001,
+   "expected": 135
+  },
+  {
+   "laser": "equipment_weapon_laser_lf-4-unstable",
+   "target": "Boss StreuneR",
+   "pvp": false,
+   "seed": 1001,
+   "expected": 135
+  },
+  {
+   "laser": "equipment_weapon_laser_lf-4-unstable",
+   "target": "Boss StreuneR",
+   "pvp": true,
+   "seed": 1001,
+   "expected": 135
+  },
+  {
+   "laser": "equipment_weapon_laser_caucasus",
+   "target": null,
+   "pvp": false,
+   "seed": 1002,
+   "expected": 229.99999999999997
+  },
+  {
+   "laser": "equipment_weapon_laser_caucasus",
+   "target": null,
+   "pvp": true,
+   "seed": 1002,
+   "expected": 200
+  },
+  {
+   "laser": "equipment_weapon_laser_caucasus",
+   "target": "Black Light Alien",
+   "pvp": false,
+   "seed": 1002,
+   "expected": 229.99999999999997
+  },
+  {
+   "laser": "equipment_weapon_laser_caucasus",
+   "target": "Black Light Alien",
+   "pvp": true,
+   "seed": 1002,
+   "expected": 200
+  },
+  {
+   "laser": "equipment_weapon_laser_caucasus",
+   "target": "Streuner",
+   "pvp": false,
+   "seed": 1002,
+   "expected": 229.99999999999997
+  },
+  {
+   "laser": "equipment_weapon_laser_caucasus",
+   "target": "Streuner",
+   "pvp": true,
+   "seed": 1002,
+   "expected": 200
+  },
+  {
+   "laser": "equipment_weapon_laser_caucasus",
+   "target": "Boss StreuneR",
+   "pvp": false,
+   "seed": 1002,
+   "expected": 229.99999999999997
+  },
+  {
+   "laser": "equipment_weapon_laser_caucasus",
+   "target": "Boss StreuneR",
+   "pvp": true,
+   "seed": 1002,
+   "expected": 200
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": null,
+   "pvp": false,
+   "seed": 1003,
+   "expected": 210
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": null,
+   "pvp": true,
+   "seed": 1003,
+   "expected": 210
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Black Light Alien",
+   "pvp": false,
+   "seed": 1003,
+   "expected": 210
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Black Light Alien",
+   "pvp": true,
+   "seed": 1003,
+   "expected": 210
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Streuner",
+   "pvp": false,
+   "seed": 1003,
+   "expected": 210
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Streuner",
+   "pvp": true,
+   "seed": 1003,
+   "expected": 210
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Boss StreuneR",
+   "pvp": false,
+   "seed": 1003,
+   "expected": 210
+  },
+  {
+   "laser": "equipment_weapon_laser_pr-l",
+   "target": "Boss StreuneR",
+   "pvp": true,
+   "seed": 1003,
+   "expected": 210
+  }
+ ],
+ "flat": [
+  {
+   "loots": [
+    "equipment_weapon_laser_lf-5-mf",
+    "equipment_weapon_laser_lf-5-mf",
+    "equipment_weapon_laser_lf-5-mf"
+   ],
+   "pvp": false,
+   "expected": 0
+  },
+  {
+   "loots": [
+    "equipment_weapon_laser_lf-5-mf",
+    "equipment_weapon_laser_lf-5-mf",
+    "equipment_weapon_laser_lf-5-mf"
+   ],
+   "pvp": true,
+   "expected": 0
+  },
+  {
+   "loots": [
+    "equipment_weapon_laser_lf-5-mf",
+    "equipment_weapon_laser_lf-1",
+    "equipment_weapon_laser_lf-5-mf"
+   ],
+   "pvp": false,
+   "expected": 0
+  },
+  {
+   "loots": [
+    "equipment_weapon_laser_lf-5-mf",
+    "equipment_weapon_laser_lf-1",
+    "equipment_weapon_laser_lf-5-mf"
+   ],
+   "pvp": true,
+   "expected": 0
+  },
+  {
+   "loots": [
+    "equipment_weapon_laser_am-l",
+    "equipment_weapon_laser_am-l",
+    "equipment_weapon_laser_am-l",
+    "equipment_weapon_laser_am-l",
+    "equipment_weapon_laser_am-l"
+   ],
+   "pvp": false,
+   "expected": 0
+  },
+  {
+   "loots": [
+    "equipment_weapon_laser_am-l",
+    "equipment_weapon_laser_am-l",
+    "equipment_weapon_laser_am-l",
+    "equipment_weapon_laser_am-l",
+    "equipment_weapon_laser_am-l"
+   ],
+   "pvp": true,
+   "expected": 0
+  },
+  {
+   "loots": [
+    "equipment_weapon_laser_lf-5-al",
+    "equipment_weapon_laser_lf-5-al",
+    "equipment_weapon_laser_lf-5-al",
+    "equipment_weapon_laser_lf-5-al"
+   ],
+   "pvp": false,
+   "expected": 0
+  },
+  {
+   "loots": [
+    "equipment_weapon_laser_lf-5-al",
+    "equipment_weapon_laser_lf-5-al",
+    "equipment_weapon_laser_lf-5-al",
+    "equipment_weapon_laser_lf-5-al"
+   ],
+   "pvp": true,
+   "expected": 0
+  },
+  {
+   "loots": [
+    "equipment_weapon_laser_os-l",
+    "equipment_weapon_laser_os-l",
+    "equipment_weapon_laser_os-l"
+   ],
+   "pvp": false,
+   "expected": 0
+  },
+  {
+   "loots": [
+    "equipment_weapon_laser_os-l",
+    "equipment_weapon_laser_os-l",
+    "equipment_weapon_laser_os-l"
+   ],
+   "pvp": true,
+   "expected": 0
+  },
+  {
+   "loots": [
+    "equipment_weapon_laser_pr-l",
+    "equipment_weapon_laser_sl-01",
+    "equipment_weapon_laser_caucasus"
+   ],
+   "pvp": false,
+   "expected": 0
+  },
+  {
+   "loots": [
+    "equipment_weapon_laser_pr-l",
+    "equipment_weapon_laser_sl-01",
+    "equipment_weapon_laser_caucasus"
+   ],
+   "pvp": true,
+   "expected": 0
+  },
+  {
+   "loots": [
+    "equipment_weapon_laser_lf-4-hp",
+    "equipment_weapon_laser_lf-4-hp",
+    "equipment_weapon_laser_lf-4-pd",
+    "equipment_weapon_laser_lf-4-pd",
+    "equipment_weapon_laser_lf-4-pd"
+   ],
+   "pvp": false,
+   "expected": 15
+  },
+  {
+   "loots": [
+    "equipment_weapon_laser_lf-4-hp",
+    "equipment_weapon_laser_lf-4-hp",
+    "equipment_weapon_laser_lf-4-pd",
+    "equipment_weapon_laser_lf-4-pd",
+    "equipment_weapon_laser_lf-4-pd"
+   ],
+   "pvp": true,
+   "expected": 0
+  },
+  {
+   "loots": [],
+   "pvp": false,
+   "expected": 0
+  },
+  {
+   "loots": [],
+   "pvp": true,
+   "expected": 0
+  }
+ ],
+ "set": [
+  {
+   "ship": [
+    "equipment_weapon_laser_lf-5-mf",
+    "equipment_weapon_laser_lf-5-mf",
+    "equipment_weapon_laser_lf-5-mf"
+   ],
+   "pvp": false,
+   "expected": 0.1
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_lf-5-mf",
+    "equipment_weapon_laser_lf-5-mf",
+    "equipment_weapon_laser_lf-5-mf"
+   ],
+   "pvp": true,
+   "expected": 0.1
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_lf-5-mf",
+    "equipment_weapon_laser_lf-1",
+    "equipment_weapon_laser_lf-5-mf"
+   ],
+   "pvp": false,
+   "expected": 0
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_lf-5-mf",
+    "equipment_weapon_laser_lf-1",
+    "equipment_weapon_laser_lf-5-mf"
+   ],
+   "pvp": true,
+   "expected": 0
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_am-l",
+    "equipment_weapon_laser_am-l",
+    "equipment_weapon_laser_am-l",
+    "equipment_weapon_laser_am-l",
+    "equipment_weapon_laser_am-l"
+   ],
+   "pvp": false,
+   "expected": 0.25
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_am-l",
+    "equipment_weapon_laser_am-l",
+    "equipment_weapon_laser_am-l",
+    "equipment_weapon_laser_am-l",
+    "equipment_weapon_laser_am-l"
+   ],
+   "pvp": true,
+   "expected": 0.25
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_lf-5-al",
+    "equipment_weapon_laser_lf-5-al",
+    "equipment_weapon_laser_lf-5-al",
+    "equipment_weapon_laser_lf-5-al"
+   ],
+   "pvp": false,
+   "expected": 0
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_lf-5-al",
+    "equipment_weapon_laser_lf-5-al",
+    "equipment_weapon_laser_lf-5-al",
+    "equipment_weapon_laser_lf-5-al"
+   ],
+   "pvp": true,
+   "expected": 0.08
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_os-l",
+    "equipment_weapon_laser_os-l",
+    "equipment_weapon_laser_os-l"
+   ],
+   "pvp": false,
+   "expected": 0
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_os-l",
+    "equipment_weapon_laser_os-l",
+    "equipment_weapon_laser_os-l"
+   ],
+   "pvp": true,
+   "expected": 0
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_pr-l",
+    "equipment_weapon_laser_sl-01",
+    "equipment_weapon_laser_caucasus"
+   ],
+   "pvp": false,
+   "expected": 0
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_pr-l",
+    "equipment_weapon_laser_sl-01",
+    "equipment_weapon_laser_caucasus"
+   ],
+   "pvp": true,
+   "expected": 0
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_lf-4-hp",
+    "equipment_weapon_laser_lf-4-hp",
+    "equipment_weapon_laser_lf-4-pd",
+    "equipment_weapon_laser_lf-4-pd",
+    "equipment_weapon_laser_lf-4-pd"
+   ],
+   "pvp": false,
+   "expected": 0
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_lf-4-hp",
+    "equipment_weapon_laser_lf-4-hp",
+    "equipment_weapon_laser_lf-4-pd",
+    "equipment_weapon_laser_lf-4-pd",
+    "equipment_weapon_laser_lf-4-pd"
+   ],
+   "pvp": true,
+   "expected": 0
+  },
+  {
+   "ship": [],
+   "pvp": false,
+   "expected": 0
+  },
+  {
+   "ship": [],
+   "pvp": true,
+   "expected": 0
+  }
+ ],
+ "crit": [
+  {
+   "ship": [
+    "equipment_weapon_laser_lf-5-mf",
+    "equipment_weapon_laser_lf-5-mf",
+    "equipment_weapon_laser_lf-5-mf"
+   ],
+   "expected": [
+    0.0,
+    0
+   ]
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_lf-5-mf",
+    "equipment_weapon_laser_lf-1",
+    "equipment_weapon_laser_lf-5-mf"
+   ],
+   "expected": [
+    0.0,
+    0
+   ]
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_am-l",
+    "equipment_weapon_laser_am-l",
+    "equipment_weapon_laser_am-l",
+    "equipment_weapon_laser_am-l",
+    "equipment_weapon_laser_am-l"
+   ],
+   "expected": [
+    0.0,
+    0
+   ]
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_lf-5-al",
+    "equipment_weapon_laser_lf-5-al",
+    "equipment_weapon_laser_lf-5-al",
+    "equipment_weapon_laser_lf-5-al"
+   ],
+   "expected": [
+    0.0,
+    0
+   ]
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_os-l",
+    "equipment_weapon_laser_os-l",
+    "equipment_weapon_laser_os-l"
+   ],
+   "expected": [
+    0.18,
+    660.0
+   ]
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_pr-l",
+    "equipment_weapon_laser_sl-01",
+    "equipment_weapon_laser_caucasus"
+   ],
+   "expected": [
+    0.0,
+    0
+   ]
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_lf-4-hp",
+    "equipment_weapon_laser_lf-4-hp",
+    "equipment_weapon_laser_lf-4-pd",
+    "equipment_weapon_laser_lf-4-pd",
+    "equipment_weapon_laser_lf-4-pd"
+   ],
+   "expected": [
+    0.0,
+    0
+   ]
+  },
+  {
+   "ship": [],
+   "expected": [
+    0.0,
+    0
+   ]
+  }
+ ],
+ "overdrive": [
+  {
+   "ship": [
+    "equipment_weapon_laser_lf-5-mf",
+    "equipment_weapon_laser_lf-5-mf",
+    "equipment_weapon_laser_lf-5-mf"
+   ],
+   "target": null,
+   "pvp": false,
+   "expected": 0
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_lf-5-mf",
+    "equipment_weapon_laser_lf-5-mf",
+    "equipment_weapon_laser_lf-5-mf"
+   ],
+   "target": null,
+   "pvp": true,
+   "expected": 0
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_lf-5-mf",
+    "equipment_weapon_laser_lf-5-mf",
+    "equipment_weapon_laser_lf-5-mf"
+   ],
+   "target": "Black Light Alien",
+   "pvp": false,
+   "expected": 0
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_lf-5-mf",
+    "equipment_weapon_laser_lf-5-mf",
+    "equipment_weapon_laser_lf-5-mf"
+   ],
+   "target": "Black Light Alien",
+   "pvp": true,
+   "expected": 0
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_lf-5-mf",
+    "equipment_weapon_laser_lf-5-mf",
+    "equipment_weapon_laser_lf-5-mf"
+   ],
+   "target": "Streuner",
+   "pvp": false,
+   "expected": 0
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_lf-5-mf",
+    "equipment_weapon_laser_lf-5-mf",
+    "equipment_weapon_laser_lf-5-mf"
+   ],
+   "target": "Streuner",
+   "pvp": true,
+   "expected": 0
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_lf-5-mf",
+    "equipment_weapon_laser_lf-1",
+    "equipment_weapon_laser_lf-5-mf"
+   ],
+   "target": null,
+   "pvp": false,
+   "expected": 0
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_lf-5-mf",
+    "equipment_weapon_laser_lf-1",
+    "equipment_weapon_laser_lf-5-mf"
+   ],
+   "target": null,
+   "pvp": true,
+   "expected": 0
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_lf-5-mf",
+    "equipment_weapon_laser_lf-1",
+    "equipment_weapon_laser_lf-5-mf"
+   ],
+   "target": "Black Light Alien",
+   "pvp": false,
+   "expected": 0
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_lf-5-mf",
+    "equipment_weapon_laser_lf-1",
+    "equipment_weapon_laser_lf-5-mf"
+   ],
+   "target": "Black Light Alien",
+   "pvp": true,
+   "expected": 0
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_lf-5-mf",
+    "equipment_weapon_laser_lf-1",
+    "equipment_weapon_laser_lf-5-mf"
+   ],
+   "target": "Streuner",
+   "pvp": false,
+   "expected": 0
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_lf-5-mf",
+    "equipment_weapon_laser_lf-1",
+    "equipment_weapon_laser_lf-5-mf"
+   ],
+   "target": "Streuner",
+   "pvp": true,
+   "expected": 0
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_am-l",
+    "equipment_weapon_laser_am-l",
+    "equipment_weapon_laser_am-l",
+    "equipment_weapon_laser_am-l",
+    "equipment_weapon_laser_am-l"
+   ],
+   "target": null,
+   "pvp": false,
+   "expected": 0
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_am-l",
+    "equipment_weapon_laser_am-l",
+    "equipment_weapon_laser_am-l",
+    "equipment_weapon_laser_am-l",
+    "equipment_weapon_laser_am-l"
+   ],
+   "target": null,
+   "pvp": true,
+   "expected": 0
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_am-l",
+    "equipment_weapon_laser_am-l",
+    "equipment_weapon_laser_am-l",
+    "equipment_weapon_laser_am-l",
+    "equipment_weapon_laser_am-l"
+   ],
+   "target": "Black Light Alien",
+   "pvp": false,
+   "expected": 0
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_am-l",
+    "equipment_weapon_laser_am-l",
+    "equipment_weapon_laser_am-l",
+    "equipment_weapon_laser_am-l",
+    "equipment_weapon_laser_am-l"
+   ],
+   "target": "Black Light Alien",
+   "pvp": true,
+   "expected": 0
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_am-l",
+    "equipment_weapon_laser_am-l",
+    "equipment_weapon_laser_am-l",
+    "equipment_weapon_laser_am-l",
+    "equipment_weapon_laser_am-l"
+   ],
+   "target": "Streuner",
+   "pvp": false,
+   "expected": 0
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_am-l",
+    "equipment_weapon_laser_am-l",
+    "equipment_weapon_laser_am-l",
+    "equipment_weapon_laser_am-l",
+    "equipment_weapon_laser_am-l"
+   ],
+   "target": "Streuner",
+   "pvp": true,
+   "expected": 0
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_lf-5-al",
+    "equipment_weapon_laser_lf-5-al",
+    "equipment_weapon_laser_lf-5-al",
+    "equipment_weapon_laser_lf-5-al"
+   ],
+   "target": null,
+   "pvp": false,
+   "expected": 0
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_lf-5-al",
+    "equipment_weapon_laser_lf-5-al",
+    "equipment_weapon_laser_lf-5-al",
+    "equipment_weapon_laser_lf-5-al"
+   ],
+   "target": null,
+   "pvp": true,
+   "expected": 0
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_lf-5-al",
+    "equipment_weapon_laser_lf-5-al",
+    "equipment_weapon_laser_lf-5-al",
+    "equipment_weapon_laser_lf-5-al"
+   ],
+   "target": "Black Light Alien",
+   "pvp": false,
+   "expected": 0
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_lf-5-al",
+    "equipment_weapon_laser_lf-5-al",
+    "equipment_weapon_laser_lf-5-al",
+    "equipment_weapon_laser_lf-5-al"
+   ],
+   "target": "Black Light Alien",
+   "pvp": true,
+   "expected": 0
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_lf-5-al",
+    "equipment_weapon_laser_lf-5-al",
+    "equipment_weapon_laser_lf-5-al",
+    "equipment_weapon_laser_lf-5-al"
+   ],
+   "target": "Streuner",
+   "pvp": false,
+   "expected": 0
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_lf-5-al",
+    "equipment_weapon_laser_lf-5-al",
+    "equipment_weapon_laser_lf-5-al",
+    "equipment_weapon_laser_lf-5-al"
+   ],
+   "target": "Streuner",
+   "pvp": true,
+   "expected": 0
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_os-l",
+    "equipment_weapon_laser_os-l",
+    "equipment_weapon_laser_os-l"
+   ],
+   "target": null,
+   "pvp": false,
+   "expected": 0
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_os-l",
+    "equipment_weapon_laser_os-l",
+    "equipment_weapon_laser_os-l"
+   ],
+   "target": null,
+   "pvp": true,
+   "expected": 0
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_os-l",
+    "equipment_weapon_laser_os-l",
+    "equipment_weapon_laser_os-l"
+   ],
+   "target": "Black Light Alien",
+   "pvp": false,
+   "expected": 0
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_os-l",
+    "equipment_weapon_laser_os-l",
+    "equipment_weapon_laser_os-l"
+   ],
+   "target": "Black Light Alien",
+   "pvp": true,
+   "expected": 0
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_os-l",
+    "equipment_weapon_laser_os-l",
+    "equipment_weapon_laser_os-l"
+   ],
+   "target": "Streuner",
+   "pvp": false,
+   "expected": 0
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_os-l",
+    "equipment_weapon_laser_os-l",
+    "equipment_weapon_laser_os-l"
+   ],
+   "target": "Streuner",
+   "pvp": true,
+   "expected": 0
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_pr-l",
+    "equipment_weapon_laser_sl-01",
+    "equipment_weapon_laser_caucasus"
+   ],
+   "target": null,
+   "pvp": false,
+   "expected": 338
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_pr-l",
+    "equipment_weapon_laser_sl-01",
+    "equipment_weapon_laser_caucasus"
+   ],
+   "target": null,
+   "pvp": true,
+   "expected": 338
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_pr-l",
+    "equipment_weapon_laser_sl-01",
+    "equipment_weapon_laser_caucasus"
+   ],
+   "target": "Black Light Alien",
+   "pvp": false,
+   "expected": 338
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_pr-l",
+    "equipment_weapon_laser_sl-01",
+    "equipment_weapon_laser_caucasus"
+   ],
+   "target": "Black Light Alien",
+   "pvp": true,
+   "expected": 338
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_pr-l",
+    "equipment_weapon_laser_sl-01",
+    "equipment_weapon_laser_caucasus"
+   ],
+   "target": "Streuner",
+   "pvp": false,
+   "expected": 338
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_pr-l",
+    "equipment_weapon_laser_sl-01",
+    "equipment_weapon_laser_caucasus"
+   ],
+   "target": "Streuner",
+   "pvp": true,
+   "expected": 338
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_lf-4-hp",
+    "equipment_weapon_laser_lf-4-hp",
+    "equipment_weapon_laser_lf-4-pd",
+    "equipment_weapon_laser_lf-4-pd",
+    "equipment_weapon_laser_lf-4-pd"
+   ],
+   "target": null,
+   "pvp": false,
+   "expected": 0
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_lf-4-hp",
+    "equipment_weapon_laser_lf-4-hp",
+    "equipment_weapon_laser_lf-4-pd",
+    "equipment_weapon_laser_lf-4-pd",
+    "equipment_weapon_laser_lf-4-pd"
+   ],
+   "target": null,
+   "pvp": true,
+   "expected": 0
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_lf-4-hp",
+    "equipment_weapon_laser_lf-4-hp",
+    "equipment_weapon_laser_lf-4-pd",
+    "equipment_weapon_laser_lf-4-pd",
+    "equipment_weapon_laser_lf-4-pd"
+   ],
+   "target": "Black Light Alien",
+   "pvp": false,
+   "expected": 0
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_lf-4-hp",
+    "equipment_weapon_laser_lf-4-hp",
+    "equipment_weapon_laser_lf-4-pd",
+    "equipment_weapon_laser_lf-4-pd",
+    "equipment_weapon_laser_lf-4-pd"
+   ],
+   "target": "Black Light Alien",
+   "pvp": true,
+   "expected": 0
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_lf-4-hp",
+    "equipment_weapon_laser_lf-4-hp",
+    "equipment_weapon_laser_lf-4-pd",
+    "equipment_weapon_laser_lf-4-pd",
+    "equipment_weapon_laser_lf-4-pd"
+   ],
+   "target": "Streuner",
+   "pvp": false,
+   "expected": 0
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_lf-4-hp",
+    "equipment_weapon_laser_lf-4-hp",
+    "equipment_weapon_laser_lf-4-pd",
+    "equipment_weapon_laser_lf-4-pd",
+    "equipment_weapon_laser_lf-4-pd"
+   ],
+   "target": "Streuner",
+   "pvp": true,
+   "expected": 0
+  },
+  {
+   "ship": [],
+   "target": null,
+   "pvp": false,
+   "expected": 0
+  },
+  {
+   "ship": [],
+   "target": null,
+   "pvp": true,
+   "expected": 0
+  },
+  {
+   "ship": [],
+   "target": "Black Light Alien",
+   "pvp": false,
+   "expected": 0
+  },
+  {
+   "ship": [],
+   "target": "Black Light Alien",
+   "pvp": true,
+   "expected": 0
+  },
+  {
+   "ship": [],
+   "target": "Streuner",
+   "pvp": false,
+   "expected": 0
+  },
+  {
+   "ship": [],
+   "target": "Streuner",
+   "pvp": true,
+   "expected": 0
+  }
+ ],
+ "range": [
+  {
+   "ship": [
+    "equipment_weapon_laser_lf-5-mf",
+    "equipment_weapon_laser_lf-5-mf",
+    "equipment_weapon_laser_lf-5-mf"
+   ],
+   "expected": 1
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_lf-5-mf",
+    "equipment_weapon_laser_lf-1",
+    "equipment_weapon_laser_lf-5-mf"
+   ],
+   "expected": 1
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_am-l",
+    "equipment_weapon_laser_am-l",
+    "equipment_weapon_laser_am-l",
+    "equipment_weapon_laser_am-l",
+    "equipment_weapon_laser_am-l"
+   ],
+   "expected": 1
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_lf-5-al",
+    "equipment_weapon_laser_lf-5-al",
+    "equipment_weapon_laser_lf-5-al",
+    "equipment_weapon_laser_lf-5-al"
+   ],
+   "expected": 1
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_os-l",
+    "equipment_weapon_laser_os-l",
+    "equipment_weapon_laser_os-l"
+   ],
+   "expected": 1
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_pr-l",
+    "equipment_weapon_laser_sl-01",
+    "equipment_weapon_laser_caucasus"
+   ],
+   "expected": 0.75
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_lf-4-hp",
+    "equipment_weapon_laser_lf-4-hp",
+    "equipment_weapon_laser_lf-4-pd",
+    "equipment_weapon_laser_lf-4-pd",
+    "equipment_weapon_laser_lf-4-pd"
+   ],
+   "expected": 1
+  },
+  {
+   "ship": [],
+   "expected": 1
+  }
+ ],
+ "hp": [
+  {
+   "ship": [
+    "equipment_weapon_laser_lf-5-mf",
+    "equipment_weapon_laser_lf-5-mf",
+    "equipment_weapon_laser_lf-5-mf"
+   ],
+   "expected": 0
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_lf-5-mf",
+    "equipment_weapon_laser_lf-1",
+    "equipment_weapon_laser_lf-5-mf"
+   ],
+   "expected": 0
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_am-l",
+    "equipment_weapon_laser_am-l",
+    "equipment_weapon_laser_am-l",
+    "equipment_weapon_laser_am-l",
+    "equipment_weapon_laser_am-l"
+   ],
+   "expected": 0
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_lf-5-al",
+    "equipment_weapon_laser_lf-5-al",
+    "equipment_weapon_laser_lf-5-al",
+    "equipment_weapon_laser_lf-5-al"
+   ],
+   "expected": 0
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_os-l",
+    "equipment_weapon_laser_os-l",
+    "equipment_weapon_laser_os-l"
+   ],
+   "expected": 0
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_pr-l",
+    "equipment_weapon_laser_sl-01",
+    "equipment_weapon_laser_caucasus"
+   ],
+   "expected": 0
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_lf-4-hp",
+    "equipment_weapon_laser_lf-4-hp",
+    "equipment_weapon_laser_lf-4-pd",
+    "equipment_weapon_laser_lf-4-pd",
+    "equipment_weapon_laser_lf-4-pd"
+   ],
+   "expected": 0.01
+  },
+  {
+   "ship": [],
+   "expected": 0
+  }
+ ],
+ "slow": [
+  {
+   "ship": [
+    "equipment_weapon_laser_lf-5-mf",
+    "equipment_weapon_laser_lf-5-mf",
+    "equipment_weapon_laser_lf-5-mf"
+   ],
+   "expected": null
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_lf-5-mf",
+    "equipment_weapon_laser_lf-1",
+    "equipment_weapon_laser_lf-5-mf"
+   ],
+   "expected": null
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_am-l",
+    "equipment_weapon_laser_am-l",
+    "equipment_weapon_laser_am-l",
+    "equipment_weapon_laser_am-l",
+    "equipment_weapon_laser_am-l"
+   ],
+   "expected": null
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_lf-5-al",
+    "equipment_weapon_laser_lf-5-al",
+    "equipment_weapon_laser_lf-5-al",
+    "equipment_weapon_laser_lf-5-al"
+   ],
+   "expected": [
+    0.1,
+    0.15,
+    1
+   ]
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_os-l",
+    "equipment_weapon_laser_os-l",
+    "equipment_weapon_laser_os-l"
+   ],
+   "expected": null
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_pr-l",
+    "equipment_weapon_laser_sl-01",
+    "equipment_weapon_laser_caucasus"
+   ],
+   "expected": null
+  },
+  {
+   "ship": [
+    "equipment_weapon_laser_lf-4-hp",
+    "equipment_weapon_laser_lf-4-hp",
+    "equipment_weapon_laser_lf-4-pd",
+    "equipment_weapon_laser_lf-4-pd",
+    "equipment_weapon_laser_lf-4-pd"
+   ],
+   "expected": null
+  },
+  {
+   "ship": [],
+   "expected": null
+  }
+ ],
+ "ammo": [
+  {
+   "event": "immortal_union",
+   "ammo": "ammunition_laser_ucb-100",
+   "tip": null,
+   "name": "Charopos",
+   "active": true,
+   "expected": 6
+  },
+  {
+   "event": "immortal_union",
+   "ammo": "ammunition_laser_ucb-100",
+   "tip": null,
+   "name": "Charopos",
+   "active": false,
+   "expected": null
+  },
+  {
+   "event": "prosperous",
+   "ammo": "ammunition_laser_ucb-100",
+   "tip": "77",
+   "name": "Emperor",
+   "active": true,
+   "expected": 7.5
+  },
+  {
+   "event": "prosperous",
+   "ammo": "ammunition_laser_ucb-100",
+   "tip": "77",
+   "name": "Emperor",
+   "active": false,
+   "expected": null
+  },
+  {
+   "event": "prosperous",
+   "ammo": "ammunition_laser_spacecup_group-c",
+   "tip": "77",
+   "name": "Emperor",
+   "active": true,
+   "expected": 7.5
+  },
+  {
+   "event": "prosperous",
+   "ammo": "ammunition_laser_spacecup_group-c",
+   "tip": "77",
+   "name": "Emperor",
+   "active": false,
+   "expected": null
+  },
+  {
+   "event": "protegit",
+   "ammo": "ammunition_laser_ucb-100",
+   "tip": "event_devolarium_aberration",
+   "name": null,
+   "active": true,
+   "expected": 6
+  },
+  {
+   "event": "protegit",
+   "ammo": "ammunition_laser_ucb-100",
+   "tip": "event_devolarium_aberration",
+   "name": null,
+   "active": false,
+   "expected": null
+  },
+  {
+   "event": "empyrian",
+   "ammo": "ammunition_laser_ucb-100",
+   "tip": "46",
+   "name": null,
+   "active": true,
+   "expected": 7.5
+  },
+  {
+   "event": "empyrian",
+   "ammo": "ammunition_laser_ucb-100",
+   "tip": "46",
+   "name": null,
+   "active": false,
+   "expected": null
+  },
+  {
+   "event": "hitac",
+   "ammo": "ammunition_laser_rsb-75",
+   "tip": null,
+   "name": "Hitac",
+   "active": true,
+   "expected": 7.5
+  },
+  {
+   "event": "hitac",
+   "ammo": "ammunition_laser_rsb-75",
+   "tip": null,
+   "name": "Hitac",
+   "active": false,
+   "expected": null
+  }
+ ],
+ "fervor": [
+  {
+   "ship": [
+    "equipment_weapon_laser_am-l"
+   ],
+   "steps": [
+    {
+     "now": 0,
+     "level": 1,
+     "bonus": 0.05
+    },
+    {
+     "now": 1,
+     "level": 2,
+     "bonus": 0.26
+    },
+    {
+     "now": 2,
+     "level": 3,
+     "bonus": 0.48
+    },
+    {
+     "now": 3,
+     "level": 4,
+     "bonus": 0.71
+    },
+    {
+     "now": 10,
+     "level": 5,
+     "bonus": 0.95
+    },
+    {
+     "now": 11,
+     "level": 5,
+     "bonus": 0.95
+    }
+   ]
+  }
+ ]
+}

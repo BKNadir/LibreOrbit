@@ -13,8 +13,8 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 - Requêtes du protocole : **305 / 308** cases cochées, 3 BLOQUÉES, soit **292 / 295** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
-- Modules Python : **17 complets**, 29 partiels,
-  69 à faire.
+- Modules Python : **19 complets**, 29 partiels,
+  67 à faire.
 
 ## 1. Protocole du serveur de jeu
 
@@ -516,12 +516,12 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [ ] | `invasion.py` | 126 | à porter |
 | [~] | `inventory.py` | 182 | filtre et inventaire lu par la connexion ; requêtes à faire |
 | [ ] | `labyrinth.py` | 321 | à porter |
-| [ ] | `lasers.py` | 151 | à porter |
+| [x] | `lasers.py` | 151 | lo-game::lasers (`crates/lo-game/tests/lasers.rs`, fixture de `tools/lasers_diff/gen_fixture.py` : tirs semés, bonus, critiques, overdrive, portée, PV, ralentissement, munitions d'événement, Fervor) |
 | [ ] | `launcher.py` | 115 | à porter |
 | [~] | `legacy_protocol.py` | 88 | réponses aux clés `S|CFG`, `AEQ`, `LF` et `JCPU` ; `i` et `XCP` à faire |
 | [ ] | `live_status.py` | 105 | à porter |
 | [x] | `login_calendar.py` | 79 | lo-game::login_calendar (`tools/profile_diff`) |
-| [ ] | `loot.py` | 123 | à porter |
+| [x] | `loot.py` | 123 | lo-game::loot (`crates/lo-game/tests/loot.rs`, fixture de `tools/loot_diff/gen_fixture.py` : apparitions, délais, objets uniques, tirages semés, compteurs de clés) ; la collecte par le monde reste à faire |
 | [ ] | `low.py` | 326 | à porter |
 | [x] | `mail.py` | 317 | lo-game::mail (`tools/game_diff` mail_*) |
 | [x] | `map_layout.py` | 253 | lo-game::map_layout (`tools/map_diff`) |
