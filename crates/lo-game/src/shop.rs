@@ -3525,7 +3525,7 @@ impl Shop {
             }
             return Some(msgs);
         }
-        if items.ores.get(loot).is_some() {
+        if items.ores.contains_key(loot) {
             let t = items.ores[loot];
             let totals = p.add_ores(&[(t, n)], settings);
             msgs.push((
@@ -5346,7 +5346,7 @@ fn on_loan(
 fn loose_item(items: &ItemData, loot: &str) -> bool {
     items.e["drone_designs"].get(loot).is_some()
         || items.e["pet"]["designs"].get(loot).is_some()
-        || items.ores.get(loot).is_some()
+        || items.ores.contains_key(loot)
         || items.o6["resonator"]["items"].get(loot).is_some()
         || matches!(pet_slot_for(loot), Some("gears") | Some("protocols"))
 }
