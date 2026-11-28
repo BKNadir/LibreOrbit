@@ -297,7 +297,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 
 - [x] `EternalBlacklightChooseOptionRequest` — `tools/game_diff` ebl_choose (sans run : `EternalBlacklightBoosterInfoCommand` à trois options vides, aucun point, identique) ; choix réel et run à porter
 - [x] `ExpeditionActivateShipRequest` — `tools/game_diff` exp_activate:0 (vaisseau hors roster : écran « This ship cannot be used. », identique) ; départ réel, permis et carte à porter
-- [!] `ExpeditionBackRequest` — BLOQUÉ : le fork ne renvoie rien lui-même : la session change de carte (`game.change_map` : arrêt du monde, `JumpToServerCommand`, paquet d'entrée de la carte de la station, position enregistrée), et le changement de carte de `world.py` n'est pas porté
+- [x] `ExpeditionBackRequest` — porté : `change_map` (arrêt du monde, `JumpToServerCommand`, paquet d'entrée de la carte, position enregistrée) vers la carte d'origine de la faction (1/5/9) ; vérifié en TCP (6 → 5) ; comparaison `game_diff` à refaire
 - [x] `ExpeditionBuyTicketRequest` — `tools/game_diff` exp_ticket (refus sans uridium ; achat avec `--money` : permis, argent et information identiques)
 - [x] `ExpeditionInfoRequest` — `tools/game_diff` exp_info (`ExpeditionInfoCommand` identique octet pour octet : niveau, permis, classement, récompenses, première fois, fin du mois)
 - [x] `ExpeditionJumpTargetLevelRequest` — `tools/game_diff` exp_jump:6 (saut impossible : `ExpeditionJumpTargetLevelCommand`, texte et information identiques) ; saut réel à comparer avec des niveaux atteints

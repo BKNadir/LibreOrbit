@@ -445,6 +445,7 @@ fn main() {
             "sc_exit" => {
                 p.send(Struct::new("SectorControlMatchExitRequest"));
             }
+            "exp_back" => p.send(Struct::new("ExpeditionBackRequest")),
             "exp_info" => {
                 p.send(Struct::new("ExpeditionInfoRequest"));
             }

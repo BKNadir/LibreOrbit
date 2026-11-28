@@ -3539,6 +3539,39 @@ impl Session {
                 }
                 Ok(())
             }
+            "ExpeditionBackRequest" => {
+                // pve_modes.py: back to the company's home map (X-1), at its station.
+                let now = lo_core::pytime::now();
+                let (fac, map_id) = {
+                    let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    (
+                        p.d["pilot"].get("factionId").and_then(Value::as_i64),
+                        p.d["position"]["mapId"].as_i64().unwrap_or(5),
+                    )
+                };
+                let home = match fac.unwrap_or(1) {
+                    1 => 1,
+                    2 => 5,
+                    3 => 9,
+                    _ => 5,
+                };
+                let pos = self
+                    .game
+                    .templates
+                    .station(&self.game.links, home, fac)
+                    .and_then(|s| {
+                        Some((
+                            s.get("posX").and_then(Value::as_f64)?,
+                            s.get("posY").and_then(Value::as_f64)?,
+                        ))
+                    })
+                    .unwrap_or_else(|| {
+                        let (x, y) = self.game.links.arrival(map_id, home, fac);
+                        (x.as_f64().unwrap_or(0.0), y.as_f64().unwrap_or(0.0))
+                    });
+                self.change_map(home, pos.0, pos.1, now);
+                Ok(())
+            }
             "KillScreenRepairRequest" => {
                 // The station's free repair: full HP and shield, then back to the home map.
                 let now = lo_core::pytime::now();

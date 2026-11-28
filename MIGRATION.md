@@ -36,10 +36,11 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   `OreMined`) ; `MapCmd::Attack`/`Collect`/`SpawnAlien` traités par la tâche de carte. Tests `map_sim` : alien tué en
   deux tirs, rechargement, récompense reçue, boîte et minerai collectés. La session de jeu garde sa simulation
   actuelle jusqu'à sa réécriture (parité) ; la carte est la référence pour le scénario (étape 8).
-- [x] **6. Portails et `change_map`** (mécanisme) — `Portal`, `MapCmd::UsePortal`, `GameEvent::PortalUsed` +
-  `SessionMsg::ChangeMap`, dégâts/mort/réparation (`Died`) et `MapRegistry::transfer` (quitter une carte, rejoindre
-  l'autre) ; testés dans `map_sim`. **Reste à faire** : brancher ces commandes dans la session pour débloquer les trois
-  requêtes BLOQUÉES (`ExpeditionBackRequest`, `ApotheosisProgressRequest`, `PublicWorldBossRequest`), qui le restent.
+- [x] **6. Portails et `change_map`** — `Portal`, `MapCmd::UsePortal`, `GameEvent::PortalUsed` +
+  `SessionMsg::ChangeMap`, dégâts/mort/réparation et `MapRegistry::transfer`. La session a `enter_map` (extrait de
+  `start_world`) et `change_map` : arrêt du monde, `JumpToServerCommand`, `login_batch('entry', first=False)` ;
+  `JumpRequest` saute par le premier portail de la carte (vérifié 5 → 6 → 5). `ExpeditionBackRequest` est débloquée.
+  `ApotheosisProgressRequest` et `PublicWorldBossRequest` restent BLOQUÉES (événements non portés, voir PARITY.md).
 - [x] **7. Bus d'événements** (socle) — `lo_game::progression` : trait `Progression`, `Bus` ordonné, adaptateur
   `Counters` (compteurs de rangs via `ranks::event`) ; les événements de la carte sont publiés à la session
   (`SessionMsg::Events`) et appliqués au profil. **Reste à faire** : brancher quêtes, succès, passes et astuces comme
