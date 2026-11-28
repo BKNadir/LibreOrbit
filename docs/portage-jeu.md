@@ -91,6 +91,17 @@ sauvegarde, messages adaptés au profil (`patch_template`), monde de la carte (e
   (N.O.V.A., QFC, Synthesis…), modes (EBL, Rogue-Lite, Escort), événements supplémentaires,
   puis le monde de la carte (aliens, boîtes, minerais) au chargement.
 
+## Requêtes de la boutique dans la session
+
+`Session::on_packet` répond maintenant à `ShopItemListRequest` (`shop.rs::shop_list`, journal
+`shop/hangar: ShopItemListRequest` comme `game.py`) et à `HangarShipFavouriteRequest` (`shop.rs::favourite`, avec le
+journal `hangar: <lootId> favorite evet|no`). Les portes de vente d'OpenOrbit (`stores.shop_gate`, branchées au
+moment où la session construit la boutique) sont portées dans `shop.rs` (`gate_ok_at`, `shop_gate`, `bought_set`) et
+prennent le calendrier des événements et le profil en argument ; `gate_ok` sans calendrier reste exposé pour
+`inventory_query`. Vérification : `tools/game_diff/compare.py … version,login,ready,shoplists` (11 catégories
+identiques) et `… favourite:@ship:1,favourite:@ship:0` (0 différence sur les deux réponses). L'outil accepte
+`--only=<Message>` pour n'afficher que les écarts d'un message et `--keep` pour garder les dossiers temporaires.
+
 ## Monde de la carte (premier morceau)
 
 `lo_game::world` reprend le début de `world.py` : à la première `ReadyRequest`, les aliens de la carte (`npc.json`,

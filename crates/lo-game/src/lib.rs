@@ -38,6 +38,7 @@ use lo_core::{GameData, Layout, LogDir};
 use lo_protocol::display::{fmt, redact, secrets_of};
 use lo_protocol::{Framer, Spec, Struct, frame};
 use lo_save::Profile;
+use lo_save::hangar::py_str;
 use serde_json::{Value, json};
 use std::net::SocketAddr;
 use std::path::PathBuf;
@@ -526,6 +527,36 @@ impl Session {
                     self.send_bundle(msgs, "shop/hangar: ShopItemListRequest")
                         .await
                 }
+            }
+            "HangarShipFavouriteRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let sid = py_str(f.get("shipId").unwrap_or(&Value::Null));
+                    let wanted = truthy(f.get("favourite").unwrap_or(&Value::Null));
+                    let msgs = game.shop.favourite(
+                        &game.items,
+                        &game.ship_modules,
+                        &game.settings,
+                        &mut p,
+                        &mut self.rng,
+                        &f,
+                        lo_core::pytime::now(),
+                    );
+                    // game.py: `hangar: <lootId> favorite (evet|no)`, on the success path only
+                    if msgs.first().is_some_and(|m| m.1["resultId"] == json!(1))
+                        && let Some(loot) = p.d["ships"][&sid]["lootId"].as_str()
+                    {
+                        game.log(&format!(
+                            "   hangar: {loot} favorite {}",
+                            if wanted { "evet" } else { "no" }
+                        ));
+                    }
+                    msgs
+                };
+                self.send_bundle(msgs, "shop/hangar: HangarShipFavouriteRequest")
+                    .await
             }
             "MoveRequest" => {
                 let g = |k: &str| d.msg.get(k).and_then(|v| v.as_f64()).unwrap_or(0.0);

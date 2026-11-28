@@ -294,7 +294,7 @@ impl ShipModules {
         let r = self.restab(&loot);
         let retain: Vec<Value> = RETAIN
             .iter()
-            .map(|(l, n)| json!({"lootId": l, "amount": n, "modifier": ""}))
+            .map(|(l, n)| json!({"_": "LootModule", "lootId": l, "amount": n, "modifier": ""}))
             .collect();
         let attributes: Vec<Value> = rec["attribute"]
             .as_array()
@@ -302,12 +302,14 @@ impl ShipModules {
             .flatten()
             .map(|a| {
                 json!({
+                    "_": "UnstableAttributeModule",
                     "attribute": a.get(0).cloned().unwrap_or(Value::Null),
                     "boostValue": py_round2(a.get(1).and_then(num).unwrap_or(0.0) * 100.0),
                 })
             })
             .collect();
         Some(json!({
+            "_": "UnstableModuleModule",
             "recycleReturns": r.get("refund").cloned().unwrap_or(Value::Null),
             "rerollsMax": r.get("right").cloned().unwrap_or(Value::Null),
             "rerollCost": r.get("charge").cloned().unwrap_or(Value::Null),
@@ -322,7 +324,7 @@ impl ShipModules {
 
     /// `shard_cmd(p)`: the shards and chips left.
     pub fn shard_cmd(&self, p: &Profile) -> Value {
-        json!({"chipLeft": resource_value(p, CHIP), "shardsLeft": resource_value(p, SHARD)})
+        json!({"_": "UnstableModulesShardCommand", "chipLeft": resource_value(p, CHIP), "shardsLeft": resource_value(p, SHARD)})
     }
 
     /// `list_cmd(p)`: every unstable module in the inventory (`resetUI` follows `reset`). The particle cannons and
@@ -343,6 +345,7 @@ impl ShipModules {
         (
             "UnstableModulesListCommand".to_string(),
             json!({
+                "_": "UnstableModulesListCommand",
                 "allModules": all,
                 "resetUI": false,
                 "isDiscountRunning": false,

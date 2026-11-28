@@ -108,6 +108,11 @@ def clock_only(x, y, key=None):
 
 def main():
     base = make_save(tempfile.mkdtemp(prefix='lo_game_base_'))
+    # `@ship` in the steps: the save's first ship id (they are drawn when the profile is made)
+    global STEPS
+    profile = json.load(open(os.path.join(base, 'slots', 'main', 'profile.json'), encoding='utf8'))
+    if '@ship' in STEPS:
+        STEPS = STEPS.replace('@ship', next(iter(profile['ships'])))
     py, pyl = run('python', base)
     rs, rsl = run('rust', base)
     # messages aligned (difflib): a missing or extra message counts once instead of shifting everything after it

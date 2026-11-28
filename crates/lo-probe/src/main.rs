@@ -189,6 +189,16 @@ fn main() {
                 let cat = parts.get(1).copied().unwrap_or("");
                 p.send(Struct::new("ShopItemListRequest").with("category", cat));
             }
+            "favourite" => {
+                // favourite:<shipId>:<1|0>
+                let sid: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                let on = parts.get(2).copied().unwrap_or("1") == "1";
+                p.send(
+                    Struct::new("HangarShipFavouriteRequest")
+                        .with("favourite", on)
+                        .with("shipId", sid),
+                );
+            }
             "wait" => {
                 let s: f64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(1.0);
                 p.read(Some(Duration::from_secs_f64(s)));
