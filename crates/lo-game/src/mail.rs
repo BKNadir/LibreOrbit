@@ -497,6 +497,230 @@ pub fn blacklist(
     )]
 }
 
+/// `Mail.add` with the sender, the type-specific fields and the box choice.
+#[allow(clippy::too_many_arguments)]
+pub fn add_record(
+    p: &mut Profile,
+    now: f64,
+    kind: i64,
+    subject: &str,
+    body: &str,
+    sender: &str,
+    sender_id: i64,
+    extra: &Map<String, Value>,
+    inbox: bool,
+) -> Value {
+    let m = d(p);
+    let mid = m["order"].clone();
+    m["order"] = match mid.as_i64() {
+        Some(i) => json!(i + 1),
+        None => json!(lo_save::hangar::num(&mid).unwrap_or(0.0) + 1.0),
+    };
+    let mut rec = json!({
+        "id": mid, "type": kind, "state": if inbox { UNREAD } else { READ }, "date": stamp(now),
+        "subject": subject, "text": body, "sender": sender, "sender_id": sender_id,
+        "attachments": [], "attachment_claimed": true,
+    });
+    if let Some(o) = rec.as_object_mut() {
+        for (k, v) in extra {
+            o.insert(k.clone(), v.clone());
+        }
+    }
+    let key = if inbox { "incoming" } else { "outgoing" };
+    let bx = m[key].as_array_mut().expect("box");
+    bx.insert(0, rec.clone());
+    if bx.len() > BOX_LIMIT {
+        let tail: Vec<Value> = bx
+            .split_off(BOX_LIMIT)
+            .into_iter()
+            .filter(|r| {
+                !r.get("attachment_claimed")
+                    .is_none_or(lo_core::settings::truthy)
+            })
+            .collect();
+        bx.extend(tail);
+    }
+    p.mark_dirty();
+    rec
+}
+
+fn stack(shop: &crate::shop::Shop, key: &str) -> Value {
+    shop.stack_msg(key)
+}
+
+/// `Mail.send`: a message to oneself in single player (other players need the friend server).
+pub fn send(
+    p: &mut Profile,
+    shop: &crate::shop::Shop,
+    f: &Value,
+    now: f64,
+    log: &dyn Fn(&str),
+) -> Vec<crate::bundles::Msg> {
+    let reply = |_p: &Profile, ok: bool, key: &str, info: Option<Value>| {
+        vec![(
+            "UserMessageSendCommand".to_string(),
+            json!({
+                "textCommand": stack(shop, &format!("{key}_text")), "success": ok,
+                "messageInfoCommand": info, "titleCommand": stack(shop, &format!("{key}_title")),
+                "captchaStatus": 0,
+            }),
+        )]
+    };
+    let clan = f.get("recipientType").and_then(Value::as_str) == Some("clan");
+    let mut names: Vec<String> = f
+        .get("recipients")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .collect();
+    if clan {
+        // the clan's members: no clan in single player
+        names = Vec::new();
+    }
+    if names.is_empty() {
+        return reply(p, false, "messaging_errorLayer_noRecipient", None);
+    }
+    if !clan && names.len() > 5 {
+        return reply(p, false, "messaging_errorLayer_tooManyRecipients", None);
+    }
+    let subject = f
+        .get("subject")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    let body = f
+        .get("body")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    if subject.chars().count() < 3 {
+        return reply(p, false, "messaging_errorLayer_subjectTooShort", None);
+    }
+    if subject.chars().count() > 50 {
+        return reply(p, false, "messaging_errorLayer_subjectTooLong", None);
+    }
+    if body.trim().chars().count() < 5 {
+        return reply(p, false, "messaging_errorLayer_bodyTooShort", None);
+    }
+    if body.chars().count() > 5000 {
+        return reply(p, false, "messaging_errorLayer_bodyTooLong", None);
+    }
+    let own = p.d["pilot"]["userName"].as_str().unwrap_or("").to_string();
+    if names.iter().any(|n| !n.eq_ignore_ascii_case(&own)) {
+        log(&format!("   mail: no recipient: {names:?}"));
+        return reply(p, false, "messaging_errorLayer_noRecipient", None);
+    }
+    let uid = p.d["pilot"]["userId"].as_i64().unwrap_or(0);
+    let mut extra = Map::new();
+    extra.insert("recipients".into(), json!([own]));
+    extra.insert("recipient_ids".into(), json!([uid]));
+    if clan {
+        extra.insert(
+            "clanTag".into(),
+            p.d["pilot"].get("clanTag").cloned().unwrap_or(json!("")),
+        );
+    }
+    let subject = subject.chars().take(50).collect::<String>();
+    let body = body.chars().take(5000).collect::<String>();
+    let kind = if clan { CLAN } else { USER };
+    let sent = add_record(p, now, kind, &subject, &body, &own, uid, &extra, false);
+    let mut out = reply(
+        p,
+        true,
+        "messaging_successLayer_messageSent",
+        Some(info(p, &sent, false)),
+    );
+    let got = add_record(p, now, kind, &subject, &body, &own, uid, &extra, true);
+    out.push((
+        "UserMessageNewCommand".to_string(),
+        json!({"userMessageInfoCommand": info(p, &got, true), "unreadCount": unread(p)}),
+    ));
+    log(&format!("   mail sent: {subject} -> ['{own}']"));
+    out
+}
+
+/// `Mail.loot`: the attachments of the messages, claimed through the shop's reward path.
+pub fn loot(
+    p: &mut Profile,
+    ids: &Value,
+    reward: &mut dyn FnMut(&mut Profile, &str, i64) -> Vec<crate::bundles::Msg>,
+    log: &dyn Fn(&str),
+) -> Vec<crate::bundles::Msg> {
+    let want = ids
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|v| lo_save::hangar::num(v).map(|n| n as i64))
+        .collect::<Vec<_>>();
+    // (message id, subject, attachments)
+    type Attachment = (String, i64);
+    type Claim = (i64, String, Vec<Attachment>);
+    let mut rows: Vec<Claim> = Vec::new();
+    for r in p.d["mailer"]["incoming"].as_array().into_iter().flatten() {
+        let id = r["id"].as_i64().unwrap_or(0);
+        let claimed = r
+            .get("attachment_claimed")
+            .is_none_or(lo_core::settings::truthy);
+        if !want.contains(&id) || claimed {
+            continue;
+        }
+        let atts: Vec<(String, i64)> = r["attachments"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|a| {
+                Some((
+                    a.get(0)?.as_str()?.to_string(),
+                    lo_save::hangar::num(a.get(1)?)? as i64,
+                ))
+            })
+            .collect();
+        rows.push((id, r["subject"].as_str().unwrap_or("").to_string(), atts));
+    }
+    let mut msgs = Vec::new();
+    let mut done: Vec<i64> = Vec::new();
+    for (id, subject, atts) in rows {
+        for r in p.d["mailer"]["incoming"]
+            .as_array_mut()
+            .into_iter()
+            .flatten()
+        {
+            if r["id"].as_i64() == Some(id) {
+                r["attachment_claimed"] = json!(true);
+            }
+        }
+        p.mark_dirty();
+        for (loot, n) in &atts {
+            msgs.extend(reward(p, loot, *n));
+        }
+        done.push(id);
+        let shown = atts
+            .iter()
+            .map(|(l, n)| format!("['{l}', {n}]"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        log(&format!("   mail attachments claimed: {subject} [{shown}]"));
+    }
+    let mut out: Vec<crate::bundles::Msg> =
+        vec![("UserMessageLootCommand".to_string(), json!({"ids": done}))];
+    out.extend(msgs);
+    if let Some(first) = done.first() {
+        let pos = p.d["mailer"]["incoming"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .position(|r| r["id"].as_i64() == Some(*first))
+            .unwrap_or(0);
+        let start = pos / PAGE * PAGE;
+        out.push(box_cmd(p, true, Some(&json!(start))));
+    }
+    out
+}
+
 /// `UserMessageGetTargetCommand`: the sending conditions.
 pub fn targets() -> crate::bundles::Msg {
     let list: Vec<Value> = [

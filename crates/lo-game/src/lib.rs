@@ -1800,45 +1800,83 @@ impl Session {
             | "UserMessageNoteUpdateRequest"
             | "UserMessageNoteDeleteRequest"
             | "BlackListAddRequest"
-            | "BlackListDeleteRequest" => {
+            | "BlackListDeleteRequest"
+            | "UserMessageSendRequest"
+            | "UserMessageLootRequest" => {
                 let msgs = {
                     let game = self.game.clone();
                     let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
                     let f = d.msg.to_json(true);
                     let now = lo_core::pytime::now();
-                    match name {
-                        "UserMessageInitRequest" => vec![mail::init_cmd(&p)],
-                        "UserMessageGetTargetRequest" => vec![mail::targets()],
-                        "UserMessageInboxListRequest" => {
-                            let f = d.msg.to_json(true);
-                            vec![mail::box_cmd(&p, true, f.get("startIndex"))]
-                        }
-                        "UserMessageOutboxListRequest" => {
-                            let f = d.msg.to_json(true);
-                            vec![mail::box_cmd(&p, false, f.get("startIndex"))]
-                        }
-                        "UserMessageDeleteRequest" => mail::delete(
+                    if name == "UserMessageSendRequest" {
+                        let log = |s: &str| game.log(s);
+                        mail::send(&mut p, &game.shop, &f, now, &log)
+                    } else if name == "UserMessageLootRequest" {
+                        let log = |s: &str| game.log(s);
+                        let menu = self.menu.status_cache.clone();
+                        let mut rng = std::mem::take(&mut self.rng);
+                        let mut reward = |p: &mut Profile, loot: &str, n: i64| {
+                            game.shop
+                                .reward(
+                                    &game.items,
+                                    &game.ship_modules,
+                                    &game.skill_tree,
+                                    &game.settings,
+                                    Some(&game.cal),
+                                    p,
+                                    &mut rng,
+                                    &menu,
+                                    loot,
+                                    n,
+                                    1,
+                                    now,
+                                    &log,
+                                )
+                                .unwrap_or_default()
+                        };
+                        let msgs = mail::loot(
                             &mut p,
-                            &game.shop,
-                            f.get("inbox").is_some_and(truthy),
-                            f.get("deleteIds").unwrap_or(&Value::Null),
-                        ),
-                        "UserMessageUpdateStatusRequest" => mail::status(
-                            &mut p,
-                            &game.shop,
-                            f.get("inbox").is_some_and(truthy),
-                            f.get("status")
-                                .and_then(Value::as_i64)
-                                .unwrap_or(mail::READ),
                             f.get("ids").unwrap_or(&Value::Null),
-                        ),
-                        n if n.starts_with("UserMessageNote") => {
-                            mail::notes(&mut p, &game.shop, n, &f, now)
+                            &mut reward,
+                            &log,
+                        );
+                        self.rng = rng;
+                        msgs
+                    } else {
+                        match name {
+                            "UserMessageInitRequest" => vec![mail::init_cmd(&p)],
+                            "UserMessageGetTargetRequest" => vec![mail::targets()],
+                            "UserMessageInboxListRequest" => {
+                                let f = d.msg.to_json(true);
+                                vec![mail::box_cmd(&p, true, f.get("startIndex"))]
+                            }
+                            "UserMessageOutboxListRequest" => {
+                                let f = d.msg.to_json(true);
+                                vec![mail::box_cmd(&p, false, f.get("startIndex"))]
+                            }
+                            "UserMessageDeleteRequest" => mail::delete(
+                                &mut p,
+                                &game.shop,
+                                f.get("inbox").is_some_and(truthy),
+                                f.get("deleteIds").unwrap_or(&Value::Null),
+                            ),
+                            "UserMessageUpdateStatusRequest" => mail::status(
+                                &mut p,
+                                &game.shop,
+                                f.get("inbox").is_some_and(truthy),
+                                f.get("status")
+                                    .and_then(Value::as_i64)
+                                    .unwrap_or(mail::READ),
+                                f.get("ids").unwrap_or(&Value::Null),
+                            ),
+                            n if n.starts_with("UserMessageNote") => {
+                                mail::notes(&mut p, &game.shop, n, &f, now)
+                            }
+                            "BlackListAddRequest" | "BlackListDeleteRequest" => {
+                                mail::blacklist(&mut p, &game.shop, name, &f)
+                            }
+                            _ => vec![mail::blacklist_get(&p)],
                         }
-                        "BlackListAddRequest" | "BlackListDeleteRequest" => {
-                            mail::blacklist(&mut p, &game.shop, name, &f)
-                        }
-                        _ => vec![mail::blacklist_get(&p)],
                     }
                 };
                 self.send_bundle(msgs, &format!("sosyal: {name}")).await

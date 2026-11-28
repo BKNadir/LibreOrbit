@@ -335,6 +335,30 @@ fn main() {
                         .with("deleteIds", lo_protocol::Value::List(vec![id.into()])),
                 );
             }
+            "mail_loot" => {
+                // mail_loot:<id>
+                let id: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(
+                    Struct::new("UserMessageLootRequest")
+                        .with("ids", lo_protocol::Value::List(vec![id.into()])),
+                );
+            }
+            "mail_send" => {
+                // mail_send:<recipient>:<subject>:<body>
+                let to = parts.get(1).copied().unwrap_or("");
+                let subject = parts.get(2).copied().unwrap_or("Subject");
+                let body = parts.get(3).copied().unwrap_or("Body text");
+                p.send(
+                    Struct::new("UserMessageSendRequest")
+                        .with("subject", subject)
+                        .with("body", body)
+                        .with("recipientType", "")
+                        .with("recipients", lo_protocol::Value::List(vec![to.into()]))
+                        .with("parentId", 0i32)
+                        .with("parentType", 0i32)
+                        .with("hCaptchaToken", ""),
+                );
+            }
             "note_list" => p.send(Struct::new("UserMessageNoteListRequest")),
             "note_add" => p.send(
                 Struct::new("UserMessageNoteAddRequest")

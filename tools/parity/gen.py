@@ -56,6 +56,8 @@ DONE = {
     'UserMessageNoteDeleteRequest': "`tools/game_diff` note_delete (identifiant absent : refus identique)",
     'BlackListAddRequest': "`tools/game_diff` blacklist_add (`BlackListAddCommand` identique)",
     'BlackListDeleteRequest': "`tools/game_diff` blacklist_del (`BlackListDeleteCommand` identique)",
+    'UserMessageSendRequest': "`tools/game_diff` mail_send (envoi à soi-même, 3 refus ; à l'horodatage près)",
+    'UserMessageLootRequest': "`tools/game_diff` mail_loot (liste vide ; récupération réelle à comparer avec un message à pièces jointes)",
     'UIButtonTriggerRequest': "`tools/game_diff` button (aucune réponse ; sortie : décompte de 5 s, `0|l`, déconnexion) — fenêtres ship_warp/Plutus non portées",
     'LogoutCancelRequest': "`tools/game_diff` logout_cancel (`0|t`, journal `exit cancelled`)",
     'LogbookDataListRequest': "`tools/game_diff` logbook (page 0 identique)",
@@ -121,6 +123,7 @@ DONE_MODULES = {
     'ranks.py': 'lo-game::ranks (`tools/profile_diff`)',
     'login_calendar.py': 'lo-game::login_calendar (`tools/profile_diff`)',
     'web.py': 'lo-web (`tools/web_diff`)',
+    'mail.py': 'lo-game::mail (`tools/game_diff` mail_*)',
 }
 
 # Modules ported for the part the login needs; their requests are still to do.

@@ -11,9 +11,9 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **82 / 292** cases cochées, soit **77 / 279** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **84 / 292** cases cochées, soit **79 / 279** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **3 / 6** clés faites.
-- Modules Python : **10 complets**, 15 partiels,
+- Modules Python : **11 complets**, 15 partiels,
   89 à faire.
 
 ## 1. Protocole du serveur de jeu
@@ -252,13 +252,13 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `UserMessageGetTargetRequest` — `tools/game_diff` mail_targets (conditions d'envoi identiques)
 - [x] `UserMessageInboxListRequest` — `tools/game_diff` mail_inbox (message de bienvenue identique à l'horodatage près)
 - [x] `UserMessageInitRequest` — `tools/game_diff` mail_init (`UserMessageInitCommand` identique)
-- [ ] `UserMessageLootRequest`
+- [x] `UserMessageLootRequest` — `tools/game_diff` mail_loot (liste vide ; récupération réelle à comparer avec un message à pièces jointes)
 - [x] `UserMessageNoteAddRequest` — `tools/game_diff` note_add (note insérée, réponse identique)
 - [x] `UserMessageNoteDeleteRequest` — `tools/game_diff` note_delete (identifiant absent : refus identique)
 - [x] `UserMessageNoteListRequest` — `tools/game_diff` note_list (horodatage près)
 - [x] `UserMessageNoteUpdateRequest` — `tools/game_diff` note_update (identifiant absent : refus identique)
 - [x] `UserMessageOutboxListRequest` — `tools/game_diff` mail_outbox (boîte vide identique)
-- [ ] `UserMessageSendRequest`
+- [x] `UserMessageSendRequest` — `tools/game_diff` mail_send (envoi à soi-même, 3 refus ; à l'horodatage près)
 - [x] `UserMessageUpdateStatusRequest` — `tools/game_diff` mail_read (`UserMessageUpdateStatusCommand` identique)
 
 ### 1.18 `player_profile.py` (9)
@@ -486,7 +486,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [x] | `login_calendar.py` | 79 | lo-game::login_calendar (`tools/profile_diff`) |
 | [ ] | `loot.py` | 123 | à porter |
 | [ ] | `low.py` | 326 | à porter |
-| [~] | `mail.py` | 317 | boîtes à la connexion ; requêtes à faire |
+| [x] | `mail.py` | 317 | lo-game::mail (`tools/game_diff` mail_*) |
 | [x] | `map_layout.py` | 253 | lo-game::map_layout (`tools/map_diff`) |
 | [x] | `map_links.py` | 460 | lo-game::map_links (`tools/map_diff`) |
 | [ ] | `mimesis.py` | 575 | à porter |
