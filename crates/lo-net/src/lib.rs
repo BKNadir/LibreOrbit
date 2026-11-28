@@ -3544,10 +3544,36 @@ impl Session {
                 Ok(())
             }
             "JumpRequest" => {
-                // no portal near the hero: the fork's text and log (the jump itself needs portals and map changes)
-                let (n, m) = self.game.items.legacy("0|A|STM|jumpgate_failed_no_gate");
-                self.write(self.game.encode_msgs(vec![(n.to_string(), m)]))?;
-                self.game.log("   no jump: not near a portal");
+                // The client only jumps from a portal; the first gate of the map is the destination for now.
+                let now = lo_core::pytime::now();
+                let (map_id, fac) = {
+                    let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    (
+                        p.d["position"]["mapId"].as_i64().unwrap_or(1),
+                        p.d["pilot"].get("factionId").and_then(Value::as_i64),
+                    )
+                };
+                let gates = self.game.links.gates(map_id, fac);
+                let dest = gates
+                    .first()
+                    .and_then(|g| g.get("target"))
+                    .and_then(Value::as_i64);
+                match dest {
+                    Some(dest) => {
+                        let (x, y) = self.game.links.arrival(map_id, dest, fac);
+                        self.change_map(
+                            dest,
+                            x.as_f64().unwrap_or(0.0),
+                            y.as_f64().unwrap_or(0.0),
+                            now,
+                        );
+                    }
+                    None => {
+                        let (n, m) = self.game.items.legacy("0|A|STM|jumpgate_failed_no_gate");
+                        self.write(self.game.encode_msgs(vec![(n.to_string(), m)]))?;
+                        self.game.log("   no jump: not near a portal");
+                    }
+                }
                 Ok(())
             }
             "AttackAbortLaserRequest" => {
@@ -5051,31 +5077,51 @@ impl Session {
         w.in_station(&self.game.layout, &self.game.settings, x, y)
     }
 
-    /// The map world: aliens, boxes and ores placed and the visible ones sent, then a loop every 0.1 s (`start_world`).
-    fn start_world(&mut self) {
+    /// Portal jump (`game.change_map`): leaves the old map, `JumpToServerCommand`, then the new map's entry.
+    fn change_map(&mut self, dest: i64, x: f64, y: f64, now: f64) {
         let game = self.game.clone();
-        let now = lo_core::pytime::now();
-        {
-            // particle.Shot.__init__: the particle cannon's and the Singularity Drive's ammo are selected by default
-            let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
-            if !p.d["selected"].is_object() {
-                p.d["selected"] = json!({});
-            }
-            if let Some(sel) = p.d["selected"].as_object_mut() {
-                sel.entry("slug")
-                    .or_insert(json!("ammunition_slug_ths-d01"));
-                sel.entry("gsp").or_insert(json!("ammunition_spool_gsp-30"));
-            }
-            p.mark_dirty();
-            // game.py: the world's tick reads the Skylab state, which starts the production clock
-            game.skylab.open(&mut p, now);
+        self.world = None;
+        *self.attack.lock().unwrap_or_else(|e| e.into_inner()) = None;
+        if let Some(link) = self.map.take() {
+            let _ = link.handle.try_send(lo_world::MapCmd::Leave {
+                player: link.player,
+            });
         }
-        let (map_id, pos, fac, speed) = {
+        {
+            let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+            p.d["position"]["mapId"] = json!(dest);
+            p.d["position"]["x"] = json!(x as i64);
+            p.d["position"]["y"] = json!(y as i64);
+            p.mark_dirty();
+        }
+        game.save_profile();
+        let _ = self.write(game.encode_msgs(vec![("JumpToServerCommand".to_string(), json!({}))]));
+        self.map_pending = true;
+        self.enter_map(&game, dest, (x, y), now);
+        // game.py: login_batch('entry', first=False), the new map's bundle without the popups.
+        {
+            let seed = game
+                .templates
+                .entry
+                .get("seed")
+                .cloned()
+                .unwrap_or(Value::Null);
+            let w = game.world(&seed, now);
+            let mut menu = std::mem::take(&mut self.menu);
+            let msgs = {
+                let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                bundles::login_batch(&w, &mut p, &mut menu, "entry", false)
+            };
+            self.menu = menu;
+            let _ = self.write(game.encode_msgs(msgs));
+        }
+    }
+
+    /// Builds the map's world, joins its task and sends the entry packets (`game.py`'s login batch entry).
+    fn enter_map(&mut self, game: &Arc<Game>, map_id: i64, pos: (f64, f64), now: f64) {
+        let (fac, speed) = {
             let p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
-            let f = |v: &Value| v.as_f64().unwrap_or(0.0);
             (
-                p.d["position"]["mapId"].as_i64().unwrap_or(1),
-                (f(&p.d["position"]["x"]), f(&p.d["position"]["y"])),
                 p.d["pilot"].get("factionId").and_then(Value::as_i64),
                 p.d["ship"]
                     .get("speed")
@@ -5227,6 +5273,36 @@ impl Session {
         }
         let w = Arc::new(Mutex::new(w));
         self.world = Some(w.clone());
+    }
+    /// The map world: aliens, boxes and ores placed and the visible ones sent, then a loop every 0.1 s (`start_world`).
+    fn start_world(&mut self) {
+        let game = self.game.clone();
+        let now = lo_core::pytime::now();
+        {
+            // particle.Shot.__init__: the particle cannon's and the Singularity Drive's ammo are selected by default
+            let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+            if !p.d["selected"].is_object() {
+                p.d["selected"] = json!({});
+            }
+            if let Some(sel) = p.d["selected"].as_object_mut() {
+                sel.entry("slug")
+                    .or_insert(json!("ammunition_slug_ths-d01"));
+                sel.entry("gsp").or_insert(json!("ammunition_spool_gsp-30"));
+            }
+            p.mark_dirty();
+            // game.py: the world's tick reads the Skylab state, which starts the production clock
+            game.skylab.open(&mut p, now);
+        }
+        let (map_id, pos) = {
+            let p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+            let f = |v: &Value| v.as_f64().unwrap_or(0.0);
+            (
+                p.d["position"]["mapId"].as_i64().unwrap_or(1),
+                (f(&p.d["position"]["x"]), f(&p.d["position"]["y"])),
+            )
+        };
+        self.enter_map(&game, map_id, pos, now);
+        let w = self.world.clone().expect("world entered");
         // game.py's monthly rankings: an ended month's payout every minute
         let month_game = game.clone();
         let month_tx = self.tx.clone();
