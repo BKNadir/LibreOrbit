@@ -522,7 +522,7 @@ impl Shop {
     pub fn contents(
         &self,
         items: &ItemData,
-        p: &Profile,
+        _p: &Profile,
         loot: &str,
         amount: i64,
     ) -> Option<Vec<(String, i64)>> {
