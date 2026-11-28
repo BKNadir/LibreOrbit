@@ -1241,3 +1241,11 @@ ou « This arena or difficulty is not available right now. », avec le journal `
 (`pve.<mode>.day`, `entries`) et les fenêtres sont ceux du fork. Vérification : `tools/game_diff …
 voyagers_enter:0:0,trinity_enter:0:0` — fenêtres, écrans et journaux identiques octet pour octet. Les entrées réelles
 (carte, vagues, étoiles) restent à porter avec le monde.
+
+## Astral Ascension, premières réponses (`astral.py`)
+
+`astral.rs` répond à trois requêtes : un loadout inconnu (`RogueLiteSelectShipRequest`) donne l'écran « This ship
+cannot be selected. » ; sans run, `RogueLiteSelectRewardRequest` et `RogueLiteChangeEquipmentRequest` renvoient une
+liste vide, que `game.py` envoie et journalise tout de même (`mod: … (0 messages, 0 bytes)`). Vérification :
+`tools/game_diff … rl_select:0,rl_reward,rl_change` — écran, réponses vides et journaux identiques. La sélection
+réelle, le vaisseau prêté, les rifts, récompenses et classement restent à porter.

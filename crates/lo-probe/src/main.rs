@@ -287,6 +287,19 @@ fn main() {
                         .with("isVip", vip == 1),
                 );
             }
+            "rl_select" => {
+                let id: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(Struct::new("RogueLiteSelectShipRequest").with("loadoutId", id));
+            }
+            "rl_reward" => {
+                p.send(Struct::new("RogueLiteSelectRewardRequest").with("lootId", "x"));
+            }
+            "rl_change" => {
+                p.send(
+                    Struct::new("RogueLiteChangeEquipmentRequest")
+                        .with("modifiedItemIds", Vec::<i64>::new()),
+                );
+            }
             "voyagers_enter" => {
                 let lv: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
                 let free: i64 = parts.get(2).and_then(|v| v.parse().ok()).unwrap_or(0);

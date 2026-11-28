@@ -8,6 +8,7 @@ pub mod admin_mode;
 pub mod arena;
 pub mod armory;
 pub mod assembly;
+pub mod astral;
 pub mod auction;
 pub mod autopilot;
 pub mod bank;
@@ -187,6 +188,8 @@ pub struct Game {
     pub event_requests: event_requests::EventRequests,
     /// The Vortex of Greed's window and shop.
     pub vortex: vortex::Vortex,
+    /// Astral Ascension (`astral.py`), the first answers.
+    pub astral: astral::Astral,
     /// Voyagers' Ascent and Trinity Trials entrances (`arena.py`).
     pub arena: arena::Arena,
     /// Deep Space Echoes (`echoes.py`), the first refusals.
@@ -277,6 +280,7 @@ impl Game {
         let mode_passes = mode_passes::ModePasses::load(&data)?;
         let expedition = expedition::Expedition::new();
         let arena = arena::Arena::load(&data)?;
+        let astral = astral::Astral::load(&data)?;
         let vortex = vortex::Vortex::load(&data)?;
         let auction = auction::Auction::load(&data)?;
         let autopilot = autopilot::Autopilot::load(&data)?;
@@ -331,6 +335,7 @@ impl Game {
             mode_passes,
             expedition,
             arena,
+            astral,
             vortex,
             auction,
             autopilot,
@@ -1414,6 +1419,25 @@ impl Session {
                         .drop_level(&game.shop, &kind, &f, &mut p, now, &log)
                 };
                 self.send_bundle(msgs, &format!("mod: {name}")).await
+            }
+            _ if astral::Astral::handles(name) => {
+                let kind = name.to_string();
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    game.astral.handle(&kind, &game.shop, &mut p, &f)
+                };
+                match msgs {
+                    Some(msgs) if !msgs.is_empty() => {
+                        self.send_bundle(msgs, &format!("mod: {name}")).await
+                    }
+                    Some(_) => Ok(()),
+                    None => {
+                        self.game.log(&format!("   unanswered: {name}"));
+                        Ok(())
+                    }
+                }
             }
             "VoyagersGateEnterRequest" | "TrinityTrialsGateEnterRequest" => {
                 let kind = name.to_string();

@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **261 / 295** cases cochées, soit **248 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **264 / 295** cases cochées, soit **251 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
 - Modules Python : **14 complets**, 15 partiels,
   86 à faire.
@@ -287,9 +287,9 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [ ] `ExpeditionResetRequest`
 - [x] `ExpeditionSelectShipRequest` — `tools/game_diff` exp_select (sélection vide : `ExpeditionSelectShipCommand` en échec + `ExpeditionShowUiCommand` type 6, identiques) ; sélection valide et roster à porter
 - [ ] `ExpeditionShipListRequest`
-- [ ] `RogueLiteChangeEquipmentRequest`
-- [ ] `RogueLiteSelectRewardRequest`
-- [ ] `RogueLiteSelectShipRequest`
+- [x] `RogueLiteChangeEquipmentRequest` — `tools/game_diff` rl_change (sans run : réponse vide journalisée, identique)
+- [x] `RogueLiteSelectRewardRequest` — `tools/game_diff` rl_reward (sans run : réponse vide journalisée, identique)
+- [x] `RogueLiteSelectShipRequest` — `tools/game_diff` rl_select:0 (loadout inconnu : écran « This ship cannot be selected. », identique) ; sélection réelle et run à porter
 - [x] `TrinityTrialsClaimPassRewardRequest` — `tools/game_diff` trinity_claim (niveaux non atteints : fenêtre et journal identiques) ; récompense réelle à comparer avec des points
 - [x] `TrinityTrialsDropLevelOptionalRequest` — `tools/game_diff` trinity_drop (sans Quantum Prism : refus ; avec `--loot` : amélioration OS lancée, fenêtre et journal identiques)
 - [x] `TrinityTrialsGateEnterRequest` — `tools/game_diff` trinity_enter:0:0 (arène fermée : `TrinityTrialsGateWindowCommand` et écran identiques) ; entrée réelle à porter
