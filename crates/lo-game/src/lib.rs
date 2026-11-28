@@ -34,6 +34,7 @@ pub mod event_schedule;
 pub mod event_systems;
 pub mod expedition;
 pub mod extras;
+pub mod fever;
 pub mod fiesta;
 pub mod gates;
 pub mod gm_console;
@@ -227,6 +228,8 @@ pub struct Game {
     pub daily_rewards: daily_rewards::DailyRewards,
     /// The event stores (`stores.py`) outside their events.
     pub stores: stores::Stores,
+    /// Fever, the Ship Boost Event (`fever.py`).
+    pub fever: fever::Fever,
     /// Clan Battle Stations (`cbs.py`), without a station.
     pub cbs: cbs::Cbs,
     /// The Fiesta Gate (Birthday) outside its event.
@@ -319,6 +322,7 @@ impl Game {
         let fiesta = fiesta::Fiesta::load(&data)?;
         let cbs = cbs::Cbs::new();
         let stores = stores::Stores::load(&data)?;
+        let fever = fever::Fever::load(&data)?;
         let daily_rewards = daily_rewards::DailyRewards::load(&data)?;
         let mode_passes = mode_passes::ModePasses::load(&data)?;
         let expedition = expedition::Expedition::load(&data)?;
@@ -390,6 +394,7 @@ impl Game {
             fiesta,
             cbs,
             stores,
+            fever,
             daily_rewards,
             mode_passes,
             expedition,
@@ -897,6 +902,7 @@ impl Session {
                     ));
                     // extra_events.login_msgs: the events' counters (Chromin Rush)
                     msgs.extend(game.shop.chromin.login_msgs(&game.cal, &p, now));
+                    msgs.extend(game.fever.login_msgs(&game.cal, &game.links, &mut p, now));
                     // game.py: the monthly rankings' ended month pays at login
                     let log = |s: &str| game.log(s);
                     let rng = &mut self.rng;
@@ -5144,6 +5150,7 @@ impl Session {
             timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
             let mut rng = Random::default();
             let mut crng = Random::default();
+            let mut fever_was: Option<(bool, bool)> = None;
             while end_alive.load(std::sync::atomic::Ordering::SeqCst) {
                 timer.tick().await;
                 let now = lo_core::pytime::now();
@@ -5171,6 +5178,20 @@ impl Session {
                         now,
                         &log,
                     );
+                    msgs.extend(end_game.fever.tick(
+                        &end_game.cal,
+                        &end_game.links,
+                        &end_game.shop,
+                        &end_game.items,
+                        &end_game.ship_modules,
+                        &end_game.skill_tree,
+                        &end_game.settings,
+                        &mut p,
+                        &mut crng,
+                        &mut fever_was,
+                        now,
+                        &log,
+                    ));
                     msgs.extend(end_game.event_end.tick(
                         &mut p,
                         &end_game.cal,

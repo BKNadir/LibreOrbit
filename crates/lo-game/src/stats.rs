@@ -294,6 +294,12 @@ pub fn mods(
     for (k, v) in booster::mods(items, p, settings, now) {
         add(&mut out, &k, v);
     }
+    // Fever, the Ship Boost Event (`profile.event_mods`, computed by its tick)
+    let event_mods: Vec<(String, f64)> =
+        p.event_mods.iter().map(|(k, v)| (k.clone(), *v)).collect();
+    for (k, v) in event_mods {
+        add(&mut out, &k, v);
+    }
     for (k, v) in ship_mods(items, modules, p, rng) {
         add(&mut out, &k, num(&v).unwrap_or(0.0));
     }

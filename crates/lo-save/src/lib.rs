@@ -109,6 +109,8 @@ pub struct Profile {
     pub d: Value,
     dirty: bool,
     write_lock: Mutex<()>,
+    /// The running event's bonuses on the ship (`profile.event_mods`, Fever; never written to the save).
+    pub event_mods: std::collections::HashMap<String, f64>,
 }
 
 impl Profile {
@@ -127,6 +129,7 @@ impl Profile {
                 d,
                 dirty: false,
                 write_lock: Mutex::new(()),
+                event_mods: std::collections::HashMap::new(),
             });
         }
         let mut p = Profile {
@@ -134,6 +137,7 @@ impl Profile {
             d: from_seed(seed.unwrap_or(&Value::Null)),
             dirty: true,
             write_lock: Mutex::new(()),
+            event_mods: std::collections::HashMap::new(),
         };
         p.save(false)?;
         Ok(p)
@@ -155,6 +159,7 @@ impl Profile {
                 d: from_seed(seed),
                 dirty: true,
                 write_lock: Mutex::new(()),
+                event_mods: std::collections::HashMap::new(),
             }
         } else {
             Profile::open(path, None)?
@@ -173,6 +178,7 @@ impl Profile {
             d,
             dirty: false,
             write_lock: Mutex::new(()),
+            event_mods: std::collections::HashMap::new(),
         }
     }
 
