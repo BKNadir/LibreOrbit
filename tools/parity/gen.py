@@ -628,8 +628,9 @@ def main():
     a('')
     a('## 4. Panneau — API HTTP (`server/panel/panel.py`)')
     a('')
-    a(f'{len(panel_endpoints())} points d\'accès. Le panneau Rust (`lo-panel`) n\'existe pas encore :')
-    a('aucune case cochée. Les interfaces statiques sont dans `frontend/openorbit/` (copie locale non versionnée).')
+    a(f"{len(panel_endpoints())} points d'accès. Le panneau Rust (`lo-panel`) sert le front local et `/api/ping` ;")
+    a("les autres points répondent 404 tant qu'ils ne sont pas portés. Les interfaces statiques sont dans")
+    a("`frontend/openorbit/` (copie locale non versionnée).")
     a('')
     done_panel = {'/api/ping': "`lo-panel` : même JSON que `panel.py` (panel/version/pid, pid masqué), le front local est servi"}
     for e in panel_endpoints():

@@ -721,8 +721,9 @@ CORS `OPTIONS`, journal `http.log` / `unknown.log`.
 
 ## 4. Panneau — API HTTP (`server/panel/panel.py`)
 
-148 points d'accès. Le panneau Rust (`lo-panel`) n'existe pas encore :
-aucune case cochée. Les interfaces statiques sont dans `frontend/openorbit/` (copie locale non versionnée).
+148 points d'accès. Le panneau Rust (`lo-panel`) sert le front local et `/api/ping` ;
+les autres points répondent 404 tant qu'ils ne sont pas portés. Les interfaces statiques sont dans
+`frontend/openorbit/` (copie locale non versionnée).
 
 - [ ] `/api/about`
 - [ ] `/api/backups`
