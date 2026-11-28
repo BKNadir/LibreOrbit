@@ -478,7 +478,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [~] | `auction.py` | 487 | listes, offres, achat immédiat, drapeau de courrier, rivaux virtuels, règlement de fin de période (gagné, perdu, déjà possédé, lot retiré), remboursement d'offre dépassée, courrier de confirmation, auto-enchères et alarmes (fixture `auction_settle`) ; reste `refresh` (rechargement par l'éditeur de monde) et les offres des autres joueurs (serveur mono-joueur) |
 | [~] | `autopilot.py` | 181 | info et sauvegarde du pilote automatique ; vol automatique à faire |
 | [x] | `bank.py` | 48 | lo-game::bank (`tools/game_diff` bank_claim ; l'accumulation des gains d'uridium de la boutique est portée) |
-| [~] | `battle_pass.py` | 309 | connexion (fenêtres de la passe, état et quêtes, échange de clés), collecte et paiement des récompenses, échange de clés et filtres ; progression des quêtes par les événements du monde, achat dans la boutique et condition de la Passe Saison à faire |
+| [~] | `battle_pass.py` | 309 | connexion (fenêtres de la passe, état et quêtes, échange de clés), collecte et paiement des récompenses, échange de clés, filtres et progression des quêtes (`event`, mesures type 7/89 et Cloak identiques au fork) ; les appels par les événements du monde, `p.ach`, l'achat dans la boutique et la condition de la Passe Saison restent à brancher |
 | [~] | `booster.py` | 136 | partie profil |
 | [ ] | `capture_beacon.py` | 306 | à porter |
 | [ ] | `cbs.py` | 2101 | à porter |

@@ -52,7 +52,11 @@ const ORE_LOOT: [(i64, &str); 9] = [
 /// `LAST_SENT`: (profile, condition) -> the last send (the throttle of frequent events).
 static LAST_SENT: Mutex<Option<std::collections::HashMap<(usize, i64), f64>>> = Mutex::new(None);
 
+/// A quest's measure (`advance_with`'s `measure` argument).
+pub type MeasureFn = dyn Fn(&Value, &str, &Map<String, Value>, Option<i64>) -> Measure;
+
 /// The measurement of an event against a condition.
+#[derive(Debug, Clone, PartialEq)]
 pub enum Measure {
     Zero,
     Add(f64),
@@ -352,6 +356,26 @@ pub fn advance(
     now: f64,
     only: Option<&HashSet<i64>>,
 ) -> (Vec<Msg>, bool) {
+    advance_with(
+        p, root, vals, kind, kw, map_id, notify, cal, now, only, &measure,
+    )
+}
+
+/// `advance` with the caller's measure (`fn=measure`, e.g. the Battle Pass's mappings).
+#[allow(clippy::too_many_arguments)]
+pub fn advance_with(
+    p: &mut Profile,
+    root: &mut Value,
+    vals: &mut Map<String, Value>,
+    kind: &str,
+    kw: &Map<String, Value>,
+    map_id: Option<i64>,
+    notify: bool,
+    cal: &EventCalendar,
+    now: f64,
+    only: Option<&HashSet<i64>>,
+    measure: &MeasureFn,
+) -> (Vec<Msg>, bool) {
     let before = flag_map(root, vals);
     let conds: Vec<Value> = quest::conditions(root).into_iter().cloned().collect();
     let mut changed: Vec<i64> = Vec::new();
@@ -455,7 +479,19 @@ pub fn advance(
             ));
         }
         for (k, w) in state {
-            let (more, d) = advance(p, root, vals, k, &w, map_id, notify, cal, now, Some(&woke));
+            let (more, d) = advance_with(
+                p,
+                root,
+                vals,
+                k,
+                &w,
+                map_id,
+                notify,
+                cal,
+                now,
+                Some(&woke),
+                measure,
+            );
             msgs.extend(more);
             if d {
                 return (msgs, true);

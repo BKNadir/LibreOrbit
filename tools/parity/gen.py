@@ -406,7 +406,7 @@ PARTIAL_MODULES = {
     'admin_mode.py': "rang admin, apparence et filtres de vaisseau, rôle de tchat ; panneau à faire",
     "daily_rewards.py": "fenêtres, connexion et réclamations (Mini Client, Monthly Deluxe, Unity) ; progression des quêtes Unity (`quest_tracker`) et achat de l'abonnement à faire",
     'achievement.py': "état, synchronisation (niveau, P.E.T., vue 3D, équipement), niveaux, titres et liste ; les autres événements de jeu (combat, boîtes, portes, quêtes) viendront avec le monde",
-    'battle_pass.py': "connexion (fenêtres de la passe, état et quêtes, échange de clés), collecte et paiement des récompenses, échange de clés et filtres ; progression des quêtes par les événements du monde, achat dans la boutique et condition de la Passe Saison à faire",
+    'battle_pass.py': "connexion (fenêtres de la passe, état et quêtes, échange de clés), collecte et paiement des récompenses, échange de clés, filtres et progression des quêtes (`event`, mesures type 7/89 et Cloak identiques au fork) ; les appels par les événements du monde, `p.ach`, l'achat dans la boutique et la condition de la Passe Saison restent à brancher",
     'season.py': "liste de connexion (état, missions tirées par `random.Random` semé, points, récompenses), réclamations, tout réclamer, rafraîchissement et achat de niveaux ; progression des quêtes par les événements, succès de niveau, `grant` de la boutique et panneau (`catalog`/`switch_state`) à faire",
 }
 

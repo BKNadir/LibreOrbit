@@ -9,18 +9,22 @@ use crate::bundles::Msg;
 use crate::event_appearances::Appearances;
 use crate::event_calendar::EventCalendar;
 use crate::items::ItemData;
+use crate::quest_tracker::Measure;
 use chrono::Datelike;
 use lo_core::GameData;
 use lo_core::settings::{EventState, Settings, truthy};
 use lo_save::Profile;
 use serde_json::{Map, Value, json};
 use std::collections::HashSet;
+use std::sync::atomic::{AtomicI64, Ordering};
 
 /// The Battle Pass key, the shop item and the event quests' states (`KEY`, `PASS_ITEM`, `RUNNING`, `DONE`).
 pub const KEY: &str = "resource_battle-pass-key";
 pub const PASS_ITEM: &str = "resource_battle-pass";
 const RUNNING: i64 = 2;
 const DONE: i64 = 3;
+/// The Cloak CPU: its variants (-m, -xl, -xs) count as one id in the Pass quests (`CLOAK`).
+const CLOAK: &str = "equipment_extra_cpu_cl04k";
 
 pub struct BattlePass {
     /// `tickets.json`'s `battle_pass.passes`, as it is (quest and reward order kept).
@@ -29,6 +33,8 @@ pub struct BattlePass {
     pass_exchange: Map<String, Value>,
     /// The default item filters (`battle_pass.settings.battlePassItemFilters`).
     filters: Value,
+    /// The key count the client knows (`keys_sent`): the login bundle sends it, an event sends the update when it moves.
+    keys_sent: AtomicI64,
 }
 
 fn int(v: &Value) -> i64 {
@@ -76,6 +82,31 @@ fn ints(v: Option<&Value>) -> Vec<i64> {
         .flatten()
         .map(int)
         .collect()
+}
+
+/// `battle_pass.measure`: `quest_tracker.measure` with the Pass mappings — "take damage" (type 7, view 9) counts damage
+/// taken, spending ammo counts like "spend", and the Cloak CPU variants are a single id.
+fn measure(c: &Value, kind: &str, kw: &Map<String, Value>, map_id: Option<i64>) -> Measure {
+    let mut c = c.clone();
+    if c["type"].as_i64() == Some(7) && c.get("displayType").and_then(Value::as_i64) == Some(9) {
+        if let Some(o) = c.as_object_mut() {
+            o.insert("type".into(), json!(9));
+        }
+    }
+    let mut kind = kind.to_string();
+    if c["type"].as_i64() == Some(89) && kind == "ammo" {
+        kind = "spend".into();
+    }
+    let mut kw = kw.clone();
+    if kind == "spend"
+        && kw
+            .get("loot")
+            .and_then(Value::as_str)
+            .is_some_and(|loot| loot.starts_with(CLOAK))
+    {
+        kw.insert("loot".into(), json!(format!("{CLOAK}-xs")));
+    }
+    crate::quest_tracker::measure(&c, &kind, &kw, map_id)
 }
 
 impl BattlePass {
@@ -147,6 +178,7 @@ impl BattlePass {
             passes,
             pass_exchange,
             filters: bp["settings"]["battlePassItemFilters"].clone(),
+            keys_sent: AtomicI64::new(0),
         })
     }
 
@@ -384,6 +416,8 @@ impl BattlePass {
 
     /// `key_update`: the key count the client knows.
     fn key_update(&self, p: &Profile, reward: &str, count: i64) -> Msg {
+        self.keys_sent
+            .store(p.resource(KEY) as i64, Ordering::SeqCst);
         (
             "BattlePassKeyExchangeUpdateCommand".to_string(),
             json!({"spcId": 0, "numOfKeys": p.resource(KEY) as i64, "claimCount": count,
@@ -409,6 +443,8 @@ impl BattlePass {
         {
             return Vec::new();
         }
+        self.keys_sent
+            .store(p.resource(KEY) as i64, Ordering::SeqCst);
         let mut out = Vec::new();
         if let Some(i) = self.info_cmd(p) {
             out.push(i);
@@ -425,6 +461,113 @@ impl BattlePass {
             json!({"battlePassItemFilters": filters}),
         ));
         out
+    }
+
+    /// `event`: advances the Pass quests with a game event -> the messages (the caller sends them).
+    /// Not ported: `p.ach('quest')` and the Season Pass's "N Battle Pass quests" recursion (`objective`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn event(
+        &self,
+        kind: &str,
+        kw: &Map<String, Value>,
+        map_id: Option<i64>,
+        cal: &EventCalendar,
+        settings: &Settings,
+        items: &ItemData,
+        p: &mut Profile,
+        now: f64,
+        grant: &mut dyn FnMut(&mut Profile, &str, i64) -> Vec<Msg>,
+        log: &dyn Fn(&str),
+    ) -> Vec<Msg> {
+        if !has(p)
+            || self
+                .ensure(cal, settings, items, p, now, grant, log)
+                .is_none()
+        {
+            return Vec::new();
+        }
+        let Some(period) = st(p)
+            .and_then(|s| s.get("period"))
+            .and_then(Value::as_str)
+            .map(str::to_string)
+        else {
+            return Vec::new();
+        };
+        let key = period.rsplit_once('-').map_or(period.as_str(), |(a, _)| a);
+        let Some(bp) = self.passes.get(key) else {
+            return Vec::new();
+        };
+        let quests: Vec<(i64, Value)> = bp["quests"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .filter_map(|(k, v)| Some((k.parse::<i64>().ok()?, v.clone())))
+            .collect();
+        let done_before = ints(st(p).and_then(|s| s.get("done")));
+        let mut msgs = Vec::new();
+        let mut done = Vec::new();
+        for (q, def) in quests {
+            if done_before.contains(&q) {
+                continue;
+            }
+            let mut vals = st_mut(p)
+                .entry("value")
+                .or_insert_with(|| json!({}))
+                .as_object_mut()
+                .expect("value")
+                .entry(q.to_string())
+                .or_insert_with(|| json!({}))
+                .as_object()
+                .cloned()
+                .unwrap_or_default();
+            let mut root = def["rootCase"].clone();
+            let (m, fin) = crate::quest_tracker::advance_with(
+                p, &mut root, &mut vals, kind, kw, map_id, true, cal, now, None, &measure,
+            );
+            {
+                let mut value = st_mut(p)["value"].clone();
+                value[q.to_string()] = json!(vals);
+                st_mut(p).insert("value".into(), value);
+            }
+            msgs.extend(m);
+            if fin {
+                done.push(q);
+            }
+        }
+        for q in &done {
+            {
+                let s = st_mut(p);
+                if !s["done"].is_array() {
+                    s["done"] = json!([]);
+                }
+                s["done"].as_array_mut().expect("done").push(json!(q));
+                if !s["to_collect"].is_array() {
+                    s["to_collect"] = json!([]);
+                }
+                s["to_collect"]
+                    .as_array_mut()
+                    .expect("to_collect")
+                    .push(json!(q));
+            }
+            p.mark_dirty();
+            msgs.push((
+                "QuestCompletedCommand".to_string(),
+                json!({"id": q, "rating": 0}),
+            ));
+            log(&format!("   Battle Pass quest done: {q}"));
+        }
+        if !done.is_empty()
+            && let Some(i) = self.info_cmd(p)
+        {
+            msgs.push(i);
+        }
+        if kind == "objective" {
+            return msgs;
+        }
+        if p.resource(KEY) as i64 != self.keys_sent.load(Ordering::SeqCst) {
+            msgs.push(self.key_update(p, "", 0));
+        }
+        msgs
     }
 
     /// `payout`: the finished quests' rewards waiting to be collected (with the pass bought, their keys and ticket
@@ -651,5 +794,44 @@ impl BattlePass {
             "BattlePassSetFilterRequest" => Some(self.set_filter(f, p)),
             _ => None,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn count(n: i64) -> Map<String, Value> {
+        let mut kw = Map::new();
+        kw.insert("count".into(), json!(n));
+        kw
+    }
+
+    fn loot(l: &str, n: i64) -> Map<String, Value> {
+        let mut kw = count(n);
+        kw.insert("loot".into(), json!(l));
+        kw
+    }
+
+    #[test]
+    fn the_pass_measures_match_the_fork() {
+        // values printed by battle_pass.measure on the fork's side
+        let c = json!({"type": 7, "displayType": 9, "matches": [], "subConditions": []});
+        assert_eq!(
+            measure(&c, "damage_taken", &count(5), None),
+            Measure::Add(5.0)
+        );
+        assert_eq!(measure(&c, "damage", &count(5), None), Measure::Zero);
+        let c = json!({"type": 89, "matches": [], "subConditions": []});
+        assert_eq!(
+            measure(&c, "ammo", &loot("ammunition_laser_lcb-10", 3), None),
+            Measure::Add(3.0)
+        );
+        let c = json!({"type": 89, "matches": ["equipment_extra_cpu_cl04k-xs"],
+                       "subConditions": []});
+        assert_eq!(
+            measure(&c, "spend", &loot("equipment_extra_cpu_cl04k-xl", 1), None),
+            Measure::Add(1.0)
+        );
     }
 }
