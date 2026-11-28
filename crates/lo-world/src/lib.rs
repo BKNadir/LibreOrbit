@@ -155,11 +155,14 @@ pub async fn run_map(map_id: MapId, clock: Clock, mut rx: mpsc::Receiver<MapCmd>
                     state.join(ship, out);
                 }
                 Some(MapCmd::Leave { player }) => state.leave(player),
-                Some(MapCmd::Move { player, to }) => {
-                    state.move_ship(player, to, clock.now());
+                Some(MapCmd::Move { player, to, from }) => {
+                    state.move_ship(player, to, from, clock.now());
                 }
                 Some(MapCmd::Attack { player, target, weapon }) => {
-                    state.attack(player, target, &weapon, clock.now());
+                    let r = state.attack(player, target, &weapon, clock.now());
+                    if std::env::var_os("LO_DEBUG_NPCS").is_some() {
+                        eprintln!("map {map_id}: attack {player:?} -> {target:?}: {r:?}");
+                    }
                 }
                 Some(MapCmd::Collect { player, target }) => {
                     let now = clock.now();

@@ -54,10 +54,11 @@ impl Probe {
     }
 
     /// Reads replies for `total`, or until the server has been quiet for `QUIET` after its first reply (at most `FIRST` for that one).
-    fn read(&mut self, total: Option<Duration>) {
+    fn read(&mut self, total: Option<Duration>) -> Vec<(String, serde_json::Value)> {
         let start = Instant::now();
         let mut last: Option<Instant> = None;
         let mut buf = vec![0u8; 65536];
+        let mut seen = Vec::new();
         loop {
             let now = Instant::now();
             let limit = match (total, last) {
@@ -93,6 +94,7 @@ impl Probe {
                             m.class = d.name.clone();
                         }
                         self.record("<-", &m, d.error.as_deref());
+                        seen.push((d.name.clone(), m.to_json(true)));
                     }
                 }
                 Err(e)
@@ -106,6 +108,7 @@ impl Probe {
                 }
             }
         }
+        seen
     }
 }
 
@@ -186,6 +189,157 @@ fn main() {
                 );
             }
             "abort_laser" => p.send(Struct::new("AttackAbortLaserRequest")),
+            "loot" => {
+                // loot:<seconds>: fly to the first box or ore in view and collect it.
+                let secs: f64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(20.0);
+                let deadline = Instant::now() + Duration::from_secs_f64(secs);
+                let mut item: Option<(String, bool, i64, i64)> = None;
+                let mut done = false;
+                let mut last_move = Instant::now() - Duration::from_secs(10);
+                let mut angle = 0.0f64;
+                while Instant::now() < deadline && !done {
+                    for (name, f) in p.read(Some(Duration::from_millis(250))) {
+                        let hash = f.get("hash").and_then(|v| v.as_str()).map(str::to_string);
+                        let pos = || {
+                            (
+                                f.get("x").and_then(|v| v.as_i64()).unwrap_or(0),
+                                f.get("y").and_then(|v| v.as_i64()).unwrap_or(0),
+                            )
+                        };
+                        if item.is_none() && name == "AddBoxCommand" {
+                            if let Some(h) = hash.as_ref() {
+                                let (x, y) = pos();
+                                item = Some((h.clone(), true, x, y));
+                            }
+                        }
+                        if item.is_none() && name == "AddOreCommand" {
+                            if let Some(h) = hash.as_ref() {
+                                let (x, y) = pos();
+                                item = Some((h.clone(), false, x, y));
+                            }
+                        }
+                        if name == "RemoveCollectableCommand"
+                            && f.get("collected").and_then(|v| v.as_bool()) == Some(true)
+                            && item.as_ref().map(|i| i.0.as_str()) == hash.as_deref()
+                        {
+                            done = true;
+                        }
+                    }
+                    if let Some((hash, is_box, x, y)) = &item {
+                        p.send(
+                            Struct::new("MoveRequest")
+                                .with("positionX", p.pos.0)
+                                .with("positionY", p.pos.1)
+                                .with("targetX", *x)
+                                .with("targetY", *y),
+                        );
+                        p.pos = (*x, *y);
+                        if *is_box {
+                            p.send(
+                                Struct::new("CollectBoxRequest").with("itemHash", hash.as_str()),
+                            );
+                        } else {
+                            p.send(Struct::new("HarvestRequest").with("itemHash", hash.as_str()));
+                        }
+                    } else if last_move.elapsed() > Duration::from_secs(3) {
+                        last_move = Instant::now();
+                        angle += std::f64::consts::FRAC_PI_2;
+                        let (dx, dy) =
+                            ((angle.cos() * 3000.0) as i64, (angle.sin() * 3000.0) as i64);
+                        let (tx, ty) = (p.pos.0 + dx, p.pos.1 + dy);
+                        p.send(
+                            Struct::new("MoveRequest")
+                                .with("positionX", p.pos.0)
+                                .with("positionY", p.pos.1)
+                                .with("targetX", tx)
+                                .with("targetY", ty),
+                        );
+                        p.pos = (tx, ty);
+                    }
+                }
+            }
+            "hunt" => {
+                // hunt:<seconds>: wander until an alien is in view, then chase and fire at it until it dies.
+                let secs: f64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(30.0);
+                let deadline = Instant::now() + Duration::from_secs_f64(secs);
+                let mut target: Option<(i64, i64, i64)> = None;
+                let mut last_move = Instant::now() - Duration::from_secs(10);
+                let mut angle = 0.0f64;
+                let mut killed = false;
+                while Instant::now() < deadline && !killed {
+                    for (name, f) in p.read(Some(Duration::from_millis(250))) {
+                        let id = f.get("userId").and_then(|v| v.as_i64());
+                        if name == "ShipCreateCommand"
+                            && f.get("npc").and_then(|v| v.as_bool()) == Some(true)
+                            && target.is_none()
+                            && let (Some(id), Some(x), Some(y)) = (
+                                id,
+                                f.get("x").and_then(|v| v.as_i64()),
+                                f.get("y").and_then(|v| v.as_i64()),
+                            )
+                        {
+                            target = Some((id, x, y));
+                        }
+                        if name == "MoveCommand"
+                            && let (Some(id), Some(x), Some(y)) = (
+                                id,
+                                f.get("x").and_then(|v| v.as_i64()),
+                                f.get("y").and_then(|v| v.as_i64()),
+                            )
+                            && target.as_ref().is_some_and(|t| t.0 == id)
+                        {
+                            target = Some((id, x, y));
+                        }
+                        if name == "ShipRemoveCommand"
+                            && id.is_some()
+                            && Some(id.unwrap()) == target.map(|t| t.0)
+                        {
+                            target = None;
+                        }
+                        if name == "ShipDestroyedCommand" {
+                            killed = true;
+                        }
+                    }
+                    if killed {
+                        break;
+                    }
+                    match target {
+                        Some((id, x, y)) => {
+                            p.send(
+                                Struct::new("MoveRequest")
+                                    .with("positionX", p.pos.0)
+                                    .with("positionY", p.pos.1)
+                                    .with("targetX", x)
+                                    .with("targetY", y),
+                            );
+                            p.send(
+                                Struct::new("AttackLaserRequest")
+                                    .with("targetId", id)
+                                    .with("targetX", x)
+                                    .with("targetY", y),
+                            );
+                            p.pos = (x, y);
+                        }
+                        None => {
+                            if last_move.elapsed() > Duration::from_secs(3) {
+                                last_move = Instant::now();
+                                angle += std::f64::consts::FRAC_PI_2;
+                                let (dx, dy) =
+                                    ((angle.cos() * 3000.0) as i64, (angle.sin() * 3000.0) as i64);
+                                let (tx, ty) = (p.pos.0 + dx, p.pos.1 + dy);
+                                p.send(
+                                    Struct::new("MoveRequest")
+                                        .with("positionX", p.pos.0)
+                                        .with("positionY", p.pos.1)
+                                        .with("targetX", tx)
+                                        .with("targetY", ty),
+                                );
+                                p.pos = (tx, ty);
+                            }
+                        }
+                    }
+                }
+            }
             "shoplists" => {
                 // every category the recorded server's shop has (`data/defaults/responses.json`)
                 for cat in [

@@ -60,6 +60,12 @@ impl MapState {
             return AttackResult::NoTarget;
         };
         if alien_pos.distance(shooter_pos) > weapon.range {
+            if std::env::var_os("LO_DEBUG_NPCS").is_some() {
+                eprintln!(
+                    "out of range: ship {shooter_pos:?} alien {alien_pos:?} d={:.0}",
+                    alien_pos.distance(shooter_pos)
+                );
+            }
             return AttackResult::OutOfRange;
         }
         let damage = weapon.damage.max(0);

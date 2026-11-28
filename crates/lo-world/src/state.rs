@@ -184,7 +184,13 @@ impl MapState {
     }
 
     /// Starts a movement and tells the ships that see the mover.
-    pub fn move_ship(&mut self, player: PlayerId, to: Pos, now: f64) -> Option<i64> {
+    pub fn move_ship(
+        &mut self,
+        player: PlayerId,
+        to: Pos,
+        from: Option<Pos>,
+        now: f64,
+    ) -> Option<i64> {
         let id = *self.by_player.get(&player)?;
         let (speed, seen_by) = {
             let ship = self.ships.get(&id)?;
@@ -196,11 +202,11 @@ impl MapState {
                 .collect::<Vec<_>>();
             (ship.speed, seen)
         };
-        let ms = self
-            .ships
-            .get_mut(&id)?
-            .mover
-            .go(to.x, to.y, speed, now, None);
+        let ms =
+            self.ships
+                .get_mut(&id)?
+                .mover
+                .go(to.x, to.y, speed, now, from.map(|p| (p.x, p.y)));
         let packet = OutPacket {
             class: "MoveCommand",
             data: json!({
@@ -590,7 +596,9 @@ mod tests {
             },
             tx,
         );
-        let ms = m.move_ship(PlayerId(7), Pos::new(100.0, 0.0), 0.0).unwrap();
+        let ms = m
+            .move_ship(PlayerId(7), Pos::new(100.0, 0.0), None, 0.0)
+            .unwrap();
         assert_eq!(ms, 1000);
     }
 }

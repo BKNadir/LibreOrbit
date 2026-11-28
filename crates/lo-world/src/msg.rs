@@ -68,6 +68,8 @@ pub enum MapCmd {
     Move {
         player: PlayerId,
         to: Pos,
+        /// The position the client says it starts from (`MoveRequest.positionX/Y`).
+        from: Option<Pos>,
     },
     Attack {
         player: PlayerId,

@@ -3823,6 +3823,7 @@ impl Session {
                     let _ = link.handle.try_send(lo_world::MapCmd::Move {
                         player: link.player,
                         to: lo_world::Pos::new(g("targetX"), g("targetY")),
+                        from: Some(lo_world::Pos::new(g("positionX"), g("positionY"))),
                     });
                 }
                 if let Some(w) = &self.world {
@@ -5243,7 +5244,10 @@ impl Session {
                         .get("factionId")
                         .and_then(Value::as_i64)
                         .unwrap_or(0) as i32,
-                    p.d["ship"].get("hp").and_then(Value::as_i64).unwrap_or(0),
+                    p.d["ship"]
+                        .get("hitPoints")
+                        .and_then(Value::as_i64)
+                        .unwrap_or(0),
                     p.d["ship"]
                         .get("shield")
                         .and_then(Value::as_i64)
@@ -5309,6 +5313,9 @@ impl Session {
                             }
                         }
                         lo_world::SessionMsg::Reward(d) => {
+                            if std::env::var_os("LO_DEBUG_NPCS").is_some() {
+                                game2.log(&format!("   reward {d:?}"));
+                            }
                             let mut p = game2.profile.lock().unwrap_or_else(|e| e.into_inner());
                             lo_game::ranks::gain_currency(&mut p, "credits", d.credits, None, "");
                             lo_game::ranks::gain_currency(&mut p, "uridium", d.uridium, None, "");
@@ -5382,6 +5389,10 @@ impl Session {
                     },
                 };
                 let (x, y) = n.mover.pos(now);
+                // Test hook: the scenario script reads the aliens' positions from gs.log.
+                if std::env::var_os("LO_DEBUG_NPCS").is_some() {
+                    game.log(&format!("   npc {} at ({},{}) tip={}", n.id, x, y, n.tip));
+                }
                 let _ = handle.try_send(lo_world::MapCmd::AddAlien {
                     id: lo_core::EntityId(n.id as u64),
                     kind,

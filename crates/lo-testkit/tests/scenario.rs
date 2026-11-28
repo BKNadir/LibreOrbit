@@ -40,7 +40,7 @@ async fn solo_scenario() {
 
     // 2. Movement.
     let ms = state
-        .move_ship(PlayerId(1), Pos::new(1500.0, 1000.0), 1_000.0)
+        .move_ship(PlayerId(1), Pos::new(1500.0, 1000.0), None, 1_000.0)
         .unwrap();
     state.step(1_000.0);
     step(

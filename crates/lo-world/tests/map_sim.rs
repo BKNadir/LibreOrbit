@@ -68,6 +68,7 @@ async fn two_players_see_each_other_and_moves_are_relayed() {
         .send(MapCmd::Move {
             player: PlayerId(1),
             to: Pos::new(500.0, 0.0),
+            from: None,
         })
         .await;
     assert_eq!(next_packet(&mut b).await.as_deref(), Some("MoveCommand"));

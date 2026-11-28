@@ -36,6 +36,8 @@ client. Phase 1: the same behaviour as OpenOrbit, then the owner's improvements 
     shield look);
   * login template and equipment systems: `tools/profile_diff/compare.py <OpenOrbit>` (random profiles, the whole login
     template patched on both sides, menu states, timers, the profile after);
+  * solo scenario: `tools/scenario/run.py` (real server: connect, fly, kill an alien, collect, jump, come back; checks
+the packets, the reward and the map changes);
   * saves: `crates/lo-save/tests` (profiles written by OpenOrbit are rewritten byte for byte; login markers equal
     `Profile.generate`, expected values written by `tools/save_diff/gen_markers.py`; `@gemi`, `@arayuz`, `@isaret` in
     `crates/lo-game/tests/login_markers.rs`, written by `tools/save_diff/gen_login_markers.py`; `_migrate` in

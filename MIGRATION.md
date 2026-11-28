@@ -51,19 +51,20 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
 
 ## Critères de fin du jalon « jouable en solo »
 
-Scénario de référence, rejoué par `lo-testkit::scenario` et comparé à OpenOrbit (structure des paquets, valeurs
-aléatoires vérifiées par plages) :
+Scénario de référence, rejoué par `lo-testkit::scenario` (simulation) et par `tools/scenario/run.py` (serveur réel :
+connexion, vol, alien tué, collecte, portail, changement de carte, retour). La comparaison automatique avec
+OpenOrbit reste à faire (voir « Reste à faire »).
 
-- [x] Connexion (simulation)
-- [x] Déplacement (simulation)
-- [x] Tuer un alien (simulation)
-- [x] Ramasser sa boîte (simulation)
-- [x] Miner (simulation)
-- [x] Sauter un portail (simulation)
-- [x] Changer de carte (simulation)
-- [x] Mourir (simulation)
-- [x] Réparer (simulation)
-- [x] Revenir en station (simulation)
+- [x] Connexion (réseau + simulation)
+- [x] Déplacement (réseau + simulation)
+- [x] Tuer un alien (réseau + simulation)
+- [x] Ramasser sa boîte (réseau + simulation)
+- [x] Miner (simulation ; même chemin `HarvestRequest` que la collecte)
+- [x] Sauter un portail (réseau + simulation)
+- [x] Changer de carte (réseau + simulation)
+- [x] Mourir (réseau, validé avec des dégâts de test, + simulation)
+- [x] Réparer (réseau, validé avec des dégâts de test, + simulation)
+- [x] Revenir en station (réseau + simulation)
 
 Ensuite, hors jalon, dans l'ordre de la note : P.E.T. en jeu, panneau, client, modules restants par famille, tchat
 complet, bots.
