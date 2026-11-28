@@ -90,7 +90,7 @@ fn pool(kind: &str) -> &'static [&'static str] {
 }
 
 /// Python's `round(x, 2)` as a float (the boost values of the recording are whole-number percents anyway).
-fn py_round2(x: f64) -> f64 {
+pub(crate) fn py_round2(x: f64) -> f64 {
     format!("{x:.2}").parse::<f64>().unwrap_or(x)
 }
 

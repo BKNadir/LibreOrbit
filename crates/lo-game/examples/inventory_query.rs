@@ -255,6 +255,11 @@ fn main() {
             "pet_view" => {
                 lo_game::pet::view(&items, &settings, &mut p, q["now"].as_f64().unwrap_or(0.0))
             }
+            "equipment_cmd" => {
+                let sid = q.get("sid").and_then(Value::as_str);
+                shop.equipment_cmd(&items, &modules, &mut p, sid)
+                    .map_or(Value::Null, |(n, f)| serde_json::json!([n, f]))
+            }
             "stats" => {
                 let mut rng = lo_core::pyrandom::Random::new(q["seed"].as_i64().unwrap_or(0));
                 let sid = q.get("sid").and_then(Value::as_str);

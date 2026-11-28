@@ -650,6 +650,33 @@ impl Session {
                 );
                 Ok(())
             }
+            "HangarShipEquipmentRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    // `ship_sid`: an unknown shipId means the active ship
+                    let sid = d.msg.int("shipId").unwrap_or(0).to_string();
+                    let sid = if p.d["ships"].get(&sid).is_some() {
+                        Some(sid)
+                    } else {
+                        None
+                    };
+                    game.shop
+                        .equipment_cmd(&game.items, &game.ship_modules, &mut p, sid.as_deref())
+                };
+                match msgs {
+                    Some(m) => {
+                        self.send_bundle(vec![m], "shop/hangar: HangarShipEquipmentRequest")
+                            .await
+                    }
+                    None => {
+                        self.game.log(
+                            "   LibreOrbit: HangarShipEquipmentRequest not ported yet, no reply",
+                        );
+                        Ok(())
+                    }
+                }
+            }
             "MoveRequest" => {
                 let g = |k: &str| d.msg.get(k).and_then(|v| v.as_f64()).unwrap_or(0.0);
                 self.game.log(&format!(

@@ -66,13 +66,19 @@ pub fn formation_loot(items: &ItemData, fid: &Value) -> String {
         .unwrap_or_else(|| "drone_formation_default".to_string())
 }
 
-/// `design_mods`: the drone designs' bonuses (per drone, plus the set bonus when every drone wears the same design).
-fn design_mods(items: &ItemData, p: &mut Profile) -> Map<String, Value> {
+/// `design_mods`: the drone designs' bonuses of a ship config (default: the active ship and config). The set bonus
+/// applies when every drone wears the same design (`set_group`).
+pub fn design_mods_in(
+    items: &ItemData,
+    p: &mut Profile,
+    cid: Option<&str>,
+    sid: Option<&str>,
+) -> Map<String, Value> {
     let designs = &items.e["drone_designs"];
     let drones = p.d["drones"].as_array().cloned().unwrap_or_default();
     let looks: Vec<String> = drones
         .iter()
-        .map(|x| p.drone_design(x, "design").unwrap_or_default())
+        .map(|x| p.drone_design_in(x, "design", cid, sid).unwrap_or_default())
         .collect();
     let mut out: Map<String, Value> = Map::new();
     let add = |out: &mut Map<String, Value>, k: &str, v: f64| {
@@ -271,7 +277,7 @@ pub fn mods(
             add(&mut out, k, num(v).unwrap_or(0.0));
         }
     }
-    for (k, v) in design_mods(items, p) {
+    for (k, v) in design_mods_in(items, p, None, None) {
         add(&mut out, &k, num(&v).unwrap_or(0.0));
     }
     // the appearance designs' temporary bonus while their event runs

@@ -308,7 +308,25 @@ impl Profile {
         self.drone_design_in(x, slot, None, None)
     }
 
-    /// The drone's design in a ship's config and slot (`drone_design_id`): `design` (with its bonus) or `visual`.
+    /// The drone's design item id in a ship's config and slot (`drone_design_id`): the id the client is sent.
+    pub fn drone_design_iid(
+        &self,
+        x: &Value,
+        slot: &str,
+        cid: Option<&str>,
+        sid: Option<&str>,
+    ) -> Option<i64> {
+        let key = if slot == "visual" { "appearance" } else { slot };
+        let s = self.ship(sid);
+        let cid = cid.map_or_else(|| py_str(&s["active_config"]), str::to_string);
+        s.get("drone_design")?
+            .get(&cid)?
+            .get(py_str(&x["uid"]))?
+            .get(key)
+            .and_then(Value::as_i64)
+    }
+
+    /// `drone_design`: the lootId of the drone's design in a ship's config and slot.
     pub fn drone_design_in(
         &self,
         x: &Value,

@@ -366,6 +366,7 @@ def main():
             s.setdefault('hangarId', int(sid) if sid.isdigit() else 0)
         qs.append({'op': 'stats', 'profile': d, 'now': 1000000.0, 'seed': 42})
         qs.append({'op': 'mods', 'profile': d, 'now': 1000000.0, 'seed': 42})
+        qs.append({'op': 'equipment_cmd', 'profile': d, 'now': 1000000.0, 'seed': 42})
     needs = [
         {'currency_credits': 10},
         {'currency_credits': 1000},
@@ -398,8 +399,8 @@ def main():
         diff(py[i], rs[i], '%s@%d' % (q['op'], i), bad)
     total = sum(leaves(p) for p in py)
     print('%d queries: %d values compared, %d differences' % (len(qs), total, len(bad)))
-    for path, x, y in bad[:40]:
-        print('  %s: Python %r / Rust %r' % (path, plain(x), plain(y)))
+    for entry in bad[:40]:
+        print('  %s: %s' % (entry[0], ' / '.join(repr(plain(v)) for v in entry[1:])))
     if bad:
         print('answers kept in %s' % tmp)
         sys.exit(1)

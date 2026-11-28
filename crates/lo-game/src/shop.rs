@@ -42,6 +42,8 @@ pub struct Shop {
     item_tpl: Option<Value>,
     /// The recorded hangar list message (`ships_tpl`).
     ships_tpl: Option<Value>,
+    /// The recorded hangar equipment message (`equip_tpl`).
+    equip_tpl: Option<Value>,
     /// The client's message keys (`BASEKEY`, `message_keys.json`).
     basekeys: Map<String, Value>,
     /// The event appearance loots (`event_appearances.ITEMS`).
@@ -72,6 +74,7 @@ impl Shop {
         let mut tpl_ids = HashMap::new();
         let mut item_tpl = None;
         let mut ships_tpl = None;
+        let mut equip_tpl = None;
         for e in responses["HangarListRequest"]
             .as_array()
             .into_iter()
@@ -95,6 +98,17 @@ impl Shop {
                             item_tpl = Some(it.clone());
                         }
                     }
+                }
+            }
+        }
+        for e in responses["HangarShipEquipmentRequest"]
+            .as_array()
+            .into_iter()
+            .flatten()
+        {
+            for m in e["response"].as_array().into_iter().flatten() {
+                if m["_m"] == "HangarShipEquipmentCommand" && equip_tpl.is_none() {
+                    equip_tpl = Some(m.clone());
                 }
             }
         }
@@ -180,6 +194,7 @@ impl Shop {
             world_shop,
             item_tpl,
             ships_tpl,
+            equip_tpl,
             basekeys,
             appearance_looks,
             appearance_setting,
@@ -1571,6 +1586,248 @@ impl Shop {
             }
         }
         out
+    }
+
+    /// `equipment_cmd`: the hangar's ship configs (`HangarShipEquipmentCommand`), with the slots' items, the
+    /// resonator slots, the drones' equipment and the P.E.T.'s configs.
+    pub fn equipment_cmd(
+        &self,
+        items: &ItemData,
+        modules: &ShipModules,
+        p: &mut Profile,
+        sid: Option<&str>,
+    ) -> Option<Msg> {
+        let mut t = self.equip_tpl.clone()?;
+        if let Some(o) = t.as_object_mut() {
+            o.shift_remove("_m");
+        }
+        let sid_s = sid.map_or_else(|| py_str(&p.d["active_ship"]), str::to_string);
+        let cur = p.ship(Some(&sid_s))["active_config"].clone();
+        let configs = t["shipConfigs"].as_array().cloned().unwrap_or_default();
+        let mut out = Vec::new();
+        for c in configs {
+            let mut c = c.as_object().cloned().unwrap_or_default();
+            let set_id = c.get("setId").and_then(num).unwrap_or(0.0) as i64;
+            let cid = set_id.to_string();
+            let pc = p
+                .ship(Some(&sid_s))
+                .get("configs")
+                .and_then(|v| v.get(&cid))
+                .and_then(Value::as_object)
+                .cloned()
+                .unwrap_or_default();
+            for slot in Shop::EQUIP_SLOTS {
+                c.insert(slot.to_string(), pc.get(slot).cloned().unwrap_or(json!([])));
+            }
+            c.insert(
+                "xenoResonators".into(),
+                Value::Array(Shop::resonator_slots_msg(items, p, Some(&sid_s), &cid)),
+            );
+            // Python compares the int `setId` to the profile's value as it is (an int in real saves)
+            c.insert("active".into(), json!(Value::from(set_id) == cur));
+            out.push(Value::Object(c));
+        }
+        t["shipConfigs"] = Value::Array(out);
+        let look = p.ship_look(Some(&sid_s));
+        let hangar = p.ship(Some(&sid_s))["hangarId"].clone();
+        let extras1 =
+            crate::stats::capacity(items, modules, p, "extra", Some(&sid_s), Some("1"), None);
+        let extras2 =
+            crate::stats::capacity(items, modules, p, "extra", Some(&sid_s), Some("2"), None);
+        let drone_configs: Vec<Value> = (1..=2)
+            .map(|cid| {
+                Shop::drone_config_msg(
+                    items,
+                    p,
+                    Some(&sid_s),
+                    &cid.to_string(),
+                    Value::from(cid) == cur,
+                )
+            })
+            .collect();
+        let pet_configs = Shop::pet_config_msgs(p, &cur, Some(&sid_s));
+        if let Some(o) = t.as_object_mut() {
+            o.insert("currentConfigId".into(), cur);
+            o.insert("lootId".into(), json!(look));
+            o.insert("hangarId".into(), hangar);
+            o.insert(
+                "shipId".into(),
+                json!(sid_s.parse::<i64>().unwrap_or_default()),
+            );
+            o.insert("extrasSlotsSize1".into(), json!(extras1));
+            o.insert("extrasSlotsSize2".into(), json!(extras2));
+            o.insert("droneConfigs".into(), Value::Array(drone_configs));
+            o.insert("petConfigs".into(), Value::Array(pet_configs));
+        }
+        Some(("HangarShipEquipmentCommand".to_string(), t))
+    }
+
+    /// The ship config's slot names of `HangarShipEquipmentMsg` (`EQUIP_SLOTS`).
+    pub const EQUIP_SLOTS: [&str; 10] = [
+        "laser",
+        "generators",
+        "extra",
+        "rocket",
+        "upgrades",
+        "QuantumFluidCore",
+        "cannon",
+        "cannonShield",
+        "drive",
+        "lens",
+    ];
+
+    /// `resonator.slots_msg`: one ATK and one DEF slot, open, with the resonators fitted in that config.
+    fn resonator_slots_msg(
+        items: &ItemData,
+        p: &mut Profile,
+        sid: Option<&str>,
+        cid: &str,
+    ) -> Vec<Value> {
+        let d = &items.o6["resonator"];
+        let kinds = d["kinds"].as_object().cloned().unwrap_or_default();
+        let slots = d["slots"].as_object().cloned().unwrap_or_default();
+        let fitted: Vec<String> = p
+            .config(Some(cid), sid)
+            .get("xeno_resonators")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .map(py_str)
+            .collect();
+        let mut have: HashMap<String, i64> = HashMap::new();
+        for iid in fitted {
+            let Some(loot) = p.d["items"].get(&iid).and_then(Value::as_str) else {
+                continue;
+            };
+            if let Some(kind) = d["items"][loot]["type"].as_str() {
+                have.insert(kind.to_string(), iid.parse().unwrap_or(0));
+            }
+        }
+        kinds
+            .iter()
+            .map(|(k, t)| {
+                // Python's mod() adds "_" after the fields
+                let mut m = json!({
+                    "slotId": slots.get(k).cloned().unwrap_or(json!(0)),
+                    "type": t,
+                    "itemId": have.get(k).copied().unwrap_or(0),
+                    "enabled": true,
+                });
+                m.as_object_mut()
+                    .expect("slot")
+                    .insert("_".into(), json!("XenoResonatorSlotModule"));
+                m
+            })
+            .collect()
+    }
+
+    /// `pet.config_msgs`: the P.E.T.'s equipped item ids in each config (empty without a P.E.T.).
+    fn pet_config_msgs(p: &mut Profile, cur: &Value, sid: Option<&str>) -> Vec<Value> {
+        if !p.d.get("pet").is_some_and(truthy) {
+            return Vec::new();
+        }
+        let cur_i = cur
+            .as_i64()
+            .or_else(|| cur.as_str().and_then(|s| s.parse().ok()))
+            .unwrap_or(-1);
+        let mut out = Vec::new();
+        for cid in ["1", "2"] {
+            let c = p.pet_config(Some(cid), sid);
+            let l = |k: &str| c.get(k).cloned().unwrap_or(json!([]));
+            let mut m = json!({
+                "setId": cid.parse::<i64>().unwrap_or(1),
+                "active": cid.parse::<i64>().unwrap_or(-1) == cur_i,
+                "laser": l("lasers"),
+                "generator": l("generators"),
+                "gear": l("gears"),
+                "protocol": l("protocols"),
+                "heat": l("heat"),
+                "visual": l("visual"),
+            });
+            m.as_object_mut()
+                .expect("pet config")
+                .insert("_".into(), json!("HangarPetEquipmentMsg"));
+            out.push(m);
+        }
+        out
+    }
+
+    /// `drone_config_msg`: the drones and their fitted items in one config of a ship (`HangarDroneEquipmentMsg`).
+    fn drone_config_msg(
+        items: &ItemData,
+        p: &mut Profile,
+        sid: Option<&str>,
+        cid: &str,
+        active: bool,
+    ) -> Value {
+        let dc = p.drone_config(Some(cid), sid);
+        let drones = p.d["drones"].as_array().cloned().unwrap_or_default();
+        let designs = &items.e["drone_designs"];
+        let levels = items.e["drone_levels"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        let team = crate::stats::design_mods_in(items, p, Some(cid), sid)
+            .get("drone_laser")
+            .and_then(num)
+            .unwrap_or(0.0);
+        let mut out = Vec::new();
+        for (i, x) in drones.iter().enumerate() {
+            let lv = levels
+                .get((x["level"].as_i64().unwrap_or(1).max(1) - 1) as usize)
+                .cloned()
+                .unwrap_or(json!({}));
+            let shd = num(&designs[p
+                .drone_design_in(x, "design", Some(cid), sid)
+                .as_deref()
+                .unwrap_or("")]["drone_shield"])
+            .unwrap_or(0.0);
+            // the client gets the design's item id, not its lootId (`drone_design_id`)
+            let look = p.drone_design_iid(x, "visual", Some(cid), sid);
+            let design = p.drone_design_iid(x, "design", Some(cid), sid);
+            let up = crate::upgrades::drone_level(x);
+            let loot = x["lootId"].as_str().unwrap_or("");
+            let weapon = ((1.0 + num(&lv["laser"]).unwrap_or(0.0) + team)
+                * crate::upgrades::factor(items, loot, up, crate::upgrades::DRONE_DAMAGE)
+                - 1.0)
+                * 100.0;
+            let shield = ((1.0 + num(&lv["shield"]).unwrap_or(0.0) + shd)
+                * crate::upgrades::factor(items, loot, up, crate::upgrades::DRONE_SHIELD)
+                - 1.0)
+                * 100.0;
+            let defaults = dc.get(&py_str(&x["uid"])).cloned().unwrap_or(json!([]));
+            let mut m = json!({
+                "level": x["level"],
+                "visual": look.map_or(json!([]), |l| json!([l])),
+                "shieldBouns": crate::ship_module::py_round2(shield - num(&lv["shield"]).unwrap_or(0.0) * 100.0),
+                "repairValue": "eqt_error_generic",
+                "defaults": defaults,
+                "weaponBouns": crate::ship_module::py_round2(weapon - num(&lv["laser"]).unwrap_or(0.0) * 100.0),
+                "damageUpgradeLevel": up + 1,
+                "shieldUpgradeLevel": up + 1,
+                "design": design.map_or(json!([]), |l| json!([l])),
+                "shieldEffect": crate::ship_module::py_round2(shield),
+                "position": i,
+                "droneId": x["uid"],
+                "damage": 0.0,
+                "repairType": "0",
+                "weaponEffect": crate::ship_module::py_round2(weapon),
+            });
+            m.as_object_mut()
+                .expect("drone")
+                .insert("_".into(), json!("SingleDroneEquipmentMsg"));
+            out.push(m);
+        }
+        let mut m = json!({
+            "setId": cid.parse::<i64>().unwrap_or(1),
+            "active": active,
+            "position": 0,
+            "setDroneEquipment": out,
+        });
+        m.as_object_mut()
+            .expect("drone config")
+            .insert("_".into(), json!("HangarDroneEquipmentMsg"));
+        m
     }
 
     /// `buy_cmd`: the purchase's answer (`ShopItemBuyCommand`), on success and on every refusal.
