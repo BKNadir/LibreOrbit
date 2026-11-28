@@ -389,6 +389,37 @@ impl Shop {
         msgs
     }
 
+    /// `money_msgs`: the credits/uridium line and the two currency counters.
+    pub fn money_msgs(&self, items: &ItemData, p: &Profile) -> Vec<Msg> {
+        let credits = p.d["pilot"].get("credits").and_then(num).unwrap_or(0.0) as i64;
+        let uridium = p.d["pilot"].get("uridium").and_then(num).unwrap_or(0.0) as i64;
+        let (name, f) = items.legacy(&format!("0|A|C|{credits}|{uridium}"));
+        vec![
+            (name.to_string(), f),
+            self.inv_item(
+                p,
+                self.item_id(p, "currency_uridium"),
+                "currency_uridium",
+                uridium,
+                0,
+                None,
+            ),
+            self.inv_item(
+                p,
+                self.item_id(p, "currency_credits"),
+                "currency_credits",
+                credits,
+                0,
+                None,
+            ),
+        ]
+    }
+
+    /// `pack`: an `InventoryItemPack` of hangar items.
+    pub fn pack(items: Vec<Value>) -> Msg {
+        ("InventoryItemPack".to_string(), json!({"items": items}))
+    }
+
     /// `inv_item`: an inventory item update (`InventoryItemUpdatedCommand`).
     pub fn inv_item(
         &self,

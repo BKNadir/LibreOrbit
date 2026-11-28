@@ -94,6 +94,8 @@ for q in queries:
         CAL.time.time = lambda now=q['now']: now
         SHP.time.time = lambda now=q['now']: now
         ans = [[n, f] for n, f in shop(p).login_msgs()]
+    elif op == 'money_msgs':
+        ans = [[n, f] for n, f in shop(p).money_msgs()]
     else:
         raise SystemExit('unknown op %r' % op)
     out.append(ans)

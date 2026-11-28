@@ -226,6 +226,7 @@ def main():
     for doc in profiles(ore0):
         qs.append({'op': 'quick_buy_msgs', 'profile': doc, 'menu': menu, 'now': 1000000.0})
         qs.append({'op': 'login_msgs', 'profile': doc, 'menu': menu, 'now': 1000000.0})
+        qs.append({'op': 'money_msgs', 'profile': doc})
     needs = [
         {'currency_credits': 10},
         {'currency_credits': 1000},

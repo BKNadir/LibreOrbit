@@ -187,6 +187,12 @@ fn main() {
                     .collect(),
                 )
             }
+            "money_msgs" => Value::Array(
+                shop.money_msgs(&items, &p)
+                    .into_iter()
+                    .map(|(n, f)| serde_json::json!([n, f]))
+                    .collect(),
+            ),
             other => {
                 eprintln!("unknown op {other:?}");
                 std::process::exit(2);
