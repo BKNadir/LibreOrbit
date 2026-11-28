@@ -190,6 +190,8 @@ pub struct Game {
     pub chat: Mutex<Option<Arc<lo_chat::Chat>>>,
     /// The maps' tasks (`world.py`): one per map, reached only through their channels.
     pub maps: lo_world::MapRegistry,
+    /// The game events bus: quests, achievements and the other progression systems.
+    pub progressions: Mutex<progression::Bus>,
     /// The player's profile (the server's own player).
     pub profile: Mutex<Profile>,
 }
@@ -345,6 +347,7 @@ impl Game {
             skill_tree,
             chat: Mutex::new(None),
             maps: lo_world::MapRegistry::new(),
+            progressions: Mutex::new(progression::Bus::with_systems()),
             profile: Mutex::new(profile),
         })
     }

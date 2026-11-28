@@ -9,6 +9,8 @@ repository.workspace = true
 rust-version.workspace = true
 
 [dev-dependencies]
+tokio.workspace = true
+lo-world.workspace = true
 lo-data.workspace = true
 chrono.workspace = true
 lo-core.workspace = true

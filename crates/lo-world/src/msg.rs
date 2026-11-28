@@ -25,9 +25,16 @@ pub struct RewardDelta {
 #[derive(Clone, Debug, PartialEq)]
 pub enum SessionMsg {
     Packets(Vec<OutPacket>),
+    /// The game events of this tick for the player; the session feeds its progression systems.
+    Events(Vec<lo_core::GameEvent>),
     Reward(RewardDelta),
-    ChangeMap { to: MapId, at: Pos },
-    Died { killer: Option<EntityId> },
+    ChangeMap {
+        to: MapId,
+        at: Pos,
+    },
+    Died {
+        killer: Option<EntityId>,
+    },
 }
 
 /// The state of a ship as a session hands it to a map (entering or after an equipment change).
@@ -69,6 +76,17 @@ pub enum MapCmd {
     SpawnAlien {
         kind: crate::alien::AlienKind,
         pos: Pos,
+    },
+    UsePortal {
+        player: PlayerId,
+        portal: EntityId,
+    },
+    Damage {
+        player: PlayerId,
+        amount: i64,
+    },
+    Repair {
+        player: PlayerId,
     },
     ReloadShip {
         ship: ShipSnapshot,

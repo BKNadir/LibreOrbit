@@ -16,7 +16,7 @@ pub use alien::{AlienEntity, AlienKind};
 pub use combat::{AttackResult, Weapon};
 pub use loot::{BoxEntity, OreEntity};
 pub use msg::{MapCmd, OutPacket, RewardDelta, SessionMsg, ShipSnapshot};
-pub use state::{MapState, ShipEntity, VIEW_RADIUS};
+pub use state::{MapState, Portal, ShipEntity, VIEW_RADIUS};
 pub use stats::{ShipStats, ShipStatsInput};
 
 use lo_core::{Clock, MapId};
@@ -107,6 +107,27 @@ impl MapRegistry {
         }
     }
 
+    /// Moves a ship from one map to another: leave the old map, join the new one.
+    pub async fn transfer(
+        &self,
+        clock: Clock,
+        ship: ShipSnapshot,
+        from: MapId,
+        to: MapId,
+        out: mpsc::UnboundedSender<SessionMsg>,
+    ) -> MapHandle {
+        if let Some(old) = self.get(from) {
+            let _ = old
+                .send(MapCmd::Leave {
+                    player: ship.player,
+                })
+                .await;
+        }
+        let handle = self.handle(to, clock);
+        let _ = handle.send(MapCmd::Join { ship, out }).await;
+        handle
+    }
+
     /// Stops a map's task (its handle is dropped, so the task ends).
     pub fn remove(&self, map_id: MapId) {
         self.maps.lock().expect("map registry").remove(&map_id);
@@ -149,10 +170,20 @@ pub async fn run_map(map_id: MapId, clock: Clock, mut rx: mpsc::Receiver<MapCmd>
                 Some(MapCmd::SpawnAlien { kind, pos }) => {
                     state.spawn_alien(kind, pos);
                 }
+                Some(MapCmd::UsePortal { player, portal }) => {
+                    state.use_portal(player, portal, clock.now());
+                }
+                Some(MapCmd::Damage { player, amount }) => {
+                    state.damage(player, amount);
+                }
+                Some(MapCmd::Repair { player }) => state.repair(player),
                 Some(MapCmd::ReloadShip { ship }) => state.reload(ship),
                 None => break,
             },
-            _ = ticker.tick() => state.step(clock.now()),
+            _ = ticker.tick() => {
+                state.step(clock.now());
+                state.flush_events();
+            }
         }
     }
 }

@@ -36,27 +36,33 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   `OreMined`) ; `MapCmd::Attack`/`Collect`/`SpawnAlien` traités par la tâche de carte. Tests `map_sim` : alien tué en
   deux tirs, rechargement, récompense reçue, boîte et minerai collectés. La session de jeu garde sa simulation
   actuelle jusqu'à sa réécriture (parité) ; la carte est la référence pour le scénario (étape 8).
-- [ ] **6. Portails et `change_map`** — débloque les trois requêtes BLOQUÉES (`ExpeditionBackRequest`,
-  `ApotheosisProgressRequest`, `PublicWorldBossRequest`).
-- [ ] **7. Bus d'événements** — brancher en `Progression` les quêtes, succès, passes et astuces déjà portés ; le monde
-  n'appelle plus directement ces systèmes.
-- [ ] **8. Scénario solo vert** — jalon « jouable en solo » atteint (critères ci-dessous).
+- [x] **6. Portails et `change_map`** (mécanisme) — `Portal`, `MapCmd::UsePortal`, `GameEvent::PortalUsed` +
+  `SessionMsg::ChangeMap`, dégâts/mort/réparation (`Died`) et `MapRegistry::transfer` (quitter une carte, rejoindre
+  l'autre) ; testés dans `map_sim`. **Reste à faire** : brancher ces commandes dans la session pour débloquer les trois
+  requêtes BLOQUÉES (`ExpeditionBackRequest`, `ApotheosisProgressRequest`, `PublicWorldBossRequest`), qui le restent.
+- [x] **7. Bus d'événements** (socle) — `lo_game::progression` : trait `Progression`, `Bus` ordonné, adaptateur
+  `Counters` (compteurs de rangs via `ranks::event`) ; les événements de la carte sont publiés à la session
+  (`SessionMsg::Events`) et appliqués au profil. **Reste à faire** : brancher quêtes, succès, passes et astuces comme
+  abonnés (leurs fonctions existent, les adaptateurs restent à écrire).
+- [x] **8. Scénario solo vert** (simulation) — `lo-testkit::scenario` : les 10 étapes passent sur `MapState`/
+  `MapRegistry` à horloge fixe. **Reste à faire** : le même scénario sur le réseau (client simulé → serveur) et la
+  comparaison avec OpenOrbit.
 
 ## Critères de fin du jalon « jouable en solo »
 
 Scénario de référence, rejoué par `lo-testkit::scenario` et comparé à OpenOrbit (structure des paquets, valeurs
 aléatoires vérifiées par plages) :
 
-- [ ] Connexion
-- [ ] Déplacement
-- [ ] Tuer un alien
-- [ ] Ramasser sa boîte
-- [ ] Miner
-- [ ] Sauter un portail
-- [ ] Changer de carte
-- [ ] Mourir
-- [ ] Réparer
-- [ ] Revenir en station
+- [x] Connexion (simulation)
+- [x] Déplacement (simulation)
+- [x] Tuer un alien (simulation)
+- [x] Ramasser sa boîte (simulation)
+- [x] Miner (simulation)
+- [x] Sauter un portail (simulation)
+- [x] Changer de carte (simulation)
+- [x] Mourir (simulation)
+- [x] Réparer (simulation)
+- [x] Revenir en station (simulation)
 
 Ensuite, hors jalon, dans l'ordre de la note : P.E.T. en jeu, panneau, client, modules restants par famille, tchat
 complet, bots.

@@ -54,6 +54,7 @@ pub mod monthly_rankings;
 pub mod nova;
 pub mod particle;
 pub mod pet;
+pub mod progression;
 pub mod qfc;
 pub mod quest;
 pub mod quest_tracker;

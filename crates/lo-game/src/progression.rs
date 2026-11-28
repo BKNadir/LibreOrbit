@@ -1,0 +1,150 @@
+//! The game events bus (`GameEvent` → progression systems).
+//!
+//! A map never calls a quest or an achievement: it emits [`GameEvent`]s; the player's session runs every
+//! [`Progression`] subscriber in order (quests → achievements → passes → event points → tips), so one task only
+//! ever writes the profile.
+
+use crate::ranks;
+use lo_core::GameEvent;
+use lo_save::Profile;
+use serde_json::{Map, Value, json};
+
+/// A message to send after a progression step (notices may be deferred until the "ready" bundle).
+pub type Msg = (String, Value);
+
+/// One progression system subscribed to the bus.
+pub trait Progression: Send {
+    fn on_event(&mut self, ev: &GameEvent, p: &mut Profile, now: f64) -> Vec<Msg>;
+}
+
+/// The ordered subscribers.
+#[derive(Default)]
+pub struct Bus {
+    subscribers: Vec<Box<dyn Progression>>,
+}
+
+impl Bus {
+    /// A bus with the systems ported so far.
+    pub fn with_systems() -> Bus {
+        let mut bus = Bus::default();
+        bus.add(Box::new(Counters));
+        bus
+    }
+
+    pub fn add(&mut self, s: Box<dyn Progression>) {
+        self.subscribers.push(s);
+    }
+
+    pub fn len(&self) -> usize {
+        self.subscribers.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.subscribers.is_empty()
+    }
+
+    /// Runs every subscriber in order and returns the messages to send.
+    pub fn apply(&mut self, ev: &GameEvent, p: &mut Profile, now: f64) -> Vec<Msg> {
+        let mut out = Vec::new();
+        for s in &mut self.subscribers {
+            out.extend(s.on_event(ev, p, now));
+        }
+        out
+    }
+}
+
+/// The rank counters (`ranks.event`): kills by alien kind, player kills, deaths.
+pub struct Counters;
+
+impl Progression for Counters {
+    fn on_event(&mut self, ev: &GameEvent, p: &mut Profile, _now: f64) -> Vec<Msg> {
+        let mut kw = Map::new();
+        match ev {
+            GameEvent::Kill {
+                victim: lo_core::VictimKind::Alien(name),
+                ..
+            } => {
+                kw.insert("avatar".into(), json!("NPC"));
+                kw.insert("npc".into(), json!(name));
+                ranks::event(p, "kill", &kw);
+            }
+            GameEvent::Kill {
+                victim: lo_core::VictimKind::Player(_),
+                ..
+            } => {
+                kw.insert("avatar".into(), json!("PLAYER"));
+                ranks::event(p, "kill", &kw);
+            }
+            GameEvent::Died { .. } => {
+                kw.insert("avatar".into(), json!("PLAYER"));
+                ranks::event(p, "death", &kw);
+            }
+            _ => {}
+        }
+        Vec::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use lo_core::{PlayerId, VictimKind};
+    use serde_json::json;
+
+    #[test]
+    fn a_kill_increments_the_rank_counters() {
+        let mut p = Profile::from_value(
+            std::path::PathBuf::from("/tmp/progression-test.json"),
+            json!({"pilot": {}, "ship": {}, "position": {}}),
+        );
+        let mut bus = Bus::with_systems();
+        bus.apply(
+            &GameEvent::Kill {
+                by: PlayerId(1),
+                victim: VictimKind::Alien("Streuner".into()),
+                map: 1,
+            },
+            &mut p,
+            0.0,
+        );
+        bus.apply(
+            &GameEvent::Kill {
+                by: PlayerId(1),
+                victim: VictimKind::Alien("Streuner".into()),
+                map: 1,
+            },
+            &mut p,
+            0.0,
+        );
+        assert_eq!(p.d["counters"]["npc"]["Streuner"], json!(2));
+    }
+
+    #[test]
+    fn subscribers_run_in_order() {
+        struct Push(&'static str);
+        impl Progression for Push {
+            fn on_event(&mut self, _e: &GameEvent, _p: &mut Profile, _n: f64) -> Vec<Msg> {
+                vec![(self.0.to_string(), json!(null))]
+            }
+        }
+        let mut bus = Bus::default();
+        bus.add(Box::new(Push("a")));
+        bus.add(Box::new(Push("b")));
+        let mut p = Profile::from_value(
+            std::path::PathBuf::from("/tmp/progression-test2.json"),
+            json!({"pilot": {}, "ship": {}, "position": {}}),
+        );
+        let out = bus.apply(
+            &GameEvent::PlayTime {
+                player: PlayerId(1),
+                seconds: 1,
+            },
+            &mut p,
+            0.0,
+        );
+        assert_eq!(
+            out.iter().map(|m| m.0.as_str()).collect::<Vec<_>>(),
+            vec!["a", "b"]
+        );
+    }
+}

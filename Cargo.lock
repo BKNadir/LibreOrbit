@@ -628,7 +628,9 @@ dependencies = [
  "lo-data",
  "lo-game",
  "lo-save",
+ "lo-world",
  "serde_json",
+ "tokio",
 ]
 
 [[package]]

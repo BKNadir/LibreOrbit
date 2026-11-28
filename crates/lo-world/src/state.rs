@@ -22,6 +22,9 @@ pub struct ShipEntity {
     pub speed: f64,
     pub hp: i64,
     pub shield: i64,
+    pub max_hp: i64,
+    pub max_shield: i64,
+    pub alive: bool,
     pub mover: Mover,
     out: UnboundedSender<SessionMsg>,
 }
@@ -68,6 +71,8 @@ pub struct MapState {
     pub(crate) ores: HashMap<EntityId, OreEntity>,
     /// When each player may fire again.
     fired: HashMap<PlayerId, f64>,
+    /// The portals on the map.
+    pub portals: Vec<Portal>,
     /// Ordered pairs `(a, b)`: `a` sees `b`. Kept so only the changes are sent.
     visible: HashSet<(EntityId, EntityId)>,
     next_entity: u64,
@@ -86,6 +91,7 @@ impl MapState {
             boxes: HashMap::new(),
             ores: HashMap::new(),
             fired: HashMap::new(),
+            portals: Vec::new(),
             visible: HashSet::new(),
             next_entity: 1,
         }
@@ -130,6 +136,9 @@ impl MapState {
                 speed: ship.speed,
                 hp: ship.hp,
                 shield: ship.shield,
+                max_hp: ship.hp.max(1),
+                max_shield: ship.shield.max(0),
+                alive: true,
                 mover,
                 out,
             },
@@ -253,6 +262,84 @@ impl MapState {
         id
     }
 
+    /// Adds a portal from this map to `to` at `at`.
+    pub fn spawn_portal(&mut self, to: lo_core::MapId, at: Pos) -> EntityId {
+        let id = EntityId(self.next_entity);
+        self.next_entity += 1;
+        self.portals.push(Portal {
+            id,
+            from: self.map_id,
+            to,
+            at,
+        });
+        id
+    }
+
+    /// A player uses a portal next to it: emits `PortalUsed` and tells the session to change map.
+    pub fn use_portal(
+        &mut self,
+        player: PlayerId,
+        portal: EntityId,
+        now: f64,
+    ) -> Option<(lo_core::MapId, Pos)> {
+        let p = self.pos_of(player, now)?;
+        let portal = self.portals.iter().find(|x| x.id == portal)?.clone();
+        if portal.at.distance(p) > 100.0 {
+            return None;
+        }
+        self.events.push(GameEvent::PortalUsed {
+            by: player,
+            from: self.map_id,
+            to: portal.to,
+        });
+        if let Some(id) = self.by_player.get(&player) {
+            if let Some(ship) = self.ships.get(id) {
+                let _ = ship.out.send(SessionMsg::ChangeMap {
+                    to: portal.to,
+                    at: portal.at,
+                });
+            }
+        }
+        Some((portal.to, portal.at))
+    }
+
+    /// Applies damage (shield first); at zero HP the player dies and `Died` is emitted.
+    pub fn damage(&mut self, player: PlayerId, amount: i64) -> bool {
+        let Some(id) = self.by_player.get(&player).copied() else {
+            return false;
+        };
+        let Some(ship) = self.ships.get_mut(&id) else {
+            return false;
+        };
+        if !ship.alive {
+            return true;
+        }
+        let mut left = amount.max(0);
+        let absorbed = ship.shield.min(left);
+        ship.shield -= absorbed;
+        left -= absorbed;
+        ship.hp = (ship.hp - left).max(0);
+        if ship.hp == 0 {
+            ship.alive = false;
+            let _ = ship.out.send(SessionMsg::Died { killer: None });
+            self.events.push(GameEvent::Died { player, by: None });
+            return true;
+        }
+        false
+    }
+
+    /// Repairs a destroyed ship at full values.
+    pub fn repair(&mut self, player: PlayerId) {
+        let Some(id) = self.by_player.get(&player).copied() else {
+            return;
+        };
+        if let Some(ship) = self.ships.get_mut(&id) {
+            ship.hp = ship.max_hp;
+            ship.shield = ship.max_shield;
+            ship.alive = true;
+        }
+    }
+
     /// Sends a reward to a player's session (a map never writes the profile itself).
     pub(crate) fn reward(&mut self, player: PlayerId, delta: crate::msg::RewardDelta) {
         if let Some(id) = self.by_player.get(&player) {
@@ -282,6 +369,29 @@ impl MapState {
         now: f64,
     ) {
         self.fired.insert(player, now);
+    }
+
+    /// Sends the pending events to their player's session and clears them (the map task calls it after each tick).
+    pub fn flush_events(&mut self) {
+        let events = std::mem::take(&mut self.events);
+        for ev in events {
+            let player = match &ev {
+                GameEvent::Kill { by, .. }
+                | GameEvent::BoxCollected { by, .. }
+                | GameEvent::OreMined { by, .. }
+                | GameEvent::PortalUsed { by, .. }
+                | GameEvent::ItemBought { by, .. }
+                | GameEvent::Damage { by, .. } => Some(*by),
+                GameEvent::Died { player, .. } | GameEvent::PlayTime { player, .. } => {
+                    Some(*player)
+                }
+            };
+            if let Some(p) = player {
+                if let Some(ship) = self.by_player.get(&p).and_then(|id| self.ships.get(id)) {
+                    let _ = ship.out.send(SessionMsg::Events(vec![ev]));
+                }
+            }
+        }
     }
 
     /// One tick: the aliens move, then who sees whom is updated.
@@ -328,6 +438,15 @@ impl MapState {
         }
         self.visible = current;
     }
+}
+
+/// A portal from this map to another one.
+#[derive(Clone, Debug)]
+pub struct Portal {
+    pub id: EntityId,
+    pub from: MapId,
+    pub to: MapId,
+    pub at: Pos,
 }
 
 #[cfg(test)]

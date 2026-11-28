@@ -176,3 +176,53 @@ fn collecting_a_box_and_an_ore() {
     assert_eq!(state.collect_ore(PlayerId(1), o, 0.0), Some(50));
     let _ = ShipSnapshot { ..ship(1, 0.0) };
 }
+
+#[tokio::test]
+async fn a_portal_asks_for_a_map_change_and_a_dead_ship_can_be_repaired() {
+    use lo_world::SessionMsg;
+
+    let mut state = lo_world::MapState::new(1);
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+    state.join(ship(1, 0.0), tx);
+    let portal = state.spawn_portal(2, Pos::new(50.0, 0.0));
+    let (to, at) = state.use_portal(PlayerId(1), portal, 0.0).unwrap();
+    assert_eq!((to, at), (2, Pos::new(50.0, 0.0)));
+    assert!(matches!(
+        rx.try_recv(),
+        Ok(SessionMsg::ChangeMap { to: 2, .. })
+    ));
+
+    assert!(!state.damage(PlayerId(1), 500));
+    assert!(state.damage(PlayerId(1), 10_000));
+    assert!(matches!(rx.try_recv(), Ok(SessionMsg::Died { .. })));
+    assert!(matches!(
+        state.events.last(),
+        Some(lo_core::GameEvent::Died { .. })
+    ));
+    state.repair(PlayerId(1));
+    assert_eq!(state.pos_of(PlayerId(1), 0.0).map(|p| p.x), Some(0.0));
+}
+
+#[tokio::test]
+async fn the_registry_transfers_a_ship_between_maps() {
+    let registry = MapRegistry::new();
+    let mut on_two = join(&registry, 2, 0.0);
+    // A second player already on map 1 so the transfer is observable.
+    let _ = join(&registry, 3, 0.0);
+    let _ = on_two.try_recv();
+
+    let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
+    registry
+        .transfer(Clock::fixed(0.0), ship(1, 0.0), 1, 2, tx)
+        .await;
+    // The ship on map 2 sees the newcomer arrive.
+    let mut seen = None;
+    for _ in 0..4 {
+        if let Some(p) = next_packet(&mut on_two).await {
+            seen = Some(p);
+            break;
+        }
+    }
+    assert_eq!(seen.as_deref(), Some("ShipCreateCommand"));
+    assert!(registry.get(1).is_some() && registry.get(2).is_some());
+}
