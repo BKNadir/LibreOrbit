@@ -5,6 +5,7 @@
 use crate::bundles::Msg;
 use crate::inventory;
 use crate::items::ItemData;
+use crate::skill_tree::SkillTree;
 use crate::upgrades;
 use lo_core::GameData;
 use lo_core::settings::{Settings, fmt_g, truthy};
@@ -241,6 +242,153 @@ impl Shop {
         }
     }
 
+    /// `extension_stage`: the appearance tied to the number of lasers (1-3).
+    pub fn extension_stage(&self, items: &ItemData, p: &Profile) -> i64 {
+        let n =
+            p.d.get("equipment")
+                .and_then(|e| e.get("laser"))
+                .and_then(Value::as_array)
+                .map_or(0.0, |a| a.len() as f64);
+        let cap = self.capacity_laser(items, p).max(1) as f64;
+        (3.0 * n / cap).ceil().clamp(1.0, 3.0) as i64
+    }
+
+    /// `capacity('laser')`: the ship's laser slots, with the worn design's own and the client's cap.
+    fn capacity_laser(&self, items: &ItemData, p: &Profile) -> i64 {
+        let s = p.ship(None);
+        let loot = s["lootId"].as_str().unwrap_or("");
+        let design = s.get("design").and_then(Value::as_str).unwrap_or("");
+        let row = &items.e["ships"][loot];
+        let over = items.e["designs"].get(design).filter(|v| truthy(v));
+        let n = over
+            .and_then(|o| o.get("laser"))
+            .or_else(|| row.get("laser"))
+            .and_then(num)
+            .unwrap_or(15.0);
+        let look = if design.is_empty() { loot } else { design };
+        if let Some(client) = items.client_items["items"]
+            .get(look)
+            .or_else(|| items.client_items["items"].get(loot))
+            && let Some(lasers) = client
+                .get("slots")
+                .and_then(|s| s.get("lasers"))
+                .and_then(num)
+        {
+            return n.min(lasers) as i64;
+        }
+        n as i64
+    }
+
+    /// `quick_buy_status`: a quick-buy shortcut's state (`activatable` follows the money).
+    pub fn quick_buy_status(
+        &self,
+        items: &ItemData,
+        settings: &Settings,
+        p: &Profile,
+        menu: &Map<String, Value>,
+        menu_id: &str,
+        now: f64,
+    ) -> Option<Value> {
+        let base = menu.get(menu_id)?.clone();
+        let pr = self.buy_price(items, settings, p, &menu_id[4..], 1, now)?;
+        let mut st = base;
+        let counter = st.get("counterValue").and_then(num).unwrap_or(1.0).max(1.0);
+        let need = (pr.1.as_f64().unwrap_or(0.0) * counter - 1e-9).ceil() as i64;
+        let have = p.d["pilot"].get(&pr.0).and_then(num).unwrap_or(0.0) as i64;
+        let ok = have >= need;
+        if let Some(o) = st.as_object_mut() {
+            o.insert("activatable".into(), json!(ok));
+        }
+        for tip in ["toolTipSlotBar", "toolTipItemBar"] {
+            if let Some(lines) = st
+                .get_mut(tip)
+                .and_then(|t| t.get_mut("commandList"))
+                .and_then(Value::as_array_mut)
+            {
+                lines.retain(|l| {
+                    l.get("baseKey").and_then(Value::as_str) != Some("ttip_currency_missing")
+                });
+                if !ok {
+                    lines.push(currency_missing_line(&pr.0));
+                }
+            }
+        }
+        Some(st)
+    }
+
+    /// `quick_buy_msgs`: the quick-buy shortcuts' states (optionally only one currency's).
+    pub fn quick_buy_msgs(
+        &self,
+        items: &ItemData,
+        settings: &Settings,
+        p: &Profile,
+        menu: &Map<String, Value>,
+        currency: Option<&str>,
+        now: f64,
+    ) -> Vec<Msg> {
+        let mut keys: Vec<&String> = menu.keys().filter(|k| k.starts_with("buy_")).collect();
+        keys.sort();
+        let mut out = Vec::new();
+        for mid in keys {
+            if let Some(pr) = self.price(items, p, &mid[4..], 1)
+                && currency.is_none_or(|c| pr.0 == c)
+                && let Some(st) = self.quick_buy_status(items, settings, p, menu, mid, now)
+            {
+                out.push(("MenuItemStatusCommand".to_string(), st));
+            }
+        }
+        out
+    }
+
+    /// `login_msgs`: the messages OpenOrbit adds to the ready bundle (appearance, shield, counters, discount, quick-buy).
+    // The systems it reads are the session's own (data, settings, calendar, skills, menu): grouped by the caller.
+    #[allow(clippy::too_many_arguments)]
+    pub fn login_msgs(
+        &self,
+        items: &ItemData,
+        settings: &Settings,
+        cal: &crate::event_calendar::EventCalendar,
+        skill: &SkillTree,
+        menu: &Map<String, Value>,
+        p: &mut Profile,
+        now: f64,
+    ) -> Vec<Msg> {
+        let stage = p.d.get("expansion_stage").and_then(num).unwrap_or(1.0) as i64;
+        let mut msgs = Vec::new();
+        if stage != 1 {
+            msgs.push((
+                "ShipExtensionsCommand".to_string(),
+                json!({"userId": p.user_id().unwrap_or(0), "extensionStage": stage}),
+            ));
+        }
+        let shield = skill.shield_cmd(p);
+        if shield.1["shieldSkillId"].as_i64().unwrap_or(0) != 0 {
+            msgs.push(shield);
+        }
+        let counts = self.count_msgs(items, settings, p);
+        let hour = upgrades::bonus_hour(cal, items, now);
+        let shop = self.discount(items, p, now);
+        let modules: Vec<Value> = counts
+            .iter()
+            .filter_map(|(_, f)| f.get("item").cloned())
+            .collect();
+        msgs.extend(self.drone_msgs(items, p));
+        msgs.extend(counts);
+        if hour != 0.0 || shop != 0.0 {
+            msgs.push((
+                "UserInventoryModule".to_string(),
+                json!({
+                    "activePremiumDiscount": (shop * 100.0).round_ties_even() as i64,
+                    "activeRebateSubDiscount": 0,
+                    "inventoryItemModules": modules,
+                    "activeHappyUpgradeDiscount": (hour * 100.0).round_ties_even() as i64,
+                }),
+            ));
+        }
+        msgs.extend(self.quick_buy_msgs(items, settings, p, menu, None, now));
+        msgs
+    }
+
     /// `inv_item`: an inventory item update (`InventoryItemUpdatedCommand`).
     pub fn inv_item(
         &self,
@@ -418,6 +566,22 @@ impl Shop {
         // Clan Battle Station modules (`cbs`, not ported) add nothing yet.
         out
     }
+}
+
+/// `keyed('ttip_currency_missing', CURRENCY=…)['commandList'][0]`: the missing-money tooltip line.
+fn currency_missing_line(currency: &str) -> Value {
+    json!({
+        "wildCardReplacements": [{
+            "wildcard": "%CURRENCY%",
+            "replacement": format!("ttip_{currency}"),
+            "replacementType": {"typeValue": 5, "_": "ReplacementTypeModule"},
+            "_": "MessageWildcardReplacementModule",
+        }],
+        "baseKey": "ttip_currency_missing",
+        "baseKeyType": {"typeValue": 5, "_": "ReplacementTypeModule"},
+        "textStyle": 0,
+        "_": "MessageKeyListWildcardModule",
+    })
 }
 
 /// `isPaymentItem`: a product sold for real money (here, for uridium).

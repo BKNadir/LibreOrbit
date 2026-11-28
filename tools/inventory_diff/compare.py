@@ -109,12 +109,20 @@ def profiles(ore0):
          'pet': {'level': 5, 'hp_upgrade': 1},
          'ores': [], 'ammunition': {}, 'technology': {},
          'other_items': {'resource_collectable_unstable-shard': 4}},
+        {'pilot': {'userId': 5, 'credits': 10000000, 'uridium': 1000000},
+         'expansion_stage': 3,
+         'equipment': {'laser': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]},
+         'ships': {'1': {'lootId': 'ship_goliath', 'active_config': '1',
+                         'hangarId': 1, 'configs': {}}},
+         'active_ship': '1', 'items': {}, 'ores': [], 'ammunition': {},
+         'other_items': {}, 'technology': {}, 'drones': [], 'formations': []},
     ]
     for doc in docs:
         doc.setdefault('ship', {'cargoSpaceMax': 1500})
         doc.setdefault('item_id', {})
         doc.setdefault('drones', [])
         doc.setdefault('formations', [])
+        doc.setdefault('equipment', {})
     return docs
 
 
@@ -206,6 +214,18 @@ def main():
                 qs.append({'op': 'price', 'profile': doc, 'loot': loot, 'level': level})
             qs.append({'op': 'buy_price', 'profile': doc, 'loot': loot,
                        'level': 1, 'now': 1000000.0})
+    menu = {
+        'buy_drone_flax': {'counterValue': 2, 'activatable': True},
+        'buy_ammunition_rocketlauncher_ubr-100': {
+            'counterValue': 3, 'activatable': False,
+            'toolTipSlotBar': {'commandList': [{'baseKey': 'ttip_other'}]},
+            'toolTipItemBar': {'commandList': []},
+        },
+        'not_buy': {'counterValue': 1},
+    }
+    for doc in profiles(ore0):
+        qs.append({'op': 'quick_buy_msgs', 'profile': doc, 'menu': menu, 'now': 1000000.0})
+        qs.append({'op': 'login_msgs', 'profile': doc, 'menu': menu, 'now': 1000000.0})
     needs = [
         {'currency_credits': 10},
         {'currency_credits': 1000},

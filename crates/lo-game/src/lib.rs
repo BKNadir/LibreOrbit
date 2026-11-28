@@ -130,6 +130,8 @@ pub struct Game {
     pub ship_modules: ship_module::ShipModules,
     /// The shop data and the login item builders (`shop.py`).
     pub shop: shop::Shop,
+    /// The pilot skill tree's login state (`skill_tree.py`).
+    pub skill_tree: skill_tree::SkillTree,
     /// The player's profile (the server's own player).
     pub profile: Mutex<Profile>,
 }
@@ -163,6 +165,7 @@ impl Game {
         let world_data = world::WorldData::load(&data)?;
         let ship_modules = ship_module::ShipModules::load(&data)?;
         let shop = shop::Shop::load(&data)?;
+        let skill_tree = skill_tree::SkillTree::load(&data)?;
         let mut cal = event_calendar::EventCalendar::load(&data, settings.clone())?;
         cal.configure(args);
         let profile_path = cfg
@@ -187,6 +190,7 @@ impl Game {
             world_data,
             ship_modules,
             shop,
+            skill_tree,
             profile: Mutex::new(profile),
         })
     }
@@ -469,8 +473,17 @@ impl Session {
                         .unwrap_or(Value::Null);
                     let w = game.world(&seed, lo_core::pytime::now());
                     let mut msgs = bundles::login_batch(&w, &mut p, &mut self.menu, "ready", true);
-                    // game.py ReadyRequest: the P.E.T. messages come before the Restabilize list
+                    // game.py ReadyRequest: the shop, then the P.E.T., then the Restabilize list
                     let now = lo_core::pytime::now();
+                    msgs.extend(game.shop.login_msgs(
+                        &game.items,
+                        &game.settings,
+                        &game.cal,
+                        &game.skill_tree,
+                        &self.menu.status_cache,
+                        &mut p,
+                        now,
+                    ));
                     msgs.extend(pet::login_msgs(&game.items, &game.settings, &mut p, now));
                     // game.py ReadyRequest: the Restabilize list and the Recycle "don't show again" choice (`unstable`)
                     let (name, list) = game.ship_modules.list_cmd(&mut p, &mut self.rng);

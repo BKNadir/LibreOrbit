@@ -11,6 +11,7 @@ OO = os.path.abspath(sys.argv[1])
 sys.path.insert(0, os.path.join(OO, 'server'))
 os.chdir(os.path.join(OO, 'server'))
 import inventory as INV          # noqa: E402
+import event_calendar as CAL     # noqa: E402
 import shop as SHP               # noqa: E402
 import skill_tree as SKL         # noqa: E402
 import upgrades as UPG           # noqa: E402
@@ -84,6 +85,15 @@ for q in queries:
         SHP.time.time = lambda now=q['now']: now
         ans = shop(p).buy_price(q['loot'], q.get('level', 1))
         ans = list(ans) if ans else None
+    elif op == 'quick_buy_msgs':
+        p.menu_status_cache = q.get('menu') or {}
+        SHP.time.time = lambda now=q['now']: now
+        ans = [[n, f] for n, f in shop(p).quick_buy_msgs()]
+    elif op == 'login_msgs':
+        p.menu_status_cache = q.get('menu') or {}
+        CAL.time.time = lambda now=q['now']: now
+        SHP.time.time = lambda now=q['now']: now
+        ans = [[n, f] for n, f in shop(p).login_msgs()]
     else:
         raise SystemExit('unknown op %r' % op)
     out.append(ans)

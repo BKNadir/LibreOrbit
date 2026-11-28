@@ -5,6 +5,7 @@
 
 use lo_core::GameData;
 use lo_core::settings::Settings;
+use lo_game::event_calendar::EventCalendar;
 use lo_game::inventory;
 use lo_game::items::ItemData;
 use lo_game::shop::Shop;
@@ -35,6 +36,11 @@ fn main() {
         std::process::exit(1)
     });
     let settings = Settings::unbound();
+    let cal =
+        EventCalendar::load(&data, std::sync::Arc::new(Settings::unbound())).unwrap_or_else(|e| {
+            eprintln!("{e}");
+            std::process::exit(1)
+        });
     let mut out = Vec::new();
     for q in qs.as_array().cloned().unwrap_or_default() {
         let mut p = Profile::from_value("x.json", q["profile"].clone());
@@ -140,6 +146,47 @@ fn main() {
                     q["now"].as_f64().unwrap_or(0.0),
                 )
                 .map_or(Value::Null, |(c, v)| serde_json::json!([c, v])),
+            "quick_buy_msgs" => {
+                let menu = q
+                    .get("menu")
+                    .and_then(Value::as_object)
+                    .cloned()
+                    .unwrap_or_default();
+                Value::Array(
+                    shop.quick_buy_msgs(
+                        &items,
+                        &settings,
+                        &p,
+                        &menu,
+                        None,
+                        q["now"].as_f64().unwrap_or(0.0),
+                    )
+                    .into_iter()
+                    .map(|(n, f)| serde_json::json!([n, f]))
+                    .collect(),
+                )
+            }
+            "login_msgs" => {
+                let menu = q
+                    .get("menu")
+                    .and_then(Value::as_object)
+                    .cloned()
+                    .unwrap_or_default();
+                Value::Array(
+                    shop.login_msgs(
+                        &items,
+                        &settings,
+                        &cal,
+                        &tree,
+                        &menu,
+                        &mut p,
+                        q["now"].as_f64().unwrap_or(0.0),
+                    )
+                    .into_iter()
+                    .map(|(n, f)| serde_json::json!([n, f]))
+                    .collect(),
+                )
+            }
             other => {
                 eprintln!("unknown op {other:?}");
                 std::process::exit(2);
