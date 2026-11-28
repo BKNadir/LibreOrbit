@@ -39,6 +39,7 @@ pub mod login_markers;
 pub mod mail;
 pub mod map_layout;
 pub mod map_links;
+pub mod match_modes;
 pub mod mode_passes;
 pub mod pet;
 pub mod quest;
@@ -195,6 +196,8 @@ pub struct Game {
     pub astral: astral::Astral,
     /// Voyagers' Ascent and Trinity Trials entrances (`arena.py`).
     pub arena: arena::Arena,
+    /// Team Deathmatch and Sector Control (`team_deathmatch.py`, `sector_control.py`).
+    pub match_modes: match_modes::MatchModes,
     /// Deep Space Echoes (`echoes.py`), the first refusals.
     pub expedition: expedition::Expedition,
     /// The mode passes (`mode_passes.py`), the lists.
@@ -282,6 +285,7 @@ impl Game {
         let daily_rewards = daily_rewards::DailyRewards::new();
         let mode_passes = mode_passes::ModePasses::load(&data)?;
         let expedition = expedition::Expedition::load(&data)?;
+        let match_modes = match_modes::MatchModes::load(&data)?;
         let arena = arena::Arena::load(&data)?;
         let astral = astral::Astral::load(&data)?;
         let ebl = ebl::Ebl::new();
@@ -338,6 +342,7 @@ impl Game {
             daily_rewards,
             mode_passes,
             expedition,
+            match_modes,
             arena,
             astral,
             ebl,
@@ -1473,6 +1478,26 @@ impl Session {
                     Ok(())
                 } else {
                     self.send_bundle(msgs, &format!("mod: {name}")).await
+                }
+            }
+            _ if match_modes::MatchModes::handles(name) => {
+                let kind = name.to_string();
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    game.match_modes.handle(&kind, &game.cal, &mut p, &f, now)
+                };
+                match msgs {
+                    Some(msgs) if !msgs.is_empty() => {
+                        self.send_bundle(msgs, &format!("event: {name}")).await
+                    }
+                    Some(_) => Ok(()),
+                    None => {
+                        self.game.log(&format!("   unanswered: {name}"));
+                        Ok(())
+                    }
                 }
             }
             _ if expedition::Expedition::handles(name) => {

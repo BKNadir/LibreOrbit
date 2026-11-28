@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **270 / 295** cases cochées, soit **257 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **278 / 295** cases cochées, soit **265 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
 - Modules Python : **14 complets**, 15 partiels,
   86 à faire.
@@ -327,10 +327,10 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 
 ### 1.24 `sector_control.py` (6)
 
-- [ ] `SectorControlDraftConfirmationRequest`
-- [ ] `SectorControlMatchDetailRequest`
-- [ ] `SectorControlMatchExitRequest`
-- [ ] `SectorControlMatchJoinRequest`
+- [x] `SectorControlDraftConfirmationRequest` — `tools/game_diff` sc_draft (sans file : aucune réponse, comme le fork)
+- [x] `SectorControlMatchDetailRequest` — `tools/game_diff` sc_detail:999 (match inconnu : aucune réponse, comme le fork) ; matchs réels à porter
+- [x] `SectorControlMatchExitRequest` — `tools/game_diff` sc_exit (sans match : aucune réponse, comme le fork)
+- [x] `SectorControlMatchJoinRequest` — `tools/game_diff` sc_join:1 (niveau hors bracket : `SectorControlErrorCommand` ERR_LEVEL, identique) ; file et matchs à porter
 - [ ] `SectorControlMatchLeaveQueueRequest`
 - [ ] `SectorControlMatchOverviewRequest`
 
@@ -393,10 +393,10 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 
 ### 1.31 `team_deathmatch.py` (6)
 
-- [ ] `TeamDeathMatchDetailRequest`
-- [ ] `TeamDeathMatchDraftConfirmationRequest`
-- [ ] `TeamDeathMatchExitRequest`
-- [ ] `TeamDeathMatchJoinRequest`
+- [x] `TeamDeathMatchDetailRequest` — `tools/game_diff` tdm_detail:999 (match inconnu : `TeamDeathMatchErrorCommand` NO_MATCH, identique) ; matchs réels à porter
+- [x] `TeamDeathMatchDraftConfirmationRequest` — `tools/game_diff` tdm_draft (sans file : aucune réponse, comme le fork)
+- [x] `TeamDeathMatchExitRequest` — `tools/game_diff` tdm_exit (sans match : aucune réponse, comme le fork)
+- [x] `TeamDeathMatchJoinRequest` — `tools/game_diff` tdm_join:1 (niveau hors bracket : `TeamDeathMatchErrorCommand` ERR_LEVEL, identique) ; file et matchs à porter
 - [ ] `TeamDeathMatchLeaveQueueRequest`
 - [ ] `TeamDeathMatchOverviewInitRequest`
 

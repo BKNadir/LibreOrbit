@@ -324,6 +324,38 @@ fn main() {
                         .with("difficulty", lv),
                 );
             }
+            "tdm_detail" => {
+                let m: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(999);
+                p.send(Struct::new("TeamDeathMatchDetailRequest").with("matchId", m));
+            }
+            "tdm_join" => {
+                let m: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(1);
+                p.send(Struct::new("TeamDeathMatchJoinRequest").with("matchId", m));
+            }
+            "tdm_draft" => {
+                p.send(
+                    Struct::new("TeamDeathMatchDraftConfirmationRequest").with("accepted", false),
+                );
+            }
+            "tdm_exit" => {
+                p.send(Struct::new("TeamDeathMatchExitRequest"));
+            }
+            "sc_detail" => {
+                let m: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(999);
+                p.send(Struct::new("SectorControlMatchDetailRequest").with("matchId", m));
+            }
+            "sc_join" => {
+                let m: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(1);
+                p.send(Struct::new("SectorControlMatchJoinRequest").with("matchId", m));
+            }
+            "sc_draft" => {
+                p.send(
+                    Struct::new("SectorControlDraftConfirmationRequest").with("accepted", false),
+                );
+            }
+            "sc_exit" => {
+                p.send(Struct::new("SectorControlMatchExitRequest"));
+            }
             "exp_info" => {
                 p.send(Struct::new("ExpeditionInfoRequest"));
             }

@@ -1261,3 +1261,14 @@ réelle, le vaisseau prêté, les rifts, récompenses et classement restent à p
 vides (`boosterType` 0, `value` 0), `skillPoint` 0 et aucune liste de boosters actifs, comme `booster_cmd`. La note est
 `mod: <requête>`. Vérification : `tools/game_diff … ebl_choose:1` — commande et journal identiques octet pour octet.
 Le run EBL (vagues, points, boosters, carte) reste à porter.
+
+## Team Deathmatch et Sector Control, réponses simples
+
+`match_modes.rs` porte les réponses sans match des deux modes d'équipe : un match inconnu (`matchId` hors des paires)
+répond `TeamDeathMatchErrorCommand` NO_MATCH ; une entrée avec un niveau hors des brackets répond
+`TeamDeathMatchErrorCommand`/`SectorControlErrorCommand` ERR_LEVEL ; sans file ni match, la confirmation de draft et
+la sortie ne répondent rien ; le détail d'un match inconnu de Sector Control ne répond rien non plus. Hors événement,
+les réponses précédentes (ERR_ENDED ou fenêtre vide) restent. Les réponses partent avec la note `event: <requête>`
+(extra_events). Vérification : `tools/game_diff … tdm_detail:999,tdm_join:1,tdm_draft,tdm_exit,sc_detail:999,
+sc_join:1,sc_draft,sc_exit` — erreurs et silences identiques octet pour octet. Les fenêtres d'aperçu et les matchs
+réels restent à porter.
