@@ -386,6 +386,34 @@ fn main() {
                 let id: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
                 p.send(Struct::new("BlackListDeleteRequest").with("blackUserId", id));
             }
+            "contact_list" => {
+                let start: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(Struct::new("ContactListRequest").with("startIndex", start));
+            }
+            "contact_request" => {
+                // contact_request:<type>:<userName>
+                let t: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(
+                    Struct::new("ContactRequest")
+                        .with("contactRequestType", t)
+                        .with("userName", parts.get(2).copied().unwrap_or(""))
+                        .with("userId", 0i32),
+                );
+            }
+            "contact_filters" => p.send(
+                Struct::new("ContactListSettingsModule")
+                    .with("showFriends", false)
+                    .with("showClanMembers", true)
+                    .with("showRequests", false)
+                    .with("showBlacklistPlayers", true),
+            ),
+            "contact_block" => {
+                let on = parts.get(1).copied() != Some("0");
+                p.send(
+                    Struct::new("ContactListBlockInvitationsModule")
+                        .with("blockAllInvitations", on),
+                );
+            }
             "blacklist" => p.send(Struct::new("BlackListGetRequest")),
             "invite_block" => p.send(Struct::new("GroupInvitationBlockToggleRequest")),
             "rank_reward" => {

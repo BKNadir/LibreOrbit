@@ -9,6 +9,7 @@ pub mod assembly;
 pub mod booster;
 pub mod bundles;
 pub mod combat_items;
+pub mod contacts;
 pub mod event_appearances;
 pub mod event_calendar;
 pub mod extras;
@@ -376,6 +377,8 @@ struct Session {
     logged_out: Arc<tokio::sync::Notify>,
     /// The last window notified (`UIButtonTriggerRequest`, `social.last_window`): (item, time).
     last_window: Option<(String, f64)>,
+    /// The contacts the client saw last (`contacts.LAST`).
+    contacts_last: Option<contacts::Rows>,
 }
 
 impl Session {
@@ -409,6 +412,7 @@ impl Session {
             logout: None,
             logged_out: Arc::new(tokio::sync::Notify::new()),
             last_window: None,
+            contacts_last: Some(contacts::Rows::new()),
         }
     }
 
@@ -1880,6 +1884,86 @@ impl Session {
                     }
                 };
                 self.send_bundle(msgs, &format!("sosyal: {name}")).await
+            }
+            "ContactListRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    vec![contacts::list_cmd(&mut p, &f, &mut self.contacts_last)]
+                };
+                self.send_bundle(msgs, "sosyal: ContactListRequest").await
+            }
+            "ContactRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    contacts::request(&game.items, &mut p, &f, &mut self.contacts_last)
+                };
+                self.send_bundle(msgs, "sosyal: ContactRequest").await
+            }
+            "ContactListSettingsModule" => {
+                // the contacts window's filters, written to the profile (no reply)
+                let f = d.msg.to_json(true);
+                let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                if !p.d["contacts"].is_object() {
+                    p.d["contacts"] = json!({});
+                }
+                let defaults = [
+                    ("showClanMembers", true),
+                    ("showRequests", true),
+                    ("showFriends", true),
+                    ("showBlacklistPlayers", false),
+                ];
+                let mut filters = serde_json::Map::new();
+                for (k, v) in defaults {
+                    let on = f.get(k).and_then(Value::as_bool).unwrap_or(v);
+                    filters.insert(k.to_string(), json!(on));
+                }
+                p.d["contacts"]["filters"] = Value::Object(filters);
+                p.mark_dirty();
+                Ok(())
+            }
+            "ContactListBlockInvitationsModule" => {
+                // "block all invitations": the profile flag, the module and the client's confirmation window
+                let f = d.msg.to_json(true);
+                let on = f
+                    .get("blockAllInvitations")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false);
+                {
+                    let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    if !p.d["contacts"].is_object() {
+                        p.d["contacts"] = json!({});
+                    }
+                    p.d["contacts"]["invite_block"] = json!(on);
+                    p.mark_dirty();
+                }
+                let shop = &self.game.shop;
+                let text = if on {
+                    "messaging_successLayer_blockAllInvites_text"
+                } else {
+                    "messaging_successLayer_unblockAllInvites_text"
+                };
+                self.send_bundle(
+                    vec![
+                        (
+                            "ContactListBlockInvitationsModule".to_string(),
+                            json!({"_": "ContactListBlockInvitationsModule", "blockAllInvitations": on}),
+                        ),
+                        (
+                            "ContactListBlockInvitationsTipsCommand".to_string(),
+                            json!({
+                                "_": "ContactListBlockInvitationsTipsCommand",
+                                "title": shop.stack_msg("messaging_confirmLayer_blockAllInvites_title"),
+                                "text": shop.stack_msg(text),
+                            }),
+                        ),
+                    ],
+                    "sosyal: ContactListBlockInvitationsModule",
+                )
+                .await
             }
             "GroupInvitationBlockToggleRequest" => {
                 // group invitations blocked or not (toggled at each request)

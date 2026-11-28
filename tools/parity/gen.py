@@ -58,6 +58,10 @@ DONE = {
     'BlackListDeleteRequest': "`tools/game_diff` blacklist_del (`BlackListDeleteCommand` identique)",
     'UserMessageSendRequest': "`tools/game_diff` mail_send (envoi à soi-même, 3 refus ; à l'horodatage près)",
     'UserMessageLootRequest': "`tools/game_diff` mail_loot (liste vide ; récupération réelle à comparer avec un message à pièces jointes)",
+    'ContactListSettingsModule': "`tools/game_diff` contact_filters (filtres identiques dans le profil)",
+    'ContactListBlockInvitationsModule': "`tools/game_diff` contact_block (module et fenêtre de confirmation identiques)",
+    'ContactListRequest': "`tools/game_diff` contact_list (`ContactListCommand` identique)",
+    'ContactRequest': "`tools/game_diff` contact_request (demande impossible, blocage puis déblocage : messages et profil identiques)",
     'UIButtonTriggerRequest': "`tools/game_diff` button (aucune réponse ; sortie : décompte de 5 s, `0|l`, déconnexion) — fenêtres ship_warp/Plutus non portées",
     'LogoutCancelRequest': "`tools/game_diff` logout_cancel (`0|t`, journal `exit cancelled`)",
     'LogbookDataListRequest': "`tools/game_diff` logbook (page 0 identique)",
@@ -124,6 +128,7 @@ DONE_MODULES = {
     'login_calendar.py': 'lo-game::login_calendar (`tools/profile_diff`)',
     'web.py': 'lo-web (`tools/web_diff`)',
     'mail.py': 'lo-game::mail (`tools/game_diff` mail_*)',
+    'contacts.py': "lo-game::contacts (`tools/game_diff` contact_list/contact_request) — en solo ; le serveur d'amis reste à faire",
 }
 
 # Modules ported for the part the login needs; their requests are still to do.
@@ -195,6 +200,7 @@ IN_TUPLE = re.compile(r"name\s+in\s*\(([^)]*)\)")
 EXTRA = {
     'game.py': ['TrackVariableRequest', 'CommandCenterUpdateDontShowRequest', 'PerformanceTrackingSendInfoRequest',
                 'ProActionBarOpenStateChangeRequest', 'QuestGiverWindowClosedRequest', 'CommandCenterGetDontShowRequest'],
+    'contacts.py': ['ContactRequest', 'ContactListSettingsModule', 'ContactListBlockInvitationsModule'],
 }
 
 

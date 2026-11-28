@@ -11,10 +11,10 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **84 / 292** cases cochées, soit **79 / 279** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **88 / 295** cases cochées, soit **83 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **3 / 6** clés faites.
-- Modules Python : **11 complets**, 15 partiels,
-  89 à faire.
+- Modules Python : **12 complets**, 15 partiels,
+  88 à faire.
 
 ## 1. Protocole du serveur de jeu
 
@@ -112,9 +112,12 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [ ] `PayoutClanRequest`
 - [ ] `ShowClanInfoRequest`
 
-### 1.8 `contacts.py` (1)
+### 1.8 `contacts.py` (4)
 
-- [ ] `ContactListRequest`
+- [x] `ContactListBlockInvitationsModule` — `tools/game_diff` contact_block (module et fenêtre de confirmation identiques)
+- [x] `ContactListRequest` — `tools/game_diff` contact_list (`ContactListCommand` identique)
+- [x] `ContactListSettingsModule` — `tools/game_diff` contact_filters (filtres identiques dans le profil)
+- [x] `ContactRequest` — `tools/game_diff` contact_request (demande impossible, blocage puis déblocage : messages et profil identiques)
 
 ### 1.9 `daily_rewards.py` (3)
 
@@ -450,7 +453,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [ ] | `clan.py` | 1598 | à porter |
 | [~] | `combat_items.py` | 1443 | partie profil |
 | [ ] | `community.py` | 111 | à porter |
-| [ ] | `contacts.py` | 269 | à porter |
+| [x] | `contacts.py` | 269 | lo-game::contacts (`tools/game_diff` contact_list/contact_request) — en solo ; le serveur d'amis reste à faire |
 | [ ] | `control.py` | 310 | à porter |
 | [ ] | `daily_rewards.py` | 266 | à porter |
 | [ ] | `dispatch.py` | 308 | à porter |

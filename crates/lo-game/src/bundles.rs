@@ -6,6 +6,7 @@
 //! Systems not ported yet (quests, passes, daily rewards, shop, P.E.T., new systems, social…) still leave their recorded
 //! messages as they are; `tools/game_diff` shows what remains.
 
+use crate::contacts;
 use crate::event_calendar::EventCalendar;
 use crate::items::ItemData;
 use crate::login_calendar;
@@ -447,6 +448,8 @@ pub fn with_systems(w: &World, p: &mut Profile, quest: &mut Quests, msgs: Vec<Ms
             "NpcEventInfoCommand" | "NpcEventBossInfoCommand" => {}
             // today's reward was claimed: the calendar does not open at login
             "DailyLoginRewardDayCommand" if login_calendar::claimed_today(p, w.now) => {}
+            // the contacts window's list from the profile (contacts.py)
+            "ContactListInitializationCommand" => out.push(contacts::login_cmd(p)),
             _ => match social::login_replace(&n, &f, p, social::CHAT_PORT, None) {
                 Some(rep) => out.extend(rep),
                 None => out.push((n, f)),

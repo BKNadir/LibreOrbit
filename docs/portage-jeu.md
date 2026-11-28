@@ -270,6 +270,17 @@ fenêtre de saut `ship_warp` et à Plutus, non portées ; la notification doubl�
 ready,button:settings,logout_cancel,logout,wait:7"` — mêmes lignes de journal, `0|t` et `0|l` reçus, et déconnexion
 5 s après `logout` des deux côtés.
 
+## Contacts (`contacts.py`)
+
+`contacts.rs` reprend la liste des contacts (lignes par nom avec `fake_id` du client, types de contact), les filtres
+(`ContactListSettingsModule`), « bloquer toutes les invitations » (module + fenêtre de confirmation), la liste de
+l'onglet contacts (`ContactListRequest`) et les demandes (`ContactRequest` : en solo il n'y a personne d'autre, la
+demande échoue, le blocage et le déblocage modifient les listes et `refresh` envoie les ajouts/retraits). La liste de
+connexion (`ContactListInitializationCommand`) est reconstruite depuis le profil. Vérification : `tools/game_diff …
+"version,login,ready,contact_filters,contact_block:1,contact_block:0,contact_list:0,contact_request:0:Other,
+contact_request:5:Other,contact_request:6:Other,contact_list:0"` — liste de connexion, filtres, liste, blocage et
+déblocage identiques, profils identiques.
+
 ## Messagerie, lecture (`UserMessageInitRequest`, `UserMessageGetTargetRequest`, `UserMessageInboxListRequest`, `UserMessageOutboxListRequest`, `BlackListGetRequest`)
 
 `mail.rs` reprend `Mail.info` (champs communs, pièces jointes `LootModule`, `isReceived` 0/1/2, les quatre types
