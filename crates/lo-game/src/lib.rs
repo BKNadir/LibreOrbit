@@ -2294,6 +2294,50 @@ impl Session {
                 };
                 self.send_bundle(msgs, "daily login: reward").await
             }
+            "DisplaySettingsRequest" => {
+                // the display settings, then the shortcut bars rebuilt (the fork's achievement call sends nothing)
+                let f = d.msg.to_json(true);
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    settings_requests::apply(&mut p, "DisplaySettingsRequest", &f);
+                    let tpl = game.templates.entry["ready"]
+                        .as_array()
+                        .and_then(|a| a.iter().find(|m| m["_m"] == "MenuInitializationCommand"))
+                        .cloned();
+                    match tpl {
+                        Some(tpl) => {
+                            let now = lo_core::pytime::now();
+                            let daily = login_calendar::fields(&mut p, now);
+                            let hook = |_: &str| None;
+                            let ctx = templates::Ctx {
+                                items: &game.items,
+                                maps: &game.links,
+                                markers: &game.markers,
+                                cal: &game.cal,
+                                settings: &game.settings,
+                                now,
+                                hook: &hook,
+                                daily: Some(daily),
+                            };
+                            let m = templates::patch_template(
+                                &ctx,
+                                &mut p,
+                                &mut self.menu,
+                                "MenuInitializationCommand",
+                                &tpl,
+                            );
+                            vec![("MenuInitializationCommand".to_string(), m)]
+                        }
+                        None => Vec::new(),
+                    }
+                };
+                if msgs.is_empty() {
+                    Ok(())
+                } else {
+                    self.send_bundle(msgs, "UI: shortcut bars").await
+                }
+            }
             "SlotBarConfigSetRequest" => {
                 // an item dropped on a shortcut bar: the menu is rebuilt (`MenuInitializationCommand`); quest events
                 // (`slot_bar`) are not ported

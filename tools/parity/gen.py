@@ -156,6 +156,7 @@ DONE = {
     'HallOfFamePagesRequest': "`tools/game_diff` hof_pages (types 1 et 2 : identiques octet pour octet)",
     'HallOfFameDataListRequest': "`tools/game_diff` hof_events (types 0, 2, 4 : identiques octet pour octet)",
     'GalaxyGateBuilderBuyLifeRequest': "`tools/game_diff` gate_life (porte non préparée ou inconnue : refus identiques octet pour octet) ; achat réel à faire avec la préparation",
+    'DisplaySettingsRequest': "`tools/game_diff` display_settings (`MenuInitializationCommand` des barres reconstruit, identique octet pour octet ; l'achèvement « display » n'envoie rien dans le fork)",
     'HangarShipChangeShipModelRequest': '`tools/game_diff` model (refus vaisseau inconnu, refus design inconnu, apparence inchangée ; rechargement du vaisseau à faire)',
 }
 

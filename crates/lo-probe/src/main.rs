@@ -647,6 +647,21 @@ fn main() {
                 let qid: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
                 p.send(Struct::new("QuestInfoRequest").with("questId", qid));
             }
+            "display_settings" => {
+                // display_settings:<use2d 1|0>
+                let two = parts.get(1).copied() == Some("1");
+                let mut s = Struct::new("DisplaySettingsRequest");
+                for (k, v) in [
+                    ("displayPlayerName", true),
+                    ("displayResources", true),
+                    ("displayBoxes", true),
+                    ("displayChat", true),
+                    ("displayUse2d", two),
+                ] {
+                    s = s.with(k, v);
+                }
+                p.send(s);
+            }
             "settings" => {
                 // settings:<Gameplay|Audio|Quality|Window>
                 let kind = parts.get(1).copied().unwrap_or("Gameplay");

@@ -552,6 +552,14 @@ les trois `QuestListCommand` (connexion + deux réponses) sont identiques octet 
 identique, et aucune ligne de journal n'est ajoutée. L'inventaire `PARITY.md` rattrape aussi les noms des tuples
 `name in (...)` (`tools/parity/gen.py`), d'où 4 requêtes de plus.
 
+## Réglages d'affichage (`DisplaySettingsRequest`)
+
+Le module `displaySettingsModule` est écrit par `settings_requests::apply`, puis le paquet des barres de raccourcis
+est reconstruit (`MenuInitializationCommand` adapté au profil, journal `UI: shortcut bars`), comme `game.py` ;
+l'appel d'achèvement `display` n'envoie aucun message dans le fork. Vérification : `tools/game_diff …
+"version,login,ready,display_settings:0,display_settings:1"` — les trois `MenuInitializationCommand` (connexion et
+deux réponses) sont identiques octet pour octet.
+
 ## Réglages du client (`GameplaySettingsRequest`, `AudioSettingsRequest`, `QualitySettingsRequest`, `WindowSettingsRequest`)
 
 `settings_requests::apply` reprend la branche `SETTINGS_REQUESTS` de `Profile.apply` : le module de la requête est

@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **136 / 295** cases cochées, soit **126 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **138 / 295** cases cochées, soit **127 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **3 / 6** clés faites.
 - Modules Python : **12 complets**, 15 partiels,
   88 à faire.
@@ -163,7 +163,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `ConvertResearchPointsRequest` — `tools/game_diff` skill_convert (refus faute de disques, identique ; conversion réelle avec des disques de portail à comparer)
 - [x] `DailyLoginClaimTodayRequest` — `tools/game_diff` daily_claim (récompense du jour, `DailyLoginClaimTodayCommand` identique, profil identique ; 2e appel refusé)
 - [x] `DailyLoginRewardDayRequest` — `tools/game_diff` daily_info (calendrier du jour ; `nextMonthSeconds` dépend de l'heure)
-- [ ] `DisplaySettingsRequest`
+- [x] `DisplaySettingsRequest` — `tools/game_diff` display_settings (`MenuInitializationCommand` des barres reconstruit, identique octet pour octet ; l'achèvement « display » n'envoie rien dans le fork)
 - [ ] `EggTriggerRequest`
 - [x] `EvoucherHistoryListRequest` — `tools/game_diff` evoucher (`EvoucherHistoryListCommand` liste vide identique)
 - [x] `GalaxyGateBuilderBuyLifeRequest` — `tools/game_diff` gate_life (porte non préparée ou inconnue : refus identiques octet pour octet) ; achat réel à faire avec la préparation
@@ -267,7 +267,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 ### 1.18 `player_profile.py` (9)
 
 - [x] `AudioSettingsRequest` — `tools/game_diff` settings (profil identique)
-- [ ] `DisplaySettingsRequest`
+- [x] `DisplaySettingsRequest` — `tools/game_diff` display_settings (`MenuInitializationCommand` des barres reconstruit, identique octet pour octet ; l'achèvement « display » n'envoie rien dans le fork)
 - [x] `GameplaySettingsRequest` — `tools/game_diff` settings (profil identique)
 - [x] `MoveRequest` — `tools/game_diff` move (position + gs.log)
 - [x] `QualitySettingsRequest` — `tools/game_diff` settings (profil identique)
