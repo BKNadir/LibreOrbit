@@ -342,7 +342,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `HangarShipSaveConfigRequest` — `tools/game_diff` config_save
 - [x] `HangarShipSellDroneRequest` — `tools/game_diff` sell_drone (drone acheté)
 - [x] `HangarShipSellItemRequest` — `tools/game_diff` sell (objet acheté, munitions)
-- [x] `HangarShipUnlockSlotRequest` — `tools/game_diff` pet_unlock (sans P.E.T. ; achat à porter)
+- [x] `HangarShipUnlockSlotRequest` — `tools/game_diff` pet_unlock (sans P.E.T. vérifié ; achat à comparer)
 - [ ] `LabRefinementRequest`
 - [ ] `LabUpdateItemRequest`
 - [x] `LabUpdateRequest` — `tools/game_diff` lab
