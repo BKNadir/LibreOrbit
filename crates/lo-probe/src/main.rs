@@ -235,6 +235,11 @@ fn main() {
                         .with("sourceType", 0),
                 );
             }
+            "sell_drone" => {
+                // sell_drone:<droneId>
+                let uid: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(Struct::new("HangarShipSellDroneRequest").with("droneId", uid));
+            }
             "sell" => {
                 // sell:<itemId>:<quantity>
                 let iid: i64 = match parts.get(1).copied() {

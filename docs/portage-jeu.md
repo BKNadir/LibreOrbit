@@ -186,9 +186,13 @@ pas un QFC) ou des munitions ; tout ou rien, `InventoryItemRemovedCommand` ou co
 au plus fort objet uridium de la table, multipliés par `sale_ratio`. Les textes de refus sans clé client (`REASONS`)
 sont portés en anglais et en turc (`reason`, `raw_msg`).
 
-Vérification : `tools/game_diff/compare.py … buy:equipment_weapon_laser_lf-1:1:laser:laser,sell:@last:1` et
-`… buy:ammunition_laser_lcb-10:100:…,sell:@last:50` — ventes identiques (messages et journal). L'étape `@last` du
-sonde rejoue l'identifiant du dernier objet annoncé.
+`shop.rs::sell_drone` vend un drone (`HangarShipSellDroneRequest`) : valeur du client ou prix du dernier drone de sa
+série, objets et design rendus à l'inventaire dans tous les vaisseaux, puis message de vente, drones, équipement,
+mises à jour d'objets et `apply_stats`, comme `shop.py`.
+
+Vérification : `tools/game_diff/compare.py … buy:equipment_weapon_laser_lf-1:1:laser:laser,sell:@last:1`,
+`… buy:ammunition_laser_lcb-10:100:…,sell:@last:50` et `… buy:drone_flax:1:drone:drone,sell_drone:1` — ventes
+identiques (messages et journal). L'étape `@last` du sonde rejoue l'identifiant du dernier objet annoncé.
 
 ## Monde de la carte (premier morceau)
 

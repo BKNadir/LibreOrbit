@@ -2766,6 +2766,203 @@ impl Shop {
         })
     }
 
+    /// `item_updates`: the item updates of a set of items (their hangar changed).
+    pub fn item_updates(
+        &self,
+        items: &ItemData,
+        modules: &ShipModules,
+        p: &mut Profile,
+        rng: &mut Random,
+        ids: &[i64],
+    ) -> Vec<Msg> {
+        let es = p.d["items"].clone();
+        let hm = p.hangar_map();
+        let mut sorted: Vec<i64> = ids
+            .iter()
+            .copied()
+            .filter(|i| es.get(i.to_string()).is_some())
+            .collect::<std::collections::BTreeSet<_>>()
+            .into_iter()
+            .collect();
+        sorted.dedup();
+        let mut msgs: Vec<Msg> = Vec::new();
+        let mut pack_items: Vec<Value> = Vec::new();
+        for i in sorted {
+            let Some(loot) = es
+                .get(i.to_string())
+                .and_then(Value::as_str)
+                .map(str::to_string)
+            else {
+                continue;
+            };
+            let hangar = hm.get(&i).copied().unwrap_or(0);
+            msgs.push(self.inv_item(p, i, &loot, 1, hangar, None));
+            pack_items.push(self.hangar_item(items, modules, p, rng, i, &loot, 1, hangar, None));
+        }
+        for chunk in pack_items.chunks(255) {
+            msgs.push(Shop::pack(chunk.to_vec()));
+        }
+        msgs
+    }
+
+    /// `sell_drone`: a drone from the hangar (`HangarShipSellDroneRequest`); its items and design return to the inventory.
+    #[allow(clippy::too_many_arguments, clippy::too_many_lines)]
+    pub fn sell_drone(
+        &self,
+        items: &ItemData,
+        modules: &ShipModules,
+        skills: &crate::skill_tree::SkillTree,
+        settings: &Settings,
+        cal: Option<&EventCalendar>,
+        p: &mut Profile,
+        rng: &mut Random,
+        menu: &Map<String, Value>,
+        f: &Value,
+        now: f64,
+        log: &dyn Fn(&str),
+    ) -> Vec<Msg> {
+        let uid = f["droneId"].as_i64().unwrap_or(0);
+        let Some(drone) = p.drone(uid).cloned() else {
+            return vec![(
+                "HangarShipSellDroneCommand".to_string(),
+                json!({
+                    "resultId": 0,
+                    "errorMessage": self.stack_msg("eqt_error_generic"),
+                    "drones": self.drone_views(items, p),
+                }),
+            )];
+        };
+        let loot = drone["lootId"].as_str().unwrap_or("").to_string();
+        let info = &items.e["drones"][&loot];
+        if info.get("single").is_some_and(truthy) {
+            return vec![(
+                "HangarShipSellDroneCommand".to_string(),
+                json!({
+                    "resultId": 0,
+                    "errorMessage": self.stack_msg("eqt_error_generic"),
+                    "drones": self.drone_views(items, p),
+                }),
+            )];
+        }
+        if crate::upgrades::busy(p, uid, true) {
+            return vec![(
+                "HangarShipSellDroneCommand".to_string(),
+                json!({
+                    "resultId": 0,
+                    "errorMessage": self.reason("upgrading"),
+                    "drones": self.drone_views(items, p),
+                }),
+            )];
+        }
+        let same = p.d["drones"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|y| y["lootId"].as_str() == Some(loot.as_str()))
+            .count();
+        let prices = info["prices"].as_array().cloned().unwrap_or_default();
+        let idx = same.min(prices.len()).saturating_sub(1);
+        let ratio = items.e["sale_ratio"].as_f64().unwrap_or(0.5);
+        let mut cur = info["currency"].as_str().unwrap_or("credits").to_string();
+        let mut amount = (prices.get(idx).and_then(num).unwrap_or(0.0) * ratio) as i64;
+        if let Some(selling) = items.client_items["items"][&loot]["selling"]
+            .as_f64()
+            .filter(|v| *v > 0.0)
+        {
+            cur = "credits".into();
+            amount = selling as i64;
+        }
+        let mut freed: Vec<i64> = Vec::new();
+        // in every ship the drone's items and designs go to the inventory
+        let keys: Vec<String> = p.d["ships"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .map(|(k, _)| k.clone())
+            .collect();
+        for sid in keys {
+            let cids: Vec<String> = p.d["ships"][&sid]
+                .get("drone_config")
+                .and_then(Value::as_object)
+                .into_iter()
+                .flatten()
+                .map(|(k, _)| k.clone())
+                .collect();
+            for cid in cids {
+                if let Some(v) =
+                    p.d.get_mut("ships")
+                        .and_then(|s| s.get_mut(&sid))
+                        .and_then(|s| s.get_mut("drone_config"))
+                        .and_then(|c| c.get_mut(&cid))
+                        .and_then(Value::as_object_mut)
+                        .and_then(|m| m.shift_remove(&uid.to_string()))
+                {
+                    freed.extend(v.as_array().into_iter().flatten().filter_map(Value::as_i64));
+                }
+            }
+            let dcids: Vec<String> = p.d["ships"][&sid]
+                .get("drone_design")
+                .and_then(Value::as_object)
+                .into_iter()
+                .flatten()
+                .map(|(k, _)| k.clone())
+                .collect();
+            for cid in dcids {
+                if let Some(v) =
+                    p.d.get_mut("ships")
+                        .and_then(|s| s.get_mut(&sid))
+                        .and_then(|s| s.get_mut("drone_design"))
+                        .and_then(|c| c.get_mut(&cid))
+                        .and_then(Value::as_object_mut)
+                        .and_then(|m| m.shift_remove(&uid.to_string()))
+                {
+                    freed.extend(
+                        v.as_object()
+                            .into_iter()
+                            .flatten()
+                            .filter_map(|(_, i)| i.as_i64()),
+                    );
+                }
+            }
+        }
+        if let Some(a) = p.d["drones"].as_array_mut()
+            && let Some(pos) = a.iter().position(|x| x["uid"].as_i64() == Some(uid))
+        {
+            a.remove(pos);
+        }
+        let have = p.d["pilot"].get(&cur).and_then(num).unwrap_or(0.0);
+        p.d["pilot"][&cur] = json!(have + amount as f64);
+        p.sync_equipment();
+        p.mark_dirty();
+        ranks::money(p, &cur, amount, "sell_drone", &loot, 1, Some(now));
+        log(&format!(
+            "   drone sold: {loot} (id {uid}) = {amount} {cur}"
+        ));
+        let mut msgs = self.money_msgs(items, p);
+        msgs.push((
+            "InventoryItemRemovedCommand".to_string(),
+            json!({"itemId": uid}),
+        ));
+        msgs.push((
+            "HangarShipSellDroneCommand".to_string(),
+            json!({
+                "resultId": 1,
+                "errorMessage": Value::Null,
+                "drones": self.drone_views(items, p),
+            }),
+        ));
+        msgs.extend(self.formation_status_msgs(items, p, menu));
+        msgs.extend(self.drone_msgs(items, p));
+        if let Some(eq) = self.equipment_cmd(items, modules, p, None) {
+            msgs.push(eq);
+        }
+        msgs.extend(self.item_updates(items, modules, p, rng, &freed));
+        msgs.extend(crate::stats::apply_stats(
+            items, modules, skills, settings, p, rng, now, cal,
+        ));
+        msgs
+    }
+
     /// `sell`: items or ammo from the inventory (`HangarShipSellItemRequest`); all of them or none.
     #[allow(clippy::too_many_arguments, clippy::too_many_lines)]
     pub fn sell(

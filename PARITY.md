@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **11 / 269** identiques.
+- Requêtes du protocole : **12 / 269** identiques.
 - Modules Python : **10 complets**, 15 partiels,
   89 à faire.
 
@@ -340,7 +340,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `HangarShipMoveItemsRequest` — `tools/game_diff` hangar_move (retirer, remettre, sur un drone)
 - [ ] `HangarShipRenamePetRequest`
 - [ ] `HangarShipSaveConfigRequest`
-- [ ] `HangarShipSellDroneRequest`
+- [x] `HangarShipSellDroneRequest` — `tools/game_diff` sell_drone (drone acheté)
 - [x] `HangarShipSellItemRequest` — `tools/game_diff` sell (objet acheté, munitions)
 - [ ] `HangarShipUnlockSlotRequest`
 - [ ] `LabRefinementRequest`
