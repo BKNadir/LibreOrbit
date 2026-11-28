@@ -1088,3 +1088,13 @@ rien puisque `p.d.get('battle_pass')` est faux ; aucune ligne de journal. Vérif
 "version,login,battle_pass_collect,battle_pass_exchange:nope,battle_pass_filter"` — aucun message des trois requêtes
 des deux côtés. Le passe lui-même (ouverture par l'événement, état, progression, récompenses, clés, échange et
 filtres) reste à porter.
+
+## Retour du héros, hors événement (`RecallBattlePass*`)
+
+`return_pass.rs` couvre le Return Battle Pass quand son événement (`tickets.json` `return_pass.calendar`) n'est pas
+ouvert : `RecallBattlePassActionRequest` renvoie `RecallBattlePassActionResultCommand` avec `requestId`,
+`specialId` et `result` 0, les cinq autres requêtes (récompense, tout réclamer, achat de niveau, mission, nouveau
+tirage) ne répondent rien, comme le fork (`handle` renvoie une liste vide). Vérification : `tools/game_diff …
+"version,login,recall_action,recall_claim,recall_claimall,recall_level,recall_mission,recall_refresh"` — seule la
+réponse d'action part, identique octet pour octet. Le passe ouvert (fenêtre, niveaux, missions, récompenses) reste à
+porter.

@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **166 / 295** cases cochées, soit **154 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **172 / 295** cases cochées, soit **160 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
 - Modules Python : **14 complets**, 15 partiels,
   86 à faire.
@@ -311,12 +311,12 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 
 ### 1.22 `return_pass.py` (6)
 
-- [ ] `RecallBattlePassActionRequest`
-- [ ] `RecallBattlePassLevelPurchaseRequest`
-- [ ] `RecallBattlePassMissionRefreshRequest`
-- [ ] `RecallBattlePassMissionRequest`
-- [ ] `RecallBattlePassRewardClaimAllRequest`
-- [ ] `RecallBattlePassRewardClaimRequest`
+- [x] `RecallBattlePassActionRequest` — `tools/game_diff` recall_action (hors événement : `RecallBattlePassActionResultCommand` result 0, identique)
+- [x] `RecallBattlePassLevelPurchaseRequest` — `tools/game_diff` recall_level (hors événement : silence identique)
+- [x] `RecallBattlePassMissionRefreshRequest` — `tools/game_diff` recall_refresh (hors événement : silence identique)
+- [x] `RecallBattlePassMissionRequest` — `tools/game_diff` recall_mission (hors événement : silence identique)
+- [x] `RecallBattlePassRewardClaimAllRequest` — `tools/game_diff` recall_claimall (hors événement : silence identique)
+- [x] `RecallBattlePassRewardClaimRequest` — `tools/game_diff` recall_claim (hors événement : aucune réponse, comme le fork)
 
 ### 1.23 `season.py` (4)
 

@@ -266,6 +266,28 @@ fn main() {
                 let slot: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(1);
                 p.send(Struct::new("DispatchInstantCompleteRequest").with("slotId", slot));
             }
+            "recall_action" => {
+                p.send(
+                    Struct::new("RecallBattlePassActionRequest")
+                        .with("requestId", 1)
+                        .with("specialId", 0),
+                );
+            }
+            "recall_claim" => {
+                p.send(Struct::new("RecallBattlePassRewardClaimRequest").with("requestId", 1));
+            }
+            "recall_claimall" => {
+                p.send(Struct::new("RecallBattlePassRewardClaimAllRequest").with("requestId", 1));
+            }
+            "recall_level" => {
+                p.send(Struct::new("RecallBattlePassLevelPurchaseRequest").with("requestId", 1));
+            }
+            "recall_mission" => {
+                p.send(Struct::new("RecallBattlePassMissionRequest").with("requestId", 1));
+            }
+            "recall_refresh" => {
+                p.send(Struct::new("RecallBattlePassMissionRefreshRequest").with("requestId", 1));
+            }
             "battle_pass_collect" => {
                 p.send(Struct::new("BattlePassCollectRequest"));
             }

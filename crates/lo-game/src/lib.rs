@@ -33,6 +33,7 @@ pub mod quest;
 pub mod rankings;
 pub mod ranks;
 pub mod resonator;
+pub mod return_pass;
 pub mod settings_requests;
 pub mod ship_ability;
 pub mod ship_module;
@@ -170,6 +171,8 @@ pub struct Game {
     pub rankings: rankings::Rankings,
     /// `daily_login.json`: the months' rewards of the daily login calendar.
     pub daily_months: Value,
+    /// Return of Hero's Battle Pass (`return_pass.py`).
+    pub return_pass: return_pass::ReturnPass,
     /// The Battle Pass (`battle_pass.py`).
     pub battle_pass: battle_pass::BattlePass,
     /// The Synthesis window (`synthesis.py`).
@@ -226,6 +229,7 @@ impl Game {
         let resonator = resonator::Resonator::load(&data)?;
         let synthesis = synthesis::Synthesis::load(&data)?;
         let battle_pass = battle_pass::BattlePass::new();
+        let return_pass = return_pass::ReturnPass::load(&data)?;
         let auction = auction::Auction::load(&data)?;
         let autopilot = autopilot::Autopilot::load(&data)?;
         let gates = gates::Gates::load(&data)?;
@@ -267,6 +271,7 @@ impl Game {
             resonator,
             synthesis,
             battle_pass,
+            return_pass,
             auction,
             autopilot,
             gates,
@@ -1297,6 +1302,31 @@ impl Session {
                         let note =
                             format!("{}: {name}", name.split("Request").next().unwrap_or(name));
                         self.send_bundle(msgs, &note).await
+                    }
+                    Some(_) => Ok(()),
+                    None => {
+                        self.game.log(&format!("   unanswered: {name}"));
+                        Ok(())
+                    }
+                }
+            }
+            "RecallBattlePassActionRequest"
+            | "RecallBattlePassRewardClaimRequest"
+            | "RecallBattlePassRewardClaimAllRequest"
+            | "RecallBattlePassLevelPurchaseRequest"
+            | "RecallBattlePassMissionRequest"
+            | "RecallBattlePassMissionRefreshRequest" => {
+                let kind = name.to_string();
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    game.return_pass.handle(&kind, &f, &mut p, &game.cal, now)
+                };
+                match msgs {
+                    Some(msgs) if !msgs.is_empty() => {
+                        self.send_bundle(msgs, &format!("event: {name}")).await
                     }
                     Some(_) => Ok(()),
                     None => {
