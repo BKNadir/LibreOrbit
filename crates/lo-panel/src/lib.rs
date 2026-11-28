@@ -3,7 +3,7 @@
 //! comes next; an unknown `/api/...` path answers 404 so the interface can report it.
 
 use bytes::Bytes;
-use http_body_util::Full;
+use http_body_util::{BodyExt, Full};
 use hyper::body::Incoming;
 use hyper::header::CONTENT_TYPE;
 use hyper::service::service_fn;
@@ -110,7 +110,7 @@ impl Panel {
                 .body(Full::new(Bytes::from(body)))
                 .unwrap_or_else(|_| Response::new(Full::new(Bytes::new())))
         };
-        if req.method() != Method::GET && req.method() != Method::HEAD {
+        if !matches!(*req.method(), Method::GET | Method::HEAD | Method::POST) {
             return reply(StatusCode::METHOD_NOT_ALLOWED, "text/plain", Vec::new());
         }
         if path == "/api/ping" {
@@ -140,6 +140,67 @@ impl Panel {
                     serde_json::json!({"error": "Invalid token: reopen the panel."})
                         .to_string()
                         .into_bytes(),
+                );
+            }
+            if req.method() == Method::POST {
+                // another site's page may not use the token-free routes either (`do_POST`'s Origin check)
+                if let Some(origin) = req.headers().get("origin").and_then(|v| v.to_str().ok()) {
+                    let host = req
+                        .headers()
+                        .get("host")
+                        .and_then(|v| v.to_str().ok())
+                        .unwrap_or("");
+                    if origin != format!("http://{host}") {
+                        return reply(
+                            StatusCode::FORBIDDEN,
+                            "application/json; charset=utf-8",
+                            serde_json::json!({"error": "host"})
+                                .to_string()
+                                .into_bytes(),
+                        );
+                    }
+                }
+                let body = req
+                    .into_body()
+                    .collect()
+                    .await
+                    .map(|b| b.to_bytes())
+                    .unwrap_or_default();
+                let b: serde_json::Value = if body.is_empty() {
+                    serde_json::json!({})
+                } else {
+                    match serde_json::from_slice(&body) {
+                        Ok(v) => v,
+                        Err(_) => {
+                            return reply(
+                                StatusCode::BAD_REQUEST,
+                                "application/json; charset=utf-8",
+                                serde_json::json!({"error": "Not JSON"})
+                                    .to_string()
+                                    .into_bytes(),
+                            );
+                        }
+                    }
+                };
+                if path == "/api/log/clear" {
+                    let name = b.get("name").and_then(|v| v.as_str()).unwrap_or("");
+                    return match clear_log(&self.logs, name) {
+                        Ok(()) => reply(
+                            StatusCode::OK,
+                            "application/json; charset=utf-8",
+                            b"{}".to_vec(),
+                        ),
+                        Err(e) => reply(
+                            StatusCode::BAD_REQUEST,
+                            "application/json; charset=utf-8",
+                            serde_json::json!({"error": e}).to_string().into_bytes(),
+                        ),
+                    };
+                }
+                return reply(
+                    StatusCode::NOT_FOUND,
+                    "application/json; charset=utf-8",
+                    br#"{"error":"not ported"}"#.to_vec(),
                 );
             }
             if path == "/api/panel_settings" {
@@ -307,6 +368,21 @@ fn tail(path: &Path, lines: usize) -> Vec<String> {
     }
     let n = rows.len().saturating_sub(lines);
     rows.split_off(n.min(rows.len()))
+}
+
+/// `h_post('/api/log/clear')`: empties a log (the server's open file cannot be truncated on Windows).
+fn clear_log(dir: &Path, name: &str) -> Result<(), String> {
+    if !log_names().contains(&name) && !extra_logs(dir).iter().any(|f| f == name) {
+        return Err("Unknown log.".into());
+    }
+    std::fs::OpenOptions::new()
+        .write(true)
+        .truncate(true)
+        .open(dir.join(name))
+        .map(|_| ())
+        .map_err(|_| {
+            "The log is open in a server right now; stop the server and try again.".to_string()
+        })
 }
 
 /// `h_get('/api/log')`: a log's tail and the log list.
@@ -594,5 +670,19 @@ mod tests {
             .collect();
         assert_eq!(names.last(), Some(&"client_save_1.log"));
         assert!(log_cmd(&dir, "nope.log", 10).is_none());
+    }
+
+    #[test]
+    fn clearing_a_log_empties_it_and_refuses_unknown_names() {
+        let dir = std::env::temp_dir().join(format!("lo_panel_clear_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("gs.log"), b"keep me\n").unwrap();
+        assert_eq!(clear_log(&dir, "nope.log"), Err("Unknown log.".to_string()));
+        assert_eq!(
+            clear_log(&dir, "../Cargo.toml").err().as_deref(),
+            Some("Unknown log.")
+        );
+        clear_log(&dir, "gs.log").unwrap();
+        assert_eq!(std::fs::metadata(dir.join("gs.log")).unwrap().len(), 0);
     }
 }

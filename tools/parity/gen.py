@@ -639,6 +639,7 @@ def main():
         '/api/panel_settings': "mêmes réglages que `panel.py` (38 clés, valeurs par défaut et nettoyage de `panel.json`), comparé sur un dossier de sauvegarde vide",
         '/api/log': "même réponse que `panel.py` (fichier, taille, dernières lignes, liste des journaux), comparée sur un dossier de journaux temporaire ; test unitaire `lo-panel`",
         '/api/about': "mêmes clés et mêmes version, discord, langue et `old_shortcut` que `panel.py` ; les chemins, le port et le champ python diffèrent par nature (installation Rust)",
+        '/api/log/clear': "vide le journal (mêmes noms acceptés, mêmes refus « Unknown log. » et journal ouvert) ; test HTTP `lo-panel` (200, 403, 400)",
     }
     for e in panel_endpoints():
         note = done_panel.get(e)

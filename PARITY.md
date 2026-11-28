@@ -803,7 +803,7 @@ les autres points répondent 404 tant qu'ils ne sont pas portés. Les interfaces
 - [x] `/api/languages` — même JSON que `panel.py` (codes, noms, locales et couverture des dictionnaires), jeton `X-Panel-Token` et substitution dans `index.html` compris ; comparé en lançant les deux panneaux
 - [ ] `/api/live`
 - [x] `/api/log` — même réponse que `panel.py` (fichier, taille, dernières lignes, liste des journaux), comparée sur un dossier de journaux temporaire ; test unitaire `lo-panel`
-- [ ] `/api/log/clear`
+- [x] `/api/log/clear` — vide le journal (mêmes noms acceptés, mêmes refus « Unknown log. » et journal ouvert) ; test HTTP `lo-panel` (200, 403, 400)
 - [ ] `/api/multi/close`
 - [ ] `/api/multi/close_all`
 - [ ] `/api/multi/open`
