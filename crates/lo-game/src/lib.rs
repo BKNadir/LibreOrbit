@@ -22,6 +22,7 @@ pub mod map_links;
 pub mod pet;
 pub mod quest;
 pub mod ranks;
+pub mod settings_requests;
 pub mod ship_ability;
 pub mod ship_module;
 pub mod shop;
@@ -1553,6 +1554,20 @@ impl Session {
                         .unwrap_or_else(|e| e.into_inner())
                         .on_move(&f, lo_core::pytime::now());
                 }
+                Ok(())
+            }
+            "GameplaySettingsRequest"
+            | "AudioSettingsRequest"
+            | "QualitySettingsRequest"
+            | "WindowSettingsRequest" => {
+                // the settings window's Save: written to the profile, no reply (Display also has an achievement and the bars)
+                let f = d.msg.to_json(true);
+                {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    settings_requests::apply(&mut p, name, &f);
+                }
+                self.game.log(&format!("   profile written: {name}"));
                 Ok(())
             }
             "HintWindowClosedRequest" => {

@@ -219,6 +219,43 @@ fn main() {
                         .with("lootId", loot),
                 );
             }
+            "settings" => {
+                // settings:<Gameplay|Audio|Quality|Window>
+                let kind = parts.get(1).copied().unwrap_or("Gameplay");
+                let msg = match kind {
+                    "Audio" => Struct::new("AudioSettingsRequest")
+                        .with("sound", 3i32)
+                        .with("music", 5i32)
+                        .with("voice", 7i32)
+                        .with("playCombatMusic", false),
+                    "Quality" => Struct::new("QualitySettingsRequest")
+                        .with("qualityAttack", 2i32)
+                        .with("qualityBackground", 2i32)
+                        .with("qualityPresetting", 2i32)
+                        .with("qualityCustomized", false)
+                        .with("qualityPOIzone", 1i32)
+                        .with("qualityShip", 2i32)
+                        .with("qualityEngine", 2i32)
+                        .with("qualityExplosion", 2i32)
+                        .with("qualityCollectables", 2i32)
+                        .with("qualityEffect", 2i32),
+                    "Window" => Struct::new("WindowSettingsRequest")
+                        .with("minimapScale", 5i32)
+                        .with("slotmenuPosition", "10,20|0,0")
+                        .with("slotMenuOrder", "0")
+                        .with("stageSize", "1600x900")
+                        .with("hideAllWindows", false),
+                    _ => Struct::new("GameplaySettingsRequest")
+                        .with("autoBoost", false)
+                        .with("autoRefinement", true)
+                        .with("quickslotStopAttack", true)
+                        .with("doubleclickAttack", true)
+                        .with("autoChangeAmmo", true)
+                        .with("autoStart", false)
+                        .with("autoBuyGreenBootyKeys", true),
+                };
+                p.send(msg);
+            }
             "hint" => {
                 // hint:<content>[:archive]
                 let c: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);

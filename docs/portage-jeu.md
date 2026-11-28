@@ -221,6 +221,18 @@ premier appel de la session (`sent_lists`, par session) avant `HangarShipsComman
 Les trois premières sont refusées hors d'une station (`docked`). Vérification : `tools/game_diff/compare.py …
 equipment,config_save:0,config_clear:0:0,config_load:0,equipment` — messages et journal identiques au fork.
 
+## Réglages du client (`GameplaySettingsRequest`, `AudioSettingsRequest`, `QualitySettingsRequest`, `WindowSettingsRequest`)
+
+`settings_requests::apply` reprend la branche `SETTINGS_REQUESTS` de `Profile.apply` : le module de la requête est
+recopié dans `profile.settings` (les clés `_` exclues), `notSet` repasse à faux, et pour la fenêtre `minimapScale`
+devient `minmapScale` (l'orthographe du module) sans effacer l'ancienne clé, comme le fork. Le journal écrit
+`profile written: <requête>` et il n'y a pas de réponse. Restent `DisplaySettingsRequest` (succès `display` et
+`MenuInitializationCommand` des barres), `QuestSettingsRequest` (liste des quêtes), `ResetSettingsRequest` (touches du
+`schema`/seed) et `UIWindowUpdateRequest` (fenêtres).
+
+Vérification : `tools/game_diff … "version,login,ready,settings:Gameplay,settings:Audio,settings:Quality,settings:Window"`
+— mêmes lignes de journal et mêmes modules dans les deux profils (comparés après `--keep`).
+
 ## Fenêtres d'aide (`HintWindowClosedRequest`)
 
 Une aide fermée par le joueur ne revient pas à la connexion : `HintWindowClosedRequest { closedWindow, wasOpenedFromArchive }`

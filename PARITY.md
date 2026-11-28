@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **40 / 282** cases cochées, soit **36 / 269** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **44 / 282** cases cochées, soit **40 / 269** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **3 / 6** clés faites.
 - Modules Python : **10 complets**, 15 partiels,
   89 à faire.
@@ -254,15 +254,15 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 
 ### 1.18 `player_profile.py` (9)
 
-- [ ] `AudioSettingsRequest`
+- [x] `AudioSettingsRequest` — `tools/game_diff` settings (profil identique)
 - [ ] `DisplaySettingsRequest`
-- [ ] `GameplaySettingsRequest`
+- [x] `GameplaySettingsRequest` — `tools/game_diff` settings (profil identique)
 - [x] `MoveRequest` — `tools/game_diff` move (position + gs.log)
-- [ ] `QualitySettingsRequest`
+- [x] `QualitySettingsRequest` — `tools/game_diff` settings (profil identique)
 - [ ] `QuestSettingsRequest`
 - [ ] `ResetSettingsRequest`
 - [ ] `UIWindowUpdateRequest`
-- [ ] `WindowSettingsRequest`
+- [x] `WindowSettingsRequest` — `tools/game_diff` settings (`minmapScale`, profil identique)
 
 ### 1.19 `pve_modes.py` (19)
 
