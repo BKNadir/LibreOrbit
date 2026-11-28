@@ -1,6 +1,7 @@
 target/
 *.jsonl.tmp
 /save/
+/logs/
 /cdn/do_img/
 
 # The front is a local copy of OpenOrbit's (never committed)
