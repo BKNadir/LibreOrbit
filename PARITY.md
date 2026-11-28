@@ -13,8 +13,8 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 - Requêtes du protocole : **305 / 308** cases cochées, 3 BLOQUÉES, soit **292 / 295** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
-- Modules Python : **24 complets**, 27 partiels,
-  64 à faire.
+- Modules Python : **25 complets**, 27 partiels,
+  63 à faire.
 
 ## 1. Protocole du serveur de jeu
 
@@ -495,7 +495,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [ ] | `echoes.py` | 482 | à porter |
 | [x] | `event_appearances.py` | 92 | lo-game::event_appearances (`tools/calendar_diff`) |
 | [x] | `event_calendar.py` | 597 | lo-game::event_calendar (`tools/calendar_diff`) |
-| [ ] | `event_end.py` | 127 | à porter |
+| [x] | `event_end.py` | 127 | lo-game::event_end (`crates/lo-game/tests/event_end.rs`, fixture de `tools/eventend_diff/gen_fixture.py` : conversions en honneur, processeurs supprimés, Byte Remnant différé, titre du Labyrinthe) ; le tick d'une seconde est lancé au démarrage du monde |
 | [ ] | `event_gate.py` | 644 | à porter |
 | [ ] | `event_maps.py` | 449 | à porter |
 | [x] | `event_points.py` | 165 | lo-game::event_points (`crates/lo-game/tests/event_points.rs`, fixture de `tools/points_diff/gen_fixture.py` : points, seuils, récompenses, kills, portes, participation, fin d'événement) ; le tick de 5 s est lancé au démarrage du monde |

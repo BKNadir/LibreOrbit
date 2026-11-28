@@ -1,0 +1,98 @@
+{
+ "now": 1795880805.971307,
+ "A": {
+  "first": [],
+  "second": [
+   [
+    "LegacyModule",
+    {
+     "message": "RES|resource_collectable_candy-corn|0|-3"
+    }
+   ],
+   [
+    "LegacyModule",
+    {
+     "message": "RES|resource_collectable_golden-candy-corn|0|-2"
+    }
+   ],
+   [
+    "LegacyModule",
+    {
+     "message": "0|LM|ST|HON|40003|40003"
+    }
+   ],
+   [
+    "LegacyModule",
+    {
+     "message": "RES|resource_battle-pass-key|0|-2"
+    }
+   ],
+   [
+    "LegacyModule",
+    {
+     "message": "0|LM|ST|HON|10000|50003"
+    }
+   ],
+   [
+    "LegacyModule",
+    {
+     "message": "RES|resource_collectable_luminium|0|-5"
+    }
+   ],
+   [
+    "LegacyModule",
+    {
+     "message": "0|LM|ST|HON|5|50008"
+    }
+   ]
+  ],
+  "logs": [
+   "   Trial of Terrors (Halloween) ended: {'resource_collectable_candy-corn': 3, 'resource_collectable_golden-candy-corn': 2} -> 40003 honor",
+   "   Trial of Terrors (Halloween) ended: {'resource_battle-pass-key': 2} -> 10000 honor",
+   "   Empyrian March ended: {'resource_collectable_luminium': 5} -> 5 honor"
+  ],
+  "honor": 50008,
+  "items": {},
+  "state": {}
+ },
+ "B": {
+  "msgs": [
+   [
+    "LegacyModule",
+    {
+     "message": "RES|ammunition_specialammo_bountiful-alien-cpu-normal|0|-2"
+    }
+   ]
+  ],
+  "logs": [
+   "   Gauntlet of Plutus ended: ammunition_specialammo_bountiful-alien-cpu-normal x2 deleted"
+  ],
+  "ammunition": {},
+  "state": {}
+ },
+ "C": {
+  "msgs": [
+   [
+    "LegacyModule",
+    {
+     "message": "RES|resource_collectable_byte-remnant|0|-4"
+    }
+   ]
+  ],
+  "logs": [
+   "   Mimesis Mutiny ended: resource_collectable_byte-remnant x4 deleted after 24 hours"
+  ],
+  "items": {},
+  "cleanup": {}
+ },
+ "D": {
+  "msgs": [],
+  "logs": [
+   "   Frozen Labyrinth ended: title title_frozenLabyrinth-marksman"
+  ],
+  "titles": [
+   "title_frozenLabyrinth-marksman"
+  ],
+  "state": {}
+ }
+}

@@ -1473,3 +1473,15 @@ terminée (`gate`) ; la fin d'un événement donne la participation et la récom
 `crates/lo-game/tests/event_points.rs` contre `tests/fixtures/event_points.json` écrit par
 `tools/points_diff/gen_fixture.py` (événements forcés : Blacklight Surge, Pirate Raid, Hatching Out ; deux paliers,
 kills allié/ennemi, porte, puis fin des quatre événements à score) — messages, états et journaux identiques.
+
+## Fin d'événement (`event_end.py`)
+
+`event_end.rs` convertit en honneur les monnaies restantes quand un événement se termine (bonbons et bonbons dorés,
+luminium plafonnée à 10 000, éclats de la Saint-Valentin, clé de Battle Pass de tout événement avec `BattlePass`),
+supprime les CPU d'événement (`event_gates.json cpu`), supprime le Byte Remnant 24 h après la fin de Mimesis Mutiny
+(`event_cleanup`) et donne le titre du Labyrinthe gelé (Elite Marksman) au premier. Les événements vus ouverts sont
+notés dans `event_end` ; la conversion part au premier tick après leur fermeture, avec les messages d'inventaire, la
+ligne `0|LM|ST|HON|n|total`, l'entrée de carnet et le journal du fork. Le tick d'une seconde est lancé au démarrage
+du monde, comme `extra.tick`. Vérification : `crates/lo-game/tests/event_end.rs` contre
+`tests/fixtures/event_end.json` écrit par `tools/eventend_diff/gen_fixture.py` (Halloween + Empyrian vus ouverts puis
+fermés, CPU de Plutus, Byte Remnant, titre du Labyrinthe) — messages, journaux et état identiques.

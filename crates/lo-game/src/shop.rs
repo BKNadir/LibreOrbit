@@ -5221,6 +5221,33 @@ impl Shop {
         it
     }
 
+    /// `resource_msgs`: a resource's counter and item pack, and the log line of a gain.
+    #[allow(clippy::too_many_arguments)]
+    pub fn resource_msgs(
+        &self,
+        items: &ItemData,
+        modules: &ShipModules,
+        p: &mut Profile,
+        rng: &mut Random,
+        loot: &str,
+        total: i64,
+        n: i64,
+    ) -> Vec<Msg> {
+        let mut out = Vec::new();
+        if !crate::upgrades::no_traits(items).contains(loot) {
+            let iid = self.item_id(p, loot);
+            out.push(self.inv_item(p, iid, loot, total, 0, None));
+            out.push(Shop::pack(vec![
+                self.hangar_item(items, modules, p, rng, iid, loot, total, 0, None),
+            ]));
+        }
+        if n > 0 {
+            let (name, line) = items.legacy(&format!("0|LM|ST|LOT|{loot}|{n}"));
+            out.push((name.to_string(), line));
+        }
+        out
+    }
+
     /// `inv_item`: an inventory item update (`InventoryItemUpdatedCommand`).
     pub fn inv_item(
         &self,

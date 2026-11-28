@@ -25,6 +25,7 @@ pub mod dispatch;
 pub mod ebl;
 pub mod event_appearances;
 pub mod event_calendar;
+pub mod event_end;
 pub mod event_points;
 pub mod event_rankings;
 pub mod event_requests;
@@ -240,6 +241,8 @@ pub struct Game {
     pub event_systems: event_systems::EventSystems,
     /// Event points and their end-of-event rewards (`event_points.py`).
     pub event_points: std::sync::Mutex<event_points::EventPoints>,
+    /// The currencies and CPUs cleaned up when an event ends (`event_end.py`).
+    pub event_end: event_end::EventEnd,
     /// The Synthesis window (`synthesis.py`).
     pub synthesis: synthesis::Synthesis,
     /// The Xeno Resonators (`resonator.py`).
@@ -297,6 +300,7 @@ impl Game {
         let achievement = achievement::Achievement::load(&data)?;
         let event_systems = event_systems::EventSystems::load(&data)?;
         let event_points = std::sync::Mutex::new(event_points::EventPoints::load(&data)?);
+        let event_end = event_end::EventEnd::load(&data)?;
         let return_pass = return_pass::ReturnPass::load(&data)?;
         let gm_console = gm_console::GmConsole::new();
         let event_requests = event_requests::EventRequests::load(&data)?;
@@ -359,6 +363,7 @@ impl Game {
             achievement,
             event_systems,
             event_points,
+            event_end,
             return_pass,
             gm_console,
             event_requests,
@@ -4618,6 +4623,45 @@ impl Session {
         }
         let w = Arc::new(Mutex::new(w));
         self.world = Some(w.clone());
+        // game.py's extra.tick: the events' ends (currencies, CPUs, delayed cleanups) every second
+        let end_game = game.clone();
+        let end_tx = self.tx.clone();
+        let end_alive = self.alive.clone();
+        tokio::spawn(async move {
+            let mut timer = tokio::time::interval(std::time::Duration::from_secs(1));
+            timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+            let mut rng = Random::default();
+            while end_alive.load(std::sync::atomic::Ordering::SeqCst) {
+                timer.tick().await;
+                let now = lo_core::pytime::now();
+                let log = |s: &str| end_game.log(s);
+                let msgs = {
+                    let mut p = end_game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let mut resource = |p: &mut Profile, loot: &str, total: i64, n: i64| {
+                        end_game.shop.resource_msgs(
+                            &end_game.items,
+                            &end_game.ship_modules,
+                            p,
+                            &mut rng,
+                            loot,
+                            total,
+                            n,
+                        )
+                    };
+                    end_game.event_end.tick(
+                        &mut p,
+                        &end_game.cal,
+                        &end_game.items,
+                        &mut resource,
+                        now,
+                        &log,
+                    )
+                };
+                if !msgs.is_empty() && end_tx.send(end_game.encode_msgs(msgs)).is_err() {
+                    break;
+                }
+            }
+        });
         // game.py's tick: event points, participation and the ended events' rewards every 5 s
         let tick_game = game.clone();
         let tick_tx = self.tx.clone();
