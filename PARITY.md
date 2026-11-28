@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **68 / 292** cases cochées, soit **63 / 279** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **69 / 292** cases cochées, soit **64 / 279** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **3 / 6** clés faites.
 - Modules Python : **10 complets**, 15 partiels,
   89 à faire.
@@ -169,7 +169,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [ ] `GalaxyGateBuilderMultiEnergyRequest`
 - [ ] `GalaxyGateBuilderSaveSpinAmountRequest`
 - [ ] `GalaxyGateBuilderSetupGateRequest`
-- [ ] `GroupInvitationBlockToggleRequest`
+- [x] `GroupInvitationBlockToggleRequest` — `tools/game_diff` invite_block (`InvitationBlockModule` identique, profil identique après trois bascules)
 - [ ] `HallOfFameDataListRequest`
 - [ ] `HallOfFamePagesRequest`
 - [ ] `HallOfFameTopRequest`

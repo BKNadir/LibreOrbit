@@ -1788,6 +1788,24 @@ impl Session {
                 self.game.log("   profile written: UIWindowUpdateRequest");
                 Ok(())
             }
+            "GroupInvitationBlockToggleRequest" => {
+                // group invitations blocked or not (toggled at each request)
+                let active = {
+                    let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let v = !p.d.get("invite_block").is_some_and(truthy);
+                    p.d["invite_block"] = json!(v);
+                    p.mark_dirty();
+                    v
+                };
+                self.send_bundle(
+                    vec![(
+                        "InvitationBlockModule".to_string(),
+                        json!({"_": "InvitationBlockModule", "active": active}),
+                    )],
+                    "group invitation block",
+                )
+                .await
+            }
             "RankRewardRequest" => {
                 let f = d.msg.to_json(true);
                 match self.game.rankings.reward(&f, lo_core::pytime::now()) {

@@ -270,6 +270,13 @@ fenêtre de saut `ship_warp` et à Plutus, non portées ; la notification doubl�
 ready,button:settings,logout_cancel,logout,wait:7"` — mêmes lignes de journal, `0|t` et `0|l` reçus, et déconnexion
 5 s après `logout` des deux côtés.
 
+## Blocage des invitations (`GroupInvitationBlockToggleRequest`)
+
+Le profil bascule `invite_block` à chaque requête et la réponse est `InvitationBlockModule {active}`, journal
+`group invitation block`. Vérification : `tools/game_diff … "version,login,ready,invite_block,invite_block,
+invite_block"` — quatre modules identiques (`false`, `true`, `false`, `true`, celui de la connexion compris) et même
+`invite_block` final.
+
 ## Récompenses de classement (`RankRewardRequest`) et bons (`EvoucherHistoryListRequest`)
 
 `rankings.rs` reprend `rankings.reward` (table `data/ranking_rewards.json`, `RankRewardCommand` avec la plage et ses

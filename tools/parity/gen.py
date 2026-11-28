@@ -42,6 +42,7 @@ DONE = {
     'SlotBarConfigSetRequest': "`tools/game_diff` slotbar (échange et retrait, `MenuInitializationCommand` identique octet pour octet) ; événements de quête `slot_bar` non portés",
     'EvoucherHistoryListRequest': "`tools/game_diff` evoucher (`EvoucherHistoryListCommand` liste vide identique)",
     'RankRewardRequest': "`tools/game_diff` rank_reward (tables 2/3/5/7/9/12 identiques octet pour octet, plage vide, type sans table -> `unanswered`)",
+    'GroupInvitationBlockToggleRequest': "`tools/game_diff` invite_block (`InvitationBlockModule` identique, profil identique après trois bascules)",
     'UIButtonTriggerRequest': "`tools/game_diff` button (aucune réponse ; sortie : décompte de 5 s, `0|l`, déconnexion) — fenêtres ship_warp/Plutus non portées",
     'LogoutCancelRequest': "`tools/game_diff` logout_cancel (`0|t`, journal `exit cancelled`)",
     'LogbookDataListRequest': "`tools/game_diff` logbook (page 0 identique)",

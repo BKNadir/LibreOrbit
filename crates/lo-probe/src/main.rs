@@ -306,6 +306,7 @@ fn main() {
                         .with("maximized", max),
                 );
             }
+            "invite_block" => p.send(Struct::new("GroupInvitationBlockToggleRequest")),
             "rank_reward" => {
                 // rank_reward:<rankType>:<ranking>
                 let rt: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
