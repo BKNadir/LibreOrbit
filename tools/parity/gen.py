@@ -66,10 +66,21 @@ DONE = {
     'RecallBattlePassLevelPurchaseRequest': "`tools/game_diff` recall_level (hors événement : silence identique)",
     'RecallBattlePassMissionRequest': "`tools/game_diff` recall_mission (hors événement : silence identique)",
     'RecallBattlePassMissionRefreshRequest': "`tools/game_diff` recall_refresh (hors événement : silence identique)",
+    'CCommandRequest': "`tools/game_diff` cc_command (console désactivé : journal `GM console off ...` et silence identiques)",
+    'SpaceSearchRequest': "`tools/game_diff` space_search (hors événement : aucune réponse ni journal, comme `galaxy_trek.handle`) ; événement ouvert à porter",
+    'DiminishingQuestAcceptQuestRequest': "`tools/game_diff` urgent_accept (sans mission urgente : aucune réponse, comme `urgent_quests.handle`) ; mission réelle à porter",
+    'ShipWarpRequest': "`tools/game_diff` ship_warp (vaisseau sans favori : `msg_swnoactiveships` et `ShipWarpNotAllowedCommand`, journal `warp refused`, identiques) ; warp réel à porter",
+    'CaptainActionRequest': "`tools/game_diff` captain:getRosterList et captain:getResources (roster vide et ressource du N.O.V.A., identiques) ; achats et activation de capitaine à porter",
+    'LockAttributeItemRerollRequest': "`tools/game_diff` lock_reroll:0 (aucun drive/lens : `LockAttributeItemRerollCommand` en échec, liste vide, journal `Singularity Drive re-roll: None failed`, identiques) ; drive réel et verrous à porter",
+    'QuantumFluidCoreRequest': "`tools/game_diff` qfc:0 (aucun QFC : journal `Hyperforge: no such QFC`, `QuantumFluidCoreDataListCommand` vide, identiques) ; forge et recyclage à porter",
     'CCInitRequest': "`tools/game_diff` cc_init (console désactivé : journal `GM console off ...` et envoi vide `GM console: CCInitRequest (0 messages, 0 bytes)` identiques) ; console activée et commandes à porter",
     'RewardContentRequest': "`tools/game_diff` reward_content (hors événement Galactic Strife : aucune réponse, comme le fork) ; événement ouvert à porter",
     'LotteryRequest': "`tools/game_diff` lottery:0 (hors événement Hitac : `LotteryRequestCommand` avec l'historique du profil, zéro capsule, identique) ; tirage réel et écran « pas de capsules » à porter",
-    'RzoneSignUpRequest': "`tools/game_diff` rzone_signup (`RzoneStatusCommand` avec `RzoneQueueingStatusModule` identique octet pour octet, comme `refraction_zone.py`) ; annulation et confirmation à porter",
+    'RzoneSignUpRequest': "`tools/game_diff` rzone_signup (`RzoneStatusCommand` avec `RzoneQueueingStatusModule` identique octet pour octet, comme `refraction_zone.py`) ; l'état de file dans le paquet ready (changement de carte) reste à porter",
+    'RzoneCancelSignUpRequest': "`tools/game_diff` rzone_cancel_signup (`RzoneStatusCommand` avec `RzoneRegistrationStatusModule`, identique)",
+    'RzoneConfirmRequest': "`tools/game_diff` rzone_confirm (confirmation périmée : état d'inscription, identique)",
+    'RzoneCancelRequest': "`tools/game_diff` rzone_cancel (état d'inscription, identique)",
+    'RzoneLeaveMapRequest': "`tools/game_diff` rzone_leave (état d'inscription, identique)",
     'InvitationCreationRequest': "`tools/game_diff` group_invite_name (solo : `InvitationErrorCommand` CANDIDATE_NONEXISTENT, identique)",
     'GroupInvitationRequest': "`tools/game_diff` group_invite_id (solo : même erreur, identique)",
     'InvitationAcceptRequest': "`tools/game_diff` group_accept (aucune invitation : NO_INVITATION, identique)",
@@ -319,6 +330,8 @@ DONE = {
 
 # Requests that cannot be finished before another module exists: "module.py|Request" -> reason (marked BLOQUÉ).
 BLOCKED = {
+    'apotheosis.py|ApotheosisProgressRequest': "la fenêtre dépend du déroulement de l'événement Kristallon Apotheosis (aliens de collecte, boss, run de porte d'événement, monde) ; `event_gate.py`/`world.py` ne sont pas portés",
+    'world_boss.py|PublicWorldBossRequest': "la fenêtre dépend du raid de la Forteresse (PV, dégâts, run du monde) et renvoie `raid`/`rank` 0,5 s après par un minuteur ; `world.py` n'est pas porté",
     'pve_modes.py|ExpeditionBackRequest': "le fork ne renvoie rien lui-même : la session change de carte (`game.change_map` : arrêt du monde, `JumpToServerCommand`, paquet d'entrée de la carte de la station, position enregistrée), et le changement de carte de `world.py` n'est pas porté",
 }
 
@@ -339,6 +352,8 @@ DONE_MODULES = {
     'armory.py': 'lo-game::armory (`tools/game_diff` armory_*)',
     'assembly.py': 'lo-game::assembly (`tools/game_diff` asm_* ; liste de connexion, onglet Upgrade et filtres compris)',
     'reward_renewal.py': 'lo-game::reward_renewal (`crates/lo-game/tests/reward_renewal.rs`, fixture de `tools/reward_diff/gen_fixture.py`)',
+    'bank.py': "lo-game::bank (`tools/game_diff` bank_claim ; l'accumulation des gains d'uridium de la boutique est portée)",
+    'rankings.py': "lo-game::rankings (`tools/game_diff` rank_reward ; plages et titres de set dans les fenêtres EBL/Astral) — `confirmation` portée, exercée par les portes d'événement à venir", 
 }
 
 # Modules ported for the part the login needs; their requests are still to do.
@@ -415,6 +430,17 @@ EXTRA = {
     'game.py': ['TrackVariableRequest', 'CommandCenterUpdateDontShowRequest', 'PerformanceTrackingSendInfoRequest',
                 'ProActionBarOpenStateChangeRequest', 'QuestGiverWindowClosedRequest', 'CommandCenterGetDontShowRequest'],
     'contacts.py': ['ContactRequest', 'ContactListSettingsModule', 'ContactListBlockInvitationsModule'],
+    # handled by the module's default branch (`REQUESTS`), not by a written dispatch
+    'refraction_zone.py': ['RzoneCancelSignUpRequest', 'RzoneConfirmRequest', 'RzoneCancelRequest', 'RzoneLeaveMapRequest'],
+    'galaxy_trek.py': ['SpaceSearchRequest'],
+    'urgent_quests.py': ['DiminishingQuestAcceptQuestRequest'],
+    'ship_warp.py': ['ShipWarpRequest'],
+    'nova.py': ['CaptainActionRequest'],
+    'qfc.py': ['QuantumFluidCoreRequest'],
+    'gm_console.py': ['CCommandRequest'],
+    'apotheosis.py': ['ApotheosisProgressRequest'],
+    'new_systems.py': ['LockAttributeItemRerollRequest'],
+    'world_boss.py': ['PublicWorldBossRequest'],
 }
 
 

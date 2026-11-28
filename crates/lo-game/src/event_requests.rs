@@ -92,6 +92,14 @@ impl EventRequests {
                 "RzoneStatusCommand".to_string(),
                 json!({"statusType": {"_": "RzoneQueueingStatusModule"}}),
             )]),
+            // cancel, confirmation (never arrives), withdrawal and leaving: back to the registration state
+            "RzoneCancelSignUpRequest"
+            | "RzoneConfirmRequest"
+            | "RzoneCancelRequest"
+            | "RzoneLeaveMapRequest" => Some(vec![(
+                "RzoneStatusCommand".to_string(),
+                json!({"statusType": {"_": "RzoneRegistrationStatusModule"}}),
+            )]),
             _ => None,
         }
     }

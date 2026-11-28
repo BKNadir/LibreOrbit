@@ -1397,3 +1397,27 @@ plus tôt : la production hors ligne remplit le stockage à sa capacité, donc l
 l'horloge entre les deux serveurs (sur une sauvegarde neuve, la première unité produite suit l'heure de connexion).
 Les actions réelles — upgrade, instantUpgrade, instantFinishUpgrade, abortUpgrade, setActive/setInactive,
 startTransport — restent à porter.
+
+## Systèmes d'événement hors période et systèmes annexes
+
+`event_requests.rs` complète le R-Zone (`refraction_zone.py`) : `RzoneSignUpRequest` met en file
+(`RzoneQueueingStatusModule`), et l'annulation, la confirmation (jamais reçue), le retrait et la sortie de carte
+répondent l'état d'inscription (`RzoneRegistrationStatusModule`), comme `RefractionZone.handle`.
+
+`event_systems.rs` porte les réponses déterministes de plusieurs systèmes hors de leur état de jeu : Galactic Trek
+(`SpaceSearchRequest` silencieux hors événement, comme `galaxy_trek.handle`) ; la mission urgente
+(`DiminishingQuestAcceptQuestRequest` silencieuse sans mission en attente) ; le warp de vaisseau
+(`ShipWarpRequest` vers un vaisseau sans favori : `msg_swnoactiveships` et `ShipWarpNotAllowedCommand`, journal
+`   warp refused: msg_swnoactiveships`) ; le N.O.V.A. (`CaptainActionRequest` `getRosterList` → roster du profil,
+`getResources` → ressource `nova.chip`) ; l'Hyperforge (`QuantumFluidCoreRequest` sans QFC : journal
+`   Hyperforge: no such QFC (N)` et `QuantumFluidCoreDataListCommand` vide) ; et les verrous de sous-attributs
+(`LockAttributeItemRerollRequest` sans drive/lens : `LockAttributeItemRerollCommand` en échec, liste vide, journal
+`   Singularity Drive re-roll: <loot|None> failed`). Les notes suivent `game.py` : `event:` pour les systèmes
+d'événement, `sosyal:` pour le warp, `yeni sistem:` pour le N.O.V.A., l'Hyperforge et les verrous. Vérification :
+`tools/game_diff … cc_command,space_search:0,urgent_accept:1,ship_warp:1,captain:getRosterList,captain:getResources,
+qfc:0,lock_reroll:0,lock_reroll:98780933,rzone_signup,rzone_cancel_signup,rzone_confirm,rzone_cancel,rzone_leave` —
+messages et journaux identiques octet pour octet.
+
+BLOQUÉ : `ApotheosisProgressRequest` (fenêtre du Kristallon Apotheosis, run de porte d'événement et monde non portés),
+`PublicWorldBossRequest` (raid de la Forteresse, run du monde et envoi différé de 0,5 s non portés) et
+`ExpeditionBackRequest` (changement de carte de `world.py`).

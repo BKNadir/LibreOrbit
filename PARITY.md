@@ -11,23 +11,27 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **294 / 295** cases cochées, 1 BLOQUÉES, soit **281 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **305 / 308** cases cochées, 3 BLOQUÉES, soit **292 / 295** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
-- Modules Python : **15 complets**, 19 partiels,
-  81 à faire.
+- Modules Python : **17 complets**, 19 partiels,
+  79 à faire.
 
 ## 1. Protocole du serveur de jeu
 
 Une case par requête que le serveur sait recevoir, groupée par module Python qui la traite.
 
-### 1.1 `armory.py` (4)
+### 1.1 `apotheosis.py` (1)
+
+- [!] `ApotheosisProgressRequest` — BLOQUÉ : la fenêtre dépend du déroulement de l'événement Kristallon Apotheosis (aliens de collecte, boss, run de porte d'événement, monde) ; `event_gate.py`/`world.py` ne sont pas portés
+
+### 1.2 `armory.py` (4)
 
 - [x] `ArmoryUnlockClaimRequest` — `tools/game_diff` armory_claim (refus et récompense cumulative en jetons avec `--armory=120` identiques ; récompenses de canons à comparer avec `particle.py`)
 - [x] `ArmoryUnlockDrawRequest` — `tools/game_diff` armory_draw (refus sans jeton et Mega Draw sans verrou identiques ; tirage réussi non comparable octet pour octet, `random` global non semé)
 - [x] `ArmoryUnlockInfoRequest` — `tools/game_diff` armory_info (13690 octets identiques : pools, probabilités, groupes, comptes)
 - [x] `ArmoryUnlockSelectGroupRequest` — `tools/game_diff` armory_select (verrou posé, refus de changer de vaisseau avec `armoryunlock_draw_prompt`, groupe hors plage : `ArmoryUnlockInfoCommand` identiques)
 
-### 1.2 `assembly.py` (6)
+### 1.3 `assembly.py` (6)
 
 - [x] `AssemblyBuildRequest` — `tools/game_diff` asm_build (chemin d'échec faute de matières ; liste de recettes de connexion identique)
 - [x] `AssemblyCollectAllRequest` — `tools/game_diff` asm_collectall
@@ -36,7 +40,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `AssemblySetFilterRequest` — `tools/game_diff` asm_filter (aucune réponse, comme le fork)
 - [x] `AssemblySkipRequest` — `tools/game_diff` asm_skip
 
-### 1.3 `auction.py` (6)
+### 1.4 `auction.py` (6)
 
 - [x] `AuctionBidRequest` — `tools/game_diff` auction_bid (lot inconnu, offre trop basse, offre acceptée avec `--money` ; `myBidList` identique) ; offre rivale et règlement à porter
 - [x] `AuctionListRequest` — `tools/game_diff` auction_list (`AuctionListCommand` identique hors compteurs de période, tolérés) ; lots/offres/achat immédiat à porter
@@ -45,18 +49,18 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `GetNamFIagRequest` — `tools/game_diff` namflag_get (`GetNamFlagCommand` identique)
 - [x] `UpdateNamFIagRequest` — `tools/game_diff` namflag_set (`UpdateNamFIagCommand` identique, profil identique)
 
-### 1.4 `autopilot.py` (2)
+### 1.5 `autopilot.py` (2)
 
 - [x] `AutopilotInfoRequest` — `tools/game_diff` autopilot_info (`AutopilotInfoCommand` identique octet pour octet, laserRange compris)
 - [x] `AutopilotInfoSaveRequest` — `tools/game_diff` autopilot_save (JSON invalide refusé, JSON valide enregistré ; info suivante identique)
 
-### 1.5 `battle_pass.py` (3)
+### 1.6 `battle_pass.py` (3)
 
 - [x] `BattlePassCollectRequest` — `tools/game_diff` battle_pass_collect (sans passe en cours : aucune réponse ni journal, comme le fork) ; passe en cours, collecte et clés à porter
 - [x] `BattlePassKeyExchangeRequest` — `tools/game_diff` battle_pass_exchange (sans passe : silence identique ; échange réel à porter)
 - [x] `BattlePassSetFilterRequest` — `tools/game_diff` battle_pass_filter (sans passe : rien n'est enregistré, aucune réponse, comme le fork)
 
-### 1.6 `cbs.py` (7)
+### 1.7 `cbs.py` (7)
 
 - [x] `BuildStationRequest` — `tools/game_diff` cbs_req (astéroïde inconnu : UNSPECIFIED, identique)
 - [x] `DeflectorShieldStatusChangeRequest` — `tools/game_diff` cbs_req (astéroïde inconnu : UNSPECIFIED, identique)
@@ -66,7 +70,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `MapAssetActivationRequest` — `tools/game_diff` map_asset (asset non CBS : silence identique) ; Clan Battle Station non porté
 - [x] `UnequipModuleRequest` — `tools/game_diff` cbs_req (astéroïde inconnu : UNSPECIFIED, identique)
 
-### 1.7 `clan.py` (43)
+### 1.8 `clan.py` (43)
 
 - [x] `ApplyAcceptRequest` — `tools/game_diff` clan_req (sans clan : aucune réponse, journal `clan request while clanless`, identique)
 - [x] `ApplyClanRequest` — `tools/game_diff` clan_req (candidature à un clan inconnu : `ApplyClanCommand` `err_select_clan`, identique)
@@ -112,20 +116,20 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `PayoutClanRequest` — `tools/game_diff` clan_req (sans clan : aucune réponse, journal `clan request while clanless`, identique)
 - [x] `ShowClanInfoRequest` — `tools/game_diff` clan_req (sans clan : `ShowClanInfoCommand` en échec `err_clan_noClanID`, identique)
 
-### 1.8 `contacts.py` (4)
+### 1.9 `contacts.py` (4)
 
 - [x] `ContactListBlockInvitationsModule` — `tools/game_diff` contact_block (module et fenêtre de confirmation identiques)
 - [x] `ContactListRequest` — `tools/game_diff` contact_list (`ContactListCommand` identique)
 - [x] `ContactListSettingsModule` — `tools/game_diff` contact_filters (filtres identiques dans le profil)
 - [x] `ContactRequest` — `tools/game_diff` contact_request (demande impossible, blocage puis déblocage : messages et profil identiques)
 
-### 1.9 `daily_rewards.py` (3)
+### 1.10 `daily_rewards.py` (3)
 
 - [x] `ClaimUnityClientRewardRequest` — `tools/game_diff` unity_claim:501000 (quête non terminée : `EventUnityClientRewardQuestCommand` du jour, identique octet pour octet) ; quête terminée à comparer
 - [x] `MiniClientRewardClaimRequest` — `tools/game_diff` mini_claim (événement Thanksgiving ouvert : `MiniClientRewardDayInfoCommand` de la première journée, journal `Mini Client reward: day 1 …`, identique octet pour octet) ; la fenêtre de connexion vient de `daily_rewards.login_msgs`
 - [x] `MonthlyDeluxeClaimRequest` — `tools/game_diff` daily_deluxe (sans abonnement : `MonthlyDeluxeDayInfoCommand` jour -1, identique) ; abonnement réel et `deluxe_roll` à comparer
 
-### 1.10 `dispatch.py` (9)
+### 1.11 `dispatch.py` (9)
 
 - [x] `DispatchBuySlotRequest` — `tools/game_diff` dispatch_buyslot (trois achats puis refus de slot maximum avec `--money` : messages, `DispatchSlotInfoCommand` et journal identiques)
 - [x] `DispatchCollectGateRewardRequest` — `tools/game_diff` dispatch_collectgate (refus : porte inconnue, pas encore prête — identiques) ; récompenses de fin de porte non portées (`galaxy_gates.finish`)
@@ -137,17 +141,21 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `DispatchSendGateRequest` — `tools/game_diff` dispatch_sendgate (refus porte inconnue/déjà envoyée/non construite/incomplète ; succès avec `--gate-built --gate-done --loot` : GGEU dépensé, porte remise à neuf, liste des portes, journal identiques)
 - [x] `DispatchSendRetrieverRequest` — `tools/game_diff` dispatch_send (envoi avec `--money` : frais, liste, `DispatchMessageCommand` et journal identiques ; refus faute de ressources à comparer) 
 
-### 1.11 `fiesta.py` (3)
+### 1.12 `fiesta.py` (3)
 
 - [x] `Birthday2025ClaimRequest` — `tools/game_diff` fiesta_claim (sans AP : fenêtre et argent identiques) ; paliers atteints (AP) à porter
 - [x] `Birthday2025GateEnterRequest` — `tools/game_diff` fiesta_gate (hors événement : `Birthday2025GateWindowCommand` des cinq difficultés avec probabilités, identique)
 - [x] `Birthday2025PointRewardRequest` — `tools/game_diff` fiesta_points (openWindow vrai hors événement : `Birthday2025PointRewardCommand` — niveau, points, récompenses des 50 paliers — identique ; sans fenêtre, silence)
 
-### 1.12 `galactic_strife.py` (1)
+### 1.13 `galactic_strife.py` (1)
 
 - [x] `RewardContentRequest` — `tools/game_diff` reward_content (hors événement Galactic Strife : aucune réponse, comme le fork) ; événement ouvert à porter
 
-### 1.13 `game.py` (73)
+### 1.14 `galaxy_trek.py` (1)
+
+- [x] `SpaceSearchRequest` — `tools/game_diff` space_search (hors événement : aucune réponse ni journal, comme `galaxy_trek.handle`) ; événement ouvert à porter
+
+### 1.15 `game.py` (73)
 
 - [x] `AchievementListRequest` — `tools/game_diff` achievements (liste de connexion : `list` (3D), `unlockAchievements1`/`nextAchievements` (niveau du pilote), `displayTitleId` -1, titre obtenu ; puis sélection du titre 1138 et retrait : `0|n|t`/`0|n|trm` et journaux identiques octet pour octet, `lastUpdate` à la tolérance d'horloge)
 - [x] `AttackAbortLaserRequest` — `tools/game_diff` attack_abort (`AttackAbortLaserCommand` identique) ; attaque elle-même non portée
@@ -223,11 +231,12 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `UridiumBankClaimRequest` — `tools/game_diff` bank (refus sans accumulation, achat avec `--bank` : journal, monnaie et `UridiumBankInfoCommand` identiques) ; `BANK.accrue` suit `Profile.gain` (quêtes/monde), non porté
 - [x] `VersionRequest` — `tools/game_diff` version
 
-### 1.14 `gm_console.py` (1)
+### 1.16 `gm_console.py` (2)
 
 - [x] `CCInitRequest` — `tools/game_diff` cc_init (console désactivé : journal `GM console off ...` et envoi vide `GM console: CCInitRequest (0 messages, 0 bytes)` identiques) ; console activée et commandes à porter
+- [x] `CCommandRequest` — `tools/game_diff` cc_command (console désactivé : journal `GM console off ...` et silence identiques)
 
-### 1.15 `group.py` (12)
+### 1.17 `group.py` (12)
 
 - [x] `ChangeLeaderRequest` — `tools/game_diff` group_changeleader (aucun groupe : aucune réponse)
 - [x] `FollowRequest` — `tools/game_diff` group_follow (aucun groupe : NO_GROUP, identique)
@@ -242,11 +251,11 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `PingMemberRequest` — `tools/game_diff` group_pingmember (aucun groupe : NO_GROUP, identique)
 - [x] `PingPositionRequest` — `tools/game_diff` group_pingpos (aucun groupe : NO_GROUP, identique)
 
-### 1.16 `hitac_lottery.py` (1)
+### 1.18 `hitac_lottery.py` (1)
 
 - [x] `LotteryRequest` — `tools/game_diff` lottery:0 (hors événement Hitac : `LotteryRequestCommand` avec l'historique du profil, zéro capsule, identique) ; tirage réel et écran « pas de capsules » à porter
 
-### 1.17 `mail.py` (15)
+### 1.19 `mail.py` (15)
 
 - [x] `BlackListAddRequest` — `tools/game_diff` blacklist_add (`BlackListAddCommand` identique)
 - [x] `BlackListDeleteRequest` — `tools/game_diff` blacklist_del (`BlackListDeleteCommand` identique)
@@ -264,7 +273,15 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `UserMessageSendRequest` — `tools/game_diff` mail_send (envoi à soi-même, 3 refus ; à l'horodatage près)
 - [x] `UserMessageUpdateStatusRequest` — `tools/game_diff` mail_read (`UserMessageUpdateStatusCommand` identique)
 
-### 1.18 `player_profile.py` (9)
+### 1.20 `new_systems.py` (1)
+
+- [x] `LockAttributeItemRerollRequest` — `tools/game_diff` lock_reroll:0 (aucun drive/lens : `LockAttributeItemRerollCommand` en échec, liste vide, journal `Singularity Drive re-roll: None failed`, identiques) ; drive réel et verrous à porter
+
+### 1.21 `nova.py` (1)
+
+- [x] `CaptainActionRequest` — `tools/game_diff` captain:getRosterList et captain:getResources (roster vide et ressource du N.O.V.A., identiques) ; achats et activation de capitaine à porter
+
+### 1.22 `player_profile.py` (9)
 
 - [x] `AudioSettingsRequest` — `tools/game_diff` settings (profil identique)
 - [x] `DisplaySettingsRequest` — `tools/game_diff` display_settings (`MenuInitializationCommand` des barres reconstruit, identique octet pour octet ; l'achèvement « display » n'envoie rien dans le fork)
@@ -276,7 +293,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `UIWindowUpdateRequest` — `tools/game_diff` window_update (position/taille dans `ui` identiques, journal identique) ; fenêtres d'événement et bouton de paiement non portés
 - [x] `WindowSettingsRequest` — `tools/game_diff` settings (`minmapScale`, profil identique)
 
-### 1.19 `pve_modes.py` (19)
+### 1.23 `pve_modes.py` (19)
 
 - [x] `EternalBlacklightChooseOptionRequest` — `tools/game_diff` ebl_choose (sans run : `EternalBlacklightBoosterInfoCommand` à trois options vides, aucun point, identique) ; choix réel et run à porter
 - [x] `ExpeditionActivateShipRequest` — `tools/game_diff` exp_activate:0 (vaisseau hors roster : écran « This ship cannot be used. », identique) ; départ réel, permis et carte à porter
@@ -298,18 +315,26 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `VoyagersGateEnterRequest` — `tools/game_diff` voyagers_enter:0:0 (difficulté impossible : `VoyagersGateWindowCommand` et écran « You cannot enter… » identiques) ; entrée réelle à porter
 - [x] `VoyagersUIRequest` — `tools/game_diff` voyagers_ui (`VoyagersPassCommand` identique octet pour octet : niveaux, deux pistes, statuts, VIP, restant du mois)
 
-### 1.20 `refraction_zone.py` (1)
+### 1.24 `qfc.py` (1)
 
-- [x] `RzoneSignUpRequest` — `tools/game_diff` rzone_signup (`RzoneStatusCommand` avec `RzoneQueueingStatusModule` identique octet pour octet, comme `refraction_zone.py`) ; annulation et confirmation à porter
+- [x] `QuantumFluidCoreRequest` — `tools/game_diff` qfc:0 (aucun QFC : journal `Hyperforge: no such QFC`, `QuantumFluidCoreDataListCommand` vide, identiques) ; forge et recyclage à porter
 
-### 1.21 `resonator.py` (4)
+### 1.25 `refraction_zone.py` (5)
+
+- [x] `RzoneCancelRequest` — `tools/game_diff` rzone_cancel (état d'inscription, identique)
+- [x] `RzoneCancelSignUpRequest` — `tools/game_diff` rzone_cancel_signup (`RzoneStatusCommand` avec `RzoneRegistrationStatusModule`, identique)
+- [x] `RzoneConfirmRequest` — `tools/game_diff` rzone_confirm (confirmation périmée : état d'inscription, identique)
+- [x] `RzoneLeaveMapRequest` — `tools/game_diff` rzone_leave (état d'inscription, identique)
+- [x] `RzoneSignUpRequest` — `tools/game_diff` rzone_signup (`RzoneStatusCommand` avec `RzoneQueueingStatusModule` identique octet pour octet, comme `refraction_zone.py`) ; l'état de file dans le paquet ready (changement de carte) reste à porter
+
+### 1.26 `resonator.py` (4)
 
 - [x] `XenoResonatorConfigRequest` — `tools/game_diff` xeno_config (`XenoResonatorConfigResult` identique octet pour octet : types, niveaux et effets)
 - [x] `XenoResonatorEffectRequest` — `tools/game_diff` xeno_effect (objet inconnu, niveau non maximal, objet équipé : refus identiques) ; opérations et jetons non portés
 - [x] `XenoResonatorInventoryRequest` — `tools/game_diff` xeno_inventory (`XenoResonatorInventoryResult` identique : un lot vide sur une sauvegarde neuve)
 - [x] `XenoResonatorUpgradeRequest` — `tools/game_diff` xeno_upgrade (objet principal absent ou non libre, matières invalides : journal et `XenoResonatorUpgradeResult` identiques) ; succès (tirage et effet) non porté
 
-### 1.22 `return_pass.py` (6)
+### 1.27 `return_pass.py` (6)
 
 - [x] `RecallBattlePassActionRequest` — `tools/game_diff` recall_action (hors événement : `RecallBattlePassActionResultCommand` result 0, identique)
 - [x] `RecallBattlePassLevelPurchaseRequest` — `tools/game_diff` recall_level (hors événement : silence identique)
@@ -318,14 +343,14 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `RecallBattlePassRewardClaimAllRequest` — `tools/game_diff` recall_claimall (hors événement : silence identique)
 - [x] `RecallBattlePassRewardClaimRequest` — `tools/game_diff` recall_claim (hors événement : aucune réponse, comme le fork)
 
-### 1.23 `season.py` (4)
+### 1.28 `season.py` (4)
 
 - [x] `SeasonPassLevelPurchaseRequest` — `tools/game_diff` season_level (aucun niveau ou uridium insuffisant : `SeasonPassLevelPurchaseCommand` en échec et journal identiques) ; l'achat réussi (points, grille, argent) est porté mais reste à comparer
 - [x] `SeasonPassRefreshRequest` — `tools/game_diff` season_refresh:999999 (quête hors des listes : `SeasonPassMissionInfoCommand` inchangée, identique) ; le tirage de la quête suivante vient du `random` global non semé du fork, non comparable octet pour octet
 - [x] `SeasonPassRewardClaimAllRequest` — `tools/game_diff` season_claim_all (tout ce qui est réclamable au niveau 0 : récompenses, `SeasonPassRewardClaimCommand` par piste et `SeasonPassRewardInfoCommand` identiques)
 - [x] `SeasonPassRewardClaimRequest` — `tools/game_diff` season_claim:1 (niveau non atteint : `0|A|STM|sp_error_no-claimable-rewards`, identique) et season_claim:0 (niveau 0 réclamé : récompense, `SeasonPassRewardClaimCommand` et fenêtre d'inventaire identiques)
 
-### 1.24 `sector_control.py` (6)
+### 1.29 `sector_control.py` (6)
 
 - [x] `SectorControlDraftConfirmationRequest` — `tools/game_diff` sc_draft (sans file : aucune réponse, comme le fork)
 - [x] `SectorControlMatchDetailRequest` — `tools/game_diff` sc_detail:999 (match inconnu : aucune réponse, comme le fork) ; matchs réels à porter
@@ -334,14 +359,18 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `SectorControlMatchLeaveQueueRequest` — `tools/game_diff` sc_leave (sans file : la fenêtre du lobby, identique octet pour octet) ; file et bots à porter
 - [x] `SectorControlMatchOverviewRequest` — `tools/game_diff` sc_overview (lobby sans bots : `SectorControlMatchOverviewCommand`, deux matchs, identique octet pour octet) ; les lignes des bots (`bot/`) restent à porter
 
-### 1.25 `ship_module.py` (4)
+### 1.30 `ship_module.py` (4)
 
 - [x] `RerollWindowSettingsRequest` — `tools/game_diff`
 - [x] `UnstableModuleRecycleRequest` — `tools/game_diff` restab_recycle (refus et succès avec `--item --unstable` : 7 messages identiques, shard rendu et liste comprise)
 - [x] `UnstableModuleRerollRequest` — `tools/game_diff` restab_reroll (refus ; succès : 2 messages comme le fork, valeurs tirées au hasard non semé donc non comparables octet pour octet)
 - [x] `UnstableModuleRestabiliseRequest` — `tools/game_diff` restab_salvage (refus, conservation du nouveau tirage, et succès du retour aux anciens attributs avec `--unstable` : identiques octet pour octet)
 
-### 1.26 `shop.py` (19)
+### 1.31 `ship_warp.py` (1)
+
+- [x] `ShipWarpRequest` — `tools/game_diff` ship_warp (vaisseau sans favori : `msg_swnoactiveships` et `ShipWarpNotAllowedCommand`, journal `warp refused`, identiques) ; warp réel à porter
+
+### 1.32 `shop.py` (19)
 
 - [x] `HangarListRequest` — `tools/game_diff` hangar (liste boutique des vaisseaux au premier appel, puis `HangarShipsCommand`)
 - [x] `HangarShipClearConfigRequest` — `tools/game_diff` config_clear
@@ -363,17 +392,17 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `ShopItemBuyRequest` — `tools/game_diff` buy (munitions, ressources, vaisseaux, drones, formations, équipement, boosters, achat rapide ; refus) — livraisons non portées sans réponse
 - [x] `ShopItemListRequest` — `tools/game_diff` shoplists (11 catégories)
 
-### 1.27 `skylab.py` (3)
+### 1.33 `skylab.py` (3)
 
 - [x] `SkylabActionRequest` — `tools/game_diff` skylab_action (rafraîchissement vide et opération inconnue : `SkylabMainViewCommand` et `SkylabUnifiedReceiptCommand` identiques octet pour octet, production hors ligne comprise grâce à `--skylab-last` ; les actions réelles — upgrade, instant, abort, on/off, transport — restent à porter)
 - [x] `SkylabPurchaseRobotRequest` — `tools/game_diff` skylab_robot (module sans robots ou type invalide : aucune réponse, comme le fork) ; achat réel à porter
 - [x] `SkylabViewModuleRequest` — `tools/game_diff` skylab_view (BASE, collecteur, stockage, raffinerie, Xeno, transport : `SkylabViewModuleBackCommand` identiques octet pour octet) ; actions et robots à porter
 
-### 1.28 `social.py` (1)
+### 1.34 `social.py` (1)
 
 - [x] `ChatAuthenticateUserRequest` — `tools/game_diff` chat_auth (aucune réponse, même ligne `chat: unknown endpoint`) ; codecs et salons couverts par `cargo test -p lo-chat`
 
-### 1.29 `stores.py` (10)
+### 1.35 `stores.py` (10)
 
 - [x] `EventANewHopeActionRequest` — `tools/game_diff` store_req (hors événement : aucune réponse, identique)
 - [x] `EventReturnOfHeroActionRequest` — `tools/game_diff` store_req (hors événement : aucune réponse, identique)
@@ -386,12 +415,12 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `VIPMerchantExchangeBuyRequest` — `tools/game_diff` store_req (`ExpeditionBuyTicketCommand` + écran, identiques)
 - [x] `VIPMerchantExchangeRequest` — `tools/game_diff` store_req (`VIPMerchantExchangeInsufficientResourcesCommand`, identique)
 
-### 1.30 `synthesis.py` (2)
+### 1.36 `synthesis.py` (2)
 
 - [x] `SynthesisInventoryRequest` — `tools/game_diff` synthesis_inventory (`SynthesisListCommand` complet — canons, drives, Star Up, Assemblages, résonateurs — et `SynthesisInventoryCommand` vide identiques octet pour octet)
 - [x] `SynthesisItemRequest` — `tools/game_diff` synthesis_item:nope (recette inconnue : journal, `Synthesis_error` et inventaire vide identiques) ; synthèse réussie non portée (particle.py)
 
-### 1.31 `team_deathmatch.py` (6)
+### 1.37 `team_deathmatch.py` (6)
 
 - [x] `TeamDeathMatchDetailRequest` — `tools/game_diff` tdm_detail:999 (match inconnu : `TeamDeathMatchErrorCommand` NO_MATCH, identique) ; matchs réels à porter
 - [x] `TeamDeathMatchDraftConfirmationRequest` — `tools/game_diff` tdm_draft (sans file : aucune réponse, comme le fork)
@@ -400,27 +429,32 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `TeamDeathMatchLeaveQueueRequest` — `tools/game_diff` tdm_leave (sans file : la fenêtre du lobby, identique octet pour octet) ; file et bots à porter
 - [x] `TeamDeathMatchOverviewInitRequest` — `tools/game_diff` tdm_overview (lobby sans bots : `TeamDeathMatchOverviewInitCommand` + `TeamDeathMatchOverviewCommand`, deux matchs de la compagnie, identiques octet pour octet) ; les lignes des bots (`bot/`) restent à porter
 
-### 1.32 `title_hunt.py` (1)
+### 1.38 `title_hunt.py` (1)
 
 - [x] `RankingsEventsInfoRequest` — `tools/game_diff` rankings_events:3 (`TitleFrenzyRankingInfoCommand` identique octet pour octet : rang, score arrondi, rivaux, actif)
 
-### 1.33 `upgrades.py` (4)
+### 1.39 `upgrades.py` (4)
 
 - [x] `AssemblyBuildRequest` — `tools/game_diff` up_build (cible absente, matières manquantes ; succès avec `--loot` : débit, inventaire, statut et liste des recettes identiques)
 - [x] `AssemblyCollectRequest` — `tools/game_diff` up_collect (rien en cours ; succès après le minuteur : niveau posé, équipement, stats et liste des recettes identiques)
 - [x] `AssemblySkipRequest` — `tools/game_diff` up_skip (aucune amélioration en cours ; succès à comparer)
 - [x] `DisassemblyRequest` — `tools/game_diff` disassemble (refus et succès après une amélioration : frais, matières rendues, carnet de bord et ligne de recette identiques)
 
-### 1.34 `vortex.py` (2)
+### 1.40 `urgent_quests.py` (1)
+
+- [x] `DiminishingQuestAcceptQuestRequest` — `tools/game_diff` urgent_accept (sans mission urgente : aucune réponse, comme `urgent_quests.handle`) ; mission réelle à porter
+
+### 1.41 `vortex.py` (2)
 
 - [x] `ExchangeShopRequest` — `tools/game_diff` vortex_shop (`ExchangeShopCommand` de StrikeAndExit identique octet pour octet : limites, prix, pièce, VIP) ; achat et boutique VIP à porter
 - [x] `StrikeAndExitInfoRequest` — `tools/game_diff` vortex_info (`StrikeAndExitInfoCommand` identique octet pour octet : session ouverte/fermée, double, VIP, limite hebdomadaire)
 
-### 1.35 `world_boss.py` (1)
+### 1.42 `world_boss.py` (2)
 
+- [!] `PublicWorldBossRequest` — BLOQUÉ : la fenêtre dépend du raid de la Forteresse (PV, dégâts, run du monde) et renvoie `raid`/`rank` 0,5 s après par un minuteur ; `world.py` n'est pas porté
 - [x] `RankingsEventsInfoRequest` — `tools/game_diff` rankings_events:0/1/2 (`WorldBossRankingInfoCommand` identique : rang virtuel, dégâts, temps ; type 4 sans réponse comme le fork)
 
-### 1.36 Protocole texte (`LegacyModule`, `legacy_protocol.py`)
+### 1.43 Protocole texte (`LegacyModule`, `legacy_protocol.py`)
 
 - [x] `S|CFG` — `tools/game_diff` cfg (bascule, refus pendant 5 s)
 - [x] `AEQ` — auto-équipement du profil, aucune réponse (comme le fork)
@@ -443,7 +477,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [ ] | `astral.py` | 511 | à porter |
 | [ ] | `auction.py` | 487 | à porter |
 | [ ] | `autopilot.py` | 181 | à porter |
-| [ ] | `bank.py` | 48 | à porter |
+| [x] | `bank.py` | 48 | lo-game::bank (`tools/game_diff` bank_claim ; l'accumulation des gains d'uridium de la boutique est portée) |
 | [ ] | `battle_pass.py` | 309 | à porter |
 | [~] | `booster.py` | 136 | partie profil |
 | [ ] | `capture_beacon.py` | 306 | à porter |
@@ -515,7 +549,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [ ] | `qfc.py` | 229 | à porter |
 | [~] | `quest.py` | 589 | liste et offres à la connexion ; accepter/progresser à faire |
 | [ ] | `quest_tracker.py` | 211 | à porter |
-| [ ] | `rankings.py` | 71 | à porter |
+| [x] | `rankings.py` | 71 | lo-game::rankings (`tools/game_diff` rank_reward ; plages et titres de set dans les fenêtres EBL/Astral) — `confirmation` portée, exercée par les portes d'événement à venir |
 | [x] | `ranks.py` | 638 | lo-game::ranks (`tools/profile_diff`) |
 | [ ] | `refraction_zone.py` | 31 | à porter |
 | [ ] | `resonator.py` | 337 | à porter |

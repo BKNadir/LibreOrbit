@@ -27,6 +27,7 @@ pub mod event_appearances;
 pub mod event_calendar;
 pub mod event_rankings;
 pub mod event_requests;
+pub mod event_systems;
 pub mod expedition;
 pub mod extras;
 pub mod fiesta;
@@ -230,6 +231,8 @@ pub struct Game {
     pub battle_pass: battle_pass::BattlePass,
     /// Achievements and titles (`achievement.py`).
     pub achievement: achievement::Achievement,
+    /// Event systems outside their events (`galaxy_trek.py`, `urgent_quests.py`, `ship_warp.py`, `nova.py`, `qfc.py`).
+    pub event_systems: event_systems::EventSystems,
     /// The Synthesis window (`synthesis.py`).
     pub synthesis: synthesis::Synthesis,
     /// The Xeno Resonators (`resonator.py`).
@@ -285,6 +288,7 @@ impl Game {
         let synthesis = synthesis::Synthesis::load(&data)?;
         let battle_pass = battle_pass::BattlePass::load(&data)?;
         let achievement = achievement::Achievement::load(&data)?;
+        let event_systems = event_systems::EventSystems::load(&data)?;
         let return_pass = return_pass::ReturnPass::load(&data)?;
         let gm_console = gm_console::GmConsole::new();
         let event_requests = event_requests::EventRequests::load(&data)?;
@@ -345,6 +349,7 @@ impl Game {
             synthesis,
             battle_pass,
             achievement,
+            event_systems,
             return_pass,
             gm_console,
             event_requests,
@@ -1825,7 +1830,13 @@ impl Session {
                     }
                 }
             }
-            "RewardContentRequest" | "LotteryRequest" | "RzoneSignUpRequest" => {
+            "RewardContentRequest"
+            | "LotteryRequest"
+            | "RzoneSignUpRequest"
+            | "RzoneCancelSignUpRequest"
+            | "RzoneConfirmRequest"
+            | "RzoneCancelRequest"
+            | "RzoneLeaveMapRequest" => {
                 let kind = name.to_string();
                 let msgs = {
                     let game = self.game.clone();
@@ -1846,8 +1857,45 @@ impl Session {
                     }
                 }
             }
+            _ if event_systems::EventSystems::handles(name) => {
+                let kind = name.to_string();
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    let log = |s: &str| game.log(s);
+                    game.event_systems
+                        .handle(&kind, &f, &mut p, &game.cal, now, &game.items, &log)
+                };
+                match msgs {
+                    Some(msgs) if !msgs.is_empty() => {
+                        let note = match name {
+                            "ShipWarpRequest" => format!("sosyal: {name}"),
+                            "CaptainActionRequest"
+                            | "QuantumFluidCoreRequest"
+                            | "LockAttributeItemRerollRequest" => {
+                                format!("yeni sistem: {name}")
+                            }
+                            _ => format!("event: {name}"),
+                        };
+                        self.send_bundle(msgs, &note).await
+                    }
+                    Some(_) => Ok(()),
+                    None => {
+                        self.game.log(&format!("   unanswered: {name}"));
+                        Ok(())
+                    }
+                }
+            }
             "CCInitRequest" | "CCommandRequest" => {
                 let kind = name.to_string();
+                let note_name = d
+                    .msg
+                    .str("name")
+                    .map(str::to_string)
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or_else(|| name.to_string());
                 let msgs = {
                     let game = self.game.clone();
                     let log = |s: &str| game.log(s);
@@ -1855,7 +1903,10 @@ impl Session {
                 };
                 match msgs {
                     // game.py always sends here, so even an empty answer is logged
-                    Some(msgs) => self.send_bundle(msgs, &format!("GM console: {name}")).await,
+                    Some(msgs) => {
+                        self.send_bundle(msgs, &format!("GM console: {note_name}"))
+                            .await
+                    }
                     None => {
                         self.game.log(&format!("   unanswered: {name}"));
                         Ok(())

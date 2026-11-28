@@ -602,6 +602,49 @@ fn main() {
             "group_follow" => {
                 p.send(Struct::new("FollowRequest").with("memberId", 0));
             }
+            "cc_command" => {
+                p.send(Struct::new("CCommandRequest").with("name", "jump"));
+            }
+            "lock_reroll" => {
+                let i: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(
+                    Struct::new("LockAttributeItemRerollRequest")
+                        .with("targetItemId", i)
+                        .with("lockIndexList", Vec::<i64>::new()),
+                );
+            }
+            "space_search" => {
+                let a: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(Struct::new("SpaceSearchRequest").with("action", a));
+            }
+            "urgent_accept" => {
+                let id: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(Struct::new("DiminishingQuestAcceptQuestRequest").with("questId", id));
+            }
+            "ship_warp" => {
+                let s: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(Struct::new("ShipWarpRequest").with("shipId", s));
+            }
+            "captain" => {
+                let c = parts.get(1).copied().unwrap_or("getRosterList");
+                p.send(Struct::new("CaptainActionRequest").with("command", c));
+            }
+            "qfc" => {
+                let i: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(Struct::new("QuantumFluidCoreRequest").with("itemId", i));
+            }
+            "rzone_cancel_signup" => {
+                p.send(Struct::new("RzoneCancelSignUpRequest"));
+            }
+            "rzone_confirm" => {
+                p.send(Struct::new("RzoneConfirmRequest"));
+            }
+            "rzone_cancel" => {
+                p.send(Struct::new("RzoneCancelRequest"));
+            }
+            "rzone_leave" => {
+                p.send(Struct::new("RzoneLeaveMapRequest"));
+            }
             "rzone_signup" => {
                 p.send(Struct::new("RzoneSignUpRequest"));
             }

@@ -61,6 +61,8 @@ pub struct Shop {
     sp_level: (i64, Option<i64>),
     /// The Returnee campaign's length (`stores.RL['duration_days']`).
     returnee_days: i64,
+    /// The Uridium Bank's ceiling (`bank.B['maximum']`), credited by the uridium rewards.
+    bank_max: i64,
     /// The client's language (the chat's `ChatAuthenticateUserRequest`; the raw refusal texts are English until then).
     pub lang: String,
 }
@@ -175,6 +177,11 @@ impl Shop {
             level.get(1).and_then(Value::as_i64),
         );
         let returnee_days = stores["returnee"]["duration_days"].as_i64().unwrap_or(15);
+        let bank_max = data
+            .raw("bank.json")
+            .ok()
+            .and_then(|b| b["maximum"].as_i64())
+            .unwrap_or(0);
         // `SALE_RULES`: the recorded shop's weekly offers (event_calendar levelup_sale / subscription_sale)
         let mut sale_rules = Map::new();
         for suffix in ["s", "m", "l", "xl"] {
@@ -212,6 +219,7 @@ impl Shop {
             sp_pkg,
             sp_level,
             returnee_days,
+            bank_max,
             lang: "en".into(),
         })
     }
@@ -3905,6 +3913,11 @@ impl Shop {
         if let Some((field, kind)) = currency {
             let have = p.d["pilot"].get(field).and_then(num).unwrap_or(0.0);
             p.d["pilot"][field] = json!(have + n as f64);
+            if field == "uridium" {
+                // `bank.accrue`: earned uridium is mirrored into the bank (up to its maximum)
+                let cur = p.d.get("bank").and_then(num).unwrap_or(0.0) as i64;
+                p.d["bank"] = json!(self.bank_max.min(cur + n));
+            }
             p.mark_dirty();
             msgs.extend(self.money_msgs(items, p));
             let total = p.d["pilot"].get(field).and_then(num).unwrap_or(0.0) as i64;

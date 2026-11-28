@@ -207,6 +207,14 @@ impl Rankings {
         out
     }
 
+    /// `confirmation`: the end-of-event congratulation window (the event gates' last screens).
+    pub fn confirmation(&self, rank: i64, reward_type: i64, r: &Value, now: f64) -> Msg {
+        (
+            "EventRewardConfirmationCommand".to_string(),
+            json!({"ranking": rank, "rewardType": reward_type, "reward": self.items(r, now)}),
+        )
+    }
+
     /// `reward`: the command, an empty list when the ranking is outside the ranges, None when there is no table.
     pub fn reward(&self, f: &Value, now: f64) -> Option<Vec<Msg>> {
         let rank_type = f.get("rankType").and_then(Value::as_i64).unwrap_or(0);
