@@ -535,68 +535,6 @@ fn resource_value(p: &Profile, loot: &str) -> Value {
         .unwrap_or(json!(0))
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn data_dir() -> std::path::PathBuf {
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../data")
-            .canonicalize()
-            .expect("data folder")
-    }
-
-    fn modules() -> ShipModules {
-        ShipModules::load(&GameData::new(data_dir(), None)).expect("ship modules")
-    }
-
-    #[test]
-    fn module_data() {
-        let m = modules();
-        assert!(m.unstable("equipment_shipupgrade_dmg-x1"));
-        assert!(!m.unstable("equipment_shipupgrade_dmg-a01"));
-        assert_eq!(m.slots("ship_goliath"), 3);
-        assert!(m.ships.iter().any(|s| s == "ship_goliath"));
-        assert!(!m.ships.iter().any(|s| s == "ship_admin"));
-    }
-
-    #[test]
-    fn rolled_records_have_the_series_shape() {
-        let m = modules();
-        let mut rng = Random::new(1);
-        let mut checked = 0;
-        for (loot, info) in m.modules["modules"].as_object().into_iter().flatten() {
-            if info.get("unstable").is_none() {
-                continue;
-            }
-            let rec = m.roll(loot, &mut rng);
-            let attrs = rec["attribute"].as_array().expect("attributes");
-            assert!((1..=3).contains(&attrs.len()), "{loot}: {}", attrs.len());
-            let ships = rec["ships"].as_array().expect("ships");
-            assert!((1..=3).contains(&ships.len()), "{loot}: {}", ships.len());
-            for a in attrs {
-                let v = a[1].as_f64().unwrap();
-                assert!(v > 0.0 && v < 1.0, "{loot}: {v}");
-            }
-            checked += 1;
-        }
-        assert!(checked > 0);
-    }
-
-    #[test]
-    fn roll_with_a_seed() {
-        // The same seed and the same calls must draw what Python's random draws; the values themselves will be compared
-        // against OpenOrbit by tools/ship_module_diff (the game seeds from the clock, so only the shape is fixed here).
-        let m = modules();
-        let mut rng = Random::new(42);
-        let rec = m.roll("equipment_shipupgrade_dmg-x1", &mut rng);
-        let n = rec["attribute"].as_array().map_or(0, Vec::len);
-        assert!((1..=3).contains(&n));
-        let s = rec["ships"].as_array().map_or(0, Vec::len);
-        assert!((1..=3).contains(&s));
-    }
-}
-
 /// The inventory updates a Restabilize action needs (`inventory.update_msgs`, bound by the session).
 pub type RestabUpdates<'a> =
     dyn Fn(&mut Profile, &mut lo_core::pyrandom::Random, &[String], &[i64]) -> Vec<Msg> + 'a;
@@ -610,6 +548,7 @@ impl ShipModules {
     }
 
     /// `after`: the module's values again when it is fitted.
+    #[allow(clippy::too_many_arguments)]
     fn after(
         &self,
         shop: &crate::shop::Shop,
@@ -691,7 +630,7 @@ impl ShipModules {
         let rec = self.state(p, &iid.to_string(), rng)?;
         let attr = rec["attribute"].clone();
         let ships = rec["ships"].clone();
-        if let Some(rec) = p.d["unstable"].get_mut(&iid.to_string()) {
+        if let Some(rec) = p.d["unstable"].get_mut(iid.to_string()) {
             rec["previous"] = json!({"attribute": attr});
             rec["attribute"] = rolled["attribute"].clone();
             if let Some(r) = rec["right"].as_i64() {
@@ -754,7 +693,7 @@ impl ShipModules {
             return Some(Vec::new());
         }
         if !f["isSalvage"].as_bool().is_some_and(|b| b) {
-            if let Some(rec) = p.d["unstable"].get_mut(&iid.to_string()) {
+            if let Some(rec) = p.d["unstable"].get_mut(iid.to_string()) {
                 if let Some(o) = rec.as_object_mut() {
                     o.shift_remove("previous");
                 }
@@ -782,7 +721,7 @@ impl ShipModules {
         let old = self.module_msg(p, iid, rng).unwrap_or(Value::Null);
         let removed = crate::inventory::spend(items, p, &retain, "buy_SPECIAL", "salvage")?;
         if let Some(rec) = p.d["unstable"]
-            .get_mut(&iid.to_string())
+            .get_mut(iid.to_string())
             .and_then(Value::as_object_mut)
         {
             if let Some(prev) = rec.remove("previous") {
@@ -898,5 +837,67 @@ impl ShipModules {
         let (n, m) = self.list_cmd(p, rng);
         msgs.push((n, m));
         Some(msgs)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn data_dir() -> std::path::PathBuf {
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../data")
+            .canonicalize()
+            .expect("data folder")
+    }
+
+    fn modules() -> ShipModules {
+        ShipModules::load(&GameData::new(data_dir(), None)).expect("ship modules")
+    }
+
+    #[test]
+    fn module_data() {
+        let m = modules();
+        assert!(m.unstable("equipment_shipupgrade_dmg-x1"));
+        assert!(!m.unstable("equipment_shipupgrade_dmg-a01"));
+        assert_eq!(m.slots("ship_goliath"), 3);
+        assert!(m.ships.iter().any(|s| s == "ship_goliath"));
+        assert!(!m.ships.iter().any(|s| s == "ship_admin"));
+    }
+
+    #[test]
+    fn rolled_records_have_the_series_shape() {
+        let m = modules();
+        let mut rng = Random::new(1);
+        let mut checked = 0;
+        for (loot, info) in m.modules["modules"].as_object().into_iter().flatten() {
+            if info.get("unstable").is_none() {
+                continue;
+            }
+            let rec = m.roll(loot, &mut rng);
+            let attrs = rec["attribute"].as_array().expect("attributes");
+            assert!((1..=3).contains(&attrs.len()), "{loot}: {}", attrs.len());
+            let ships = rec["ships"].as_array().expect("ships");
+            assert!((1..=3).contains(&ships.len()), "{loot}: {}", ships.len());
+            for a in attrs {
+                let v = a[1].as_f64().unwrap();
+                assert!(v > 0.0 && v < 1.0, "{loot}: {v}");
+            }
+            checked += 1;
+        }
+        assert!(checked > 0);
+    }
+
+    #[test]
+    fn roll_with_a_seed() {
+        // The same seed and the same calls must draw what Python's random draws; the values themselves will be compared
+        // against OpenOrbit by tools/ship_module_diff (the game seeds from the clock, so only the shape is fixed here).
+        let m = modules();
+        let mut rng = Random::new(42);
+        let rec = m.roll("equipment_shipupgrade_dmg-x1", &mut rng);
+        let n = rec["attribute"].as_array().map_or(0, Vec::len);
+        assert!((1..=3).contains(&n));
+        let s = rec["ships"].as_array().map_or(0, Vec::len);
+        assert!((1..=3).contains(&s));
     }
 }
