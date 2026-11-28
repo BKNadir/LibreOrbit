@@ -89,6 +89,7 @@ DONE = {
     'InstantRepairRequest': "`tools/game_diff` instant_repair (refus : station de réparation absente, journal identique) ; réparation réelle à faire avec les assets de carte",
     'JumpRequest': "`tools/game_diff` jump (aucun portail à proximité : texte `jumpgate_failed_no_gate` et ligne identiques) ; saut réel à faire avec les portails",
     'AttackAbortLaserRequest': "`tools/game_diff` attack_abort (`AttackAbortLaserCommand` identique) ; attaque elle-même non portée",
+    'KillScreenRepairRequest': "`tools/game_diff` kill_repair (vaisseau vivant : silence identique) ; écran de mort et réparations non portés",
     'CommandCenterNewsInfoRequest': "`tools/game_diff` news_info (réponses identiques octet pour octet)",
     'TrackVariableRequest': "aucune réponse ni journal, comme le fork (requête silencieuse)",
     'CommandCenterUpdateDontShowRequest': "aucune réponse ni journal, comme le fork",

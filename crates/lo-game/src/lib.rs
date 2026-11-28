@@ -1686,6 +1686,10 @@ impl Session {
                     }
                 }
             }
+            "KillScreenRepairRequest" => {
+                // the ship is not dead (no combat yet): the fork returns without a word
+                Ok(())
+            }
             "JumpRequest" => {
                 // no portal near the hero: the fork's text and log (the jump itself needs portals and map changes)
                 let (n, m) = self.game.items.legacy("0|A|STM|jumpgate_failed_no_gate");

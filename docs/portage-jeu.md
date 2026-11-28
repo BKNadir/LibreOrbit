@@ -320,6 +320,13 @@ Le réglage « messages de confirmation » est lu et écrit dans `profile.auctio
 Vérification : `tools/game_diff … "version,login,ready,namflag_get,namflag_set:1,namflag_get,namflag_set:0,
 namflag_get,auction_test"` — six réponses identiques octet pour octet et mêmes lignes de journal.
 
+## Écran de mort, réparation (`KillScreenRepairRequest`)
+
+Le vaisseau n'étant jamais détruit (pas de combat), la requête retombe sur le retour silencieux du fork
+(`if not self.hero_dead: return`) : aucune réponse, aucune ligne de journal. L'écran de mort, les offres de
+réparation et leurs prix suivront avec le combat. Vérification : `tools/game_diff … "version,login,ready,
+kill_repair:1,kill_repair:2"` — mêmes lignes de requête, aucune réponse.
+
 ## Portails et attaque, arrêt (`JumpRequest`, `AttackAbortLaserRequest`)
 
 Sans portail à proximité, `JumpRequest` renvoie le texte du fork `jumpgate_failed_no_gate` et journalise

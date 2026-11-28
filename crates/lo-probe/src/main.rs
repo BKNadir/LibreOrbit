@@ -229,6 +229,13 @@ fn main() {
                 p.send(Struct::new("UpLevelSkillTreeRequest").with("id", id));
             }
             "skill_reset" => p.send(Struct::new("ResetSkillTreeRequest")),
+            "kill_repair" => {
+                let kind: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(Struct::new("KillScreenRepairRequest").with(
+                    "selection",
+                    Struct::new("KillScreenOptionTypeModule").with("repairTypeValue", kind),
+                ));
+            }
             "jump" => p.send(Struct::new("JumpRequest")),
             "attack_abort" => p.send(Struct::new("AttackAbortLaserRequest")),
             "instant_repair" => {
