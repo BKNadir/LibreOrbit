@@ -36,6 +36,106 @@ pub fn owned(p: &Profile) -> bool {
     p.d.get("pet").is_some_and(truthy)
 }
 
+/// `rename`: a new P.E.T. name (`HangarShipRenamePetRequest`): 1-24 letters or digits, each rename its uridium price.
+pub fn rename(
+    items: &ItemData,
+    shop: &crate::shop::Shop,
+    settings: &Settings,
+    p: &mut Profile,
+    f: &Value,
+    now: f64,
+    log: &dyn Fn(&str),
+) -> Vec<Msg> {
+    let name = f["name"].as_str().unwrap_or("").trim().to_string();
+    let price = settings.price(
+        "service_price",
+        pet(items)["rename_uridium"].as_i64().unwrap_or(0),
+        Some("pet"),
+    );
+    let have = p.d["pilot"].get("uridium").and_then(num).unwrap_or(0.0) as i64;
+    let err = if !owned(p) {
+        None
+    } else if name.is_empty() || name.chars().count() > 24 {
+        Some("error_pet_name_length")
+    } else if !name.chars().all(|c| c.is_alphanumeric()) {
+        Some("error_pet_name_char")
+    } else if have < price {
+        Some("not_enough_uridium")
+    } else {
+        None
+    };
+    let ok = owned(p) && err.is_none();
+    if ok {
+        p.d["pilot"]["uridium"] = json!(have - price);
+        p.d["pet"]["name"] = json!(name);
+        p.mark_dirty();
+        crate::ranks::money(p, "uridium", -price, "buy_SPECIAL", "", 0, Some(now));
+        log(&format!("   P.E.T. name: {name} ({price} U)"));
+    } else if let Some(e) = err {
+        log(&format!("   P.E.T. rename failed: {name:?} ({e})"));
+    }
+    vec![(
+        "HangarShipRenamePetCommand".to_string(),
+        json!({
+            "errorMessage": err.map_or(Value::Null, |e| shop.stack_msg(e)),
+            "resultId": i64::from(ok),
+            "newName": if ok { name } else { String::new() },
+        }),
+    )]
+}
+
+/// `unlock`: one more slot with uridium (`HangarShipUnlockSlotRequest`). Without a P.E.T. the prices are 0 and the
+/// request is refused; the purchase itself needs the P.E.T.'s slot counts, which are not ported yet (`None` then).
+pub fn unlock(
+    items: &ItemData,
+    p: &mut Profile,
+    f: &Value,
+    log: &dyn Fn(&str),
+) -> Option<Vec<Msg>> {
+    let slot = f["slotset"].as_str().unwrap_or("").to_lowercase();
+    let reply = |items: &ItemData, p: &Profile, res: i64, err: Option<Value>| {
+        let owned = owned(p);
+        let price = |s: &str| {
+            if !owned {
+                return 0;
+            }
+            // only the profile's purchased slots are known here; the level's slots come with the P.E.T. port
+            let prices = pet(items)["slot_prices"][s]
+                .as_array()
+                .cloned()
+                .unwrap_or_default();
+            let n =
+                p.d.get("pet")
+                    .and_then(|pet| pet.get("slot"))
+                    .and_then(|slots| slots.get(s))
+                    .and_then(Value::as_i64)
+                    .unwrap_or(0);
+            prices
+                .get(n.max(0) as usize)
+                .and_then(Value::as_i64)
+                .unwrap_or(0)
+        };
+        (
+            "HangarShipUnlockSlotCommand".to_string(),
+            json!({
+                "nextGearsSlotUridium": price("gears"),
+                "nextLasersSlotUridium": price("lasers"),
+                "errorMessage": err,
+                "nextGeneratorSlotUridium": price("generators"),
+                "nextProtocolsSlotUridium": price("protocols"),
+                "nextHeatSlotUridium": price("heat"),
+                "resultId": res,
+            }),
+        )
+    };
+    let known = pet(items)["slot_prices"].get(&slot).is_some();
+    if !owned(p) || !known {
+        log(&format!("   P.E.T. slot not unlocked: '{slot}'"));
+        return Some(vec![reply(items, p, 0, None)]);
+    }
+    None
+}
+
 /// `heat_level(points)`: the HEAT level, the largest threshold reached.
 fn heat_level(rows: &[Value], points: f64) -> usize {
     rows.iter()

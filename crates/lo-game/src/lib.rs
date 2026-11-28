@@ -1284,6 +1284,49 @@ impl Session {
                 self.send_bundle(msgs, "shop/hangar: HangarShipSellDroneRequest")
                     .await
             }
+            "HangarShipRenamePetRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let log = |s: &str| game.log(s);
+                    crate::pet::rename(
+                        &game.items,
+                        &game.shop,
+                        &game.settings,
+                        &mut p,
+                        &f,
+                        lo_core::pytime::now(),
+                        &log,
+                    )
+                };
+                self.send_bundle(msgs, "shop/hangar: HangarShipRenamePetRequest")
+                    .await
+            }
+            "HangarShipUnlockSlotRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let log = |s: &str| game.log(s);
+                    crate::pet::unlock(&game.items, &mut p, &f, &log).map(|mut msgs| {
+                        msgs.extend(game.shop.money_msgs(&game.items, &p));
+                        msgs
+                    })
+                };
+                match msgs {
+                    Some(msgs) => {
+                        self.send_bundle(msgs, "shop/hangar: HangarShipUnlockSlotRequest")
+                            .await
+                    }
+                    None => {
+                        self.game.log(
+                            "   LibreOrbit: this P.E.T. slot purchase is not ported yet, no reply",
+                        );
+                        Ok(())
+                    }
+                }
+            }
             "HangarShipSellItemRequest" => {
                 let msgs = {
                     let game = self.game.clone();

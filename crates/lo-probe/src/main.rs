@@ -270,6 +270,14 @@ fn main() {
                         .with("targetItemId", 0),
                 );
             }
+            "pet_rename" => {
+                let name = parts.get(1).copied().unwrap_or("");
+                p.send(Struct::new("HangarShipRenamePetRequest").with("name", name));
+            }
+            "pet_unlock" => {
+                let slot = parts.get(1).copied().unwrap_or("");
+                p.send(Struct::new("HangarShipUnlockSlotRequest").with("slotset", slot));
+            }
             "restab_reroll" | "restab_recycle" => {
                 let iid: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
                 let class = if parts[0] == "restab_recycle" {
