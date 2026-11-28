@@ -49,6 +49,12 @@ DONE = {
     'HangarShipDetailRequest': '`tools/game_diff` detail + `tools/inventory_diff` detail_cmd (tous les vaisseaux)',
 }
 
+# Requests that cannot be finished before another module exists: "module.py|Request" -> reason (marked BLOQUÉ).
+BLOCKED = {
+    'assembly.py|AssemblyCollectRequest': "le résultat passe par `shop.reward`, non porté",
+    'assembly.py|AssemblyCollectAllRequest': "le résultat passe par `shop.reward`, non porté",
+}
+
 # Modules whose behaviour is ported in full (comparison tool in parentheses).
 DONE_MODULES = {
     'protocol.py': 'lo-protocol (`tools/protocol_diff`)',
@@ -82,7 +88,7 @@ PARTIAL_MODULES = {
     'skill_tree.py': 'lecture des compétences',
 }
 
-TICK, TODO, PART = '[x]', '[ ]', '[~]'
+TICK, TODO, PART, BLOCK = '[x]', '[ ]', '[~]', '[!]'
 
 
 def read(path):
@@ -211,7 +217,9 @@ def main():
         a(f'### 1.{list(reqs).index(module) + 1} `{module}` ({len(names)})')
         a('')
         for n in names:
-            if f'{module}|{n}' in DONE:
+            if f'{module}|{n}' in BLOCKED:
+                a(f'- {BLOCK} `{n}` — BLOQUÉ : {BLOCKED[f"{module}|{n}"]}')
+            elif f'{module}|{n}' in DONE:
                 a(f'- {TICK} `{n}` — {DONE[f"{module}|{n}"]}')
             elif n in DONE:
                 a(f'- {TICK} `{n}` — {DONE[n]}')

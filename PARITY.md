@@ -29,8 +29,8 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 ### 1.2 `assembly.py` (6)
 
 - [x] `AssemblyBuildRequest` — `tools/game_diff` asm_build (chemin d'échec faute de matières)
-- [ ] `AssemblyCollectAllRequest`
-- [ ] `AssemblyCollectRequest`
+- [!] `AssemblyCollectAllRequest` — BLOQUÉ : le résultat passe par `shop.reward`, non porté
+- [!] `AssemblyCollectRequest` — BLOQUÉ : le résultat passe par `shop.reward`, non porté
 - [x] `AssemblyRecipeSelectRequest` — `tools/game_diff` asm_select
 - [ ] `AssemblySetFilterRequest`
 - [x] `AssemblySkipRequest` — `tools/game_diff` asm_skip
