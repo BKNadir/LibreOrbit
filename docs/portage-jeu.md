@@ -499,10 +499,15 @@ classe inconnue (journal `no Disassembly: <classe> item <id>` sans réponse), ob
 atteindre un niveau tant que l'onglet Upgrade ne l'est pas, et la branche le dit dans `gs.log` plutôt que de
 l'approximer.
 
-À faire, noté : les requêtes `AssemblyBuildRequest` / `AssemblyCollectRequest` / `AssemblySkipRequest` portant une
-clé `upgrade_…` sont aujourd'hui traitées par l'Assembly (ligne de recette « à faire »), alors que le fork les passe
-à `upgrades.py`. Il faut les router vers l'onglet Upgrade (build/collect/skip, `item_msgs`, `upgrade_payé`) avant de
-cocher ces trois cases de `PARITY.md`.
+L'**onglet Upgrade** est routé comme `Assembly.handle` : `AssemblyBuildRequest`, `AssemblyCollectRequest` et
+`AssemblySkipRequest` avec une clé `upgrade_…` passent à `upgrades.rs` (`build`, `collect`, `skip` : cible,
+prix des lignes avec remise Upgrade Hour/Premium, débit des matières, minuteur, `upgrade_paid`, niveau posé,
+`item_msgs` avec équipement et `apply_stats`). L'ancien système (`legacy_upgrade`) et ses prix uridium sont repris.
+Non portés : les messages d'achèvement (`ach`) à la collecte, les verrous de particules (`particle.py`) et les
+modules de station de clan. Vérification : `tools/game_diff … "version,login,ready,
+up_build:upgrade_upgrade-class0:0:1,up_build:upgrade_upgrade-class0:98780928:1,
+up_skip:upgrade_upgrade-class0:98780928,up_collect:upgrade_upgrade-class0:98780928"` — quatre réponses et quatre
+lignes identiques (cible absente, matières manquantes) ; les succès restent à comparer.
 
 Vérification : `tools/game_diff … "version,login,ready,disassemble:disassemble_disassemble-class0:98780928,
 disassemble:disassemble_disassemble-class0:98780929,disassemble:bogus:98780929,disassemble:disassemble_disassemble-

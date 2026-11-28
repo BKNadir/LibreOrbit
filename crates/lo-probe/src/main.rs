@@ -584,6 +584,36 @@ fn main() {
                         .with("itemId", iid),
                 );
             }
+            "up_build" => {
+                // up_build:<recipeLootId>:<targetItemId>:<amount>
+                let key = parts.get(1).copied().unwrap_or("");
+                let tid: i64 = parts.get(2).and_then(|v| v.parse().ok()).unwrap_or(0);
+                let n: i64 = parts.get(3).and_then(|v| v.parse().ok()).unwrap_or(1);
+                p.send(
+                    Struct::new("AssemblyBuildRequest")
+                        .with("recipeLootId", key)
+                        .with("targetItemId", tid)
+                        .with("amount", n),
+                );
+            }
+            "up_collect" => {
+                let key = parts.get(1).copied().unwrap_or("");
+                let tid: i64 = parts.get(2).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(
+                    Struct::new("AssemblyCollectRequest")
+                        .with("recipeLootId", key)
+                        .with("targetItemId", tid),
+                );
+            }
+            "up_skip" => {
+                let key = parts.get(1).copied().unwrap_or("");
+                let tid: i64 = parts.get(2).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(
+                    Struct::new("AssemblySkipRequest")
+                        .with("recipeLootId", key)
+                        .with("targetItemId", tid),
+                );
+            }
             "asm_collect" => {
                 let key = parts.get(1).copied().unwrap_or("");
                 p.send(

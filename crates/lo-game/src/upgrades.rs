@@ -2,11 +2,15 @@
 //! rows read (`INGREDIENTS`, `max_level`, `item_level`, `factor`, `badge`, `drone_level`, `busy`, `bonus_hour`,
 //! `NO_TRAITS`). The Assembly window's build/collect/skip and Disassembly come with the shop.
 
+use crate::bundles::Msg;
 use crate::event_calendar::EventCalendar;
 use crate::items::ItemData;
+use crate::ship_module::ShipModules;
+use crate::shop::Shop;
+use lo_core::pyrandom::Random;
 use lo_save::Profile;
 use lo_save::hangar::num;
-use serde_json::Value;
+use serde_json::{Map, Value, json};
 use std::collections::HashSet;
 
 pub const LASER: &str = "LASER_DAMAGE_UPGRADE";
@@ -259,6 +263,538 @@ pub fn disassemble(
     }
     log("   LibreOrbit: Disassembly success not ported yet, no reply");
     Vec::new()
+}
+
+// ---------------------------------------------------------------- the Upgrade tab (upgrades.py)
+
+const OLD_FIRST: i64 = 3905;
+const OLD_INCREASE: i64 = 435;
+
+fn old_ratio(class: &str) -> f64 {
+    match class {
+        "upgrade_upgrade-class0" | "upgrade_upgrade-class0-drone" => 0.25,
+        "upgrade_upgrade-class3-cbs" => 268_500.0 / 104_250.0,
+        "upgrade_upgrade-class4-cbs" => 402_750.0 / 104_250.0,
+        _ => 1.0,
+    }
+}
+
+/// Python's `round()` to an integer (half to even).
+fn round_half_even(x: f64) -> i64 {
+    let f = x.floor();
+    let d = x - f;
+    if (d - 0.5).abs() < 1e-9 {
+        if (f as i64) % 2 == 0 {
+            f as i64
+        } else {
+            f as i64 + 1
+        }
+    } else {
+        x.round() as i64
+    }
+}
+
+/// The upgrade class an item belongs to (`UP_OF`).
+pub fn up_class(items: &ItemData, loot: &str) -> Option<String> {
+    items.client_items["upgrades"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .find(|(_, c)| {
+            c["items"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .any(|i| i.as_str() == Some(loot))
+        })
+        .map(|(k, _)| k.clone())
+}
+
+/// `row_cost`: the cost of row i of a class (the old system: uridium only).
+pub fn row_cost(
+    items: &ItemData,
+    settings: &lo_core::settings::Settings,
+    key: &str,
+    i: usize,
+) -> Vec<(String, i64)> {
+    if settings.switch("legacy_upgrade") {
+        let m = settings.multiplier("legacy_upgrade_price", None);
+        let n = round_half_even((OLD_FIRST + OLD_INCREASE * i as i64) as f64 * old_ratio(key) * m);
+        return if n > 0 {
+            vec![("currency_uridium".to_string(), n)]
+        } else {
+            Vec::new()
+        };
+    }
+    items.client_items["upgrades"][key]["levels"][i]["cost"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter_map(|(l, a)| {
+            let n = a.as_i64().unwrap_or(0);
+            (n > 0).then(|| (l.clone(), n))
+        })
+        .collect()
+}
+
+/// Python's dict of a list of pairs, in order.
+fn py_dict(v: &[(String, i64)]) -> String {
+    format!(
+        "{{{}}}",
+        v.iter()
+            .map(|(l, n)| format!("'{l}': {n}"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    )
+}
+
+fn upgrade_state(p: &mut Profile) -> &mut Map<String, Value> {
+    if !p.d["assembly"].is_object() {
+        p.d["assembly"] = json!({});
+    }
+    let a = p.d["assembly"].as_object_mut().expect("assembly");
+    if !a.get("upgrade").is_some_and(Value::is_object) {
+        a.insert("upgrade".into(), json!({}));
+    }
+    a["upgrade"].as_object_mut().expect("upgrade")
+}
+
+/// `target`: ('item', loot, iid) or ('drone', loot, uid).
+fn target(p: &Profile, key: &str, tid: i64) -> Option<(&'static str, String, i64)> {
+    if let Some(loot) = p.d["items"].get(tid.to_string()).and_then(Value::as_str) {
+        return Some(("item", loot.to_string(), tid));
+    }
+    if key.contains("-drone") {
+        let x = p.d["drones"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|x| x["uid"].as_i64() == Some(tid))?;
+        return Some(("drone", x["lootId"].as_str().unwrap_or("").to_string(), tid));
+    }
+    // the Clan Battle Station's modules need cbs.py
+    None
+}
+
+fn level_of(p: &Profile, kind: &str, iid: i64) -> i64 {
+    if kind == "drone" {
+        p.d["drones"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|x| x["uid"].as_i64() == Some(iid))
+            .map(drone_level)
+            .unwrap_or(0)
+    } else {
+        item_level(p, iid)
+    }
+}
+
+fn set_level(p: &mut Profile, kind: &str, iid: i64, n: i64) {
+    if kind == "drone" {
+        if let Some(x) = p.d["drones"]
+            .as_array_mut()
+            .into_iter()
+            .flatten()
+            .find(|x| x["uid"].as_i64() == Some(iid))
+        {
+            x["upgrade"] = json!(n);
+        }
+    } else {
+        if !p.d["upgrade_level"].is_object() {
+            p.d["upgrade_level"] = json!({});
+        }
+        p.d["upgrade_level"][iid.to_string()] = json!(n);
+    }
+    p.mark_dirty();
+}
+
+/// `cost(key, cur, n)`: the materials and the time of n levels from `cur`.
+#[allow(clippy::too_many_arguments)]
+fn cost(
+    items: &ItemData,
+    settings: &lo_core::settings::Settings,
+    shop: &Shop,
+    p: &Profile,
+    cal: &EventCalendar,
+    key: &str,
+    cur: i64,
+    n: i64,
+    now: f64,
+) -> (Vec<(String, i64)>, i64) {
+    let mut need: Vec<(String, i64)> = Vec::new();
+    let mut secs = 0;
+    for i in cur..cur + n {
+        let i = i as usize;
+        secs += items.client_items["upgrades"][key]["levels"][i]["duration_sec"]
+            .as_i64()
+            .unwrap_or(0);
+        for (l, a) in row_cost(items, settings, key, i) {
+            match need.iter_mut().find(|(k, _)| *k == l) {
+                Some((_, v)) => *v += a,
+                None => need.push((l, a)),
+            }
+        }
+    }
+    let pct =
+        round_half_even((self::bonus_hour(cal, items, now) + shop.discount(items, p, now)) * 100.0);
+    if pct > 0
+        && let Some((_, v)) = need.iter_mut().find(|(l, _)| l == "currency_uridium")
+    {
+        *v = *v * (100 - pct).max(0) / 100;
+    }
+    if settings.switch("assembly_free") {
+        need.clear();
+    }
+    let secs = settings.duration(secs, Some("upgrade"));
+    (need, secs)
+}
+
+/// `spent`: the materials spent on the item's upgrades.
+fn spent(
+    items: &ItemData,
+    settings: &lo_core::settings::Settings,
+    p: &Profile,
+    iid: i64,
+) -> Vec<(String, i64)> {
+    let Some(loot) = p.d["items"].get(iid.to_string()).and_then(Value::as_str) else {
+        return Vec::new();
+    };
+    let Some(k) = up_class(items, loot) else {
+        return Vec::new();
+    };
+    let lv = item_level(p, iid);
+    let rec = p.d.get("upgrade_paid").and_then(|m| m.get(iid.to_string()));
+    let (mut out, start): (Vec<(String, i64)>, i64) = match rec {
+        Some(r) if r["levels"].as_i64().unwrap_or(0) <= lv => (
+            r["cost"]
+                .as_object()
+                .into_iter()
+                .flatten()
+                .filter_map(|(l, a)| Some((l.clone(), a.as_i64()?)))
+                .collect(),
+            r["levels"].as_i64().unwrap_or(0),
+        ),
+        _ => (Vec::new(), 0),
+    };
+    for i in start..lv {
+        for (l, a) in row_cost(items, settings, &k, i as usize) {
+            match out.iter_mut().find(|(k2, _)| *k2 == l) {
+                Some((_, v)) => *v += a,
+                None => out.push((l, a)),
+            }
+        }
+    }
+    out
+}
+
+/// `item_msgs`: the inventory/hangar rows and the ship's values when the item is fitted (the particle locks are not ported).
+#[allow(clippy::too_many_arguments)]
+fn item_msgs(
+    shop: &Shop,
+    items: &ItemData,
+    modules: &ShipModules,
+    skills: &crate::skill_tree::SkillTree,
+    settings: &lo_core::settings::Settings,
+    cal: Option<&EventCalendar>,
+    p: &mut Profile,
+    rng: &mut Random,
+    kind: &str,
+    loot: &str,
+    iid: i64,
+    now: f64,
+) -> Vec<Msg> {
+    p.sync_equipment();
+    if kind == "drone" {
+        let x = p.d["drones"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|x| x["uid"].as_i64() == Some(iid))
+            .cloned()
+            .unwrap_or(Value::Null);
+        let mut out = vec![shop.drone_item(p, &x)];
+        if let Some(eq) = shop.equipment_cmd(items, modules, p, None) {
+            out.push(eq);
+        }
+        out.extend(crate::stats::apply_stats(
+            items, modules, skills, settings, p, rng, now, cal,
+        ));
+        return out;
+    }
+    if kind == "module" {
+        return Vec::new();
+    }
+    let hm = p.hangar_map();
+    let hangar = hm.get(&iid).copied().unwrap_or(0);
+    let mut out = vec![
+        shop.inv_item(p, iid, loot, 1, hangar, None),
+        Shop::pack(vec![
+            shop.hangar_item(items, modules, p, rng, iid, loot, 1, hangar, None),
+        ]),
+    ];
+    if hm.contains_key(&iid) {
+        if let Some(eq) = shop.equipment_cmd(items, modules, p, None) {
+            out.push(eq);
+        }
+        out.extend(crate::stats::apply_stats(
+            items, modules, skills, settings, p, rng, now, cal,
+        ));
+    }
+    out
+}
+
+/// `build`: `AssemblyBuildRequest` with an `upgrade_` recipe.
+#[allow(clippy::too_many_arguments)]
+pub fn build(
+    shop: &Shop,
+    items: &ItemData,
+    settings: &lo_core::settings::Settings,
+    cal: &EventCalendar,
+    p: &mut Profile,
+    rng: &mut Random,
+    updates: &crate::assembly::Updates<'_>,
+    f: &Value,
+    now: f64,
+    log: &dyn Fn(&str),
+) -> Option<Vec<Msg>> {
+    let key = f.get("recipeLootId").and_then(Value::as_str).unwrap_or("");
+    items.client_items["upgrades"].get(key)?;
+    let tid = f.get("targetItemId").and_then(num).unwrap_or(0.0) as i64;
+    let t = target(p, key, tid);
+    let in_class = t.as_ref().is_some_and(|(_, loot, _)| {
+        items.client_items["upgrades"][key]["items"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|i| i.as_str() == Some(loot.as_str()))
+    });
+    if !in_class {
+        log(&format!("   no upgrade: {key} target {tid}"));
+        return Some(vec![update(p, key, tid, now)]);
+    }
+    let (kind, loot, iid) = t.unwrap();
+    if upgrade_state(p).contains_key(&format!("{key}|{tid}")) {
+        return Some(vec![update(p, key, tid, now)]);
+    }
+    let cur = level_of(p, kind, iid);
+    let rows = items.client_items["upgrades"][key]["levels"]
+        .as_array()
+        .map_or(0, Vec::len) as i64;
+    if cur >= rows {
+        log(&format!("   upgrade: {loot} is at the top level"));
+        return Some(vec![update(p, key, tid, now)]);
+    }
+    let amount = f.get("amount").and_then(num).map(|a| a as i64);
+    let target_level = amount.unwrap_or(cur + 1).min(rows);
+    let n = target_level - cur;
+    if n < 1 {
+        log(&format!(
+            "   upgrade: target level {target_level} is not greater than the current ({cur}) ({loot})"
+        ));
+        return Some(vec![update(p, key, tid, now)]);
+    }
+    let (need, secs) = cost(items, settings, shop, p, cal, key, cur, n, now);
+    let miss: Vec<(String, i64)> = need
+        .iter()
+        .filter_map(|(l, a)| {
+            let have = crate::inventory::count(items, p, l);
+            (have < *a).then(|| (l.clone(), *a - have))
+        })
+        .collect();
+    if !miss.is_empty() {
+        log(&format!(
+            "   upgrade: not enough materials {loot} (missing {})",
+            py_dict(&miss)
+        ));
+        return Some(vec![update(p, key, tid, now)]);
+    }
+    let removed = crate::inventory::spend(items, p, &need, "buy_SPECIAL", key).unwrap_or_default();
+    let mut paid: Vec<(String, i64)> = Vec::new();
+    for i in cur..cur + n {
+        for (l, a) in row_cost(items, settings, key, i as usize) {
+            match paid.iter_mut().find(|(k, _)| *k == l) {
+                Some((_, v)) => *v += a,
+                None => paid.push((l, a)),
+            }
+        }
+    }
+    {
+        let st = upgrade_state(p);
+        let mut paid_m = Map::new();
+        for (l, a) in &paid {
+            paid_m.insert(l.clone(), json!(a));
+        }
+        st.insert(
+            format!("{key}|{tid}"),
+            json!({"count": n, "end_time": now + secs as f64, "target": tid, "level": cur + n, "paid": paid_m}),
+        );
+        p.mark_dirty();
+    }
+    log(&format!(
+        "   upgrade started: {loot} {cur} -> {} ({secs} s, {})",
+        cur + n,
+        py_dict(&need)
+    ));
+    let loots: Vec<String> = need.iter().map(|(l, _)| l.clone()).collect();
+    let mut msgs = updates(p, rng, &loots, &removed);
+    msgs.push(update(p, key, tid, now));
+    let _ = item_msgs; // used on collect
+    Some(msgs)
+}
+
+/// `collect`: an upgrade whose time is up.
+#[allow(clippy::too_many_arguments)]
+pub fn collect(
+    shop: &Shop,
+    items: &ItemData,
+    modules: &ShipModules,
+    skills: &crate::skill_tree::SkillTree,
+    settings: &lo_core::settings::Settings,
+    cal: &EventCalendar,
+    p: &mut Profile,
+    rng: &mut Random,
+    f: &Value,
+    now: f64,
+    log: &dyn Fn(&str),
+) -> Option<Vec<Msg>> {
+    let key = f
+        .get("recipeLootId")
+        .or_else(|| f.get("lootId"))
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    items.client_items["upgrades"].get(&key)?;
+    let tid = f
+        .get("targetItemId")
+        .or_else(|| f.get("targetId"))
+        .and_then(num)
+        .unwrap_or(0.0) as i64;
+    let b = upgrade_state(p).get(&format!("{key}|{tid}")).cloned();
+    let Some(b) = b.filter(|b| now >= b["end_time"].as_f64().unwrap_or(0.0)) else {
+        return Some(vec![update(p, &key, tid, now)]);
+    };
+    upgrade_state(p).shift_remove(&format!("{key}|{tid}"));
+    p.mark_dirty();
+    let Some((kind, loot, iid)) = target(p, &key, tid) else {
+        return Some(vec![update(p, &key, tid, now)]);
+    };
+    let level = b["level"].as_i64().unwrap_or(0);
+    if kind == "item" && b.get("paid").is_some() {
+        let before = spent(items, settings, p, iid);
+        let mut merged: Vec<(String, i64)> = before.clone();
+        for (l, a) in b["paid"].as_object().into_iter().flatten() {
+            let n = a.as_i64().unwrap_or(0);
+            match merged.iter_mut().find(|(k, _)| *k == *l) {
+                Some((_, v)) => *v += n,
+                None => merged.push((l.clone(), n)),
+            }
+        }
+        let mut cost_m = Map::new();
+        for (l, a) in &merged {
+            cost_m.insert(l.clone(), json!(a));
+        }
+        if !p.d["upgrade_paid"].is_object() {
+            p.d["upgrade_paid"] = json!({});
+        }
+        p.d["upgrade_paid"][iid.to_string()] = json!({"levels": level, "cost": cost_m});
+    }
+    set_level(p, kind, iid, level);
+    crate::ranks::note(p, "upgraded_item", &loot, level, Some(now));
+    log(&format!("   upgrade finished: {loot} level {level}"));
+    let mut msgs = item_msgs(
+        shop,
+        items,
+        modules,
+        skills,
+        settings,
+        Some(cal),
+        p,
+        rng,
+        kind,
+        &loot,
+        iid,
+        now,
+    );
+    msgs.push(update(p, &key, tid, now));
+    Some(msgs)
+}
+
+/// `skip`: the remaining time bought with the rows' skip materials.
+#[allow(clippy::too_many_arguments)]
+pub fn skip(
+    items: &ItemData,
+    settings: &lo_core::settings::Settings,
+    p: &mut Profile,
+    rng: &mut Random,
+    updates: &crate::assembly::Updates<'_>,
+    f: &Value,
+    now: f64,
+    log: &dyn Fn(&str),
+) -> Option<Vec<Msg>> {
+    let key = f.get("recipeLootId").and_then(Value::as_str).unwrap_or("");
+    items.client_items["upgrades"].get(key)?;
+    let tid = f.get("targetItemId").and_then(num).unwrap_or(0.0) as i64;
+    let b = upgrade_state(p).get(&format!("{key}|{tid}")).cloned();
+    let Some(b) = b.filter(|b| now < b["end_time"].as_f64().unwrap_or(0.0)) else {
+        return Some(vec![update(p, key, tid, now)]);
+    };
+    let level = b["level"].as_i64().unwrap_or(0);
+    let count = b["count"].as_i64().unwrap_or(0);
+    let end = b["end_time"].as_f64().unwrap_or(0.0);
+    let mut total = 0;
+    let mut need: Vec<(String, i64)> = Vec::new();
+    for i in (level - count)..level {
+        let row = &items.client_items["upgrades"][key]["levels"][i as usize];
+        total += row["duration_sec"].as_i64().unwrap_or(0);
+        for (l, a) in row["jump_to"].as_object().into_iter().flatten() {
+            let n = a.as_i64().unwrap_or(0);
+            match need.iter_mut().find(|(k, _)| *k == *l) {
+                Some((_, v)) => *v += n,
+                None => need.push((l.clone(), n)),
+            }
+        }
+    }
+    let total = settings.duration(total, Some("upgrade")).max(1);
+    let frac = ((end - now) / total as f64).clamp(0.0, 1.0);
+    let need: Vec<(String, i64)> = if settings.switch("assembly_free") {
+        Vec::new()
+    } else {
+        need.into_iter()
+            .map(|(l, a)| (l, ((a as f64) * frac + 0.5) as i64))
+            .map(|(l, n)| (l, n.max(1)))
+            .collect()
+    };
+    let miss: Vec<(String, i64)> = need
+        .iter()
+        .filter_map(|(l, a)| {
+            let have = crate::inventory::count(items, p, l);
+            (have < *a).then(|| (l.clone(), *a - have))
+        })
+        .collect();
+    if !miss.is_empty() {
+        log(&format!(
+            "   upgrade could not be skipped: {key} missing {}",
+            py_dict(&miss)
+        ));
+        return Some(vec![update(p, key, tid, now)]);
+    }
+    let removed = crate::inventory::spend(items, p, &need, "buy_SPECIAL", key).unwrap_or_default();
+    if let Some(b) = upgrade_state(p)
+        .get_mut(&format!("{key}|{tid}"))
+        .and_then(Value::as_object_mut)
+    {
+        b.insert("end_time".into(), json!(now));
+    }
+    p.mark_dirty();
+    log(&format!(
+        "   upgrade skipped: {key} target {tid} ({})",
+        py_dict(&need)
+    ));
+    let loots: Vec<String> = need.iter().map(|(l, _)| l.clone()).collect();
+    let mut msgs = updates(p, rng, &loots, &removed);
+    msgs.push(update(p, key, tid, now));
+    Some(msgs)
 }
 
 /// `bonus_hour(now)`: the uridium discount while Upgrade Hour runs.

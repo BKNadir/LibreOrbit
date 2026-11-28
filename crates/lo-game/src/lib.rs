@@ -1072,7 +1072,38 @@ impl Session {
                             removed,
                         )
                     };
-                    if is_build {
+                    let up_key = f.get("recipeLootId").and_then(Value::as_str).unwrap_or("");
+                    if game.items.client_items["upgrades"].get(up_key).is_some() {
+                        // the Upgrade tab (`upgrades.py`): Assembly.handle routes an upgrade_ recipe there first
+                        Some(
+                            if is_build {
+                                crate::upgrades::build(
+                                    &game.shop,
+                                    &game.items,
+                                    &game.settings,
+                                    &game.cal,
+                                    &mut p,
+                                    &mut self.rng,
+                                    &updates,
+                                    &f,
+                                    now,
+                                    &log,
+                                )
+                            } else {
+                                crate::upgrades::skip(
+                                    &game.items,
+                                    &game.settings,
+                                    &mut p,
+                                    &mut self.rng,
+                                    &updates,
+                                    &f,
+                                    now,
+                                    &log,
+                                )
+                            }
+                            .unwrap_or_default(),
+                        )
+                    } else if is_build {
                         game.assembly.build(
                             &game.shop,
                             &game.items,
@@ -1154,7 +1185,26 @@ impl Session {
                     let f = d.msg.to_json(true);
                     let now = lo_core::pytime::now();
                     let log = |s: &str| game.log(s);
-                    if all {
+                    let up_key = f.get("recipeLootId").and_then(Value::as_str).unwrap_or("");
+                    if !all && game.items.client_items["upgrades"].get(up_key).is_some() {
+                        // the Upgrade tab (`upgrades.py`)
+                        Some(
+                            crate::upgrades::collect(
+                                &game.shop,
+                                &game.items,
+                                &game.ship_modules,
+                                &game.skill_tree,
+                                &game.settings,
+                                &game.cal,
+                                &mut p,
+                                &mut self.rng,
+                                &f,
+                                now,
+                                &log,
+                            )
+                            .unwrap_or_default(),
+                        )
+                    } else if all {
                         game.assembly.collect_all(
                             &game.shop,
                             &game.items,
