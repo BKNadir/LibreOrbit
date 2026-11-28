@@ -2913,6 +2913,13 @@ impl Shop {
         })
     }
 
+    /// `galaxy_gates.screen(text, big=True)`.
+    pub(crate) fn screen_big(text: &str) -> Msg {
+        let (n, mut f) = Self::screen(text);
+        f["displayStyle"] = json!(0);
+        (n, f)
+    }
+
     /// `galaxy_gates.screen`: an on-screen message (`MessageCommand`).
     pub(crate) fn screen(text: &str) -> Msg {
         (

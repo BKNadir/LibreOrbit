@@ -1460,3 +1460,16 @@ effet d'aptitude, facteur de vitesse), les coups de poison (valeur, montée, max
 bonus de profil qui en découlent (`mods`). Vérification : `crates/lo-game/tests/status_effects.rs` contre
 `tests/fixtures/status_effects.json` écrit par `tools/status_diff/gen_fixture.py` (dix-huit effets, valeurs
 combinées, poison, expiration, retraits, bonus) — identiques. Le monde appliquera ces effets.
+
+## Points d'événement (`event_points.py`)
+
+`event_points.rs` porte les événements à score : configuration (`events.json scoring`), état de la période (une
+nouvelle période déplace l'ancienne dans `_unpaid`), progression (`add` : ligne `0|LM|ST|EPP|n`, paliers atteints avec
+récompenses et écran `… - N points reached!`, remise à zéro des paliers quand l'événement le demande), points de
+classement (`score`), points par alien tué (`on_kill`, avec le double sur la carte de sa compagnie) et par porte
+terminée (`gate`) ; la fin d'un événement donne la participation et la récompense de classement (1er en solo,
+`EventRewardConfirmationCommand`), journalise `   <nom> ended: points …, progress …` et rend l'argent. Le tick de 5 s
+(`tick`) est lancé au démarrage du monde, comme `world.session_tick`. Vérification :
+`crates/lo-game/tests/event_points.rs` contre `tests/fixtures/event_points.json` écrit par
+`tools/points_diff/gen_fixture.py` (événements forcés : Blacklight Surge, Pirate Raid, Hatching Out ; deux paliers,
+kills allié/ennemi, porte, puis fin des quatre événements à score) — messages, états et journaux identiques.

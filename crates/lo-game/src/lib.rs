@@ -25,6 +25,7 @@ pub mod dispatch;
 pub mod ebl;
 pub mod event_appearances;
 pub mod event_calendar;
+pub mod event_points;
 pub mod event_rankings;
 pub mod event_requests;
 pub mod event_schedule;
@@ -237,6 +238,8 @@ pub struct Game {
     pub achievement: achievement::Achievement,
     /// Event systems outside their events (`galaxy_trek.py`, `urgent_quests.py`, `ship_warp.py`, `nova.py`, `qfc.py`).
     pub event_systems: event_systems::EventSystems,
+    /// Event points and their end-of-event rewards (`event_points.py`).
+    pub event_points: std::sync::Mutex<event_points::EventPoints>,
     /// The Synthesis window (`synthesis.py`).
     pub synthesis: synthesis::Synthesis,
     /// The Xeno Resonators (`resonator.py`).
@@ -293,6 +296,7 @@ impl Game {
         let battle_pass = battle_pass::BattlePass::load(&data)?;
         let achievement = achievement::Achievement::load(&data)?;
         let event_systems = event_systems::EventSystems::load(&data)?;
+        let event_points = std::sync::Mutex::new(event_points::EventPoints::load(&data)?);
         let return_pass = return_pass::ReturnPass::load(&data)?;
         let gm_console = gm_console::GmConsole::new();
         let event_requests = event_requests::EventRequests::load(&data)?;
@@ -354,6 +358,7 @@ impl Game {
             battle_pass,
             achievement,
             event_systems,
+            event_points,
             return_pass,
             gm_console,
             event_requests,
@@ -4613,6 +4618,61 @@ impl Session {
         }
         let w = Arc::new(Mutex::new(w));
         self.world = Some(w.clone());
+        // game.py's tick: event points, participation and the ended events' rewards every 5 s
+        let tick_game = game.clone();
+        let tick_tx = self.tx.clone();
+        let tick_alive = self.alive.clone();
+        tokio::spawn(async move {
+            let mut timer = tokio::time::interval(std::time::Duration::from_secs(5));
+            timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+            let mut rng = Random::default();
+            while tick_alive.load(std::sync::atomic::Ordering::SeqCst) {
+                timer.tick().await;
+                let now = lo_core::pytime::now();
+                let menu = serde_json::Map::new();
+                let log = |s: &str| tick_game.log(s);
+                let msgs = {
+                    let mut p = tick_game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let mut give = |p: &mut Profile, loot: &str, n: i64| {
+                        tick_game
+                            .shop
+                            .prize(
+                                &tick_game.items,
+                                &tick_game.ship_modules,
+                                &tick_game.skill_tree,
+                                &tick_game.settings,
+                                Some(&tick_game.cal),
+                                p,
+                                &mut rng,
+                                &menu,
+                                loot,
+                                n,
+                                "mod",
+                                now,
+                                &log,
+                            )
+                            .unwrap_or_default()
+                    };
+                    let mut money = |p: &Profile| tick_game.shop.money_msgs(&tick_game.items, p);
+                    let mut ep = tick_game
+                        .event_points
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner());
+                    ep.tick(
+                        &mut p,
+                        &tick_game.cal,
+                        &tick_game.rankings,
+                        now,
+                        &mut give,
+                        &mut money,
+                        &log,
+                    )
+                };
+                if !msgs.is_empty() && tick_tx.send(tick_game.encode_msgs(msgs)).is_err() {
+                    break;
+                }
+            }
+        });
         let tx = self.tx.clone();
         let alive = self.alive.clone();
         tokio::spawn(async move {

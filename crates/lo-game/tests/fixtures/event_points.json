@@ -1,0 +1,541 @@
+{
+ "events": [
+  "blacklight_surge",
+  "europa_ranking",
+  "hatching_out",
+  "pirate_raid"
+ ],
+ "steps": [
+  {
+   "label": "add2000",
+   "msgs": [
+    [
+     "LegacyModule",
+     {
+      "message": "0|LM|ST|EPP|2000"
+     }
+    ]
+   ],
+   "state": {
+    "blacklight_surge": {
+     "period": null,
+     "points": 0,
+     "progress": 2000,
+     "threshold": 0,
+     "joined": false
+    }
+   }
+  },
+  {
+   "label": "add2000b",
+   "msgs": [
+    [
+     "LegacyModule",
+     {
+      "message": "0|LM|ST|EPP|2000"
+     }
+    ],
+    [
+     "LegacyModule",
+     {
+      "message": "GIVE|ammunition_specialammo_sr-5|100"
+     }
+    ],
+    [
+     "MessageCommand",
+     {
+      "displayTarget": 2,
+      "displayStyle": 0,
+      "messageModule": {
+       "message": {
+        "wildCardReplacements": [],
+        "baseKey": "Blacklight Surge - 3,250 points reached!",
+        "baseKeyType": {
+         "typeValue": 0,
+         "_": "ReplacementTypeModule"
+        },
+        "textStyle": 0,
+        "_": "MessageKeyListWildcardModule"
+       },
+       "_": "WildcardMessageModule"
+      }
+     }
+    ]
+   ],
+   "state": {
+    "blacklight_surge": {
+     "period": null,
+     "points": 0,
+     "progress": 4000,
+     "threshold": 1,
+     "joined": false
+    }
+   }
+  },
+  {
+   "label": "score5",
+   "msgs": [],
+   "state": {
+    "blacklight_surge": {
+     "period": null,
+     "points": 5,
+     "progress": 4000,
+     "threshold": 1,
+     "joined": false
+    }
+   }
+  },
+  {
+   "label": "kill_own",
+   "msgs": [
+    [
+     "LegacyModule",
+     {
+      "message": "0|LM|ST|EPP|15"
+     }
+    ]
+   ],
+   "state": {
+    "blacklight_surge": {
+     "period": null,
+     "points": 7,
+     "progress": 4015,
+     "threshold": 1,
+     "joined": false
+    }
+   }
+  },
+  {
+   "label": "kill_enemy",
+   "msgs": [
+    [
+     "LegacyModule",
+     {
+      "message": "0|LM|ST|EPP|15"
+     }
+    ]
+   ],
+   "state": {
+    "blacklight_surge": {
+     "period": null,
+     "points": 8,
+     "progress": 4030,
+     "threshold": 1,
+     "joined": false
+    }
+   }
+  },
+  {
+   "label": "gate_alpha",
+   "msgs": [
+    [
+     "LegacyModule",
+     {
+      "message": "0|LM|ST|EPP|160"
+     }
+    ]
+   ],
+   "state": {
+    "blacklight_surge": {
+     "period": null,
+     "points": 8,
+     "progress": 4030,
+     "threshold": 1,
+     "joined": false
+    },
+    "hatching_out": {
+     "period": null,
+     "points": 0,
+     "progress": 160,
+     "threshold": 0,
+     "joined": false
+    }
+   }
+  }
+ ],
+ "tick": {
+  "inactive": [
+   "blacklight_surge",
+   "europa_ranking",
+   "hatching_out",
+   "pirate_raid"
+  ],
+  "msgs": [
+   [
+    "LegacyModule",
+    {
+     "message": "PRIZE|ship_cyborg_design_cyborg-tyrannos|1"
+    }
+   ],
+   [
+    "LegacyModule",
+    {
+     "message": "PRIZE|ship_hammerclaw_design_hammerclaw-tyrannos|1"
+    }
+   ],
+   [
+    "LegacyModule",
+    {
+     "message": "PRIZE|ship_mimesis_design_mimesis-tyrannos|1"
+    }
+   ],
+   [
+    "LegacyModule",
+    {
+     "message": "PRIZE|ship_hecate_design_hecate-tyrannos|1"
+    }
+   ],
+   [
+    "LegacyModule",
+    {
+     "message": "PRIZE|resource_premium-days-90|1"
+    }
+   ],
+   [
+    "LegacyModule",
+    {
+     "message": "PRIZE|ammunition_laser_ucb-100|200000"
+    }
+   ],
+   [
+    "LegacyModule",
+    {
+     "message": "PRIZE|resource_booty-key|25"
+    }
+   ],
+   [
+    "LegacyModule",
+    {
+     "message": "PRIZE|currency_uridium|75000"
+    }
+   ],
+   [
+    "LegacyModule",
+    {
+     "message": "PRIZE|ammunition_specialammo_emp-01|100"
+    }
+   ],
+   [
+    "LegacyModule",
+    {
+     "message": "PRIZE|booster_dmg-dlb|336"
+    }
+   ],
+   [
+    "LegacyModule",
+    {
+     "message": "PRIZE|booster_shd-dlb|336"
+    }
+   ],
+   [
+    "EventRewardConfirmationCommand",
+    {
+     "ranking": 1,
+     "rewardType": 3,
+     "reward": [
+      {
+       "lootId": "ship_cyborg_design_cyborg-tyrannos",
+       "amount": 1,
+       "_": "RewardModule"
+      },
+      {
+       "lootId": "ship_hammerclaw_design_hammerclaw-tyrannos",
+       "amount": 1,
+       "_": "RewardModule"
+      },
+      {
+       "lootId": "ship_mimesis_design_mimesis-tyrannos",
+       "amount": 1,
+       "_": "RewardModule"
+      },
+      {
+       "lootId": "ship_hecate_design_hecate-tyrannos",
+       "amount": 1,
+       "_": "RewardModule"
+      },
+      {
+       "lootId": "resource_premium-days-90",
+       "amount": 1,
+       "_": "RewardModule"
+      },
+      {
+       "lootId": "ammunition_laser_ucb-100",
+       "amount": 200000,
+       "_": "RewardModule"
+      },
+      {
+       "lootId": "resource_booty-key",
+       "amount": 25,
+       "_": "RewardModule"
+      },
+      {
+       "lootId": "currency_uridium",
+       "amount": 75000,
+       "_": "RewardModule"
+      },
+      {
+       "lootId": "ammunition_specialammo_emp-01",
+       "amount": 100,
+       "_": "RewardModule"
+      },
+      {
+       "lootId": "booster_dmg-dlb",
+       "amount": 336,
+       "_": "RewardModule"
+      },
+      {
+       "lootId": "booster_shd-dlb",
+       "amount": 336,
+       "_": "RewardModule"
+      },
+      {
+       "titleKey": "title_blacklightSurge-champion",
+       "_": "RewardTitleModule"
+      }
+     ]
+    }
+   ],
+   [
+    "LegacyModule",
+    {
+     "message": "MONEY"
+    }
+   ],
+   [
+    "LegacyModule",
+    {
+     "message": "PRIZE|currency_uridium|100000"
+    }
+   ],
+   [
+    "LegacyModule",
+    {
+     "message": "PRIZE|equipment_weapon_laser_pr-l|3"
+    }
+   ],
+   [
+    "LegacyModule",
+    {
+     "message": "PRIZE|drone_designs_spartan|1"
+    }
+   ],
+   [
+    "LegacyModule",
+    {
+     "message": "PRIZE|resource_premium-weeks-2|1"
+    }
+   ],
+   [
+    "LegacyModule",
+    {
+     "message": "PRIZE|currency_uridium|1000000"
+    }
+   ],
+   [
+    "LegacyModule",
+    {
+     "message": "PRIZE|resource_premium-days-90|1"
+    }
+   ],
+   [
+    "LegacyModule",
+    {
+     "message": "PRIZE|equipment_weapon_laser_os-l|3"
+    }
+   ],
+   [
+    "LegacyModule",
+    {
+     "message": "PRIZE|ammunition_laser_a-bl|30000"
+    }
+   ],
+   [
+    "LegacyModule",
+    {
+     "message": "PRIZE|equipment_shipupgrade_dmg-xu02|3"
+    }
+   ],
+   [
+    "LegacyModule",
+    {
+     "message": "PRIZE|equipment_shipupgrade_hp-xu02|3"
+    }
+   ],
+   [
+    "LegacyModule",
+    {
+     "message": "PRIZE|equipment_shipupgrade_shd-xu02|3"
+    }
+   ],
+   [
+    "LegacyModule",
+    {
+     "message": "PRIZE|equipment_shipupgrade_spc-xu02|3"
+    }
+   ],
+   [
+    "EventRewardConfirmationCommand",
+    {
+     "ranking": 1,
+     "rewardType": 3,
+     "reward": [
+      {
+       "lootId": "currency_uridium",
+       "amount": 1000000,
+       "_": "RewardModule"
+      },
+      {
+       "lootId": "resource_premium-days-90",
+       "amount": 1,
+       "_": "RewardModule"
+      },
+      {
+       "lootId": "equipment_weapon_laser_os-l",
+       "amount": 3,
+       "_": "RewardModule"
+      },
+      {
+       "lootId": "ammunition_laser_a-bl",
+       "amount": 30000,
+       "_": "RewardModule"
+      },
+      {
+       "lootId": "equipment_shipupgrade_dmg-xu02",
+       "amount": 3,
+       "_": "RewardModule"
+      },
+      {
+       "lootId": "equipment_shipupgrade_hp-xu02",
+       "amount": 3,
+       "_": "RewardModule"
+      },
+      {
+       "lootId": "equipment_shipupgrade_shd-xu02",
+       "amount": 3,
+       "_": "RewardModule"
+      },
+      {
+       "lootId": "equipment_shipupgrade_spc-xu02",
+       "amount": 3,
+       "_": "RewardModule"
+      },
+      {
+       "titleKey": "title_europa-202510-1",
+       "_": "RewardTitleModule"
+      }
+     ]
+    }
+   ],
+   [
+    "LegacyModule",
+    {
+     "message": "MONEY"
+    }
+   ],
+   [
+    "LegacyModule",
+    {
+     "message": "PRIZE|resource_premium-days-90|1"
+    }
+   ],
+   [
+    "LegacyModule",
+    {
+     "message": "PRIZE|ammunition_laser_ucb-100|100000"
+    }
+   ],
+   [
+    "LegacyModule",
+    {
+     "message": "PRIZE|resource_booty-key|25"
+    }
+   ],
+   [
+    "LegacyModule",
+    {
+     "message": "PRIZE|currency_uridium|30000"
+    }
+   ],
+   [
+    "LegacyModule",
+    {
+     "message": "PRIZE|ammunition_specialammo_emp-01|20"
+    }
+   ],
+   [
+    "LegacyModule",
+    {
+     "message": "PRIZE|equipment_weapon_laser_lf-4-hp|1"
+    }
+   ],
+   [
+    "LegacyModule",
+    {
+     "message": "PRIZE|resource_collectable_indoctrineoil|250"
+    }
+   ],
+   [
+    "EventRewardConfirmationCommand",
+    {
+     "ranking": 1,
+     "rewardType": 3,
+     "reward": [
+      {
+       "lootId": "resource_premium-days-90",
+       "amount": 1,
+       "_": "RewardModule"
+      },
+      {
+       "lootId": "ammunition_laser_ucb-100",
+       "amount": 100000,
+       "_": "RewardModule"
+      },
+      {
+       "lootId": "resource_booty-key",
+       "amount": 25,
+       "_": "RewardModule"
+      },
+      {
+       "lootId": "currency_uridium",
+       "amount": 30000,
+       "_": "RewardModule"
+      },
+      {
+       "lootId": "ammunition_specialammo_emp-01",
+       "amount": 20,
+       "_": "RewardModule"
+      },
+      {
+       "lootId": "equipment_weapon_laser_lf-4-hp",
+       "amount": 1,
+       "_": "RewardModule"
+      },
+      {
+       "lootId": "resource_collectable_indoctrineoil",
+       "amount": 250,
+       "_": "RewardModule"
+      },
+      {
+       "titleKey": "title_pirateRaid-champion",
+       "_": "RewardTitleModule"
+      }
+     ]
+    }
+   ],
+   [
+    "LegacyModule",
+    {
+     "message": "MONEY"
+    }
+   ]
+  ],
+  "logs": [
+   "   Blacklight Surge ended: points 5, progress 100, 1st place reward",
+   "   Global 4 - Europa Ranking ended: points 5, progress 100, 1st place reward",
+   "   Hatching Out! ended: points 5, progress 100",
+   "   Defense: Pirate Raid ended: points 5, progress 100, 1st place reward"
+  ],
+  "state": {}
+ },
+ "active_now": []
+}
