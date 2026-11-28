@@ -7,23 +7,36 @@ use crate::inventory;
 use crate::items::ItemData;
 use crate::upgrades;
 use lo_core::GameData;
-use lo_core::settings::Settings;
+use lo_core::settings::{Settings, fmt_g, truthy};
 use lo_save::Profile;
 use lo_save::hangar::num;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use std::collections::{BTreeSet, HashMap, HashSet};
 
-/// The shop data the login counters read: the recorded hangar item ids and the Assembly recipes' materials.
+/// The shop data the login counters and the prices read.
 pub struct Shop {
     /// lootId -> itemid of the recorded hangar list (`tpl_ids`).
     pub tpl_ids: HashMap<String, i64>,
     /// The Assembly recipes' materials (`ASM.INGREDIENTS`).
     pub assembly_ingredients: HashSet<String>,
+    /// lootId -> the shop item (`catalog`).
+    catalog: Map<String, Value>,
+    /// lootId -> uridium price of a "Payment" item (`payment`).
+    payment: Map<String, Value>,
+    /// lootId -> credit price of a market-balance item (`credit`).
+    credit: Map<String, Value>,
+    /// The World Editor's products (`WORLD_SHOP`).
+    world_shop: Map<String, Value>,
 }
 
 impl Shop {
     pub fn load(data: &GameData) -> Result<Shop, String> {
         let responses = data.raw("defaults/responses.json").unwrap_or(Value::Null);
+        let items = data
+            .raw("items.json")
+            .map_err(|e| format!("items.json: {e}"))?;
+        let prices = data.raw("prices.json").unwrap_or(Value::Null);
+        let world = data.load("shop").unwrap_or(Value::Null);
         let mut tpl_ids = HashMap::new();
         for e in responses["HangarListRequest"]
             .as_array()
@@ -59,9 +72,16 @@ impl Shop {
                 assembly_ingredients.insert(loot.clone());
             }
         }
+        let (_lists, catalog, payment, _extra_entry, credit) =
+            build_catalog(&responses, &items, &prices);
+        let world_shop = world["products"].as_object().cloned().unwrap_or_default();
         Ok(Shop {
             tpl_ids,
             assembly_ingredients,
+            catalog,
+            payment,
+            credit,
+            world_shop,
         })
     }
 
@@ -94,6 +114,131 @@ impl Shop {
         format!("{:.4}", premium + ratio)
             .parse::<f64>()
             .unwrap_or(premium + ratio)
+    }
+
+    /// `price`: (currency field, unit price) or None for an item not in the save.
+    pub fn price(
+        &self,
+        items: &ItemData,
+        p: &Profile,
+        loot: &str,
+        level: i64,
+    ) -> Option<(String, Value)> {
+        if let Some(wp) = self.world_price(items, loot) {
+            return Some(wp);
+        }
+        if items.e["drones"].get(loot).is_some() {
+            return self.drone_price(items, p, loot);
+        }
+        if loot == items.e["pet"]["hp_upgrade"]["loot"].as_str().unwrap_or("") {
+            return self
+                .hull_price(items, p)
+                .map(|v| ("uridium".to_string(), v));
+        }
+        if let Some(prices) = level_prices(items, loot)
+            && self.catalog.contains_key(loot)
+        {
+            let idx = level.clamp(1, prices.len() as i64) as usize - 1;
+            return Some(("uridium".to_string(), prices[idx].clone()));
+        }
+        if let Some(v) = self.payment.get(loot) {
+            return Some(("uridium".to_string(), v.clone()));
+        }
+        if let Some(v) = self.credit.get(loot) {
+            return Some(("credits".to_string(), v.clone()));
+        }
+        let it = self.catalog.get(loot)?;
+        if it["cost"].as_str() == Some("Payment") {
+            return None;
+        }
+        let currency = match it["currency"].as_str() {
+            Some("virtual") => "credits",
+            Some("real") => "uridium",
+            _ => return None,
+        };
+        let first = it["price"].as_array()?.first()?.clone();
+        if first.as_f64().unwrap_or(0.0) < 0.0 {
+            return None;
+        }
+        Some((currency.to_string(), first))
+    }
+
+    /// `world_price`: the World Editor's price, excluding the items priced by their own rule.
+    fn world_price(&self, items: &ItemData, loot: &str) -> Option<(String, Value)> {
+        let w = self.world_shop.get(loot)?;
+        let price = w.get("price").filter(|v| !v.is_null())?.clone();
+        if !self.catalog.contains_key(loot) {
+            return None;
+        }
+        if items.e["drones"].get(loot).is_some() {
+            return None;
+        }
+        if loot == items.e["pet"]["hp_upgrade"]["loot"].as_str().unwrap_or("") {
+            return None;
+        }
+        if level_prices(items, loot).is_some() {
+            return None;
+        }
+        let currency = if w["currency"].as_str() == Some("C") {
+            "credits"
+        } else {
+            "uridium"
+        };
+        Some((currency.to_string(), price))
+    }
+
+    /// `drone_price`: by which drone of the same type it is.
+    fn drone_price(&self, items: &ItemData, p: &Profile, loot: &str) -> Option<(String, Value)> {
+        let info = items.e["drones"].get(loot)?;
+        let n = p.d["drones"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|x| x["lootId"].as_str() == Some(loot))
+            .count();
+        let prices = info["prices"].as_array()?;
+        let idx = n.min(prices.len().saturating_sub(1));
+        Some((
+            info["currency"].as_str().unwrap_or("").to_string(),
+            prices[idx].clone(),
+        ))
+    }
+
+    /// `hull_price`: the next P.E.T. HP upgrade's uridium price, if one is left.
+    fn hull_price(&self, items: &ItemData, p: &Profile) -> Option<Value> {
+        if !p.d.get("pet").is_some_and(truthy) {
+            return None;
+        }
+        let d = p.d.get("pet")?;
+        let n = d.get("hp_upgrade").and_then(num).unwrap_or(0.0) as usize;
+        let level = d.get("level").and_then(num).unwrap_or(0.0) as usize;
+        let prices = items.e["pet"]["hp_upgrade"]["prices"].as_array()?;
+        (n < level.min(prices.len())).then(|| prices[n].clone())
+    }
+
+    /// `buy_price`: `price` times the panel's shop price multiplier (and Shop Discount for uridium).
+    pub fn buy_price(
+        &self,
+        items: &ItemData,
+        settings: &Settings,
+        p: &Profile,
+        loot: &str,
+        level: i64,
+        now: f64,
+    ) -> Option<(String, Value)> {
+        let pr = self.price(items, p, loot, level)?;
+        let uri = pr.0 == "uridium";
+        let k = settings.multiplier("shop_price", Some(if uri { "uridium" } else { "credits" }))
+            * if uri {
+                1.0 - self.discount(items, p, now)
+            } else {
+                1.0
+            };
+        if k == 1.0 {
+            Some(pr)
+        } else {
+            Some((pr.0, json!(pr.1.as_f64().unwrap_or(0.0) * k)))
+        }
     }
 
     /// `inv_item`: an inventory item update (`InventoryItemUpdatedCommand`).
@@ -273,6 +418,202 @@ impl Shop {
         // Clan Battle Station modules (`cbs`, not ported) add nothing yet.
         out
     }
+}
+
+/// `isPaymentItem`: a product sold for real money (here, for uridium).
+fn is_payment(it: &Value) -> bool {
+    it["cost"].as_str() == Some("Payment") || it.get("isPaymentItem").is_some_and(truthy)
+}
+
+/// Python's `'{:,}'`: thousands separators.
+fn thousands(n: i64) -> String {
+    let digits = n.abs().to_string();
+    let mut out = String::new();
+    for (i, c) in digits.chars().rev().enumerate() {
+        if i > 0 && i % 3 == 0 {
+            out.push(',');
+        }
+        out.push(c);
+    }
+    let mut out: String = out.chars().rev().collect();
+    if n < 0 {
+        out.insert(0, '-');
+    }
+    out
+}
+
+/// The P.E.T. gear or protocol level prices (`pet.level_prices`).
+fn level_prices<'a>(items: &'a ItemData, loot: &str) -> Option<&'a Vec<Value>> {
+    let pet = &items.e["pet"];
+    pet["gears"]
+        .get(loot)
+        .or_else(|| pet["protocols"].get(loot))
+        .and_then(|i| i.get("price"))
+        .and_then(Value::as_array)
+}
+
+/// `build_catalog` + `apply_prices`: the lists, the catalog, the Payment prices, the extra shop, the credit prices.
+#[allow(clippy::type_complexity)]
+fn build_catalog(
+    responses: &Value,
+    items: &Value,
+    prices: &Value,
+) -> (
+    Map<String, Value>,
+    Map<String, Value>,
+    Map<String, Value>,
+    Map<String, Value>,
+    Map<String, Value>,
+) {
+    let mut lists: Map<String, Value> = Map::new();
+    let mut catalog: Map<String, Value> = Map::new();
+    let mut payment: Map<String, Value> = Map::new();
+    let price_cfg = &items["payment_prices"];
+    for e in responses["ShopItemListRequest"]
+        .as_array()
+        .into_iter()
+        .flatten()
+    {
+        for m in e["response"].as_array().into_iter().flatten() {
+            if m["_m"] != "ShopItemListCommand" {
+                continue;
+            }
+            let category = m["category"].as_str().unwrap_or("").to_string();
+            lists.entry(category.clone()).or_insert_with(|| m.clone());
+            for it in m["itemList"].as_array().into_iter().flatten() {
+                let loot = it["lootId"].as_str().unwrap_or("").to_string();
+                catalog.entry(loot.clone()).or_insert_with(|| it.clone());
+                if is_payment(it) {
+                    let price = price_cfg["special"]
+                        .get(&loot)
+                        .or_else(|| price_cfg.get(&category))
+                        .cloned()
+                        .unwrap_or_else(|| price_cfg["default"].clone());
+                    payment.entry(loot).or_insert(price);
+                }
+            }
+        }
+    }
+    let mut extra_entry = Map::new();
+    if let Some(extra) = items["extra_shop"].as_object() {
+        for (category, rows) in extra {
+            if category.starts_with('_') {
+                continue;
+            }
+            let Some(rows) = rows.as_array() else {
+                continue;
+            };
+            let Some(list) = lists.get_mut(category) else {
+                continue;
+            };
+            for x in rows {
+                let Some(loot) = x["lootId"].as_str() else {
+                    continue;
+                };
+                extra_entry.insert(loot.to_string(), x.clone());
+                let Some(tpl) = catalog.get(x["template"].as_str().unwrap_or("")).cloned() else {
+                    continue;
+                };
+                if catalog.contains_key(loot) {
+                    continue;
+                }
+                let is_credit = x.get("credits").is_some();
+                let amount = if is_credit {
+                    x["credits"].as_f64().unwrap_or(0.0)
+                } else {
+                    x["uridium"].as_f64().unwrap_or(0.0)
+                };
+                let mut item = tpl;
+                if let Some(o) = item.as_object_mut() {
+                    o.insert("lootId".into(), json!(loot));
+                    o.insert("price".into(), json!([amount]));
+                    o.insert(
+                        "currency".into(),
+                        json!(if is_credit { "virtual" } else { "real" }),
+                    );
+                    o.insert("isPaymentItem".into(), json!(0));
+                    o.insert(
+                        "cost".into(),
+                        json!(format!(
+                            "{} {}",
+                            thousands(amount as i64),
+                            if is_credit { "C." } else { "U." }
+                        )),
+                    );
+                }
+                if let Some(list) = list.get_mut("itemList").and_then(Value::as_array_mut) {
+                    list.push(item.clone());
+                }
+                catalog.insert(loot.to_string(), item);
+            }
+        }
+    }
+    // P.E.T. fuel on the PET/GEAR tab, at the shortcut's unit price
+    let fuel = "resource_pet-fuel";
+    if !catalog.contains_key(fuel)
+        && let (Some(list), Some(tpl)) = (
+            lists.get_mut("petgear"),
+            catalog.get("ammunition_rocketlauncher_ubr-100").cloned(),
+        )
+    {
+        let f = &items["pet"]["fuel_buy"];
+        let count = f["count"].as_f64().unwrap_or(1.0);
+        let unit = f["uridium"].as_f64().unwrap_or(0.0) / count;
+        let mut item = tpl;
+        if let Some(o) = item.as_object_mut() {
+            o.insert("lootId".into(), json!(fuel));
+            o.insert("category".into(), json!("petgear"));
+            o.insert("price".into(), json!([unit]));
+            o.insert("currency".into(), json!("real"));
+            o.insert("cost".into(), json!(format!("{} U.", fmt_g(unit))));
+        }
+        if let Some(list) = list.get_mut("itemList").and_then(Value::as_array_mut) {
+            list.push(item.clone());
+        }
+        catalog.insert(fuel.to_string(), item);
+    }
+    // market balance prices (data/prices.json)
+    let mut credit = Map::new();
+    if let Some(table) = prices["prices"].as_object() {
+        for (loot, row) in table {
+            let currency = row["currency"].as_str().unwrap_or("");
+            let price = &row["price"];
+            if currency == "C" {
+                payment.shift_remove(loot);
+                if let Some(it) = catalog.get_mut(loot) {
+                    if is_payment(it) {
+                        credit.insert(loot.clone(), price.clone());
+                    } else if let Some(o) = it.as_object_mut() {
+                        o.insert("price".into(), json!([price.as_f64().unwrap_or(0.0)]));
+                        o.insert("currency".into(), json!("virtual"));
+                        o.insert(
+                            "cost".into(),
+                            json!(format!(
+                                "{} C.",
+                                thousands(price.as_f64().unwrap_or(0.0) as i64)
+                            )),
+                        );
+                    }
+                }
+            } else if payment.contains_key(loot) {
+                payment.insert(loot.clone(), price.clone());
+            } else if catalog.contains_key(loot)
+                && extra_entry.contains_key(loot)
+                && let Some(o) = catalog.get_mut(loot).and_then(Value::as_object_mut)
+            {
+                o.insert("price".into(), json!([price.as_f64().unwrap_or(0.0)]));
+                o.insert("currency".into(), json!("real"));
+                o.insert(
+                    "cost".into(),
+                    json!(format!(
+                        "{} U.",
+                        thousands(price.as_f64().unwrap_or(0.0) as i64)
+                    )),
+                );
+            }
+        }
+    }
+    (lists, catalog, payment, extra_entry, credit)
 }
 
 #[cfg(test)]

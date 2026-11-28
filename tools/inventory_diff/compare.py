@@ -106,6 +106,7 @@ def profiles(ore0):
                          'configs': {'1': {'laser': [10], 'upgrades': []}},
                          'drone_design': {'1': {'9': {'design': 5}}}}},
          'active_ship': '1', 'upgrade_level': {'10': 2},
+         'pet': {'level': 5, 'hp_upgrade': 1},
          'ores': [], 'ammunition': {}, 'technology': {},
          'other_items': {'resource_collectable_unstable-shard': 4}},
     ]
@@ -191,6 +192,20 @@ def main():
         if '1' in doc.get('ships', {}):
             qs.append({'op': 'drone_item', 'profile': doc,
                        'drone': {'uid': 9, 'lootId': 'drone_flax', 'level': 2}})
+    items = json.load(open(os.path.join(oo, 'server', 'data', 'items.json')))
+    ore0 = items['ores']['kinds']['0']
+    pet = items['pet']
+    gear0 = next(iter(pet['gears']))
+    protocol0 = next(iter(pet['protocols']))
+    price_loots = ['drone_flax', 'drone_iris', gear0, protocol0, 'resource_pet-fuel',
+                   'ammunition_rocketlauncher_ubr-100', 'equipment_extra_cpu_jp-01',
+                   'ship_goliath', pet['hp_upgrade']['loot'], 'nope']
+    for doc in profiles(ore0):
+        for loot in price_loots:
+            for level in (1, 3):
+                qs.append({'op': 'price', 'profile': doc, 'loot': loot, 'level': level})
+            qs.append({'op': 'buy_price', 'profile': doc, 'loot': loot,
+                       'level': 1, 'now': 1000000.0})
     needs = [
         {'currency_credits': 10},
         {'currency_credits': 1000},

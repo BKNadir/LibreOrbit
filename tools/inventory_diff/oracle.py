@@ -77,6 +77,13 @@ for q in queries:
     elif op == 'discount':
         SHP.time.time = lambda now=q['now']: now
         ans = shop(p).discount()
+    elif op == 'price':
+        ans = shop(p).price(q['loot'], q.get('level', 1))
+        ans = list(ans) if ans else None
+    elif op == 'buy_price':
+        SHP.time.time = lambda now=q['now']: now
+        ans = shop(p).buy_price(q['loot'], q.get('level', 1))
+        ans = list(ans) if ans else None
     else:
         raise SystemExit('unknown op %r' % op)
     out.append(ans)

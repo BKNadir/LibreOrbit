@@ -127,6 +127,19 @@ fn main() {
             "discount" => {
                 serde_json::json!(shop.discount(&items, &p, q["now"].as_f64().unwrap_or(0.0)))
             }
+            "price" => shop
+                .price(&items, &p, str_of("loot"), q["level"].as_i64().unwrap_or(1))
+                .map_or(Value::Null, |(c, v)| serde_json::json!([c, v])),
+            "buy_price" => shop
+                .buy_price(
+                    &items,
+                    &settings,
+                    &p,
+                    str_of("loot"),
+                    q["level"].as_i64().unwrap_or(1),
+                    q["now"].as_f64().unwrap_or(0.0),
+                )
+                .map_or(Value::Null, |(c, v)| serde_json::json!([c, v])),
             other => {
                 eprintln!("unknown op {other:?}");
                 std::process::exit(2);
