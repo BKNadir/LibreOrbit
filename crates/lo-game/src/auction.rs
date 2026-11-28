@@ -10,6 +10,9 @@ use lo_save::Profile;
 use lo_save::hangar::num;
 use serde_json::{Value, json};
 
+/// The confirmation mail closure: `(profile, loot, type, amount, msgType) -> messages`.
+pub type Mail<'a> = dyn FnMut(&mut Profile, &str, &str, i64, i64) -> Vec<Msg> + 'a;
+
 pub struct Auction {
     /// `social.json` `auction`: lots, periods, minimum bid, increase.
     pub d: Value,
@@ -520,6 +523,405 @@ impl Auction {
         let limit = self.d["history_limit"].as_i64().unwrap_or(20) as usize;
         out.truncate(limit);
         out
+    }
+
+    /// The profile's auction sections (`Auction.__init__`).
+    /// `Auction.mail`: the confirmation messages are on (the profile's switch; the mailer is always there).
+    fn mail_on(p: &Profile) -> bool {
+        p.d["auction"]
+            .get("confirm_mail")
+            .is_some_and(lo_core::settings::truthy)
+    }
+
+    fn ensure(p: &mut Profile) {
+        if p.d.get("auction").and_then(Value::as_object).is_none() {
+            p.d["auction"] = json!({});
+        }
+        for (k, v) in [
+            ("bids", json!({})),
+            ("history", json!([])),
+            ("confirm_mail", json!(false)),
+            ("auto", json!({})),
+            ("alarms", json!({})),
+            ("events", json!([])),
+        ] {
+            if p.d["auction"].get(k).is_none() {
+                p.d["auction"][k] = v;
+            }
+        }
+    }
+
+    /// `top`: the lot's highest bid and whether the player leads.
+    pub fn top(
+        &self,
+        settings: &lo_core::settings::Settings,
+        p: &Profile,
+        lot: &(String, String, String, i64, bool, i64),
+        now: f64,
+    ) -> (i64, bool) {
+        let rec = self.bid_time(p, &lot.2, &lot.0, now);
+        let mine = rec.map_or(0, |r| r.0);
+        let end = self.period_end(&lot.2, now);
+        let other = self
+            .rival(lot, end, now, rec, Self::rival_level(settings))
+            .0;
+        (mine.max(other), mine > 0 && mine > other)
+    }
+
+    /// `next_bid`: the lowest valid bid (`bid`'s rules).
+    pub fn next_bid(
+        &self,
+        settings: &lo_core::settings::Settings,
+        p: &Profile,
+        lot: &(String, String, String, i64, bool, i64),
+        now: f64,
+    ) -> i64 {
+        let rec = self.bid_time(p, &lot.2, &lot.0, now);
+        let mine = rec.map_or(0, |r| r.0);
+        let top = self.top(settings, p, lot, now).0;
+        let increase = self.d["increase"].as_i64().unwrap_or(0);
+        self.d["min_bid"]
+            .as_i64()
+            .unwrap_or(0)
+            .max(top + increase)
+            .max(if mine > 0 { mine + increase } else { 0 })
+    }
+
+    /// `event`: the panel's event record and, for an alarm or an auto-bid limit, the on-screen message.
+    #[allow(clippy::too_many_arguments)]
+    fn event(
+        &self,
+        p: &mut Profile,
+        tip: &str,
+        lot: &(String, String, String, i64, bool, i64),
+        screen: bool,
+        mut extra: serde_json::Map<String, Value>,
+        lang: &str,
+        now: f64,
+    ) -> Vec<Msg> {
+        let no = p.d["auction"]["events"]
+            .as_array()
+            .and_then(|a| a.first())
+            .and_then(|e| e.get("no"))
+            .and_then(Value::as_i64)
+            .unwrap_or(0)
+            + 1;
+        extra.insert("no".into(), json!(no));
+        extra.insert("time".into(), json!(now as i64));
+        extra.insert("tip".into(), json!(tip));
+        extra.insert("type".into(), json!(lot.2));
+        extra.insert("loot".into(), json!(lot.0));
+        if let Some(a) = p.d["auction"]["events"].as_array_mut() {
+            a.insert(0, Value::Object(extra.clone()));
+            a.truncate(60);
+        }
+        p.mark_dirty();
+        if !screen || !["outbid", "ending", "auto_limit"].contains(&tip) {
+            return Vec::new();
+        }
+        let tr = lang.starts_with("tr");
+        let name = lot.0.rsplit('_').next().unwrap_or("").to_uppercase();
+        let text = match tip {
+            "outbid" => {
+                if tr {
+                    format!("Açık artırma: {name} teklifin geçildi.")
+                } else {
+                    format!("Auction: you were outbid on {name}.")
+                }
+            }
+            "ending" => {
+                let min = extra.get("min").and_then(Value::as_i64).unwrap_or(0);
+                if tr {
+                    format!("Açık artırma: {name} için {min} dakika kaldı.")
+                } else {
+                    format!("Auction: {min} minutes left for {name}.")
+                }
+            }
+            _ => {
+                if tr {
+                    format!("Açık artırma: {name} otomatik teklif sınırına ulaştı.")
+                } else {
+                    format!("Auction: {name} reached the auto-bid limit.")
+                }
+            }
+        };
+        vec![Shop::screen(&text)]
+    }
+
+    /// `auto`: the auto bids and the end alarms (the session's tick).
+    #[allow(clippy::too_many_arguments)]
+    pub fn auto(
+        &self,
+        shop: &Shop,
+        items: &ItemData,
+        settings: &lo_core::settings::Settings,
+        p: &mut Profile,
+        now: f64,
+        lang: &str,
+        log: &dyn Fn(&str),
+    ) -> Vec<Msg> {
+        Self::ensure(p);
+        let mut msgs = Vec::new();
+        let alarms = p.d["auction"]["alarms"]
+            .as_object()
+            .cloned()
+            .unwrap_or_default();
+        for (key, a) in alarms {
+            let (kind, loot) = key.split_once('|').unwrap_or((key.as_str(), ""));
+            let Some(lot) = self.lots().into_iter().find(|l| l.2 == kind && l.0 == loot) else {
+                continue;
+            };
+            let end = self.period_end(kind, now);
+            let min = a.get("min").and_then(Value::as_i64).unwrap_or(0);
+            if min > 0
+                && (end as f64 - now) <= (min * 60) as f64
+                && a.get("last").and_then(Value::as_i64) != Some(end)
+            {
+                p.d["auction"]["alarms"][key.as_str()]["last"] = json!(end);
+                p.mark_dirty();
+                let mut extra = serde_json::Map::new();
+                extra.insert("min".into(), json!(1.max((end as f64 - now) as i64 / 60)));
+                msgs.extend(self.event(p, "ending", &lot, true, extra, lang, now));
+            }
+        }
+        let autos = p.d["auction"]["auto"]
+            .as_object()
+            .cloned()
+            .unwrap_or_default();
+        for (key, r) in autos {
+            let (kind, loot) = key.split_once('|').unwrap_or((key.as_str(), ""));
+            let Some(lot) = self.lots().into_iter().find(|l| l.2 == kind && l.0 == loot) else {
+                continue;
+            };
+            if self.owned(shop, items, settings, p, loot)
+                && self.bid_time(p, kind, loot, now).is_none()
+            {
+                continue;
+            }
+            let end = self.period_end(kind, now);
+            if (end as f64 - now) <= LAST_SEC as f64 || self.top(settings, p, &lot, now).1 {
+                continue;
+            }
+            let price = self.next_bid(settings, p, &lot, now);
+            let maximum = r.get("maximum").and_then(Value::as_i64).unwrap_or(0);
+            if price > maximum {
+                if r.get("reported").and_then(Value::as_i64) != Some(end) {
+                    p.d["auction"]["auto"][key.as_str()]["reported"] = json!(end);
+                    p.mark_dirty();
+                    let mut extra = serde_json::Map::new();
+                    extra.insert("maximum".into(), json!(maximum));
+                    extra.insert("required".into(), json!(price));
+                    msgs.extend(self.event(p, "auto_limit", &lot, true, extra, lang, now));
+                }
+                continue;
+            }
+            let f = json!({"type": kind, "lootId": loot, "price": price});
+            let out = self.bid(shop, items, settings, p, &f, now, log);
+            let success = out.first().is_some_and(|(n, f)| {
+                n == "AuctionBidCommand" && f["success"].as_bool() == Some(true)
+            });
+            if success {
+                log(&format!(
+                    "   auction auto bid: {loot} {price} (maximum {maximum})"
+                ));
+                let mut extra = serde_json::Map::new();
+                extra.insert("price".into(), json!(price));
+                msgs.extend(self.event(p, "auto_bid", &lot, false, extra, lang, now));
+                msgs.extend(out.into_iter().skip(1));
+            }
+        }
+        msgs
+    }
+
+    /// `outbid`: the bids outbid during the period are refunded at once and their record dropped.
+    #[allow(clippy::too_many_arguments)]
+    pub fn outbid(
+        &self,
+        settings: &lo_core::settings::Settings,
+        p: &mut Profile,
+        now: f64,
+        gain: &mut dyn FnMut(&mut Profile, &str, i64),
+        mail: &mut Mail<'_>,
+        lang: &str,
+        log: &dyn Fn(&str),
+    ) -> (Vec<Msg>, bool) {
+        Self::ensure(p);
+        let mut msgs = Vec::new();
+        let mut back = false;
+        let bids = p.d["auction"]["bids"]
+            .as_object()
+            .cloned()
+            .unwrap_or_default();
+        for (key, b) in bids {
+            let (kind, loot) = key.split_once('|').unwrap_or((key.as_str(), ""));
+            let Some(lot) = self.lots().into_iter().find(|l| l.2 == kind && l.0 == loot) else {
+                continue;
+            };
+            let end_time = b.get("end_time").and_then(Value::as_i64).unwrap_or(0);
+            if (end_time as f64) <= now {
+                continue;
+            }
+            let bid = b.get("bid").and_then(Value::as_i64).unwrap_or(0);
+            let time = b.get("time").and_then(Value::as_i64).unwrap_or(0);
+            let riv = self
+                .rival(
+                    &lot,
+                    end_time,
+                    now,
+                    Some((bid, time)),
+                    Self::rival_level(settings),
+                )
+                .0;
+            if riv <= bid {
+                continue;
+            }
+            p.d["auction"]["bids"]
+                .as_object_mut()
+                .expect("bids")
+                .shift_remove(&key);
+            p.mark_dirty();
+            gain(p, "credits", bid);
+            log(&format!(
+                "   auction bid outbid: {loot} ({bid} credits back)"
+            ));
+            if Self::mail_on(p) {
+                msgs.extend(mail(p, loot, kind, bid, 1));
+            }
+            let screen = p.d["auction"]["alarms"]
+                .get(&key)
+                .and_then(|a| a.get("when_outbid"))
+                .is_some_and(lo_core::settings::truthy);
+            let mut extra = serde_json::Map::new();
+            extra.insert("price".into(), json!(bid));
+            extra.insert(
+                "auto".into(),
+                json!(p.d["auction"]["auto"].get(&key).is_some()),
+            );
+            msgs.extend(self.event(p, "outbid", &lot, screen, extra, lang, now));
+            back = true;
+        }
+        (msgs, back)
+    }
+
+    /// `settle`: the ended periods' bids (won item, lost bid) and the outbid refunds.
+    #[allow(clippy::too_many_arguments)]
+    pub fn settle(
+        &self,
+        shop: &Shop,
+        items: &ItemData,
+        settings: &lo_core::settings::Settings,
+        p: &mut Profile,
+        now: f64,
+        reward: &mut dyn FnMut(&mut Profile, &str, i64) -> Vec<Msg>,
+        gain: &mut dyn FnMut(&mut Profile, &str, i64),
+        money: &mut dyn FnMut(&Profile) -> Vec<Msg>,
+        mail: &mut Mail<'_>,
+        lang: &str,
+        log: &dyn Fn(&str),
+    ) -> Vec<Msg> {
+        let (mut msgs, back) = self.outbid(settings, p, now, gain, mail, lang, log);
+        let bids = p.d["auction"]["bids"]
+            .as_object()
+            .cloned()
+            .unwrap_or_default();
+        for (key, b) in bids {
+            let end_time = b.get("end_time").and_then(Value::as_i64).unwrap_or(0);
+            if (end_time as f64) > now {
+                continue;
+            }
+            let (kind, loot) = key.split_once('|').unwrap_or((key.as_str(), ""));
+            let lot = self.lots().into_iter().find(|l| l.2 == kind && l.0 == loot);
+            p.d["auction"]["bids"]
+                .as_object_mut()
+                .expect("bids")
+                .shift_remove(&key);
+            p.mark_dirty();
+            let bid = b.get("bid").and_then(Value::as_i64).unwrap_or(0);
+            let time = b.get("time").and_then(Value::as_i64).unwrap_or(0);
+            let Some(lot) = lot else {
+                gain(p, "credits", bid);
+                continue;
+            };
+            let span = match kind {
+                "hour" => 3600,
+                "day" => 86400,
+                _ => 7 * 86400,
+            };
+            let (riv, rname, rid) = self.rival(
+                &lot,
+                end_time,
+                end_time as f64,
+                Some((bid, time)),
+                Self::rival_level(settings),
+            );
+            if bid <= riv {
+                gain(p, "credits", bid);
+                let date = stamp(end_time - span);
+                if let Some(h) = p.d["auction"]["history"].as_array_mut() {
+                    h.insert(
+                        0,
+                        json!({"group": lot.1, "who": rid, "bid": riv, "date": date,
+                               "loot": loot, "type": kind, "name": rname}),
+                    );
+                    let limit = self.d["history_limit"].as_i64().unwrap_or(20) as usize;
+                    h.truncate(limit);
+                }
+                p.mark_dirty();
+                log(&format!(
+                    "   auction lost: {loot} ({rname} {riv} credits; {bid} of the bid back)"
+                ));
+                if Self::mail_on(p) {
+                    msgs.extend(mail(p, loot, kind, bid, 1));
+                }
+                let mut extra = serde_json::Map::new();
+                extra.insert("price".into(), json!(riv));
+                extra.insert("name".into(), json!(rname));
+                msgs.extend(self.event(p, "lost", &lot, false, extra, lang, now));
+                continue;
+            }
+            if self.owned(shop, items, settings, p, loot) {
+                gain(p, "credits", bid);
+                log(&format!(
+                    "   auction won but already owned: {loot} ({bid} credits back)"
+                ));
+                if Self::mail_on(p) {
+                    msgs.extend(mail(p, loot, kind, bid, 1));
+                }
+                continue;
+            }
+            let name = p.d["pilot"]
+                .get("userName")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string();
+            let date = stamp(end_time - span);
+            let uid = p.user_id().unwrap_or(0);
+            if let Some(h) = p.d["auction"]["history"].as_array_mut() {
+                h.insert(
+                    0,
+                    json!({"group": lot.1, "who": uid, "bid": bid,
+                           "date": date, "loot": loot, "type": kind, "name": name}),
+                );
+                let limit = self.d["history_limit"].as_i64().unwrap_or(20) as usize;
+                h.truncate(limit);
+            }
+            p.mark_dirty();
+            log(&format!(
+                "   auction won: {loot} x{} ({bid} credits)",
+                lot.3
+            ));
+            msgs.extend(reward(p, loot, lot.3));
+            if Self::mail_on(p) {
+                msgs.extend(mail(p, loot, kind, bid, 2));
+            }
+            let mut extra = serde_json::Map::new();
+            extra.insert("price".into(), json!(bid));
+            msgs.extend(self.event(p, "won", &lot, false, extra, lang, now));
+        }
+        if !msgs.is_empty() || back {
+            msgs.extend(money(p));
+        }
+        msgs
     }
 
     /// `list_cmd`: `AuctionListCommand`, then the confirmation-mail flag.

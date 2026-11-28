@@ -1,0 +1,681 @@
+{
+ "now": 1790000000.0,
+ "settle": [
+  {
+   "name": "won-hour",
+   "level": 0,
+   "owned": false,
+   "auction": {
+    "bids": {
+     "hour|ammunition_laser_mcb-25": {
+      "bid": 30000,
+      "end_time": 1789999990,
+      "time": 1789999000
+     }
+    },
+    "history": [],
+    "confirm_mail": true,
+    "auto": {},
+    "alarms": {},
+    "events": []
+   },
+   "messages": [
+    [
+     "Reward",
+     {
+      "loot": "ammunition_laser_mcb-25",
+      "n": 1000
+     }
+    ],
+    [
+     "Mail",
+     {
+      "lootId": "ammunition_laser_mcb-25",
+      "auctionType": "hour",
+      "amount": 30000,
+      "msgType": 2,
+      "auctionId": 0
+     }
+    ],
+    [
+     "Money",
+     {}
+    ]
+   ],
+   "gains": [],
+   "log": [
+    "   auction won: ammunition_laser_mcb-25 x1000 (30000 credits)"
+   ],
+   "after": {
+    "bids": {},
+    "history": [
+     {
+      "group": "battery",
+      "who": 42,
+      "bid": 30000,
+      "date": "2026-09-21 13:13:10",
+      "loot": "ammunition_laser_mcb-25",
+      "type": "hour",
+      "name": "Tester"
+     }
+    ],
+    "confirm_mail": true,
+    "auto": {},
+    "alarms": {},
+    "events": [
+     {
+      "price": 30000,
+      "no": 1,
+      "time": 1790000000,
+      "tip": "won",
+      "type": "hour",
+      "loot": "ammunition_laser_mcb-25"
+     }
+    ]
+   }
+  },
+  {
+   "name": "lost-hour-rival",
+   "level": 4,
+   "owned": false,
+   "auction": {
+    "bids": {
+     "hour|ammunition_laser_mcb-25": {
+      "bid": 10000,
+      "end_time": 1789999990,
+      "time": 1789999000
+     }
+    },
+    "history": [],
+    "confirm_mail": true,
+    "auto": {},
+    "alarms": {},
+    "events": []
+   },
+   "messages": [
+    [
+     "Mail",
+     {
+      "lootId": "ammunition_laser_mcb-25",
+      "auctionType": "hour",
+      "amount": 10000,
+      "msgType": 1,
+      "auctionId": 0
+     }
+    ],
+    [
+     "Money",
+     {}
+    ]
+   ],
+   "gains": [
+    [
+     "credits",
+     10000
+    ]
+   ],
+   "log": [
+    "   auction lost: ammunition_laser_mcb-25 (KuzgunRider 80000 credits; 10000 of the bid back)"
+   ],
+   "after": {
+    "bids": {},
+    "history": [
+     {
+      "group": "battery",
+      "who": 944699,
+      "bid": 80000,
+      "date": "2026-09-21 13:13:10",
+      "loot": "ammunition_laser_mcb-25",
+      "type": "hour",
+      "name": "KuzgunRider"
+     }
+    ],
+    "confirm_mail": true,
+    "auto": {},
+    "alarms": {},
+    "events": [
+     {
+      "price": 80000,
+      "name": "KuzgunRider",
+      "no": 1,
+      "time": 1790000000,
+      "tip": "lost",
+      "type": "hour",
+      "loot": "ammunition_laser_mcb-25"
+     }
+    ]
+   }
+  },
+  {
+   "name": "won-day-no-mail",
+   "level": 0,
+   "owned": false,
+   "auction": {
+    "bids": {
+     "day|module_hulm-1": {
+      "bid": 250000,
+      "end_time": 1789999990,
+      "time": 1789999000
+     }
+    },
+    "history": [],
+    "confirm_mail": false,
+    "auto": {},
+    "alarms": {},
+    "events": []
+   },
+   "messages": [
+    [
+     "Reward",
+     {
+      "loot": "module_hulm-1",
+      "n": 1
+     }
+    ],
+    [
+     "Money",
+     {}
+    ]
+   ],
+   "gains": [],
+   "log": [
+    "   auction won: module_hulm-1 x1 (250000 credits)"
+   ],
+   "after": {
+    "bids": {},
+    "history": [
+     {
+      "group": "module",
+      "who": 42,
+      "bid": 250000,
+      "date": "2026-09-20 14:13:10",
+      "loot": "module_hulm-1",
+      "type": "day",
+      "name": "Tester"
+     }
+    ],
+    "confirm_mail": false,
+    "auto": {},
+    "alarms": {},
+    "events": [
+     {
+      "price": 250000,
+      "no": 1,
+      "time": 1790000000,
+      "tip": "won",
+      "type": "day",
+      "loot": "module_hulm-1"
+     }
+    ]
+   }
+  },
+  {
+   "name": "already-owned",
+   "level": 0,
+   "owned": true,
+   "auction": {
+    "bids": {
+     "hour|ship_vengeance": {
+      "bid": 30000,
+      "end_time": 1789999990,
+      "time": 1789999000
+     }
+    },
+    "history": [],
+    "confirm_mail": true,
+    "auto": {},
+    "alarms": {},
+    "events": []
+   },
+   "messages": [
+    [
+     "Mail",
+     {
+      "lootId": "ship_vengeance",
+      "auctionType": "hour",
+      "amount": 30000,
+      "msgType": 1,
+      "auctionId": 0
+     }
+    ],
+    [
+     "Money",
+     {}
+    ]
+   ],
+   "gains": [
+    [
+     "credits",
+     30000
+    ]
+   ],
+   "log": [
+    "   auction won but already owned: ship_vengeance (30000 credits back)"
+   ],
+   "after": {
+    "bids": {},
+    "history": [],
+    "confirm_mail": true,
+    "auto": {},
+    "alarms": {},
+    "events": []
+   }
+  },
+  {
+   "name": "lot-removed",
+   "level": 0,
+   "owned": false,
+   "auction": {
+    "bids": {
+     "hour|not_a_lot": {
+      "bid": 5000,
+      "end_time": 1789999990,
+      "time": 1789999000
+     }
+    },
+    "history": [],
+    "confirm_mail": true,
+    "auto": {},
+    "alarms": {},
+    "events": []
+   },
+   "messages": [],
+   "gains": [
+    [
+     "credits",
+     5000
+    ]
+   ],
+   "log": [],
+   "after": {
+    "bids": {},
+    "history": [],
+    "confirm_mail": true,
+    "auto": {},
+    "alarms": {},
+    "events": []
+   }
+  },
+  {
+   "name": "outbid-running",
+   "level": 4,
+   "owned": false,
+   "auction": {
+    "bids": {
+     "hour|ammunition_laser_mcb-25": {
+      "bid": 10000,
+      "end_time": 1790001000,
+      "time": 1789998000
+     }
+    },
+    "history": [],
+    "confirm_mail": true,
+    "auto": {
+     "hour|ammunition_laser_mcb-25": {
+      "maximum": 50000,
+      "reported": 0
+     }
+    },
+    "alarms": {
+     "hour|ammunition_laser_mcb-25": {
+      "when_outbid": true,
+      "min": 0,
+      "last": 0
+     }
+    },
+    "events": []
+   },
+   "messages": [
+    [
+     "Mail",
+     {
+      "lootId": "ammunition_laser_mcb-25",
+      "auctionType": "hour",
+      "amount": 10000,
+      "msgType": 1,
+      "auctionId": 0
+     }
+    ],
+    [
+     "MessageCommand",
+     {
+      "displayTarget": 2,
+      "displayStyle": 1,
+      "messageModule": {
+       "message": {
+        "wildCardReplacements": [],
+        "baseKey": "Auction: you were outbid on MCB-25.",
+        "baseKeyType": {
+         "typeValue": 0,
+         "_": "ReplacementTypeModule"
+        },
+        "textStyle": 0,
+        "_": "MessageKeyListWildcardModule"
+       },
+       "_": "WildcardMessageModule"
+      }
+     }
+    ],
+    [
+     "Money",
+     {}
+    ]
+   ],
+   "gains": [
+    [
+     "credits",
+     10000
+    ]
+   ],
+   "log": [
+    "   auction bid outbid: ammunition_laser_mcb-25 (10000 credits back)"
+   ],
+   "after": {
+    "bids": {},
+    "history": [],
+    "confirm_mail": true,
+    "auto": {
+     "hour|ammunition_laser_mcb-25": {
+      "maximum": 50000,
+      "reported": 0
+     }
+    },
+    "alarms": {
+     "hour|ammunition_laser_mcb-25": {
+      "when_outbid": true,
+      "min": 0,
+      "last": 0
+     }
+    },
+    "events": [
+     {
+      "price": 10000,
+      "auto": true,
+      "no": 1,
+      "time": 1790000000,
+      "tip": "outbid",
+      "type": "hour",
+      "loot": "ammunition_laser_mcb-25"
+     }
+    ]
+   }
+  }
+ ],
+ "auto": [
+  {
+   "name": "ending-alarm",
+   "level": 0,
+   "owned": false,
+   "auction": {
+    "bids": {},
+    "history": [],
+    "confirm_mail": true,
+    "auto": {},
+    "alarms": {
+     "hour|ammunition_laser_mcb-25": {
+      "when_outbid": false,
+      "min": 30,
+      "last": 0
+     }
+    },
+    "events": []
+   },
+   "messages": [
+    [
+     "MessageCommand",
+     {
+      "displayTarget": 2,
+      "displayStyle": 1,
+      "messageModule": {
+       "message": {
+        "wildCardReplacements": [],
+        "baseKey": "Auction: 16 minutes left for MCB-25.",
+        "baseKeyType": {
+         "typeValue": 0,
+         "_": "ReplacementTypeModule"
+        },
+        "textStyle": 0,
+        "_": "MessageKeyListWildcardModule"
+       },
+       "_": "WildcardMessageModule"
+      }
+     }
+    ]
+   ],
+   "log": [],
+   "after": {
+    "bids": {},
+    "history": [],
+    "confirm_mail": true,
+    "auto": {},
+    "alarms": {
+     "hour|ammunition_laser_mcb-25": {
+      "when_outbid": false,
+      "min": 30,
+      "last": 1790001000
+     }
+    },
+    "events": [
+     {
+      "min": 16,
+      "no": 1,
+      "time": 1790000000,
+      "tip": "ending",
+      "type": "hour",
+      "loot": "ammunition_laser_mcb-25"
+     }
+    ]
+   }
+  },
+  {
+   "name": "ending-alarm-already-sent",
+   "level": 0,
+   "owned": false,
+   "auction": {
+    "bids": {},
+    "history": [],
+    "confirm_mail": true,
+    "auto": {},
+    "alarms": {
+     "hour|ammunition_laser_mcb-25": {
+      "when_outbid": false,
+      "min": 30,
+      "last": 1790001000
+     }
+    },
+    "events": []
+   },
+   "messages": [],
+   "log": [],
+   "after": {
+    "bids": {},
+    "history": [],
+    "confirm_mail": true,
+    "auto": {},
+    "alarms": {
+     "hour|ammunition_laser_mcb-25": {
+      "when_outbid": false,
+      "min": 30,
+      "last": 1790001000
+     }
+    },
+    "events": []
+   }
+  },
+  {
+   "name": "auto-limit",
+   "level": 0,
+   "owned": false,
+   "auction": {
+    "bids": {},
+    "history": [],
+    "confirm_mail": true,
+    "auto": {
+     "hour|ammunition_laser_mcb-25": {
+      "maximum": 5000,
+      "reported": 0
+     }
+    },
+    "alarms": {},
+    "events": []
+   },
+   "messages": [
+    [
+     "MessageCommand",
+     {
+      "displayTarget": 2,
+      "displayStyle": 1,
+      "messageModule": {
+       "message": {
+        "wildCardReplacements": [],
+        "baseKey": "Auction: MCB-25 reached the auto-bid limit.",
+        "baseKeyType": {
+         "typeValue": 0,
+         "_": "ReplacementTypeModule"
+        },
+        "textStyle": 0,
+        "_": "MessageKeyListWildcardModule"
+       },
+       "_": "WildcardMessageModule"
+      }
+     }
+    ]
+   ],
+   "log": [],
+   "after": {
+    "bids": {},
+    "history": [],
+    "confirm_mail": true,
+    "auto": {
+     "hour|ammunition_laser_mcb-25": {
+      "maximum": 5000,
+      "reported": 1790001000
+     }
+    },
+    "alarms": {},
+    "events": [
+     {
+      "maximum": 5000,
+      "required": 10000,
+      "no": 1,
+      "time": 1790000000,
+      "tip": "auto_limit",
+      "type": "hour",
+      "loot": "ammunition_laser_mcb-25"
+     }
+    ]
+   }
+  },
+  {
+   "name": "auto-limit-already-reported",
+   "level": 0,
+   "owned": false,
+   "auction": {
+    "bids": {},
+    "history": [],
+    "confirm_mail": true,
+    "auto": {
+     "hour|ammunition_laser_mcb-25": {
+      "maximum": 5000,
+      "reported": 1790001000
+     }
+    },
+    "alarms": {},
+    "events": []
+   },
+   "messages": [],
+   "log": [],
+   "after": {
+    "bids": {},
+    "history": [],
+    "confirm_mail": true,
+    "auto": {
+     "hour|ammunition_laser_mcb-25": {
+      "maximum": 5000,
+      "reported": 1790001000
+     }
+    },
+    "alarms": {},
+    "events": []
+   }
+  },
+  {
+   "name": "auto-owned-no-bid",
+   "level": 0,
+   "owned": true,
+   "auction": {
+    "bids": {},
+    "history": [],
+    "confirm_mail": true,
+    "auto": {
+     "hour|ship_vengeance": {
+      "maximum": 50000,
+      "reported": 0
+     }
+    },
+    "alarms": {},
+    "events": []
+   },
+   "messages": [],
+   "log": [],
+   "after": {
+    "bids": {},
+    "history": [],
+    "confirm_mail": true,
+    "auto": {
+     "hour|ship_vengeance": {
+      "maximum": 50000,
+      "reported": 0
+     }
+    },
+    "alarms": {},
+    "events": []
+   }
+  },
+  {
+   "name": "auto-already-leading",
+   "level": 0,
+   "owned": false,
+   "auction": {
+    "bids": {
+     "hour|ammunition_laser_mcb-25": {
+      "bid": 100000,
+      "end_time": 1790001000,
+      "time": 1789999940
+     }
+    },
+    "history": [],
+    "confirm_mail": true,
+    "auto": {
+     "hour|ammunition_laser_mcb-25": {
+      "maximum": 500000,
+      "reported": 0
+     }
+    },
+    "alarms": {},
+    "events": []
+   },
+   "messages": [],
+   "log": [],
+   "after": {
+    "bids": {
+     "hour|ammunition_laser_mcb-25": {
+      "bid": 100000,
+      "end_time": 1790001000,
+      "time": 1789999940
+     }
+    },
+    "history": [],
+    "confirm_mail": true,
+    "auto": {
+     "hour|ammunition_laser_mcb-25": {
+      "maximum": 500000,
+      "reported": 0
+     }
+    },
+    "alarms": {},
+    "events": []
+   }
+  }
+ ]
+}

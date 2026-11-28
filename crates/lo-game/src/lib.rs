@@ -604,6 +604,103 @@ impl Session {
         }
     }
 
+    /// `Auction.handle`: the ended periods' settlement (and the auto bids) before the reply.
+    fn auction_settle(
+        &mut self,
+        game: &Arc<Game>,
+        p: &mut Profile,
+        now: f64,
+        auto: bool,
+    ) -> Vec<Msg> {
+        Self::auction_settle_msgs(
+            game,
+            p,
+            &mut self.rng,
+            &mut self.menu.status_cache,
+            now,
+            auto,
+        )
+    }
+
+    /// `Auction.settle` + `Auction.auto` (the tick and the requests share it).
+    fn auction_settle_msgs(
+        game: &Arc<Game>,
+        p: &mut Profile,
+        rng: &mut Random,
+        menu: &mut serde_json::Map<String, Value>,
+        now: f64,
+        auto: bool,
+    ) -> Vec<Msg> {
+        let log = |s: &str| game.log(s);
+        let lang = game.shop.lang.clone();
+        let mut reward = |p: &mut Profile, loot: &str, n: i64| {
+            game.shop
+                .reward(
+                    &game.items,
+                    &game.ship_modules,
+                    &game.skill_tree,
+                    &game.settings,
+                    Some(&game.cal),
+                    p,
+                    rng,
+                    menu,
+                    loot,
+                    n,
+                    1,
+                    now,
+                    &log,
+                )
+                .unwrap_or_default()
+        };
+        let mut gain = |p: &mut Profile, kind: &str, n: i64| match kind {
+            "credits" => ranks::gain_currency(p, "credits", n, Some("auction_bookMoneyBack"), ""),
+            "uridium" => {
+                ranks::gain_currency(p, "uridium", n, Some("auction_bookMoneyBack"), "");
+                game.bank.accrue(p, n, Some("auction_bookMoneyBack"));
+            }
+            _ => {}
+        };
+        let mut money = |p: &Profile| game.shop.money_msgs(&game.items, p);
+        let mut mail = |p: &mut Profile, loot: &str, kind: &str, amount: i64, msg_type: i64| {
+            let extra = json!({"lootId": loot, "auctionType": kind, "amount": amount,
+                               "msgType": msg_type, "auctionId": 0});
+            let Some(extra) = extra.as_object() else {
+                return Vec::new();
+            };
+            let rec = crate::mail::add_record(p, now, 60, "", "", "", 0, extra, true);
+            vec![(
+                "UserMessageNewCommand".to_string(),
+                json!({"userMessageInfoCommand": crate::mail::info(p, &rec, true),
+                       "unreadCount": crate::mail::unread(p)}),
+            )]
+        };
+        let mut msgs = game.auction.settle(
+            &game.shop,
+            &game.items,
+            &game.settings,
+            p,
+            now,
+            &mut reward,
+            &mut gain,
+            &mut money,
+            &mut mail,
+            &lang,
+            &log,
+        );
+        if auto {
+            msgs.extend(game.auction.auto(
+                &game.shop,
+                &game.items,
+                &game.settings,
+                p,
+                now,
+                &lang,
+                &log,
+            ));
+        }
+        msgs
+    }
+
     async fn run(mut self) {
         self.game.log(&format!("connect {}", py_addr(self.addr)));
         let mut framer = Framer::new(true);
@@ -4102,8 +4199,10 @@ impl Session {
                     let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
                     let f = d.msg.to_json(true);
                     let log = |s: &str| game.log(s);
+                    let now = lo_core::pytime::now();
                     let menu = self.menu.status_cache.clone();
-                    game.auction.quick(
+                    let mut msgs = self.auction_settle(&game, &mut p, now, false);
+                    msgs.extend(game.auction.quick(
                         &game.shop,
                         &game.items,
                         &game.settings,
@@ -4114,9 +4213,10 @@ impl Session {
                         &mut self.rng,
                         &menu,
                         &f,
-                        lo_core::pytime::now(),
+                        now,
                         &log,
-                    )
+                    ));
+                    msgs
                 };
                 self.send_bundle(msgs, "sosyal: AuctionQuickBuyRequest")
                     .await
@@ -4128,15 +4228,18 @@ impl Session {
                     let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
                     let f = d.msg.to_json(true);
                     let log = |s: &str| game.log(s);
-                    game.auction.bid(
+                    let now = lo_core::pytime::now();
+                    let mut msgs = self.auction_settle(&game, &mut p, now, false);
+                    msgs.extend(game.auction.bid(
                         &game.shop,
                         &game.items,
                         &game.settings,
                         &mut p,
                         &f,
-                        lo_core::pytime::now(),
+                        now,
                         &log,
-                    )
+                    ));
+                    msgs
                 };
                 self.send_bundle(msgs, "sosyal: AuctionBidRequest").await
             }
@@ -4144,56 +4247,65 @@ impl Session {
                 // the auction window's lots and periods
                 let msgs = {
                     let game = self.game.clone();
-                    let p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
-                    game.auction.list_cmd(
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let now = lo_core::pytime::now();
+                    let mut msgs = self.auction_settle(&game, &mut p, now, false);
+                    msgs.extend(game.auction.list_cmd(
                         &game.shop,
                         &game.items,
                         &game.settings,
                         &p,
-                        lo_core::pytime::now(),
-                    )
+                        now,
+                    ));
+                    msgs
                 };
                 self.send_bundle(msgs, "sosyal: AuctionListRequest").await
             }
             "GetNamFIagRequest" => {
                 // the auction's "confirmation messages" switch
-                let open = {
-                    let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
-                    p.d["auction"]
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let now = lo_core::pytime::now();
+                    let mut msgs = self.auction_settle(&game, &mut p, now, false);
+                    let open = p.d["auction"]
                         .get("confirm_mail")
-                        .is_some_and(lo_core::settings::truthy)
+                        .is_some_and(lo_core::settings::truthy);
+                    msgs.push(("GetNamFlagCommand".to_string(), json!({"open": open})));
+                    msgs
                 };
-                self.send_bundle(
-                    vec![("GetNamFlagCommand".to_string(), json!({"open": open}))],
-                    "sosyal: GetNamFIagRequest",
-                )
-                .await
+                self.send_bundle(msgs, "sosyal: GetNamFIagRequest").await
             }
             "UpdateNamFIagRequest" => {
                 let open = d.msg.bool("open").unwrap_or(false);
-                {
-                    let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let now = lo_core::pytime::now();
+                    let mut msgs = self.auction_settle(&game, &mut p, now, false);
                     if !p.d["auction"].is_object() {
                         p.d["auction"] = json!({});
                     }
                     p.d["auction"]["confirm_mail"] = json!(open);
                     p.mark_dirty();
-                }
-                self.send_bundle(
-                    vec![(
+                    msgs.push((
                         "UpdateNamFIagCommand".to_string(),
                         json!({"open": open, "success": true}),
-                    )],
-                    "sosyal: UpdateNamFIagRequest",
-                )
-                .await
+                    ));
+                    msgs
+                };
+                self.send_bundle(msgs, "sosyal: UpdateNamFIagRequest").await
             }
             "AuctionTestRequest" => {
-                self.send_bundle(
-                    vec![("AuctionTestCommand".to_string(), json!({"args": []}))],
-                    "sosyal: AuctionTestRequest",
-                )
-                .await
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let now = lo_core::pytime::now();
+                    let mut msgs = self.auction_settle(&game, &mut p, now, false);
+                    msgs.push(("AuctionTestCommand".to_string(), json!({"args": []})));
+                    msgs
+                };
+                self.send_bundle(msgs, "sosyal: AuctionTestRequest").await
             }
             "HangarShipActivateShipRequest" => {
                 // switching ships in the hangar at the station (the reload that follows is not ported)
@@ -4840,6 +4952,37 @@ impl Session {
                     )
                 };
                 if !msgs.is_empty() && tick_tx.send(tick_game.encode_msgs(msgs)).is_err() {
+                    break;
+                }
+            }
+        });
+        // social.tick: the auction's ended periods, the rivals' answers and the auto bids every 5 s
+        let auction_game = game.clone();
+        let auction_tx = self.tx.clone();
+        let auction_alive = self.alive.clone();
+        tokio::spawn(async move {
+            let mut timer = tokio::time::interval(std::time::Duration::from_secs(5));
+            timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+            let mut rng = Random::default();
+            let mut menu = serde_json::Map::new();
+            while auction_alive.load(std::sync::atomic::Ordering::SeqCst) {
+                timer.tick().await;
+                let now = lo_core::pytime::now();
+                let msgs = {
+                    let mut p = auction_game
+                        .profile
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner());
+                    Session::auction_settle_msgs(
+                        &auction_game,
+                        &mut p,
+                        &mut rng,
+                        &mut menu,
+                        now,
+                        true,
+                    )
+                };
+                if !msgs.is_empty() && auction_tx.send(auction_game.encode_msgs(msgs)).is_err() {
                     break;
                 }
             }

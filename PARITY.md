@@ -42,7 +42,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 
 ### 1.4 `auction.py` (6)
 
-- [x] `AuctionBidRequest` — `tools/game_diff` auction_bid (lot inconnu, offre trop basse, offre acceptée avec `--money` ; `myBidList` identique) ; offre rivale et règlement à porter
+- [x] `AuctionBidRequest` — `tools/game_diff` auction_bid (lot inconnu, offre trop basse, offre acceptée avec `--money` ; `myBidList` identique) ; règlement, remboursement d'offre et rivaux couverts par la fixture `auction_settle`
 - [x] `AuctionListRequest` — `tools/game_diff` auction_list (`AuctionListCommand` identique hors compteurs de période, tolérés) ; lots/offres/achat immédiat à porter
 - [x] `AuctionQuickBuyRequest` — `tools/game_diff` auction_quick (achat à l'uridium, remboursement de l'offre en cours, lot invalide : messages identiques octet pour octet)
 - [x] `AuctionTestRequest` — `tools/game_diff` auction_test (`AuctionTestCommand` identique)
@@ -475,7 +475,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [x] | `armory.py` | 200 | lo-game::armory (`tools/game_diff` armory_*) |
 | [x] | `assembly.py` | 431 | lo-game::assembly (`tools/game_diff` asm_* ; liste de connexion, onglet Upgrade et filtres compris) |
 | [ ] | `astral.py` | 511 | à porter |
-| [~] | `auction.py` | 487 | listes, offres, achat immédiat, drapeau de courrier et rivaux virtuels (plans et mises semés) ; règlement de fin de période, courrier, auto-enchères et alarmes à faire |
+| [~] | `auction.py` | 487 | listes, offres, achat immédiat, drapeau de courrier, rivaux virtuels, règlement de fin de période (gagné, perdu, déjà possédé, lot retiré), remboursement d'offre dépassée, courrier de confirmation, auto-enchères et alarmes (fixture `auction_settle`) ; reste `refresh` (rechargement par l'éditeur de monde) et les offres des autres joueurs (serveur mono-joueur) |
 | [~] | `autopilot.py` | 181 | info et sauvegarde du pilote automatique ; vol automatique à faire |
 | [x] | `bank.py` | 48 | lo-game::bank (`tools/game_diff` bank_claim ; l'accumulation des gains d'uridium de la boutique est portée) |
 | [ ] | `battle_pass.py` | 309 | à porter |
