@@ -49,6 +49,23 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   `MapRegistry` à horloge fixe. **Reste à faire** : le même scénario sur le réseau (client simulé → serveur) et la
   comparaison avec OpenOrbit.
 
+## Jalon « identique à OpenOrbit » (goal du 2026-11-28)
+
+- [x] **1. Environnement OpenOrbit** — `pyproject.toml` d'OpenOrbit ne déclare aucune dépendance (le venv système est
+  indisponible : `python3-venv`/`ensurepip` absents, sans effet) ; `tools/game_diff/compare.py` tourne avec le python3
+  système. Seule différence : une ligne de démarrage propre à la machine (« payment buttons: could not listen on 443 »),
+  ajoutée aux lignes de démarrage ignorées. Sortie : `steps version,keepalive,version: 6 messages / 6, 8 log lines,
+  0 differences`.
+- [ ] **2. Conformité architecture** — corriger les écarts de « LibreOrbit - Conformité architecture » (crates, tâche par
+  carte, `MapCmd`/`SessionMsg`, `Progression`, `SaveStore`).
+- [ ] **3. Combat sans valeurs en dur** — dégâts, portée, cadence depuis `lasers.rs`/`GameData`, roquettes, bouclier, mines.
+- [ ] **4. Butin chiffré** — tables des boîtes, minerais, récompenses d'aliens, achat auto de clé verte.
+- [ ] **5. IA des aliens** — parité `alien.py` : poursuite, agressivité, vagues, respawn.
+- [ ] **6. Mort et réparation** — avec de vrais dégâts, plus aucune valeur de test.
+- [ ] **7. Scénario en Rust** — porter `tools/scenario/run.py` dans `lo-testkit` et supprimer la version Python.
+- [ ] **8. Comparaison finale** — scénario solo sur LibreOrbit et OpenOrbit via `game_diff` : 0 différence hors valeurs
+  aléatoires, celles-ci dans leurs plages.
+
 ## Critères de fin du jalon « jouable en solo »
 
 Scénario de référence, rejoué par `lo-testkit::scenario` (simulation) et par `tools/scenario/run.py` (serveur réel :

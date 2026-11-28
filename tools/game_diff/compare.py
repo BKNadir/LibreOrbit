@@ -60,7 +60,7 @@ CHROMIN_OLD = next((int(a.split('=', 1)[1]) for a in sys.argv[6:] if a.startswit
 # and recycle windows can be compared (the fork rolls a record with the global `random` otherwise)
 QFC_FIXED = '--qfc-fixed' in sys.argv[6:]
 SERVER = os.path.join(OO, 'server')
-STARTUP = ('settings:', 'world:', 'chat listening', 'gs listening')
+STARTUP = ('settings:', 'world:', 'chat listening', 'gs listening', '   payment buttons:')
 
 
 def make_save(tmp):
