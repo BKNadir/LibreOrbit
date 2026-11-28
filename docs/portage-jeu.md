@@ -18,6 +18,7 @@
 | Quêtes à la connexion (`quest.py` → `lo_game::quest` : liste, définitions avec l'état des conditions, offre du jour et de la semaine, marques de la minicarte) ; accepter, progresser, récompenses et minuteurs viendront avec le monde | ✅ identique (`tools/profile_diff`) |
 | Calendrier de connexion (`login_calendar.py` → `lo_game::login_calendar` : état du mois, `DailyLoginRewardDayCommand`, listes renouvelées chaque année) ; la réclamation viendra avec la boutique | ✅ identique (`tools/profile_diff`) |
 | Calendrier des événements (`event_calendar.py`, avec `event_appearances.py` et la partie événements de `settings.py`) | ✅ identique (`tools/calendar_diff`, voir ci-dessous) |
+| Modules de vaisseau (`ship_module.py` → `lo_game::ship_module` : données, modules instables tirés au hasard comme OpenOrbit, liste et choix de connexion, effets lus par l'équipement) | ✅ identique (`tools/ship_module_diff`) ; les requêtes du module viendront avec la boutique, les canons instables (`particle.py`) avec l'étape 9b |
 | Connexion (`LoginRequest`) et chargement de la carte (`ReadyRequest`) : paquets de connexion (`lo_game::bundles`) avec les systèmes déjà portés | ✅ branché ; il reste les systèmes non portés (ci-dessous) |
 | Simulation de la carte, combat, systèmes du jeu | à faire |
 
@@ -103,6 +104,26 @@ Pas encore porté : poursuite et tirs des aliens, combat, récompenses, ramassag
 capacités, zones d'exclusion des stations de clan. OpenOrbit tire ses emplacements au hasard sans graine : ils changent
 d'une partie à l'autre des deux côtés, la comparaison porte sur les nombres (journal `world: map 1, 45 NPCs, 20 bonus
 boxes, 80 ores` identique) et sur la forme des messages.
+
+## Modules de vaisseau
+
+`lo_game::ship_module` reprend `ship_module.py` : les données de `ship_modules.json` (modules normaux et instables), les
+emplacements de modules d'un vaisseau et les identifiants de vaisseau lus dans les données du client, et les modules
+instables. Chaque instance instable tire ses attributs et ses vaisseaux à la première lecture, avec les mêmes tirages que
+Python (`lo_core::pyrandom` : `choice`, `choices`, `sample`, `shuffle`, `randint`), puis les garde dans le profil
+(`unstable`, réparé au besoin comme OpenOrbit quand le nombre de droits d'une ancienne sauvegarde dépasse celui de la
+série). Les messages de connexion sont branchés : `UnstableModulesListCommand` et le choix « ne plus afficher » de la
+fenêtre Recycle (`RerollWindowSettingsModule`) après le paquet « ready ». Les effets (`mods`, `equip_allowed`,
+`type_taken`) et les textes du hangar (`ship_ids`, `modifiers_str`) sont prêts pour la boutique.
+
+Pas encore porté : les requêtes de la fenêtre Recycle (`UnstableModuleRerollRequest`, `UnstableModuleRestabiliseRequest`,
+`UnstableModuleRecycleRequest`, qui ont besoin de la boutique et de l'inventaire) et les canons et briseurs instables
+(`particle.py`, étape 9b).
+
+Vérification : `tools/ship_module_diff/compare.py` pose les mêmes questions à `ship_module.py` et à l'exemple
+`ship_module_query` : emplacements de chaque vaisseau, nature et type de chaque module, listes d'identifiants, et le
+tirage de chacun des 80 modules instables avec 6 graines identiques des deux côtés. Résultat : 869 requêtes,
+2 929 valeurs, **aucune différence**.
 
 ## Calendrier des événements
 

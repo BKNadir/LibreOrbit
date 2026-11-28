@@ -189,6 +189,74 @@ impl Random {
             x.swap(i, j);
         }
     }
+
+    /// `sample(population, k)`: `k` distinct elements, drawn exactly like CPython (`setsize` decides between the
+    /// partial shuffle of a copy and the set-based selection).
+    pub fn sample<T: Clone>(&mut self, population: &[T], k: usize) -> Vec<T> {
+        let n = population.len();
+        assert!(k <= n, "sample larger than population or is negative");
+        let setsize = if k > 5 {
+            21 + 4usize.pow(((k as f64 * 3.0).ln() / 4f64.ln()).ceil() as u32)
+        } else {
+            21
+        };
+        let mut result = Vec::with_capacity(k);
+        if n <= setsize {
+            let mut pool = population.to_vec();
+            for i in 0..k {
+                let j = self.randbelow((n - i) as u64) as usize;
+                result.push(pool[j].clone());
+                pool[j] = pool[n - i - 1].clone();
+            }
+        } else {
+            let mut selected = std::collections::HashSet::with_capacity(k);
+            for _ in 0..k {
+                let mut j = self.randbelow(n as u64) as usize;
+                while !selected.insert(j) {
+                    j = self.randbelow(n as u64) as usize;
+                }
+                result.push(population[j].clone());
+            }
+        }
+        result
+    }
+
+    /// `choices(population, weights, k=k)`: `k` draws with `bisect_right` over the accumulated weights.
+    pub fn choices<T: Clone>(&mut self, population: &[T], weights: &[f64], k: usize) -> Vec<T> {
+        assert_eq!(
+            population.len(),
+            weights.len(),
+            "choices: weights and population differ in length"
+        );
+        let n = population.len();
+        if n == 0 {
+            return Vec::new();
+        }
+        let mut cum = Vec::with_capacity(n);
+        let mut acc = 0.0;
+        for w in weights {
+            acc += *w;
+            cum.push(acc);
+        }
+        let total = cum[n - 1];
+        assert!(total > 0.0, "choices: total of weights must be > 0");
+        (0..k)
+            .map(|_| {
+                let x = self.random() * total;
+                // bisect_right(cum, x, 0, n - 1)
+                let (mut lo, mut hi) = (0usize, n - 1);
+                while lo < hi {
+                    let mid = (lo + hi) / 2;
+                    if x < cum[mid] {
+                        hi = mid;
+                    } else {
+                        lo = mid + 1;
+                    }
+                }
+                population[lo].clone()
+            })
+            .collect()
+    }
 }
 
 #[cfg(test)]
@@ -227,5 +295,27 @@ mod tests {
         assert_eq!(*r.choice(&['a', 'b', 'c', 'd', 'e', 'f']), 'd');
         assert_eq!(r.randrange(-5, 1000), 448);
         assert_eq!(r.getrandbits(64), 15927155559309870078);
+    }
+
+    #[test]
+    fn sample_and_choices() {
+        // python3: r = random.Random(42); r.sample(list(range(20)), 5)
+        let v: Vec<i32> = (0..20).collect();
+        assert_eq!(Random::new(42).sample(&v, 5), [3, 0, 8, 7, 16]);
+        // r = random.Random(42); r.choices((0, 1, 2), (6, 3, 1), k=6)
+        assert_eq!(
+            Random::new(42).choices(&[0i64, 1, 2], &[6.0, 3.0, 1.0], 6),
+            [1, 0, 0, 0, 1, 1]
+        );
+        // r = random.Random(7); r.sample(list(range(100)), 3) — the set-based branch
+        let w: Vec<i32> = (0..100).collect();
+        assert_eq!(Random::new(7).sample(&w, 3), [41, 19, 50]);
+        // r = random.Random(7); r.choices(list('abcd'), (1, 2, 3, 4), k=8)
+        assert_eq!(
+            Random::new(7).choices(&['a', 'b', 'c', 'd'], &[1.0, 2.0, 3.0, 4.0], 8),
+            ['c', 'b', 'd', 'a', 'c', 'c', 'a', 'c']
+        );
+        // r = random.Random(3); r.sample(list(range(6)), 3)
+        assert_eq!(Random::new(3).sample(&[0, 1, 2, 3, 4, 5], 3), [1, 4, 5]);
     }
 }

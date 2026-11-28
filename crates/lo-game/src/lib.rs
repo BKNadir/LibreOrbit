@@ -19,18 +19,20 @@ pub mod map_links;
 pub mod quest;
 pub mod ranks;
 pub mod ship_ability;
+pub mod ship_module;
 pub mod social;
 pub mod technology;
 pub mod templates;
 pub mod world;
 
 use bundles::{Msg, Templates};
-use lo_core::settings::Settings;
+use lo_core::pyrandom::Random;
+use lo_core::settings::{Settings, truthy};
 use lo_core::{GameData, Layout, LogDir};
 use lo_protocol::display::{fmt, redact, secrets_of};
 use lo_protocol::{Framer, Spec, Struct, frame};
 use lo_save::Profile;
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -119,6 +121,8 @@ pub struct Game {
     pub ranks: ranks::Ranks,
     pub quests: quest::QuestData,
     pub world_data: world::WorldData,
+    /// The ship module data and the unstable module reads (`ship_module.py`).
+    pub ship_modules: ship_module::ShipModules,
     /// The player's profile (the server's own player).
     pub profile: Mutex<Profile>,
 }
@@ -150,6 +154,7 @@ impl Game {
         let ranks = ranks::Ranks::load(&data)?;
         let quests = quest::QuestData::load(&data)?;
         let world_data = world::WorldData::load(&data)?;
+        let ship_modules = ship_module::ShipModules::load(&data)?;
         let mut cal = event_calendar::EventCalendar::load(&data, settings.clone())?;
         cal.configure(args);
         let profile_path = cfg
@@ -172,6 +177,7 @@ impl Game {
             ranks,
             quests,
             world_data,
+            ship_modules,
             profile: Mutex::new(profile),
         })
     }
@@ -297,6 +303,8 @@ struct Session {
     secrets: Vec<String>,
     menu: templates::MenuState,
     quest: quest::Quests,
+    /// Python's global `random` for the systems that draw (the unstable modules roll on first look).
+    rng: Random,
     /// The login bundle was sent; the ready bundle answers the next `ReadyRequest`.
     map_pending: bool,
     ready_n: u32,
@@ -324,6 +332,7 @@ impl Session {
             secrets: Vec::new(),
             menu: templates::MenuState::default(),
             quest: quest::Quests::default(),
+            rng: Random::default(),
             map_pending: false,
             ready_n: 0,
         }
@@ -450,7 +459,15 @@ impl Session {
                         .cloned()
                         .unwrap_or(Value::Null);
                     let w = game.world(&seed, lo_core::pytime::now());
-                    bundles::login_batch(&w, &mut p, &mut self.menu, "ready", true)
+                    let mut msgs = bundles::login_batch(&w, &mut p, &mut self.menu, "ready", true);
+                    // game.py ReadyRequest: the Restabilize list and the Recycle "don't show again" choice (`unstable`)
+                    let (name, list) = game.ship_modules.list_cmd(&mut p, &mut self.rng);
+                    msgs.push((name, list));
+                    msgs.push((
+                        "RerollWindowSettingsModule".to_string(),
+                        json!({"rerollPopupSettings": game.ship_modules.reroll_popup(&p)}),
+                    ));
+                    msgs
                 };
                 self.send_bundle(msgs, "ready bundle").await?;
                 if self.world.is_none() {
@@ -481,6 +498,21 @@ impl Session {
                     w.lock()
                         .unwrap_or_else(|e| e.into_inner())
                         .on_move(&f, lo_core::pytime::now());
+                }
+                Ok(())
+            }
+            "RerollWindowSettingsRequest" => {
+                // the Recycle window's "don't show again" choice (`RerollWindowSettingsRequest`)
+                let v = d
+                    .msg
+                    .get("rerollWindowSettingsModule")
+                    .map(|v| v.to_json())
+                    .unwrap_or(Value::Null);
+                let v = if truthy(&v) { v } else { json!({}) };
+                {
+                    let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    p.d["reroll_settings"] = v;
+                    p.mark_dirty();
                 }
                 Ok(())
             }

@@ -67,6 +67,11 @@ mod sys {
             gmtoff: tm.tm_gmtoff as i64,
         })
     }
+
+    /// The UTC offset in seconds (east > 0) of a UNIX second, without going through `localtime` (`zones` needs it).
+    pub fn offset(u: i64) -> Option<i64> {
+        localtime(u).map(|x| x.gmtoff)
+    }
 }
 
 #[cfg(not(unix))]
@@ -82,6 +87,13 @@ mod sys {
             isdst: -gmtoff != super::zones().0,
             gmtoff,
         })
+    }
+
+    /// The UTC offset in seconds (east > 0) of a UNIX second, without going through `localtime`: `localtime` asks
+    /// `zones`, so `zones` must ask this instead (asking `localtime` there locked the `OnceLock` up).
+    pub fn offset(u: i64) -> Option<i64> {
+        let dt = Local.timestamp_opt(u, 0).single()?;
+        Some(dt.offset().fix().local_minus_utc() as i64)
     }
 }
 
@@ -100,8 +112,8 @@ pub fn zones() -> (i64, i64) {
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| d.as_secs() as i64);
         let t = now / YEAR * YEAR;
-        let jan = -sys::localtime(t).map_or(0, |x| x.gmtoff);
-        let jul = -sys::localtime(t + YEAR / 2).map_or(0, |x| x.gmtoff);
+        let jan = -sys::offset(t).unwrap_or(0);
+        let jul = -sys::offset(t + YEAR / 2).unwrap_or(0);
         if jan < jul { (jul, jan) } else { (jan, jul) }
     })
 }
@@ -196,4 +208,19 @@ pub fn hours(h: f64) -> TimeDelta {
 pub fn weekday(d: NaiveDate) -> i64 {
     use chrono::Datelike;
     i64::from(d.weekday().num_days_from_monday())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn local_time_is_available() {
+        // `zones` and `localtime` read each other's answers: the time zone must be read through `sys::offset`, else the
+        // `OnceLock` deadlocks on Windows and the first local-time conversion of the game server hangs.
+        let _ = zones();
+        assert!(localtime(0).is_some());
+        assert!(from_timestamp(1773576000.0).is_some());
+        assert!(date_from_timestamp(1773576000.0).is_some());
+    }
 }
