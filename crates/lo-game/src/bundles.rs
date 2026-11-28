@@ -236,6 +236,7 @@ pub struct World<'a> {
     pub markers: &'a LoginMarkers,
     pub cal: &'a EventCalendar,
     pub settings: &'a Settings,
+    pub bank: &'a crate::bank::Bank,
     pub quests: &'a QuestData,
     pub seed: &'a Value,
     pub now: f64,
@@ -450,6 +451,8 @@ pub fn with_systems(w: &World, p: &mut Profile, quest: &mut Quests, msgs: Vec<Ms
             "DailyLoginRewardDayCommand" if login_calendar::claimed_today(p, w.now) => {}
             // the contacts window's list from the profile (contacts.py)
             "ContactListInitializationCommand" => out.push(contacts::login_cmd(p)),
+            // the bank's accumulated uridium (bank.py)
+            "UridiumBankInfoCommand" => out.push(w.bank.info_cmd(p)),
             _ => match social::login_replace(&n, &f, p, social::CHAT_PORT, None) {
                 Some(rep) => out.extend(rep),
                 None => out.push((n, f)),

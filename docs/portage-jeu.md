@@ -315,6 +315,17 @@ connexion (`ContactListInitializationCommand`) est reconstruite depuis le profil
 contact_request:5:Other,contact_request:6:Other,contact_list:0"` — liste de connexion, filtres, liste, blocage et
 déblocage identiques, profils identiques.
 
+## Banque d'uridium (`UridiumBankClaimRequest`)
+
+`bank.rs` reprend `bank.py` : `UridiumBankInfoCommand` (maximum, valeur, prix en crédits au-delà du minimum,
+`secondsLeft -1`) remplace le message enregistré à la connexion, et la requête achète l'accumulation —
+crédits débités, uridium ajouté (historique `title_uridium_bank`), banque remise à zéro, `money_msgs` puis l'état —
+ou refuse avec `Uridium Bank: could not claim (accumulated N, credits N / N)`. Vérification :
+`tools/game_diff … "version,login,ready,bank"` (refus, 23 octets) et `… "bank,bank" --bank=1500 --money=1000000`
+(achat 4 messages/170 octets puis refus) — journaux identiques, profil identique (850 000 crédits, 1 001 500 U,
+banque 0). Non branché : l'accumulation automatique sur les gains (`BANK.accrue` dans `Profile.gain`), à ajouter aux
+chemins d'uridium gagné.
+
 ## Messagerie, lecture (`UserMessageInitRequest`, `UserMessageGetTargetRequest`, `UserMessageInboxListRequest`, `UserMessageOutboxListRequest`, `BlackListGetRequest`)
 
 `mail.rs` reprend `Mail.info` (champs communs, pièces jointes `LootModule`, `isReceived` 0/1/2, les quatre types

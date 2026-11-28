@@ -463,6 +463,7 @@ fn main() {
                         .with("ranking", rk),
                 );
             }
+            "bank" => p.send(Struct::new("UridiumBankClaimRequest")),
             "evoucher" => p.send(Struct::new("EvoucherHistoryListRequest")),
             "quest_privilege" => {
                 let qid: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);

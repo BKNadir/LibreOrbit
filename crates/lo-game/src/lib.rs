@@ -6,6 +6,7 @@
 
 pub mod admin_mode;
 pub mod assembly;
+pub mod bank;
 pub mod booster;
 pub mod bundles;
 pub mod combat_items;
@@ -144,6 +145,8 @@ pub struct Game {
     pub shop: shop::Shop,
     /// The pilot skill tree's login state (`skill_tree.py`).
     pub skill_tree: skill_tree::SkillTree,
+    /// The Uridium Bank (`bank.py`).
+    pub bank: bank::Bank,
     /// The ranking reward tables (`rankings.py`).
     pub rankings: rankings::Rankings,
     /// `daily_login.json`: the months' rewards of the daily login calendar.
@@ -190,6 +193,7 @@ impl Game {
         let ship_modules = ship_module::ShipModules::load(&data)?;
         let shop = shop::Shop::load(&data)?;
         let assembly = assembly::Assembly::load(&data)?;
+        let bank = bank::Bank::load(&data)?;
         let rankings = rankings::Rankings::load(&data)?;
         let daily_months = data
             .raw("daily_login.json")
@@ -221,6 +225,7 @@ impl Game {
             world_data,
             ship_modules,
             assembly,
+            bank,
             rankings,
             daily_months,
             shop,
@@ -238,6 +243,7 @@ impl Game {
             markers: &self.markers,
             cal: &self.cal,
             settings: &self.settings,
+            bank: &self.bank,
             quests: &self.quests,
             seed,
             now,
@@ -2459,6 +2465,16 @@ impl Session {
                     vec![ranks::balance(&p, &f)]
                 };
                 self.send_bundle(msgs, "account history").await
+            }
+            "UridiumBankClaimRequest" => {
+                // the accumulation bought with credits (the bank empties)
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let log = |s: &str| game.log(s);
+                    game.bank.claim(&game.shop, &game.items, &mut p, &log)
+                };
+                self.send_bundle(msgs, "Uridium Bank").await
             }
             "HintWindowClosedRequest" => {
                 // the real server does not reply; a closed hint must not open again (hints_closed)

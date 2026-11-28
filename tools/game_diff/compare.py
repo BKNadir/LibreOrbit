@@ -20,6 +20,8 @@ ORES = next((int(a.split('=', 1)[1]) for a in sys.argv[6:] if a.startswith('--or
 MONEY = next((int(a.split('=', 1)[1]) for a in sys.argv[6:] if a.startswith('--money=')), None)
 # `--loot=<lootId>:<n>` (repeatable): stored resources in the test profile (so upgrades and rewards can be compared)
 LOOT = [(l, int(n)) for a in sys.argv[6:] if a.startswith('--loot=') for l, n in [a.split('=', 1)[1].rsplit(':', 1)]]
+# `--bank=N`: accumulated uridium in the test profile (so the Uridium Bank claim can be compared)
+BANK = next((int(a.split('=', 1)[1]) for a in sys.argv[6:] if a.startswith('--bank=')), None)
 SERVER = os.path.join(OO, 'server')
 STARTUP = ('settings:', 'world:', 'chat listening', 'gs listening')
 
@@ -127,7 +129,9 @@ def main():
         profile['pilot']['credits'] = profile['pilot']['uridium'] = MONEY
     for loot, n in LOOT:
         profile.setdefault('other_items', {})[loot] = n
-    if ORES is not None or MONEY is not None or LOOT:
+    if BANK is not None:
+        profile['bank'] = BANK
+    if ORES is not None or MONEY is not None or LOOT or BANK is not None:
         with open(profile_path, 'w', encoding='utf8') as fh:
             json.dump(profile, fh)
     py, pyl = run('python', base)

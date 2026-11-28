@@ -41,6 +41,7 @@ DONE = {
     'player_profile.py|UIWindowUpdateRequest': "`tools/game_diff` window_update (position dans `ui` identique, sans réponse) ; fenêtres d'événement non portées",
     'SlotBarConfigSetRequest': "`tools/game_diff` slotbar (échange et retrait, `MenuInitializationCommand` identique octet pour octet) ; événements de quête `slot_bar` non portés",
     'EvoucherHistoryListRequest': "`tools/game_diff` evoucher (`EvoucherHistoryListCommand` liste vide identique)",
+    'UridiumBankClaimRequest': "`tools/game_diff` bank (refus sans accumulation, achat avec `--bank` : journal, monnaie et `UridiumBankInfoCommand` identiques) ; accumulation sur les gains à brancher",
     'RankRewardRequest': "`tools/game_diff` rank_reward (tables 2/3/5/7/9/12 identiques octet pour octet, plage vide, type sans table -> `unanswered`)",
     'GroupInvitationBlockToggleRequest': "`tools/game_diff` invite_block (`InvitationBlockModule` identique, profil identique après trois bascules)",
     'UserMessageInitRequest': "`tools/game_diff` mail_init (`UserMessageInitCommand` identique)",
