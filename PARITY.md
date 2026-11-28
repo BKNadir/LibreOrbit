@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **172 / 295** cases cochées, soit **160 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **173 / 295** cases cochées, soit **161 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
 - Modules Python : **14 complets**, 15 partiels,
   86 à faire.
@@ -225,7 +225,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 
 ### 1.14 `gm_console.py` (1)
 
-- [ ] `CCInitRequest`
+- [x] `CCInitRequest` — `tools/game_diff` cc_init (console désactivé : journal `GM console off ...` et envoi vide `GM console: CCInitRequest (0 messages, 0 bytes)` identiques) ; console activée et commandes à porter
 
 ### 1.15 `group.py` (12)
 

@@ -1098,3 +1098,12 @@ tirage) ne répondent rien, comme le fork (`handle` renvoie une liste vide). Vé
 "version,login,recall_action,recall_claim,recall_claimall,recall_level,recall_mission,recall_refresh"` — seule la
 réponse d'action part, identique octet pour octet. Le passe ouvert (fenêtre, niveaux, missions, récompenses) reste à
 porter.
+
+## Console GM, désactivée (`CCInitRequest`)
+
+`gm_console.rs` couvre le cas où le panneau n'a pas activé `gm_console` : `CCInitRequest` (et `CCommandRequest`)
+journalise `GM console off (panel: Developer > GM console): <requête>` puis renvoie une liste vide ; `game.py` envoie
+tout de même cette liste vide et journalise `GM console: CCInitRequest (0 messages, 0 bytes)`, ce que le portage
+reproduit (envoi de zéro octet compris). Vérification : `tools/game_diff … "version,login,cc_init"` — les deux lignes
+de journal et l'absence de commande sont identiques. La console activée (liste des commandes, téléportation,
+apparition, objets, quêtes, portes) reste à porter.

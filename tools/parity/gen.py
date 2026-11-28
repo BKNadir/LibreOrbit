@@ -66,6 +66,7 @@ DONE = {
     'RecallBattlePassLevelPurchaseRequest': "`tools/game_diff` recall_level (hors événement : silence identique)",
     'RecallBattlePassMissionRequest': "`tools/game_diff` recall_mission (hors événement : silence identique)",
     'RecallBattlePassMissionRefreshRequest': "`tools/game_diff` recall_refresh (hors événement : silence identique)",
+    'CCInitRequest': "`tools/game_diff` cc_init (console désactivé : journal `GM console off ...` et envoi vide `GM console: CCInitRequest (0 messages, 0 bytes)` identiques) ; console activée et commandes à porter",
     'GalaxyGateBuilderInfoRequest': "`tools/game_diff` gate_info (fenêtre identique octet pour octet, bonus de la période et pourcentages compris ; `countdown` à la tolérance d'horloge) ; spirales et préparation de porte à faire",
     'ArmoryUnlockInfoRequest': "`tools/game_diff` armory_info (13690 octets identiques : pools, probabilités, groupes, comptes)",
     'ArmoryUnlockSelectGroupRequest': "`tools/game_diff` armory_select (verrou posé, refus de changer de vaisseau avec `armoryunlock_draw_prompt`, groupe hors plage : `ArmoryUnlockInfoCommand` identiques)",

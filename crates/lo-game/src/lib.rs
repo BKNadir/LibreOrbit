@@ -21,6 +21,7 @@ pub mod event_calendar;
 pub mod event_rankings;
 pub mod extras;
 pub mod gates;
+pub mod gm_console;
 pub mod inventory;
 pub mod items;
 pub mod login_calendar;
@@ -171,6 +172,8 @@ pub struct Game {
     pub rankings: rankings::Rankings,
     /// `daily_login.json`: the months' rewards of the daily login calendar.
     pub daily_months: Value,
+    /// The GM console (disabled unless the panel enables it).
+    pub gm_console: gm_console::GmConsole,
     /// Return of Hero's Battle Pass (`return_pass.py`).
     pub return_pass: return_pass::ReturnPass,
     /// The Battle Pass (`battle_pass.py`).
@@ -230,6 +233,7 @@ impl Game {
         let synthesis = synthesis::Synthesis::load(&data)?;
         let battle_pass = battle_pass::BattlePass::new();
         let return_pass = return_pass::ReturnPass::load(&data)?;
+        let gm_console = gm_console::GmConsole::new();
         let auction = auction::Auction::load(&data)?;
         let autopilot = autopilot::Autopilot::load(&data)?;
         let gates = gates::Gates::load(&data)?;
@@ -272,6 +276,7 @@ impl Game {
             synthesis,
             battle_pass,
             return_pass,
+            gm_console,
             auction,
             autopilot,
             gates,
@@ -1304,6 +1309,22 @@ impl Session {
                         self.send_bundle(msgs, &note).await
                     }
                     Some(_) => Ok(()),
+                    None => {
+                        self.game.log(&format!("   unanswered: {name}"));
+                        Ok(())
+                    }
+                }
+            }
+            "CCInitRequest" | "CCommandRequest" => {
+                let kind = name.to_string();
+                let msgs = {
+                    let game = self.game.clone();
+                    let log = |s: &str| game.log(s);
+                    game.gm_console.handle(&kind, &game.settings, &log)
+                };
+                match msgs {
+                    // game.py always sends here, so even an empty answer is logged
+                    Some(msgs) => self.send_bundle(msgs, &format!("GM console: {name}")).await,
                     None => {
                         self.game.log(&format!("   unanswered: {name}"));
                         Ok(())
