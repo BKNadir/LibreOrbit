@@ -584,6 +584,90 @@ impl Shop {
         })
     }
 
+    /// `change_formation`: a formation from the shortcut bar (`MenuActionRequest drone_formation_*`). The wait between
+    /// two changes reads the profile's cooldown group; starting it needs the world's item timers, which are not ported,
+    /// so a change does not start a timer yet.
+    #[allow(clippy::too_many_arguments)]
+    pub fn change_formation(
+        &self,
+        items: &ItemData,
+        modules: &ShipModules,
+        skills: &crate::skill_tree::SkillTree,
+        settings: &Settings,
+        cal: Option<&EventCalendar>,
+        p: &mut Profile,
+        rng: &mut Random,
+        menu: &Map<String, Value>,
+        loot: &str,
+        now: f64,
+        log: &dyn Fn(&str),
+    ) -> Option<Vec<Msg>> {
+        let owned = loot == "drone_formation_default"
+            || p.d["formations"]
+                .as_array()
+                .is_some_and(|a| a.iter().any(|x| x.as_str() == Some(loot)));
+        if !owned {
+            log(&format!("   no formation: {loot}"));
+            return Some(Vec::new());
+        }
+        let Some(info) = items.e["formations"].get(loot) else {
+            return None;
+        };
+        let new = info["id"].as_i64().unwrap_or(0);
+        let old = p.d.get("formation").and_then(Value::as_i64).unwrap_or(0);
+        if old == new {
+            return Some(Vec::new());
+        }
+        let need = items.e["formation_rules"]
+            .get(loot)
+            .and_then(|r| r.get("min_drones"))
+            .and_then(Value::as_i64)
+            .unwrap_or(0);
+        let drones = p.d["drones"].as_array().map_or(0, Vec::len) as i64;
+        if drones < need {
+            log(&format!(
+                "   no formation: {loot} (at least {need} drones needed)"
+            ));
+            return Some(Vec::new());
+        }
+        let group = items.e["combat_items"]["formation"]["cooldown_group"]
+            .as_i64()
+            .unwrap_or(47)
+            .to_string();
+        let ready =
+            p.d.get("cooldown_groups")
+                .and_then(|c| c.get(&group))
+                .and_then(Value::as_array)
+                .and_then(|a| a.first())
+                .and_then(Value::as_f64)
+                .unwrap_or(0.0);
+        if now < ready {
+            log(&format!(
+                "   formation change refused: still cooling down ({loot})"
+            ));
+            return Some(Vec::new());
+        }
+        p.d["formation"] = json!(new);
+        p.mark_dirty();
+        let mut msgs: Vec<Msg> = vec![(
+            "DroneFormationChangeCommand".to_string(),
+            json!({"uid": p.user_id().unwrap_or(0), "selectedFormationId": new}),
+        )];
+        for (k, v) in items.e["formations"].as_object().into_iter().flatten() {
+            if v["id"].as_i64() == Some(old) || v["id"].as_i64() == Some(new) {
+                if let Some(st) = formation_menu_status(items, p, menu, k) {
+                    msgs.push(("MenuItemStatusCommand".to_string(), Value::Object(st)));
+                }
+            }
+        }
+        msgs.extend(self.drone_msgs(items, p));
+        msgs.extend(crate::stats::apply_stats(
+            items, modules, skills, settings, p, rng, now, cal,
+        ));
+        log(&format!("   formation: {loot} ({new})"));
+        Some(msgs)
+    }
+
     /// `favourite`: a star in the hangar (`HangarShipFavouriteRequest`); the hangar list follows a success.
     #[allow(clippy::too_many_arguments)]
     pub fn favourite(

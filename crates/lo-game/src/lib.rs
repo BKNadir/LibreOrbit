@@ -739,6 +739,34 @@ impl Session {
                         }
                     };
                 }
+                // a formation from the bar (`change_formation`)
+                if self.game.items.e["formations"].get(mid.as_str()).is_some() {
+                    let msgs = {
+                        let game = self.game.clone();
+                        let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                        let log = |s: &str| game.log(s);
+                        game.shop.change_formation(
+                            &game.items,
+                            &game.ship_modules,
+                            &game.skill_tree,
+                            &game.settings,
+                            Some(&game.cal),
+                            &mut p,
+                            &mut self.rng,
+                            &self.menu.status_cache,
+                            &mid,
+                            lo_core::pytime::now(),
+                            &log,
+                        )
+                    };
+                    return match msgs {
+                        Some(msgs) if !msgs.is_empty() => {
+                            self.send_bundle(msgs, "shop/hangar: MenuActionRequest")
+                                .await
+                        }
+                        Some(_) | None => Ok(()),
+                    };
+                }
                 self.game.log(
                     "   LibreOrbit: MenuActionRequest (not a quick buy) not ported yet, no reply",
                 );

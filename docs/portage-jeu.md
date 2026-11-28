@@ -280,6 +280,17 @@ ports 8077, 8090, 8081 et 7771 écoutent ensemble, `/api/ping` répond, `gs.log`
 `--profile=`, `--settings=`…). Le panneau n'ouvre pas encore la fenêtre du navigateur et ne pilote pas les services
 (ses points d'accès restent à porter).
 
+## Formations depuis la barre (`MenuActionRequest drone_formation_*`)
+
+`shop.rs::change_formation` : formation possédée (ou standard), nombre minimal de drones (`formation_rules`), attente
+entre deux changements lue dans `cooldown_groups` du profil, puis `DroneFormationChangeCommand`, l'état des deux
+formations sur la barre, les drones de l'espace et `apply_stats`. `MenuActionRequest` route les identifiants de
+formation vers lui.
+
+Limite : le minuteur de 2 s entre deux changements est démarré par `world.py` (items) ; la simulation ne le gère pas
+encore, donc un changement n'arme pas l'attente et les messages du minuteur manquent. Le refus (drones insuffisants)
+est identique au fork ; le succès reste à comparer quand les minuteurs d'objets du monde seront portés.
+
 ## Monde de la carte (premier morceau)
 
 `lo_game::world` reprend le début de `world.py` : à la première `ReadyRequest`, les aliens de la carte (`npc.json`,
