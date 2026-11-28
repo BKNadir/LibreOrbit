@@ -312,6 +312,7 @@ fn main() {
                     &p,
                     str_of("category"),
                     q["now"].as_f64().unwrap_or(0.0),
+                    None,
                 )
                 .map_or(Value::Null, |(n, f)| serde_json::json!([n, f])),
             "update_msgs" => {

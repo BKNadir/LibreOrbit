@@ -4,6 +4,7 @@
 //! `{"dir": "<-", "name": "...", "fields": {...}}` (the JSON form of `protocol.py`). Used to compare LibreOrbit with OpenOrbit.
 //!
 //! Steps (comma-separated, default `version,login,ready,keepalive`): `version`, `login`, `ready`, `keepalive`,
+//! `shoplists` (a `ShopItemListRequest` for each shop category), `shoplist:<category>`,
 //! `move:<x>:<y>` (from the last known position), `wait:<seconds>`. After each step the replies are read until the server
 //! has been quiet for 1.5 s after its first reply, or 15 s without any (`wait` reads for the whole time).
 
@@ -163,6 +164,30 @@ fn main() {
                         .with("targetX", tx)
                         .with("targetY", ty),
                 );
+            }
+            "shoplists" => {
+                // every category the recorded server's shop has (`data/defaults/responses.json`)
+                for cat in [
+                    "ammunition",
+                    "booster",
+                    "customization",
+                    "drone",
+                    "extras",
+                    "generator",
+                    "laser",
+                    "petgear",
+                    "protocol",
+                    "ship",
+                    "shipdesign",
+                ] {
+                    p.send(Struct::new("ShopItemListRequest").with("category", cat));
+                    p.read(None);
+                }
+                continue;
+            }
+            "shoplist" => {
+                let cat = parts.get(1).copied().unwrap_or("");
+                p.send(Struct::new("ShopItemListRequest").with("category", cat));
             }
             "wait" => {
                 let s: f64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(1.0);

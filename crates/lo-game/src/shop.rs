@@ -3,6 +3,7 @@
 //! (`particle.py`) are not ported, so their `star` is 0.
 
 use crate::bundles::Msg;
+use crate::event_calendar::EventCalendar;
 use crate::inventory;
 use crate::items::ItemData;
 use crate::ship_module::ShipModules;
@@ -46,6 +47,15 @@ pub struct Shop {
     appearance_setting: Option<String>,
     /// The keyed boxes' keys (`loot.KEYS`), sold in the shop.
     loot_keys: HashSet<String>,
+    /// The formations' sale rules (`FORM_RULES`: minimum drones, weekly sale calendar).
+    formation_rules: Map<String, Value>,
+    /// The recorded shop's weekly offers (`SALE_RULES`: level-up and subscription sales).
+    sale_rules: Map<String, Value>,
+    /// The Stellar Pathfinder packages (`stores.SP['packages']`) and their level window.
+    sp_pkg: HashSet<String>,
+    sp_level: (i64, Option<i64>),
+    /// The Returnee campaign's length (`stores.RL['duration_days']`).
+    returnee_days: i64,
 }
 
 impl Shop {
@@ -123,6 +133,39 @@ impl Shop {
             .flatten()
             .filter_map(|(_, b)| b["key"].as_str().map(str::to_string))
             .collect();
+        // `stores.py`: the Stellar packages' level window and the Returnee campaign's length
+        let stores = data.raw("stores.json").unwrap_or(Value::Null);
+        let sp_pkg = stores["stellar"]["packages"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|p| p["lootId"].as_str().map(str::to_string))
+            .collect();
+        let level = stores["stellar"]["level"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        let sp_level = (
+            level.first().and_then(Value::as_i64).unwrap_or(1),
+            level.get(1).and_then(Value::as_i64),
+        );
+        let returnee_days = stores["returnee"]["duration_days"].as_i64().unwrap_or(15);
+        // `SALE_RULES`: the recorded shop's weekly offers (event_calendar levelup_sale / subscription_sale)
+        let mut sale_rules = Map::new();
+        for suffix in ["s", "m", "l", "xl"] {
+            sale_rules.insert(
+                format!("package_event-deal-levelup-{suffix}"),
+                json!({"calendar": "levelup_sale"}),
+            );
+        }
+        sale_rules.insert(
+            "deal_best-subscription".into(),
+            json!({"calendar": "subscription_sale"}),
+        );
+        let formation_rules = items["formation_rules"]
+            .as_object()
+            .cloned()
+            .unwrap_or_default();
         Ok(Shop {
             tpl_ids,
             assembly_ingredients,
@@ -138,6 +181,11 @@ impl Shop {
             appearance_looks,
             appearance_setting,
             loot_keys,
+            formation_rules,
+            sale_rules,
+            sp_pkg,
+            sp_level,
+            returnee_days,
         })
     }
 
@@ -567,6 +615,120 @@ impl Shop {
         self.in_shop(settings, loot)
     }
 
+    /// `gate_ok` with the stores' hooks (`stores.shop_gate`, bound to the shop in `stores.py`): the row's
+    /// event calendar, the Stellar packages' level window, the once-only rows already bought.
+    fn gate_ok_at(
+        &self,
+        settings: &Settings,
+        cal: &EventCalendar,
+        p: &Profile,
+        loot: &str,
+        now: f64,
+    ) -> bool {
+        if !self.gate_ok(settings, loot) {
+            return false;
+        }
+        let entry = self
+            .extra_entry
+            .get(loot)
+            .or_else(|| self.formation_rules.get(loot))
+            .or_else(|| self.sale_rules.get(loot));
+        self.shop_gate(cal, p, entry, loot, now)
+    }
+
+    /// `stores.shop_gate`: whether an extra shop row is sold now (calendar / campaign, once, level).
+    fn shop_gate(
+        &self,
+        cal: &EventCalendar,
+        p: &Profile,
+        entry: Option<&Value>,
+        loot: &str,
+        now: f64,
+    ) -> bool {
+        let ev = entry
+            .and_then(|e| e.get("calendar"))
+            .and_then(Value::as_str);
+        if ev == Some("returnee") {
+            if !self.returnee_active(p, now) {
+                return false;
+            }
+        } else if let Some(e) = ev
+            && !cal.is_active(e, now)
+        {
+            return false;
+        }
+        if self.sp_pkg.contains(loot) {
+            // stores.py: the Stellar packages from level 5, no upper limit in single player
+            let lv = p.d["pilot"]
+                .get("level")
+                .and_then(Value::as_i64)
+                .unwrap_or(1);
+            let (lo, hi) = self.sp_level;
+            if lv < lo || hi.is_some_and(|h| lv > h) {
+                return false;
+            }
+        }
+        if entry.and_then(|e| e.get("once")).is_some_and(truthy) || self.sp_pkg.contains(loot) {
+            return !self.bought_set(cal, p, ev, now).contains(loot);
+        }
+        true
+    }
+
+    /// `stores.returnee_active`: the campaign started and its time is not up.
+    fn returnee_active(&self, p: &Profile, now: f64) -> bool {
+        let Some(st) = p.d.get("stores").and_then(|s| s.get("returnee")) else {
+            return false;
+        };
+        let start = st.get("start").and_then(num).unwrap_or(0.0);
+        start > 0.0
+            && !st.get("off").is_some_and(truthy)
+            && now < start + self.returnee_days as f64 * 86400.0
+    }
+
+    /// `stores.bought_set`: the rows already bought in this event's period (or the account's once-only list).
+    fn bought_set(
+        &self,
+        cal: &EventCalendar,
+        p: &Profile,
+        ev: Option<&str>,
+        now: f64,
+    ) -> HashSet<String> {
+        let entries = |v: Option<&Value>| -> HashSet<String> {
+            v.and_then(|e| e.get("entries"))
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .map(str::to_string)
+                .collect()
+        };
+        let stores = p.d.get("stores");
+        match ev {
+            Some(e) if e != "returnee" => {
+                // `stores.part`: the entries of another period are not this event's
+                let tag = match cal.period(e, now) {
+                    Some((start, _)) => format!("{}", start as i64),
+                    None if cal.is_active(e, now) => "on".to_string(),
+                    None => String::new(),
+                };
+                let part = stores.and_then(|s| s.get(format!("alinan_{e}")));
+                if part.and_then(|q| q.get("period")).and_then(Value::as_str) != Some(tag.as_str())
+                {
+                    return HashSet::new();
+                }
+                entries(part)
+            }
+            _ => stores
+                .and_then(|s| s.get("one_time"))
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .map(str::to_string)
+                .collect(),
+        }
+    }
+
     /// `fuel_room`: free space in the P.E.T.'s fuel tank.
     fn fuel_room(&self, items: &ItemData, p: &Profile) -> i64 {
         if !p.d.get("pet").is_some_and(truthy) {
@@ -585,6 +747,7 @@ impl Shop {
         p: &Profile,
         category: &str,
         now: f64,
+        cal: Option<&EventCalendar>,
     ) -> Option<Msg> {
         let tpl = self.lists.get(category)?;
         let mut t = tpl.as_object().cloned().unwrap_or_default();
@@ -605,7 +768,12 @@ impl Shop {
         list.retain(|it| !self.owned_unique(items, settings, p, &loot_of(it)));
         list.retain(|it| {
             let l = loot_of(it);
-            self.contents(items, p, &l, 1).is_some() && self.gate_ok(settings, &l)
+            self.contents(items, p, &l, 1).is_some()
+                && match cal {
+                    // the session: stores.shop_gate (event calendar, once, level)
+                    Some(c) => self.gate_ok_at(settings, c, p, &l, now),
+                    None => self.gate_ok(settings, &l),
+                }
         });
         if category == "shipdesign" {
             let owned: HashSet<String> = p.d["ships"]

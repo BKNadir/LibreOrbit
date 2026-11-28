@@ -9,6 +9,10 @@ import collections, difflib, json, os, re, shutil, socket, subprocess, sys, temp
 
 OO, EXE, PROBE, LO_ROOT = (os.path.abspath(a) for a in sys.argv[1:5])
 STEPS = sys.argv[5] if len(sys.argv) > 5 else 'version,keepalive,version'
+# `--only=Name[,Name]`: print a sample of these messages' differences instead of the first ones overall
+ONLY = {n for a in sys.argv[6:] if a.startswith('--only=') for n in a[7:].split(',') if n}
+# `--keep`: leave the two temp folders in place (save, logs, probe.jsonl) and print their paths
+KEEP = '--keep' in sys.argv[6:]
 SERVER = os.path.join(OO, 'server')
 STARTUP = ('settings:', 'world:', 'chat listening', 'gs listening')
 
@@ -37,7 +41,20 @@ def wait_port(port, proc, timeout=30):
     raise SystemExit('port %d did not open' % port)
 
 
+def port_free(port, timeout=10):
+    """A server left running by an earlier run would answer the probe in place of the fresh one."""
+    end = time.time() + timeout
+    while time.time() < end:
+        try:
+            socket.create_connection(('127.0.0.1', port), 0.2).close()
+            time.sleep(0.1)
+        except OSError:
+            return
+    raise SystemExit('port %d is still in use: stop the server left on it and run again' % port)
+
+
 def run(kind, base):
+    port_free(8081)
     tmp = tempfile.mkdtemp(prefix='lo_game_%s_' % kind)
     save = os.path.join(tmp, 'save')
     shutil.copytree(base, save)
@@ -70,7 +87,7 @@ def run(kind, base):
         if l.startswith(STARTUP):
             continue
         lines.append(re.sub(r"\('127\.0\.0\.1', \d+\)", "('127.0.0.1', <port>)", l))
-    shutil.rmtree(tmp, ignore_errors=True)
+    shutil.rmtree(tmp, ignore_errors=True) if not KEEP else print('kept: %s' % tmp)
     return msgs, lines
 
 
@@ -116,7 +133,11 @@ def main():
                     missing[x['name']] += 1
                 if y:
                     extra[y['name']] += 1
-            if shown < 20:
+            wanted = (x.get('name') if x else None) or (y.get('name') if y else None)
+            if ONLY and wanted in ONLY and shown < 40:
+                shown += 1
+                print('DIFF message %s/%s\n  python: %s\n  rust:   %s' % (i1 + k + 1, j1 + k + 1, json.dumps(x)[:600], json.dumps(y)[:600]))
+            elif shown < 20 and (not ONLY):
                 shown += 1
                 print('DIFF message %s/%s\n  python: %s\n  rust:   %s' % (i1 + k + 1, j1 + k + 1, json.dumps(x)[:300], json.dumps(y)[:300]))
     for i in range(max(len(pyl), len(rsl))):

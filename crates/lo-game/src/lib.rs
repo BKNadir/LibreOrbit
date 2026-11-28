@@ -501,6 +501,32 @@ impl Session {
                 }
                 Ok(())
             }
+            // game.py: `self.shop.handles(name, f)` -> `send(resp, 'shop/hangar: %s' % name)`
+            "ShopItemListRequest" => {
+                let category = d.msg.str("category").unwrap_or_default().to_string();
+                let msgs = {
+                    let game = self.game.clone();
+                    let p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    game.shop
+                        .shop_list(
+                            &game.items,
+                            &game.settings,
+                            &p,
+                            &category,
+                            lo_core::pytime::now(),
+                            Some(&game.cal),
+                        )
+                        .into_iter()
+                        .collect::<Vec<Msg>>()
+                };
+                if msgs.is_empty() {
+                    // no list for this category: OpenOrbit then serves a recorded reply, which is not ported yet
+                    Ok(())
+                } else {
+                    self.send_bundle(msgs, "shop/hangar: ShopItemListRequest")
+                        .await
+                }
+            }
             "MoveRequest" => {
                 let g = |k: &str| d.msg.get(k).and_then(|v| v.as_f64()).unwrap_or(0.0);
                 self.game.log(&format!(

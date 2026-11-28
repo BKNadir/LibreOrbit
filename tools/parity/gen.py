@@ -31,6 +31,7 @@ DONE = {
     'ReadyRequest': '`tools/game_diff` ready',
     'MoveRequest': '`tools/game_diff` move (position + gs.log)',
     'RerollWindowSettingsRequest': '`tools/game_diff`',
+    'ShopItemListRequest': '`tools/game_diff` shoplists (11 catégories)',
 }
 
 # Modules whose behaviour is ported in full (comparison tool in parentheses).
@@ -50,7 +51,7 @@ DONE_MODULES = {
 # Modules ported for the part the login needs; their requests are still to do.
 PARTIAL_MODULES = {
     'game.py': 'boucle, connexion et chargement de la carte ; les autres requêtes ne répondent pas encore',
-    'shop.py': 'messages de connexion et liste (`ShopItemListRequest`) ; achats à faire',
+    'shop.py': 'messages de connexion, liste (`ShopItemListRequest`, 11 catégories identiques), portes de vente ; achats à faire',
     'pet.py': 'connexion (réparation, HEAT) ; requêtes et monde à faire',
     'ship_module.py': 'données, tirage instable et connexion ; requêtes Recycle à faire',
     'quest.py': 'liste et offres à la connexion ; accepter/progresser à faire',

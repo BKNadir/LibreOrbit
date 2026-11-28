@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **5 / 269** identiques.
+- Requêtes du protocole : **6 / 269** identiques.
 - Modules Python : **10 complets**, 15 partiels,
   89 à faire.
 
@@ -348,7 +348,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [ ] `LabUpdateRequest`
 - [ ] `MenuActionRequest`
 - [ ] `ShopItemBuyRequest`
-- [ ] `ShopItemListRequest`
+- [x] `ShopItemListRequest` — `tools/game_diff` shoplists (11 catégories)
 
 ### 1.27 `skylab.py` (3)
 
@@ -506,7 +506,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [~] | `ship_ability.py` | 781 | partie profil |
 | [~] | `ship_module.py` | 330 | données, tirage instable et connexion ; requêtes Recycle à faire |
 | [ ] | `ship_warp.py` | 126 | à porter |
-| [~] | `shop.py` | 2615 | messages de connexion et liste (`ShopItemListRequest`) ; achats à faire |
+| [~] | `shop.py` | 2615 | messages de connexion, liste (`ShopItemListRequest`, 11 catégories identiques), portes de vente ; achats à faire |
 | [~] | `skill_tree.py` | 181 | lecture des compétences |
 | [ ] | `skylab.py` | 623 | à porter |
 | [~] | `social.py` | 150 | connexion (tchat local, bienvenue) ; requêtes à faire |
