@@ -55,6 +55,7 @@ DONE = {
     'assembly.py|AssemblyCollectRequest': '`tools/game_diff` asm_collect (aucune production : état de la recette)',
     'assembly.py|AssemblyCollectAllRequest': '`tools/game_diff` asm_collectall',
     'assembly.py|AssemblySetFilterRequest': '`tools/game_diff` asm_filter (aucune réponse, comme le fork)',
+    'upgrades.py|DisassemblyRequest': "`tools/game_diff` disassemble (refus : objet équipé, classe inconnue, objet hors classe, objet inconnu ; succès à faire avec l'onglet Upgrade)",
     'HangarShipDetailRequest': '`tools/game_diff` detail + `tools/inventory_diff` detail_cmd (tous les vaisseaux)',
     'HangarShipChangeShipModelRequest': '`tools/game_diff` model (refus vaisseau inconnu, refus design inconnu, apparence inchangée ; rechargement du vaisseau à faire)',
 }

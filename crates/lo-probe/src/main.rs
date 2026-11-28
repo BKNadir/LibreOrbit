@@ -268,6 +268,16 @@ fn main() {
                         .with("amount", n),
                 );
             }
+            "disassemble" => {
+                // disassemble:<recipeLootId>:<itemId>
+                let key = parts.get(1).copied().unwrap_or("");
+                let iid: i64 = parts.get(2).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(
+                    Struct::new("DisassemblyRequest")
+                        .with("recipeLootId", key)
+                        .with("itemId", iid),
+                );
+            }
             "asm_collect" => {
                 let key = parts.get(1).copied().unwrap_or("");
                 p.send(

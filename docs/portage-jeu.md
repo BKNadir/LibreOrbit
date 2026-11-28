@@ -281,6 +281,21 @@ Vérification : `tools/game_diff/compare.py … asm_build:<recette>:1`, `asm_ski
 la recette revient), `asm_filter:0` (aucune réponse, comme le fork) — mêmes messages et même journal que le fork
 (chemin d'échec faute de matières, aucune production en cours).
 
+## Démontage (`DisassemblyRequest`, `upgrades.py`)
+
+`upgrades.rs::disassemble` reprend la partie de `Upgrades.disassemble` qui ne dépend pas encore de l'onglet Upgrade :
+classe inconnue (journal `no Disassembly: <classe> item <id>` sans réponse), objet inconnu ou hors de la classe
+(journal + `AssemblyRecipeStatusUpdateCommand`), objet en cours d'amélioration (`busy`), objet équipé (texte
+`msg_cannot_disassemble_equipped_item` + mise à jour), niveau sans ligne de démontage, frais manquants. Le succès
+(objet retiré, frais débités, matières rendues, carnet de bord, Xeno Resonator) n'est pas porté : aucun objet ne peut
+atteindre un niveau tant que l'onglet Upgrade ne l'est pas, et la branche le dit dans `gs.log` plutôt que de
+l'approximer.
+
+Vérification : `tools/game_diff … "version,login,ready,disassemble:disassemble_disassemble-class0:98780928,
+disassemble:disassemble_disassemble-class0:98780929,disassemble:bogus:98780929,disassemble:disassemble_disassemble-
+class0:0"` — les quatre réponses (2 messages/105 octets, 1/54, aucune, 1/54) et les quatre lignes de journal sont
+identiques au fork.
+
 ## Tchat (`chat.py`, première partie)
 
 `lo-chat` ouvre le port 7771 dès le démarrage du serveur de jeu, comme `game.py` (`chat listening 7771` avant

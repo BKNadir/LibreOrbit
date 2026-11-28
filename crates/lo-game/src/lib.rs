@@ -932,6 +932,21 @@ impl Session {
                 }
                 Ok(())
             }
+            "DisassemblyRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    let log = |s: &str| game.log(s);
+                    upgrades::disassemble(&game.items, &game.settings, &mut p, &f, now, &log)
+                };
+                if !msgs.is_empty() {
+                    self.send_bundle(msgs, "Disassembly: DisassemblyRequest")
+                        .await?;
+                }
+                Ok(())
+            }
             "AssemblyBuildRequest" | "AssemblySkipRequest" => {
                 let is_build = name == "AssemblyBuildRequest";
                 let msgs = {

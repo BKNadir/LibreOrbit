@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **34 / 282** cases cochées, soit **30 / 269** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **35 / 282** cases cochées, soit **31 / 269** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **3 / 6** clés faites.
 - Modules Python : **10 complets**, 15 partiels,
   89 à faire.
@@ -396,7 +396,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [ ] `AssemblyBuildRequest`
 - [ ] `AssemblyCollectRequest`
 - [ ] `AssemblySkipRequest`
-- [ ] `DisassemblyRequest`
+- [x] `DisassemblyRequest` — `tools/game_diff` disassemble (refus : objet équipé, classe inconnue, objet hors classe, objet inconnu ; succès à faire avec l'onglet Upgrade)
 
 ### 1.34 `vortex.py` (2)
 

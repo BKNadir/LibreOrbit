@@ -140,6 +140,127 @@ pub fn busy(p: &Profile, tid: i64, drone: bool) -> bool {
         .any(|(k, _)| k.ends_with(&suffix) && k.contains("-drone") == drone)
 }
 
+/// `status(key, tid)`: the recipe row's state (`AssemblyRecipe{Build,ReadyToCollect,Available}StatusModule`).
+pub fn status(p: &Profile, key: &str, tid: i64, now: f64) -> Value {
+    use serde_json::json;
+    let b =
+        p.d.get("assembly")
+            .and_then(|a| a.get("upgrade"))
+            .and_then(|u| u.get(format!("{key}|{tid}")));
+    if let Some(b) = b {
+        let end = b.get("end_time").and_then(num).unwrap_or(0.0);
+        let level = b.get("level").and_then(num).unwrap_or(0.0) as i64;
+        if now < end {
+            return json!({
+                "_": "AssemblyRecipeBuildStatusModule", "buildAmount": level,
+                "remainingTimeMillis": ((end - now) * 1000.0) as i64, "prevBuildCount": 0,
+            });
+        }
+        return json!({
+            "_": "AssemblyRecipeReadyToCollectStatusModule", "prevBuildCount": 0, "buildAmount": level,
+        });
+    }
+    json!({"_": "AssemblyRecipeAvailableStatusModule", "currentBuildCount": 0, "isNew": false})
+}
+
+/// `update(key, tid)`: the recipe row the client redraws.
+pub fn update(p: &Profile, key: &str, tid: i64, now: f64) -> crate::bundles::Msg {
+    (
+        "AssemblyRecipeStatusUpdateCommand".to_string(),
+        serde_json::json!({"targetItemId": tid, "status": status(p, key, tid, now), "lootId": key}),
+    )
+}
+
+/// `disassemble`: `DisassemblyRequest {recipeLootId, itemId}`. An upgraded, unequipped item is taken apart; the fee of its
+/// level is paid and the negative amounts (materials) come back. The success path needs the inventory updates, the reward
+/// and the Xeno Resonator's recycle: it is left unanswered for now (no item can reach a level yet, the Upgrade tab is not ported).
+pub fn disassemble(
+    items: &ItemData,
+    settings: &lo_core::settings::Settings,
+    p: &mut Profile,
+    f: &Value,
+    now: f64,
+    log: &dyn Fn(&str),
+) -> Vec<crate::bundles::Msg> {
+    let key = f
+        .get("recipeLootId")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    let iid = f.get("itemId").and_then(num).unwrap_or(0.0) as i64;
+    let known = items.client_items["disassembly"].get(&key);
+    let loot = p.d["items"]
+        .get(iid.to_string())
+        .and_then(Value::as_str)
+        .map(str::to_string);
+    let in_class = known.is_some_and(|dis| {
+        loot.as_deref().is_some_and(|l| {
+            dis["items"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .any(|x| x.as_str() == Some(l))
+        })
+    });
+    if !in_class {
+        // the fork logs the miss even for a class it does not know; only a known class gets the row back
+        log(&format!("   no Disassembly: {key} item {iid}"));
+        return if known.is_some() {
+            vec![update(p, &key, iid, now)]
+        } else {
+            Vec::new()
+        };
+    }
+    let dis = known.unwrap_or(&Value::Null);
+    let loot = loot.unwrap_or_default();
+    if busy(p, iid, false) {
+        log(&format!("   no Disassembly: item {iid} is being upgraded"));
+        return vec![update(p, &key, iid, now)];
+    }
+    if p.equipped_ids().contains(&iid) {
+        let (n, m) = items.legacy("0|A|STM|msg_cannot_disassemble_equipped_item");
+        return vec![(n.to_string(), m), update(p, &key, iid, now)];
+    }
+    let lv = item_level(p, iid);
+    let row = dis["levels"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|r| r.get("level").and_then(num) == Some(lv as f64));
+    let Some(row) = row else {
+        log(&format!(
+            "   Disassembly: {loot} level {lv} cannot be disassembled"
+        ));
+        return vec![update(p, &key, iid, now)];
+    };
+    // the fee (positive amounts) and what comes back (negative ones), in the row's order
+    let mut fee: std::collections::BTreeMap<String, i64> = std::collections::BTreeMap::new();
+    if !settings.switch("assembly_free") {
+        for (l, a) in row
+            .get("cost")
+            .and_then(Value::as_object)
+            .into_iter()
+            .flatten()
+        {
+            if a.as_i64().unwrap_or(0) > 0 {
+                fee.insert(l.clone(), a.as_i64().unwrap_or(0));
+            }
+        }
+    }
+    if !crate::inventory::missing(items, p, &fee).is_empty() {
+        log(&format!(
+            "   Disassembly: not enough for the fee {{{}}}",
+            fee.iter()
+                .map(|(l, n)| format!("'{l}': {n}"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+        return vec![update(p, &key, iid, now)];
+    }
+    log("   LibreOrbit: Disassembly success not ported yet, no reply");
+    Vec::new()
+}
+
 /// `bonus_hour(now)`: the uridium discount while Upgrade Hour runs.
 pub fn bonus_hour(cal: &EventCalendar, items: &ItemData, now: f64) -> f64 {
     if cal.is_active("upgrade_hour", now) {
