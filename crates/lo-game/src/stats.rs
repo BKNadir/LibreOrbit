@@ -300,6 +300,13 @@ pub fn mods(
     for (k, v) in event_mods {
         add(&mut out, &k, v);
     }
+    // the equipped N.O.V.A.'s perks (`nova.mods`)
+    let nova = crate::nova::Nova {
+        d: items.nova.clone(),
+    };
+    for (k, v) in nova.mods(items, p, now) {
+        add(&mut out, &k, v);
+    }
     for (k, v) in ship_mods(items, modules, p, rng) {
         add(&mut out, &k, num(&v).unwrap_or(0.0));
     }

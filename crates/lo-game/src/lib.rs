@@ -51,6 +51,7 @@ pub mod map_links;
 pub mod match_modes;
 pub mod mode_passes;
 pub mod monthly_rankings;
+pub mod nova;
 pub mod particle;
 pub mod pet;
 pub mod qfc;
@@ -359,6 +360,8 @@ impl Game {
             let log = |s: &str| logs.log("gs.log", s);
             shop.qfc.heal(&mut profile, &mut qrng, &log);
         }
+        // nova.resume: the equipped captain does not spend during the server's downtime
+        shop.nova.resume(&mut profile, lo_core::pytime::now());
         Ok(Game {
             cfg,
             spec,
@@ -888,6 +891,7 @@ impl Session {
                     msgs.push(game.synthesis.list_cmd(&game.resonator));
                     let (ln, lf) = game.particle.lock_list_cmd(&mut p, &mut self.rng);
                     msgs.push((ln, lf));
+                    msgs.push(game.shop.nova.perk_update_cmd(&mut p, now));
                     // game.py ReadyRequest: the Restabilize list and the Recycle "don't show again" choice (`unstable`)
                     let (name, list) = game.ship_modules.list_cmd(
                         &game.items,
@@ -2235,6 +2239,51 @@ impl Session {
                     )
                 };
                 self.send_bundle(msgs, "yeni sistem: QuantumFluidCoreRequest")
+                    .await
+            }
+            "CaptainActionRequest" => {
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    let log = |s: &str| game.log(s);
+                    let at_station = {
+                        let x = p.d["position"]["x"].as_f64().unwrap_or(0.0);
+                        let y = p.d["position"]["y"].as_f64().unwrap_or(0.0);
+                        match &self.world {
+                            Some(w) => {
+                                let w = w.lock().unwrap_or_else(|e| e.into_inner());
+                                w.in_station(&game.layout, &game.settings, x, y)
+                            }
+                            None => true,
+                        }
+                    };
+                    let items = &game.items;
+                    let modules = &game.ship_modules;
+                    let skills = &game.skill_tree;
+                    let settings = &game.settings;
+                    let cal = &game.cal;
+                    let rng = &mut self.rng;
+                    let mut stats = |p: &mut Profile| {
+                        let mut out = crate::stats::apply_stats(
+                            items,
+                            modules,
+                            skills,
+                            settings,
+                            p,
+                            rng,
+                            now,
+                            Some(cal),
+                        );
+                        out.push(game.shop.nova.perk_update_cmd(p, now));
+                        out
+                    };
+                    game.shop.nova.handle(
+                        &f, &game.shop, items, &mut p, now, at_station, &mut stats, &log,
+                    )
+                };
+                self.send_bundle(msgs, "yeni sistem: CaptainActionRequest")
                     .await
             }
             _ if event_systems::EventSystems::handles(name) => {

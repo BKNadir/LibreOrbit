@@ -47,10 +47,7 @@ impl EventSystems {
     pub fn handles(name: &str) -> bool {
         matches!(
             name,
-            "SpaceSearchRequest"
-                | "DiminishingQuestAcceptQuestRequest"
-                | "ShipWarpRequest"
-                | "CaptainActionRequest"
+            "SpaceSearchRequest" | "DiminishingQuestAcceptQuestRequest" | "ShipWarpRequest"
         )
     }
 

@@ -13,8 +13,8 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 - Requêtes du protocole : **305 / 308** cases cochées, 3 BLOQUÉES, soit **292 / 295** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
-- Modules Python : **39 complets**, 26 partiels,
-  50 à faire.
+- Modules Python : **40 complets**, 26 partiels,
+  49 à faire.
 
 ## 1. Protocole du serveur de jeu
 
@@ -533,7 +533,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [ ] | `multiplayer.py` | 677 | à porter |
 | [ ] | `name_log.py` | 225 | à porter |
 | [~] | `new_systems.py` | 115 | Armory Unlock, Hyperforge (listes, forge et recyclage réels, récompenses de cœurs), roster/ressources N.O.V.A., verrous du Singularity Drive ; reste l'équipement et l'effet des QFC sur le vaisseau, les capitaines et l'autopilote de carte |
-| [ ] | `nova.py` | 297 | à porter |
+| [x] | `nova.py` | 297 | lo-game::nova (roster et énergie, commandes getRosterList/getResources/updateActiveCaptain/dismissCaptain/upgradePerk, recrues et embauche, amélioration des perks, indices ActivePerkUpdate, effets lus par `stats` ; `tools/game_diff` captain_* : roster vide, refus et équipement identiques, embauche de même forme, valeurs tirées non semées) |
 | [ ] | `panel_channel.py` | 593 | à porter |
 | [~] | `particle.py` | 650 | partie profil et intégration : rangs et qualité, tirages, instances, sous-attributs, outil de hangar, Restabilize, verrous du Singularity Drive, récompenses d'objets (`shop.reward` : objet, ligne de hangar, liste) ; fixture `particle` et `tools/game_diff` (Restabilize 0 différence, canon d'Armory même suite de messages) ; reste le vol (`Shot` : slugs, GSP, effets visuels) avec le monde |
 | [x] | `paths.py` | 77 | lo-core::Layout (`save`, `slots`, `slot_dir`, `panel.json`, `profile_path`, `settings_path`, `trash`, `legacy_profile`, templates) |

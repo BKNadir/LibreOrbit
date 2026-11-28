@@ -28,6 +28,8 @@ pub struct ItemData {
     pub stacks: HashMap<String, i64>,
     /// `client_items.json` (the whole file: slots, upgrade classes, recipes, the client's items).
     pub client_items: Value,
+    /// `new_systems.json` `nova` (the stats' captain perks).
+    pub nova: Value,
     /// `items.json` `ores.kinds` reversed: lootId -> ore type (`inventory.ORES`).
     pub ores: HashMap<String, i64>,
 }
@@ -85,6 +87,10 @@ impl ItemData {
             booster_kinds.entry(k.clone()).or_insert_with(|| v.clone());
         }
         let client_items = data.raw("client_items.json").unwrap_or(Value::Null);
+        let nova = data
+            .raw("new_systems.json")
+            .map(|v| v["nova"].clone())
+            .unwrap_or(Value::Null);
         let stacks = client_items["items"]
             .as_object()
             .into_iter()
@@ -106,6 +112,7 @@ impl ItemData {
         Ok(ItemData {
             stacks,
             client_items,
+            nova,
             ores,
             abilities: read(data, "ship_abilities.json")?,
             e,

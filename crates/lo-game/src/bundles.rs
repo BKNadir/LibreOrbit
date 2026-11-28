@@ -605,6 +605,11 @@ pub fn with_systems(
             "RogueLiteRankEventInfoCommand" => out.push(w.astral.rank_cmd(p, w.rankings, w.now)),
             // the contacts window's list from the profile (contacts.py)
             "ContactListInitializationCommand" => out.push(contacts::login_cmd(p)),
+            // N.O.V.A.: the roster, the chips, the hint and the energy (`new_systems.login_replace`)
+            "CaptainRosterListCommand" => out.push(w.shop.nova.roster_cmd(p, w.now)),
+            "CaptainGetResourcesBackCommand" => out.push(w.shop.nova.chips_cmd(w.items, p)),
+            "ActivePerkUpdateCommand" => out.push(w.shop.nova.perk_update_cmd(p, w.now)),
+            "EnergyUpdateCommand" => out.push(w.shop.nova.energy_cmd(p, w.now)),
             // Dispatch's slots from the profile (`dispatch.slot_info`)
             "DispatchSlotInfoCommand" => out.push(w.dispatch.slot_info(p)),
             // the bank's accumulated uridium (bank.py)

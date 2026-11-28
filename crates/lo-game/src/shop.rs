@@ -73,6 +73,8 @@ pub struct Shop {
     pub qfc: crate::qfc::Qfc,
     /// The Xeno Resonators' hangar rows (`resonator.py`).
     pub resonator: crate::resonator::Resonator,
+    /// The N.O.V.A. captains (`nova.py`).
+    pub nova: crate::nova::Nova,
 }
 
 impl Shop {
@@ -211,6 +213,7 @@ impl Shop {
             chromin: crate::chromin::Chromin::load(data)?,
             qfc: crate::qfc::Qfc::load(data)?,
             resonator: crate::resonator::Resonator::load(data)?,
+            nova: crate::nova::Nova::load(data)?,
             assembly_ingredients,
             lists,
             extra_entry,
@@ -1311,7 +1314,6 @@ impl Shop {
             || PASS_ITEMS.contains(&loot)
             || EVENT_ITEMS.contains(&loot)
             || NEW_RESOURCES.contains(&loot)
-            || loot.starts_with("captain_")
             || loot.starts_with("resource_collectable_energy-")
             || (self.assembly_ingredients.contains(loot) && loot.starts_with("resource_"))
             || rs_sources(items).contains(loot)
@@ -3913,7 +3915,6 @@ impl Shop {
         if loot == pet_loot
             || PASS_ITEMS.contains(&loot)
             || items.e["pet"]["designs"].get(loot).is_some()
-            || loot.starts_with("captain_")
             || loot.starts_with("resource_premium-")
             || loot.starts_with("tech_")
             || loot == "resource_pet-fuel"
@@ -3948,6 +3949,10 @@ impl Shop {
             let (name, line) = items.legacy(&format!("0|LM|ST|LOT|{loot}|{n}"));
             msgs.push((name.to_string(), line));
             return Some(msgs);
+        }
+        if loot.starts_with("captain_") {
+            // new_systems.reward -> N.O.V.A. hire (a section, or Neo/Eos for the generic captain)
+            return Some(self.nova.hire(self, items, p, rng, loot, n, now, log));
         }
         if loot.starts_with(crate::qfc::PREFIX) {
             // new_systems.reward -> qfc.grant: the core, its hangar row, the log line and the Hyperforge list
