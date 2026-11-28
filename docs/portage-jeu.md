@@ -281,6 +281,14 @@ turc suivra avec la langue du tchat. Vérification : `tools/game_diff … "versi
 rename:admin,rename:NewName,rename:SecondName"` — quatre réponses identiques octet pour octet et mêmes lignes de
 journal.
 
+## Enchères, confirmation par courrier (`GetNamFIagRequest`, `UpdateNamFIagRequest`, `AuctionTestRequest`)
+
+Le réglage « messages de confirmation » est lu et écrit dans `profile.auction.confirm_mail`
+(`GetNamFlagCommand {open}`, `UpdateNamFIagCommand {open, success}`) et la requête de test répond
+`AuctionTestCommand {args: []}` ; le reste de `auction.py` (lots, enchères, achat immédiat, paiement) n'est pas porté.
+Vérification : `tools/game_diff … "version,login,ready,namflag_get,namflag_set:1,namflag_get,namflag_set:0,
+namflag_get,auction_test"` — six réponses identiques octet pour octet et mêmes lignes de journal.
+
 ## Vente de minerai (`TradeSellOreRequest`)
 
 Le refus suit `sell_ore` : pas de station, minerai inconnu, quantité nulle ou supérieure à la soute →

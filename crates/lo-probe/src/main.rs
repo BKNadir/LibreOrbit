@@ -193,6 +193,12 @@ fn main() {
                 }
                 continue;
             }
+            "namflag_get" => p.send(Struct::new("GetNamFIagRequest")),
+            "namflag_set" => {
+                let on = parts.get(1).copied() != Some("0");
+                p.send(Struct::new("UpdateNamFIagRequest").with("open", on));
+            }
+            "auction_test" => p.send(Struct::new("AuctionTestRequest")),
             "skill_list" => p.send(Struct::new("SkillTreeListRequest")),
             "skill_convert" => p.send(Struct::new("ConvertResearchPointsRequest")),
             "skill_up" => {

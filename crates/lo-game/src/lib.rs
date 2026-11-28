@@ -2583,6 +2583,46 @@ impl Session {
                 };
                 self.send_bundle(msgs, "account history").await
             }
+            "GetNamFIagRequest" => {
+                // the auction's "confirmation messages" switch
+                let open = {
+                    let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    p.d["auction"]
+                        .get("confirm_mail")
+                        .is_some_and(lo_core::settings::truthy)
+                };
+                self.send_bundle(
+                    vec![("GetNamFlagCommand".to_string(), json!({"open": open}))],
+                    "sosyal: GetNamFIagRequest",
+                )
+                .await
+            }
+            "UpdateNamFIagRequest" => {
+                let open = d.msg.bool("open").unwrap_or(false);
+                {
+                    let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    if !p.d["auction"].is_object() {
+                        p.d["auction"] = json!({});
+                    }
+                    p.d["auction"]["confirm_mail"] = json!(open);
+                    p.mark_dirty();
+                }
+                self.send_bundle(
+                    vec![(
+                        "UpdateNamFIagCommand".to_string(),
+                        json!({"open": open, "success": true}),
+                    )],
+                    "sosyal: UpdateNamFIagRequest",
+                )
+                .await
+            }
+            "AuctionTestRequest" => {
+                self.send_bundle(
+                    vec![("AuctionTestCommand".to_string(), json!({"args": []}))],
+                    "sosyal: AuctionTestRequest",
+                )
+                .await
+            }
             "SkillTreeListRequest" => {
                 let msgs = {
                     let game = self.game.clone();

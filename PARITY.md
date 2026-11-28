@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **104 / 295** cases cochées, soit **96 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **107 / 295** cases cochées, soit **99 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **3 / 6** clés faites.
 - Modules Python : **12 complets**, 15 partiels,
   88 à faire.
@@ -41,9 +41,9 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [ ] `AuctionBidRequest`
 - [ ] `AuctionListRequest`
 - [ ] `AuctionQuickBuyRequest`
-- [ ] `AuctionTestRequest`
-- [ ] `GetNamFIagRequest`
-- [ ] `UpdateNamFIagRequest`
+- [x] `AuctionTestRequest` — `tools/game_diff` auction_test (`AuctionTestCommand` identique)
+- [x] `GetNamFIagRequest` — `tools/game_diff` namflag_get (`GetNamFlagCommand` identique)
+- [x] `UpdateNamFIagRequest` — `tools/game_diff` namflag_set (`UpdateNamFIagCommand` identique, profil identique)
 
 ### 1.4 `autopilot.py` (2)
 
