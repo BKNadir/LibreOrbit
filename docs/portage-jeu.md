@@ -1262,16 +1262,23 @@ voyagers_enter:0:0,trinity_enter:0:0` — fenêtres, écrans et journaux identiq
 
 `astral.rs` répond à trois requêtes : un loadout inconnu (`RogueLiteSelectShipRequest`) donne l'écran « This ship
 cannot be selected. » ; sans run, `RogueLiteSelectRewardRequest` et `RogueLiteChangeEquipmentRequest` renvoient une
-liste vide, que `game.py` envoie et journalise tout de même (`mod: … (0 messages, 0 bytes)`). Vérification :
-`tools/game_diff … rl_select:0,rl_reward,rl_change` — écran, réponses vides et journaux identiques. La sélection
-réelle, le vaisseau prêté, les rifts, récompenses et classement restent à porter.
+liste vide, que `game.py` envoie et journalise tout de même (`mod: … (0 messages, 0 bytes)`). La connexion suit aussi
+`pve_modes.login_replace` : `RogueLiteInfoCommand` vient de `astral.info_cmd` (isAtGate faux, clés du CPU Astral,
+highscore = somme des trois meilleurs runs du profil, sortie de run vide) et `RogueLiteRankEventInfoCommand` de
+`rank_cmd` (le mois en cours, le joueur seul sans bots, plages de récompenses de la table 9). Vérification :
+`tools/game_diff … rl_select:0,rl_reward,rl_change` et `version,login` — écran, réponses vides, indicateur et
+classement identiques octet pour octet. La sélection réelle, le vaisseau prêté, les rifts et les récompenses
+restent à porter.
 
 ## Eternal Black Light, choix sans run (`EternalBlacklightChooseOptionRequest`)
 
 `ebl.rs` répond au choix de booster quand aucun run n'existe : `EternalBlacklightBoosterInfoCommand` avec trois options
-vides (`boosterType` 0, `value` 0), `skillPoint` 0 et aucune liste de boosters actifs, comme `booster_cmd`. La note est
-`mod: <requête>`. Vérification : `tools/game_diff … ebl_choose:1` — commande et journal identiques octet pour octet.
-Le run EBL (vagues, points, boosters, carte) reste à porter.
+vides (`boosterType` 0, `value` 0), `skillPoint` 0 et aucune liste de boosters actifs, comme `booster_cmd`. La
+connexion suit `pve_modes.login_replace` : `EternalBlacklightInfoCommand` vient de `info_cmd` (vagues du profil,
+compte du CPU EBL, boosters) et le classement de `rank_cmd` (vague la plus loin, joueur seul sans bots, plages de la
+table 7, `lastUpdateTime` formaté depuis `best_at`). Notes `mod: <requête>`. Vérification : `tools/game_diff …
+ebl_choose:1` et `version,login` — commande, indicateur, classement et journaux identiques octet pour octet. Le run
+EBL (vagues, points, boosters, carte) reste à porter.
 
 ## Team Deathmatch et Sector Control, réponses simples
 

@@ -141,6 +141,17 @@ impl Rankings {
         json!({"_": "RankRewardRangeModule", "from": r["from_"], "to": r["e"]})
     }
 
+    /// `ranges`: the window's reward ranges of a ranking table (`playerRankRanges`).
+    pub fn ranges(&self, rank_type: i64) -> Vec<Value> {
+        self.tables
+            .get(&rank_type.to_string())
+            .and_then(|t| t["ranges"].as_array())
+            .into_iter()
+            .flatten()
+            .map(Self::range_mod)
+            .collect()
+    }
+
     /// `set_title`: the title of the set the month shows (`title_<ranking>-<month><year>set<n>`), else the table's.
     pub fn set_title(&self, key: &str, now: f64) -> String {
         let Some(pos) = key.rfind('-') else {

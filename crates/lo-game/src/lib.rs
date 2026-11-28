@@ -296,7 +296,7 @@ impl Game {
         let skylab = skylab::Skylab::load(&data)?;
         let arena = arena::Arena::load(&data)?;
         let astral = astral::Astral::load(&data)?;
-        let ebl = ebl::Ebl::new();
+        let ebl = ebl::Ebl::load(&data)?;
         let vortex = vortex::Vortex::load(&data)?;
         let auction = auction::Auction::load(&data)?;
         let autopilot = autopilot::Autopilot::load(&data)?;
@@ -382,6 +382,9 @@ impl Game {
             quests: &self.quests,
             assembly: &self.assembly,
             battle_pass: &self.battle_pass,
+            rankings: &self.rankings,
+            ebl: &self.ebl,
+            astral: &self.astral,
             shop: &self.shop,
             seed,
             now,

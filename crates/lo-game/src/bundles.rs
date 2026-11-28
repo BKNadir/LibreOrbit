@@ -240,6 +240,9 @@ pub struct World<'a> {
     pub quests: &'a QuestData,
     pub assembly: &'a crate::assembly::Assembly,
     pub battle_pass: &'a crate::battle_pass::BattlePass,
+    pub rankings: &'a crate::rankings::Rankings,
+    pub ebl: &'a crate::ebl::Ebl,
+    pub astral: &'a crate::astral::Astral,
     pub shop: &'a crate::shop::Shop,
     pub seed: &'a Value,
     pub now: f64,
@@ -495,6 +498,13 @@ pub fn with_systems(w: &World, p: &mut Profile, quest: &mut Quests, msgs: Vec<Ms
                     assembly_done = true;
                 }
             }
+            // the modes' indicators (pve_modes.login_replace): Eternal Black Light and Astral Ascension
+            "EternalBlacklightInfoCommand" => {
+                out.push(w.ebl.info_cmd(p));
+                out.push(w.ebl.rank_cmd(p, w.rankings, w.now));
+            }
+            "RogueLiteInfoCommand" => out.push(w.astral.info_cmd(p)),
+            "RogueLiteRankEventInfoCommand" => out.push(w.astral.rank_cmd(p, w.rankings, w.now)),
             // the contacts window's list from the profile (contacts.py)
             "ContactListInitializationCommand" => out.push(contacts::login_cmd(p)),
             // the bank's accumulated uridium (bank.py)
