@@ -519,6 +519,8 @@ struct Session {
     rzone_queued: bool,
     /// The map task this session is on (migration step 4).
     map: Option<MapLink>,
+    /// The alien the lasers keep firing at (`laser_start` / the 1.1 s salvo).
+    attack: Arc<Mutex<Option<i64>>>,
 }
 
 /// The session's link to its map task.
@@ -563,6 +565,7 @@ impl Session {
             gates_sent: None,
             rzone_queued: false,
             map: None,
+            attack: Arc::new(Mutex::new(None)),
         }
     }
 
@@ -3496,8 +3499,7 @@ impl Session {
                     })
                 });
                 if hostile {
-                    self.game
-                        .log("   LibreOrbit: laser attack not ported yet (combat), no reply");
+                    *self.attack.lock().unwrap_or_else(|e| e.into_inner()) = Some(tid);
                 }
                 Ok(())
             }
@@ -3528,7 +3530,8 @@ impl Session {
                 Ok(())
             }
             "AttackAbortLaserRequest" => {
-                // the attack ends (there is none yet): the client clears its attack state
+                // the attack ends: the client clears its attack state
+                *self.attack.lock().unwrap_or_else(|e| e.into_inner()) = None;
                 let uid = {
                     let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
                     p.user_id().unwrap_or(0)
@@ -5093,16 +5096,42 @@ impl Session {
             let (out_tx, mut out_rx) = tokio::sync::mpsc::unbounded_channel();
             let game2 = game.clone();
             let tx2 = self.tx.clone();
+            let attack2 = self.attack.clone();
             tokio::spawn(async move {
                 while let Some(m) = out_rx.recv().await {
-                    if let lo_world::SessionMsg::Packets(packets) = m {
-                        let msgs = packets
-                            .into_iter()
-                            .map(|p| (p.class.to_string(), p.data))
-                            .collect();
-                        if tx2.send(game2.encode_msgs(msgs)).is_err() {
-                            break;
+                    match m {
+                        lo_world::SessionMsg::Packets(packets) => {
+                            for p in &packets {
+                                if p.class == "ShipDestroyedCommand"
+                                    && p.data.get("destroyedUserId").and_then(Value::as_i64)
+                                        == *attack2.lock().unwrap_or_else(|e| e.into_inner())
+                                {
+                                    *attack2.lock().unwrap_or_else(|e| e.into_inner()) = None;
+                                }
+                            }
+                            let msgs = packets
+                                .into_iter()
+                                .map(|p| (p.class.to_string(), p.data))
+                                .collect();
+                            if tx2.send(game2.encode_msgs(msgs)).is_err() {
+                                break;
+                            }
                         }
+                        lo_world::SessionMsg::Reward(d) => {
+                            let mut p = game2.profile.lock().unwrap_or_else(|e| e.into_inner());
+                            lo_game::ranks::gain_currency(&mut p, "credits", d.credits, None, "");
+                            lo_game::ranks::gain_currency(&mut p, "uridium", d.uridium, None, "");
+                            lo_game::ranks::gain_currency(&mut p, "ep", d.experience, None, "");
+                            lo_game::ranks::gain_currency(
+                                &mut p,
+                                "honourPoints",
+                                d.honor,
+                                None,
+                                "",
+                            );
+                            p.mark_dirty();
+                        }
+                        _ => {}
                     }
                 }
             });
@@ -5118,6 +5147,30 @@ impl Session {
                 faction: p_faction,
             };
             let _ = handle.try_send(lo_world::MapCmd::Join { ship, out: out_tx });
+            // The world's aliens, with their own ids, so the client's targets and the map's agree.
+            for n in w.npcs.values() {
+                if !n.alive {
+                    continue;
+                }
+                let kind = lo_world::AlienKind {
+                    name: n
+                        .d
+                        .get("name")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string(),
+                    hp: n.d.get("hp").and_then(Value::as_i64).unwrap_or(100),
+                    speed: n.d.get("speed").and_then(Value::as_f64).unwrap_or(0.0),
+                    damage: 0,
+                    reward: lo_world::RewardDelta::default(),
+                };
+                let (x, y) = n.mover.pos(now);
+                let _ = handle.try_send(lo_world::MapCmd::AddAlien {
+                    id: lo_core::EntityId(n.id as u64),
+                    kind,
+                    pos: lo_world::Pos::new(x, y),
+                });
+            }
             self.map = Some(MapLink { player, handle });
         }
         for line in std::mem::take(&mut w.log) {
@@ -5404,10 +5457,26 @@ impl Session {
         });
         let tx = self.tx.clone();
         let alive = self.alive.clone();
+        let attack = self.attack.clone();
+        let fire = self.map.as_ref().map(|l| (l.handle.clone(), l.player));
         tokio::spawn(async move {
             let mut tick = tokio::time::interval(std::time::Duration::from_millis(100));
             while alive.load(std::sync::atomic::Ordering::SeqCst) {
                 tick.tick().await;
+                if let (Some((handle, player)), Some(target)) =
+                    (&fire, *attack.lock().unwrap_or_else(|e| e.into_inner()))
+                {
+                    // The map enforces the 1.1 s salvo's cooldown; a repeat is ignored meanwhile.
+                    let _ = handle.try_send(lo_world::MapCmd::Attack {
+                        player: *player,
+                        target: lo_core::EntityId(target as u64),
+                        weapon: lo_world::Weapon {
+                            damage: 100,
+                            range: 20_000.0,
+                            cooldown: 1.1,
+                        },
+                    });
+                }
                 let now = lo_core::pytime::now();
                 let msgs = {
                     let mut w = w.lock().unwrap_or_else(|e| e.into_inner());

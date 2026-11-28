@@ -75,6 +75,9 @@ async fn solo_scenario() {
         }
     );
     assert_eq!(second, AttackResult::Killed { damage: 60 });
+    // The first shot's hit packet, then the death packets, then the reward.
+    assert!(matches!(rx.try_recv(), Ok(SessionMsg::Packets(_))));
+    assert!(matches!(rx.try_recv(), Ok(SessionMsg::Packets(_))));
     assert!(matches!(rx.try_recv(), Ok(SessionMsg::Reward(r)) if r == reward));
     assert!(
         state

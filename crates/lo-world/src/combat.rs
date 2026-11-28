@@ -47,24 +47,43 @@ impl MapState {
         weapon: &Weapon,
         now: f64,
     ) -> AttackResult {
+        let Some(ship_id) = self.ship_id_of(player) else {
+            return AttackResult::NoTarget;
+        };
         let Some(shooter_pos) = self.pos_of(player, now) else {
             return AttackResult::NoTarget;
         };
         if !self.cooldown_ready(player, weapon, now) {
             return AttackResult::CoolingDown;
         }
-        let Some(alien) = self.aliens.get(&target) else {
+        let Some(alien_pos) = self.aliens.get(&target).map(|a| a.pos(now)) else {
             return AttackResult::NoTarget;
         };
-        if alien.pos(now).distance(shooter_pos) > weapon.range {
+        if alien_pos.distance(shooter_pos) > weapon.range {
             return AttackResult::OutOfRange;
         }
         let damage = weapon.damage.max(0);
-        let hp_left = alien.hp - damage;
+        let hp_left = self.aliens[&target].hp - damage;
+        let hit = |victim_hp: i64, shield: i64| crate::msg::OutPacket {
+            class: "AttackHitCommand",
+            data: serde_json::json!({
+                "attackType": {"_": "AttackTypeModule", "attackTypeValue": 1},
+                "attackerId": ship_id.0,
+                "victimId": target.0,
+                "victimHitpoints": victim_hp,
+                "victimShield": shield,
+                "victimNanoHull": 0,
+                "damage": damage,
+                "skilled": true,
+                "strike": false,
+                "cannonType": 0,
+            }),
+        };
         if hp_left > 0 {
             if let Some(a) = self.aliens.get_mut(&target) {
                 a.hp = hp_left;
             }
+            self.send_packets(player, vec![hit(hp_left, 0)]);
             self.mark_fired(player, weapon, now);
             return AttackResult::Hit { damage, hp_left };
         }
@@ -77,6 +96,24 @@ impl MapState {
             victim: lo_core::VictimKind::Alien(dead.kind.name.clone()),
             map: self.map_id,
         });
+        self.send_packets(
+            player,
+            vec![
+                hit(0, 0),
+                crate::msg::OutPacket {
+                    class: "ShipDestroyedCommand",
+                    data: serde_json::json!({"destroyedUserId": target.0, "explosionTypeId": 0}),
+                },
+                crate::msg::OutPacket {
+                    class: "ShipRemoveCommand",
+                    data: serde_json::json!({"userId": target.0}),
+                },
+                crate::msg::OutPacket {
+                    class: "ShipDeselectionCommand",
+                    data: serde_json::json!({}),
+                },
+            ],
+        );
         self.reward(player, dead.kind.reward.clone());
         AttackResult::Killed { damage }
     }

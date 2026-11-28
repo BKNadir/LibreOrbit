@@ -77,6 +77,12 @@ pub enum MapCmd {
         kind: crate::alien::AlienKind,
         pos: Pos,
     },
+    /// An alien with an id chosen by the caller (the world's own ids, so the client's targets match).
+    AddAlien {
+        id: EntityId,
+        kind: crate::alien::AlienKind,
+        pos: Pos,
+    },
     UsePortal {
         player: PlayerId,
         portal: EntityId,

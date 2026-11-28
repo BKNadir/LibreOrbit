@@ -139,6 +139,19 @@ async fn killing_an_alien_rewards_the_killer() {
             hp_left: 40
         }
     );
+    // The shot is reported with the protocol's fields.
+    match rx.try_recv() {
+        Ok(SessionMsg::Packets(p)) => {
+            assert_eq!(p.len(), 1);
+            assert_eq!(p[0].class, "AttackHitCommand");
+            assert_eq!(p[0].data["victimHitpoints"], serde_json::json!(40));
+            assert_eq!(
+                p[0].data["attackType"]["attackTypeValue"],
+                serde_json::json!(1)
+            );
+        }
+        other => panic!("expected the hit packet, got {other:?}"),
+    }
     assert_eq!(
         state.attack(PlayerId(1), alien, &weapon, 0.0),
         AttackResult::CoolingDown
@@ -150,6 +163,22 @@ async fn killing_an_alien_rewards_the_killer() {
     assert!(
         matches!(state.events.last(), Some(lo_core::GameEvent::Kill { victim: VictimKind::Alien(n), .. }) if n == "Streuner")
     );
+    // The kill sends the death packets, then the reward.
+    match rx.try_recv() {
+        Ok(SessionMsg::Packets(p)) => {
+            let classes: Vec<&str> = p.iter().map(|x| x.class).collect();
+            assert_eq!(
+                classes,
+                vec![
+                    "AttackHitCommand",
+                    "ShipDestroyedCommand",
+                    "ShipRemoveCommand",
+                    "ShipDeselectionCommand"
+                ]
+            );
+        }
+        other => panic!("expected the death packets, got {other:?}"),
+    }
     assert!(matches!(rx.try_recv(), Ok(SessionMsg::Reward(r)) if r == reward));
     assert!(state.aliens_in_view(PlayerId(1), 1.0).is_empty());
     let _ = handle;

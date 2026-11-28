@@ -123,8 +123,9 @@ impl MapState {
     /// A player enters the map (or comes back with a new snapshot).
     pub fn join(&mut self, ship: ShipSnapshot, out: UnboundedSender<SessionMsg>) -> EntityId {
         self.leave(ship.player);
-        let id = EntityId(self.next_entity);
-        self.next_entity += 1;
+        // The ship keeps the player's id, so the client's attackerId/victimId match its own user.
+        let id = EntityId(ship.player.0);
+        self.next_entity = self.next_entity.max(id.0 + 1);
         let mover = Mover::new(ship.pos.x, ship.pos.y);
         self.ships.insert(
             id,
@@ -228,6 +229,21 @@ impl MapState {
             },
         );
         id
+    }
+
+    /// Adds an alien with a given id (the world's ids), keeping the next generated id above it.
+    pub fn add_alien(&mut self, id: EntityId, kind: AlienKind, pos: Pos) {
+        self.next_entity = self.next_entity.max(id.0 + 1);
+        self.aliens.insert(
+            id,
+            AlienEntity {
+                id,
+                hp: kind.hp,
+                kind,
+                mover: Mover::new(pos.x, pos.y),
+                next_think: 0.0,
+            },
+        );
     }
 
     /// Adds a box to the map.
@@ -337,6 +353,23 @@ impl MapState {
             ship.hp = ship.max_hp;
             ship.shield = ship.max_shield;
             ship.alive = true;
+        }
+    }
+
+    /// The map's entity id for a player's ship.
+    pub(crate) fn ship_id_of(&self, player: PlayerId) -> Option<EntityId> {
+        self.by_player.get(&player).copied()
+    }
+
+    /// Sends packets to one player's session.
+    pub(crate) fn send_packets(&self, player: PlayerId, packets: Vec<OutPacket>) {
+        if packets.is_empty() {
+            return;
+        }
+        if let Some(id) = self.by_player.get(&player) {
+            if let Some(ship) = self.ships.get(id) {
+                let _ = ship.out.send(SessionMsg::Packets(packets));
+            }
         }
     }
 

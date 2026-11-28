@@ -173,6 +173,19 @@ fn main() {
                         .with("targetY", ty),
                 );
             }
+            "attack" => {
+                // attack:<targetId>:<x>:<y>
+                let id: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                let tx: i64 = parts.get(2).and_then(|v| v.parse().ok()).unwrap_or(0);
+                let ty: i64 = parts.get(3).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(
+                    Struct::new("AttackLaserRequest")
+                        .with("targetId", id)
+                        .with("targetX", tx)
+                        .with("targetY", ty),
+                );
+            }
+            "abort_laser" => p.send(Struct::new("AttackAbortLaserRequest")),
             "shoplists" => {
                 // every category the recorded server's shop has (`data/defaults/responses.json`)
                 for cat in [

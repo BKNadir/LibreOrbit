@@ -170,6 +170,7 @@ pub async fn run_map(map_id: MapId, clock: Clock, mut rx: mpsc::Receiver<MapCmd>
                 Some(MapCmd::SpawnAlien { kind, pos }) => {
                     state.spawn_alien(kind, pos);
                 }
+                Some(MapCmd::AddAlien { id, kind, pos }) => state.add_alien(id, kind, pos),
                 Some(MapCmd::UsePortal { player, portal }) => {
                     state.use_portal(player, portal, clock.now());
                 }
