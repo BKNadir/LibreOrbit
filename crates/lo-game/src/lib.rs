@@ -1028,7 +1028,69 @@ impl Session {
                     let f = d.msg.to_json(true);
                     let now = lo_core::pytime::now();
                     let log = |s: &str| game.log(s);
-                    upgrades::disassemble(&game.items, &game.settings, &mut p, &f, now, &log)
+                    let daily = crate::login_calendar::fields(&mut p, now);
+                    let hook = |_: &str| None;
+                    let ctx = templates::Ctx {
+                        items: &game.items,
+                        maps: &game.links,
+                        markers: &game.markers,
+                        cal: &game.cal,
+                        settings: &game.settings,
+                        now,
+                        hook: &hook,
+                        daily: Some(daily),
+                    };
+                    let menu = &self.menu;
+                    let menu_map = self.menu.status_cache.clone();
+                    let mut rng = std::mem::take(&mut self.rng);
+                    let mut after = |p: &mut Profile,
+                                     loots: &[String],
+                                     removed: &[i64],
+                                     back: &[(String, i64)]| {
+                        let mut out = crate::inventory::update_msgs(
+                            &game.shop,
+                            &game.ship_modules,
+                            &ctx,
+                            menu,
+                            p,
+                            &mut rng,
+                            loots,
+                            removed,
+                        );
+                        for (l, n) in back {
+                            out.extend(
+                                game.shop
+                                    .reward(
+                                        &game.items,
+                                        &game.ship_modules,
+                                        &game.skill_tree,
+                                        &game.settings,
+                                        Some(&game.cal),
+                                        p,
+                                        &mut rng,
+                                        &menu_map,
+                                        l,
+                                        *n,
+                                        1,
+                                        now,
+                                        &log,
+                                    )
+                                    .unwrap_or_default(),
+                            );
+                        }
+                        out
+                    };
+                    let msgs = upgrades::disassemble(
+                        &game.items,
+                        &game.settings,
+                        &mut p,
+                        &mut after,
+                        &f,
+                        now,
+                        &log,
+                    );
+                    self.rng = rng;
+                    msgs
                 };
                 if !msgs.is_empty() {
                     self.send_bundle(msgs, "Disassembly: DisassemblyRequest")

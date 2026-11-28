@@ -178,14 +178,16 @@ pub fn update(p: &Profile, key: &str, tid: i64, now: f64) -> crate::bundles::Msg
 /// `disassemble`: `DisassemblyRequest {recipeLootId, itemId}`. An upgraded, unequipped item is taken apart; the fee of its
 /// level is paid and the negative amounts (materials) come back. The success path needs the inventory updates, the reward
 /// and the Xeno Resonator's recycle: it is left unanswered for now (no item can reach a level yet, the Upgrade tab is not ported).
+#[allow(clippy::too_many_arguments)]
 pub fn disassemble(
     items: &ItemData,
     settings: &lo_core::settings::Settings,
     p: &mut Profile,
+    after: &mut AfterDisassembly<'_>,
     f: &Value,
     now: f64,
     log: &dyn Fn(&str),
-) -> Vec<crate::bundles::Msg> {
+) -> Vec<Msg> {
     let key = f
         .get("recipeLootId")
         .and_then(Value::as_str)
@@ -238,32 +240,58 @@ pub fn disassemble(
         return vec![update(p, &key, iid, now)];
     };
     // the fee (positive amounts) and what comes back (negative ones), in the row's order
-    let mut fee: std::collections::BTreeMap<String, i64> = std::collections::BTreeMap::new();
-    if !settings.switch("assembly_free") {
-        for (l, a) in row
-            .get("cost")
+    type Costs = Vec<(String, i64)>;
+    let (fee, back): (Costs, Costs) = if settings.switch("assembly_free") {
+        (Vec::new(), Vec::new())
+    } else {
+        row.get("cost")
             .and_then(Value::as_object)
             .into_iter()
             .flatten()
-        {
-            if a.as_i64().unwrap_or(0) > 0 {
-                fee.insert(l.clone(), a.as_i64().unwrap_or(0));
-            }
-        }
-    }
-    if !crate::inventory::missing(items, p, &fee).is_empty() {
+            .fold((Vec::new(), Vec::new()), |(mut f, mut b), (l, a)| {
+                let n = a.as_i64().unwrap_or(0);
+                if n > 0 {
+                    f.push((l.clone(), n));
+                } else if n < 0 {
+                    b.push((l.clone(), -n));
+                }
+                (f, b)
+            })
+    };
+    let fee_map: std::collections::BTreeMap<String, i64> = fee.iter().cloned().collect();
+    if !crate::inventory::missing(items, p, &fee_map).is_empty() {
         log(&format!(
-            "   Disassembly: not enough for the fee {{{}}}",
-            fee.iter()
-                .map(|(l, n)| format!("'{l}': {n}"))
-                .collect::<Vec<_>>()
-                .join(", ")
+            "   Disassembly: not enough for the fee {}",
+            py_dict(&fee)
         ));
         return vec![update(p, &key, iid, now)];
     }
-    log("   LibreOrbit: Disassembly success not ported yet, no reply");
-    Vec::new()
+    crate::inventory::spend(items, p, &fee, "buy_SPECIAL", &key);
+    if let Some(o) = p.d["items"].as_object_mut() {
+        o.shift_remove(&iid.to_string());
+    }
+    if let Some(o) = p.d.get_mut("upgrade_level").and_then(Value::as_object_mut) {
+        o.shift_remove(&iid.to_string());
+    }
+    if let Some(o) = p.d.get_mut("item_level").and_then(Value::as_object_mut) {
+        o.shift_remove(&iid.to_string());
+    }
+    p.mark_dirty();
+    let loots: Vec<String> = fee.iter().map(|(l, _)| l.clone()).collect();
+    let mut msgs = after(p, &loots, &[iid], &back);
+    log(&format!(
+        "   Disassembly: {loot} (level {lv}) disassembled, fee {}, back {}",
+        py_dict(&fee),
+        py_dict(&back)
+    ));
+    crate::ranks::note(p, "disassembled_item", &loot, lv, Some(now));
+    msgs.push(update(p, &key, iid, now));
+    msgs
 }
+
+/// What the session does after a disassembly: the inventory updates, then the refunded materials.
+pub type AfterDisassembly<'a> =
+    dyn FnMut(&mut Profile, &[String], &[i64], &[(String, i64)]) -> Vec<Msg> + 'a;
 
 // ---------------------------------------------------------------- the Upgrade tab (upgrades.py)
 

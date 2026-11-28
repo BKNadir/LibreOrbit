@@ -513,6 +513,11 @@ d'inventaire, le paquet et la ligne de recette sont identiques ; il manque seule
 recettes (`AssemblyRecipeContentModule`, `assembly.content()`) que le fork ajoute quand l'état d'une amélioration
 change — elle dépend de la liste de connexion (recettes de saison) encore à porter.
 
+Avec la même option, le **succès du démontage** est vérifié : après une amélioration au niveau 1, l'objet est retiré,
+les frais débités, les matières rendues (ligne `0|LM|ST|LOT|…`), le carnet de bord écrit et la ligne de recette
+renvoyée — mêmes messages que le fork, à la liste des recettes près. Les messages d'achèvement (`ach`) et les
+verrous de particules restent non portés.
+
 Vérification : `tools/game_diff … "version,login,ready,disassemble:disassemble_disassemble-class0:98780928,
 disassemble:disassemble_disassemble-class0:98780929,disassemble:bogus:98780929,disassemble:disassemble_disassemble-
 class0:0"` — les quatre réponses (2 messages/105 octets, 1/54, aucune, 1/54) et les quatre lignes de journal sont
