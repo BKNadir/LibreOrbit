@@ -88,6 +88,10 @@ impl EventRequests {
                     }),
                 )])
             }
+            "RzoneSignUpRequest" => Some(vec![(
+                "RzoneStatusCommand".to_string(),
+                json!({"statusType": {"_": "RzoneQueueingStatusModule"}}),
+            )]),
             _ => None,
         }
     }

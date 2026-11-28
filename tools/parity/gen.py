@@ -69,6 +69,7 @@ DONE = {
     'CCInitRequest': "`tools/game_diff` cc_init (console désactivé : journal `GM console off ...` et envoi vide `GM console: CCInitRequest (0 messages, 0 bytes)` identiques) ; console activée et commandes à porter",
     'RewardContentRequest': "`tools/game_diff` reward_content (hors événement Galactic Strife : aucune réponse, comme le fork) ; événement ouvert à porter",
     'LotteryRequest': "`tools/game_diff` lottery:0 (hors événement Hitac : `LotteryRequestCommand` avec l'historique du profil, zéro capsule, identique) ; tirage réel et écran « pas de capsules » à porter",
+    'RzoneSignUpRequest': "`tools/game_diff` rzone_signup (`RzoneStatusCommand` avec `RzoneQueueingStatusModule` identique octet pour octet, comme `refraction_zone.py`) ; annulation et confirmation à porter",
     'GalaxyGateBuilderInfoRequest': "`tools/game_diff` gate_info (fenêtre identique octet pour octet, bonus de la période et pourcentages compris ; `countdown` à la tolérance d'horloge) ; spirales et préparation de porte à faire",
     'ArmoryUnlockInfoRequest': "`tools/game_diff` armory_info (13690 octets identiques : pools, probabilités, groupes, comptes)",
     'ArmoryUnlockSelectGroupRequest': "`tools/game_diff` armory_select (verrou posé, refus de changer de vaisseau avec `armoryunlock_draw_prompt`, groupe hors plage : `ArmoryUnlockInfoCommand` identiques)",

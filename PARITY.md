@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **175 / 295** cases cochées, soit **163 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **176 / 295** cases cochées, soit **164 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
 - Modules Python : **14 complets**, 15 partiels,
   86 à faire.
@@ -300,7 +300,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 
 ### 1.20 `refraction_zone.py` (1)
 
-- [ ] `RzoneSignUpRequest`
+- [x] `RzoneSignUpRequest` — `tools/game_diff` rzone_signup (`RzoneStatusCommand` avec `RzoneQueueingStatusModule` identique octet pour octet, comme `refraction_zone.py`) ; annulation et confirmation à porter
 
 ### 1.21 `resonator.py` (4)
 

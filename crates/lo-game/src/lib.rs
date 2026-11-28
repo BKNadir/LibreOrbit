@@ -1320,7 +1320,7 @@ impl Session {
                     }
                 }
             }
-            "RewardContentRequest" | "LotteryRequest" => {
+            "RewardContentRequest" | "LotteryRequest" | "RzoneSignUpRequest" => {
                 let kind = name.to_string();
                 let msgs = {
                     let game = self.game.clone();

@@ -1116,3 +1116,10 @@ apparition, objets, quêtes, portes) reste à porter.
 neuve), zéro changement, et le nombre de capsules en `lotteryItems` et `quantity`. Avec une quantité demandée, le
 fork journalise « no event » et affiche l'écran « pas de capsules » : ce chemin n'est pas porté (pas de réponse).
 Vérification : `tools/game_diff … "version,login,reward_content,lottery:0"` — silence et information identiques.
+
+## R-Zone (`RzoneSignUpRequest`)
+
+L'inscription à la R-Zone (`refraction_zone.py`, branché par `extra_events`) renvoie `RzoneStatusCommand` avec
+`RzoneQueueingStatusModule`, comme dans l'enregistrement du fork. `event_requests.rs` la sert ; l'annulation, la
+confirmation et la sortie de carte (retour à `RzoneRegistrationStatusModule`) restent à porter. Vérification :
+`tools/game_diff … "version,login,rzone_signup"` — `RzoneStatusCommand` identique octet pour octet, journal compris.
