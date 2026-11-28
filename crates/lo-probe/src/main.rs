@@ -386,6 +386,28 @@ fn main() {
                 let id: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
                 p.send(Struct::new("BlackListDeleteRequest").with("blackUserId", id));
             }
+            "bio_status" => p.send(
+                Struct::new("InternalPilotBioUpdateStatusRequest")
+                    .with("statusMessage", parts.get(1).copied().unwrap_or("Hello")),
+            ),
+            "bio_update" => p.send(
+                Struct::new("InternalPilotBioUpdateRequest")
+                    .with("country", "France")
+                    .with("city", "Paris")
+                    .with("interest", "space")
+                    .with("contact", "none")
+                    .with("sex", "x")
+                    .with("age", 30i32)
+                    .with("day", 1i32)
+                    .with("month", 1i32)
+                    .with("year", 2000i32)
+                    .with("privacySettingsUserInfo", 1i32)
+                    .with("privacySettingsSkilltree", 1i32)
+                    .with("privacySettingsMessages", 1i32)
+                    .with("privacySettingsEquipment", 1i32)
+                    .with("privacySettingsClan", 1i32)
+                    .with("userId", 100000001i64),
+            ),
             "chat_auth" => {
                 // chat_auth:<endpointId>[:<language>]
                 p.send(

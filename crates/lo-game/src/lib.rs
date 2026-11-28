@@ -1965,6 +1965,59 @@ impl Session {
                 )
                 .await
             }
+            "InternalPilotBioUpdateRequest" => {
+                // the pilot card's saved fields (the status text keeps its own request)
+                let f = d.msg.to_json(true);
+                {
+                    let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let mut bio = serde_json::Map::new();
+                    if let Some(o) = f.as_object() {
+                        for (k, v) in o {
+                            if k != "_" && k != "userId" {
+                                bio.insert(k.clone(), v.clone());
+                            }
+                        }
+                    }
+                    if let Some(old) = p.d["pilot_bio"].get("statusMessage") {
+                        bio.insert("statusMessage".into(), old.clone());
+                    }
+                    p.d["pilot_bio"] = Value::Object(bio);
+                    p.mark_dirty();
+                }
+                self.send_bundle(
+                    vec![(
+                        "InternalPilotBioUpdateResultsCommand".to_string(),
+                        json!({"_": "InternalPilotBioUpdateResultsCommand", "success": true, "baseStackCommand": null}),
+                    )],
+                    "pilot card: record",
+                )
+                .await
+            }
+            "InternalPilotBioUpdateStatusRequest" => {
+                let text = d
+                    .msg
+                    .str("statusMessage")
+                    .unwrap_or("")
+                    .chars()
+                    .take(200)
+                    .collect::<String>();
+                {
+                    let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    if !p.d["pilot_bio"].is_object() {
+                        p.d["pilot_bio"] = json!({});
+                    }
+                    p.d["pilot_bio"]["statusMessage"] = json!(text);
+                    p.mark_dirty();
+                }
+                self.send_bundle(
+                    vec![(
+                        "InternalPilotBioUpdateResultsCommand".to_string(),
+                        json!({"_": "InternalPilotBioUpdateResultsCommand", "success": true, "baseStackCommand": null}),
+                    )],
+                    "pilot card: status",
+                )
+                .await
+            }
             "GroupInvitationBlockToggleRequest" => {
                 // group invitations blocked or not (toggled at each request)
                 let active = {

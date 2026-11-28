@@ -270,6 +270,14 @@ fenêtre de saut `ship_warp` et à Plutus, non portées ; la notification doubl�
 ready,button:settings,logout_cancel,logout,wait:7"` — mêmes lignes de journal, `0|t` et `0|l` reçus, et déconnexion
 5 s après `logout` des deux côtés.
 
+## Fiche du pilote, champs (`InternalPilotBioUpdateRequest`, `InternalPilotBioUpdateStatusRequest`)
+
+Les champs enregistrés de la fiche (pays, ville, intérêt, contact, sexe, âge, date, réglages de confidentialité) sont
+recopiés dans `pilot_bio` sans `userId`, le texte de statut existant est conservé, et la réponse est
+`InternalPilotBioUpdateResultsCommand {success: true, baseStackCommand: null}` ; le statut s'écrit à part
+(`InternalPilotBioUpdateStatusRequest`, 200 caractères). Vérification : `tools/game_diff … "version,login,ready,
+bio_status:Hello there,bio_update,bio_status:Second"` — trois réponses identiques et même `pilot_bio`.
+
 ## Tchat, authentification (`ChatAuthenticateUserRequest`)
 
 La requête transmet l'endpoint et la langue au serveur de tchat (`lo-chat`) ; elle ne reçoit pas de réponse et le
