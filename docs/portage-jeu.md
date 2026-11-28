@@ -1225,10 +1225,11 @@ trinity_claim:0:0` — récompense du niveau 1, statuts, fenêtres et journaux i
 
 ## Deep Space Echoes, premiers refus (`echoes.py`)
 
-`expedition.rs` porte deux refus de l'expédition : une sélection de vaisseaux vide répond
+`expedition.rs` porte deux refus de l'expédition et la liste des vaisseaux : une sélection vide répond
 `ExpeditionSelectShipCommand` en échec (pile générique) et `ExpeditionShowUiCommand` type 6 (« choisissez un
-vaisseau ») ; un vaisseau hors du roster répond l'écran « This ship cannot be used. ». Les réponses partent avec la
-note `mod: <requête>`. Vérification : `tools/game_diff … exp_select,exp_activate:0` — commandes et journaux
+vaisseau ») ; un vaisseau hors du roster répond l'écran « This ship cannot be used. » ; `ExpeditionShipListRequest`
+liste les vaisseaux du hangar avec coque, bouclier, nano-coque, slots et l'état « détruit » du run. Les réponses partent avec la
+note `mod: <requête>`. Vérification : `tools/game_diff … exp_select,exp_activate:0,exp_ships` — commandes, écran et liste
 identiques octet pour octet. Le hall, la liste des vaisseaux, le roster valide, le départ réel (permis, niveau,
 carte) et les niveaux restent à porter.
 

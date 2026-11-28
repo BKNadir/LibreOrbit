@@ -324,6 +324,9 @@ fn main() {
                         .with("difficulty", lv),
                 );
             }
+            "exp_ships" => {
+                p.send(Struct::new("ExpeditionShipListRequest"));
+            }
             "exp_select" => {
                 p.send(
                     Struct::new("ExpeditionSelectShipRequest").with("hangarId", Vec::<i64>::new()),

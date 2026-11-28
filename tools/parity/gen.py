@@ -159,6 +159,7 @@ DONE = {
     'RogueLiteSelectRewardRequest': "`tools/game_diff` rl_reward (sans run : réponse vide journalisée, identique)",
     'RogueLiteChangeEquipmentRequest': "`tools/game_diff` rl_change (sans run : réponse vide journalisée, identique)",
     'EternalBlacklightChooseOptionRequest': "`tools/game_diff` ebl_choose (sans run : `EternalBlacklightBoosterInfoCommand` à trois options vides, aucun point, identique) ; choix réel et run à porter",
+    'ExpeditionShipListRequest': "`tools/game_diff` exp_ships (`ExpeditionShipListCommand` identique octet pour octet : coque, bouclier, nano, slots, vaisseau détruit), identique)",
     'GalaxyGateBuilderInfoRequest': "`tools/game_diff` gate_info (fenêtre identique octet pour octet, bonus de la période et pourcentages compris ; `countdown` à la tolérance d'horloge) ; spirales et préparation de porte à faire",
     'ArmoryUnlockInfoRequest': "`tools/game_diff` armory_info (13690 octets identiques : pools, probabilités, groupes, comptes)",
     'ArmoryUnlockSelectGroupRequest': "`tools/game_diff` armory_select (verrou posé, refus de changer de vaisseau avec `armoryunlock_draw_prompt`, groupe hors plage : `ArmoryUnlockInfoCommand` identiques)",

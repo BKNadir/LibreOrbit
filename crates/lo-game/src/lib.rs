@@ -1478,8 +1478,11 @@ impl Session {
             _ if expedition::Expedition::handles(name) => {
                 let kind = name.to_string();
                 let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
                     let f = d.msg.to_json(true);
-                    self.game.expedition.handle(&kind, &self.game.shop, &f)
+                    game.expedition
+                        .handle(&kind, &game.shop, &game.items, &mut p, &f)
                 };
                 self.send_bundle(msgs, &format!("mod: {name}")).await
             }
