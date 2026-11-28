@@ -30,7 +30,30 @@ id!(
     EntityId,
     "An entity of a map (ship, alien, P.E.T., box, ore, station)."
 );
-id!(
-    SaveId,
-    "A save slot (one `profile.json` per slot in OpenOrbit)."
-);
+
+/// A save slot: the folder name under `save/slots/` in OpenOrbit (`main` by default).
+#[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
+pub struct SaveId(pub String);
+
+impl SaveId {
+    /// The `main` slot, OpenOrbit's default.
+    pub fn main() -> SaveId {
+        SaveId("main".to_string())
+    }
+
+    pub fn new(name: impl Into<String>) -> SaveId {
+        SaveId(name.into())
+    }
+}
+
+impl From<&str> for SaveId {
+    fn from(name: &str) -> Self {
+        SaveId(name.to_string())
+    }
+}
+
+impl fmt::Display for SaveId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(f)
+    }
+}

@@ -52,7 +52,7 @@ client. Phase 1: the same behaviour as OpenOrbit, then the owner's improvements 
 crates/lo-core (layout, data + worlds, Python-style JSON, logs, Python local time, settings), lo-protocol (client protocol), lo-save (profile),
 lo-web (web login, done), lo-game (game rules), lo-net (game server network layer: listener, sessions, routing),
 lo-probe (scripted test client), lo-testkit (the comparison examples), libreorbit (the executable).
-lo-data holds GameData; target crates still empty (see MIGRATION.md): lo-world, lo-store, lo-client, lo-bots, lo-server.
+lo-data holds GameData and lo-store the SaveStore (JsonFileStore); target crates still empty (see MIGRATION.md): lo-world, lo-client, lo-bots, lo-server.
 frontend/ (ignored by git, never committed): local copy of OpenOrbit's panel interface in frontend/openorbit, see docs/frontend.md. tools/openorbit_bridge: run LibreOrbit from OpenOrbit's panel.
 
 Checks before a commit: `cargo fmt --all`, `cargo clippy --all-targets` (no warnings), `cargo test`, and the comparison

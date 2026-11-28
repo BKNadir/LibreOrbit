@@ -19,8 +19,11 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   *Fait* : `GameData`/`World` déplacés de `lo-core` vers `lo-data`, tous les imports mis à jour ; `lo-core` expose
   `Clock`, `Rng` (mêmes tirages que `random`), `GameEvent` et les ids (`MapId`, `PlayerId`, `EntityId`, `SaveId`).
   `ship_module_diff` 0 différence ; `inventory_diff` conserve un écart préexistant (voir « Écarts connus »).
-- [ ] **3. Profil et persistance** — `Profile` + `SaveStore` (`JsonFileStore`), avec `integrity` et journal
+- [x] **3. Profil et persistance** — `Profile` + `SaveStore` (`JsonFileStore`), avec `integrity` et journal
   d'interventions présents dès maintenant.
+  *Fait* : trait `SaveStore` (`load`/`save`/`append_log`/`log`) et `JsonFileStore` sur `save/slots/<slot>/profile.json`
+  (écriture atomique) ; `Profile` porte `integrity: Integrity` et `server_id`, hors du JSON pour garder l'octet-pour-octet ;
+  journal d'interventions dans `audit.jsonl` à côté de la sauvegarde.
 - [ ] **4. Squelette du monde** — `MapState`, une tâche par carte, tick fixe de 0,1 s (10 Hz, relevé dans `world.py`),
   `MapRegistry`, `Join`/`Leave`, déplacement et visibilité : le joueur entre en carte et voit les autres.
 - [ ] **5. Combat et aliens** — lasers, roquettes, dégâts, mort, `alien.py`, butin, boîtes, minerais, `ShipStats`.

@@ -102,11 +102,25 @@ impl From<std::io::Error> for SaveError {
     }
 }
 
+/// Whether a save is the server's own or was edited outside the game (phase 2's official/modified marker).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Integrity {
+    /// Written by the game itself.
+    #[default]
+    Official,
+    /// Edited outside the game (editor, gift, creative mode).
+    Modified,
+}
+
 /// A player's profile.
 #[derive(Debug)]
 pub struct Profile {
     pub path: PathBuf,
     pub d: Value,
+    /// Whether the save is the server's own or was edited outside the game (never written to the JSON).
+    pub integrity: Integrity,
+    /// The server that produced the save (phase 2 friend servers); `None` locally.
+    pub server_id: Option<String>,
     dirty: bool,
     write_lock: Mutex<()>,
     /// The running event's bonuses on the ship (`profile.event_mods`, Fever; never written to the save).
@@ -127,6 +141,8 @@ impl Profile {
             return Ok(Profile {
                 path,
                 d,
+                integrity: Integrity::Official,
+                server_id: None,
                 dirty: false,
                 write_lock: Mutex::new(()),
                 event_mods: std::collections::HashMap::new(),
@@ -135,6 +151,8 @@ impl Profile {
         let mut p = Profile {
             path,
             d: from_seed(seed.unwrap_or(&Value::Null)),
+            integrity: Integrity::Official,
+            server_id: None,
             dirty: true,
             write_lock: Mutex::new(()),
             event_mods: std::collections::HashMap::new(),
@@ -157,6 +175,8 @@ impl Profile {
             Profile {
                 path,
                 d: from_seed(seed),
+                integrity: Integrity::Official,
+                server_id: None,
                 dirty: true,
                 write_lock: Mutex::new(()),
                 event_mods: std::collections::HashMap::new(),
@@ -176,6 +196,8 @@ impl Profile {
         Profile {
             path: path.into(),
             d,
+            integrity: Integrity::Official,
+            server_id: None,
             dirty: false,
             write_lock: Mutex::new(()),
             event_mods: std::collections::HashMap::new(),
