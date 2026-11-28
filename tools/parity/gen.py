@@ -34,6 +34,8 @@ DONE = {
     'HintWindowClosedRequest': '`tools/game_diff` hint (aucune réponse ; `hints_closed` identique dans les deux profils)',
     'QuestSettingsRequest': '`tools/game_diff` quest_settings (profil identique, liste des quêtes silencieuse)',
     'QuestListRequest': '`tools/game_diff` quest_list (liste identique octet pour octet)',
+    'UIButtonTriggerRequest': "`tools/game_diff` button (aucune réponse ; sortie : décompte de 5 s, `0|l`, déconnexion) — fenêtres ship_warp/Plutus non portées",
+    'LogoutCancelRequest': "`tools/game_diff` logout_cancel (`0|t`, journal `exit cancelled`)",
     'player_profile.py|GameplaySettingsRequest': '`tools/game_diff` settings (profil identique)',
     'player_profile.py|AudioSettingsRequest': '`tools/game_diff` settings (profil identique)',
     'player_profile.py|QualitySettingsRequest': '`tools/game_diff` settings (profil identique)',

@@ -219,6 +219,15 @@ fn main() {
                         .with("lootId", loot),
                 );
             }
+            "button" => {
+                // button:<itemId>
+                p.send(
+                    Struct::new("UIButtonTriggerRequest")
+                        .with("itemId", parts.get(1).copied().unwrap_or("")),
+                );
+            }
+            "logout_cancel" => p.send(Struct::new("LogoutCancelRequest")),
+            "logout" => p.send(Struct::new("UIButtonTriggerRequest").with("itemId", "logout")),
             "quest_settings" => {
                 p.send(Struct::new("QuestSettingsRequest").with("showFinished", true))
             }

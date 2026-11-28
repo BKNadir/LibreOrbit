@@ -357,6 +357,12 @@ struct Session {
     last_config: f64,
     /// Categories whose shop list already went with the hangar (`Shop.sent_lists`).
     sent_lists: std::collections::HashSet<String>,
+    /// The exit countdown (`game.logout_timer`).
+    logout: Option<tokio::task::JoinHandle<()>>,
+    /// The countdown ended: the run loop stops and the connection closes (`logout_done`).
+    logged_out: Arc<tokio::sync::Notify>,
+    /// The last window notified (`UIButtonTriggerRequest`, `social.last_window`): (item, time).
+    last_window: Option<(String, f64)>,
 }
 
 impl Session {
@@ -387,6 +393,9 @@ impl Session {
             ready_n: 0,
             last_config: 0.0,
             sent_lists: std::collections::HashSet::new(),
+            logout: None,
+            logged_out: Arc::new(tokio::sync::Notify::new()),
+            last_window: None,
         }
     }
 
@@ -395,13 +404,17 @@ impl Session {
         let mut framer = Framer::new(true);
         let mut buf = vec![0u8; 65536];
         loop {
-            let n = match self.rd.read(&mut buf).await {
-                Ok(0) => break,
-                Ok(n) => n,
-                Err(e) => {
-                    self.game.log(&format!("   connection closed: {e}"));
-                    break;
-                }
+            let n = tokio::select! {
+                r = self.rd.read(&mut buf) => match r {
+                    Ok(0) => break,
+                    Ok(n) => n,
+                    Err(e) => {
+                        self.game.log(&format!("   connection closed: {e}"));
+                        break;
+                    }
+                },
+                // `logout_done`: the connection closes after `0|l`
+                () = self.logged_out.notified() => break,
             };
             let packets = match framer.feed(&buf[..n]) {
                 Ok(p) => p,
@@ -1556,6 +1569,34 @@ impl Session {
                 }
                 Ok(())
             }
+            "UIButtonTriggerRequest" => {
+                // the window opened (`windows.opened`) matters to the windows module only; the exit starts its countdown
+                let item = d.msg.str("itemId").unwrap_or("").to_string();
+                if item == "logout" {
+                    self.logout_start();
+                } else {
+                    // `social.window`: the notification arrives twice at startup, the reply goes once; the warp
+                    // window (`ship_warp.py`) and Plutus (`extra_events.py`) are not ported
+                    let now = lo_core::pytime::now();
+                    let duplicate = self
+                        .last_window
+                        .as_ref()
+                        .is_some_and(|(last, at)| *last == item && now - *at < 1.0);
+                    let _ = duplicate;
+                    self.last_window = Some((item, now));
+                }
+                Ok(())
+            }
+            "LogoutCancelRequest" => {
+                // the client closes its exit window (no reply when no countdown was running)
+                let cancelled = self.logout.take();
+                if cancelled.is_some() {
+                    self.game.log("   exit cancelled");
+                }
+                let (n, m) = self.game.items.legacy("0|t");
+                self.send_bundle(vec![(n.to_string(), m)], "exit cancelled")
+                    .await
+            }
             "QuestSettingsRequest" | "QuestListRequest" => {
                 // the quest window's filter is written, then the list goes quietly (no log line in the fork)
                 let msgs = {
@@ -1823,6 +1864,30 @@ impl Session {
         game.log(&format!(
             "   left with the ship destroyed: repaired at the {name} station"
         ));
+    }
+
+    /// `logout_start`: the exit countdown (5 s, Premium), then `0|l` and the connection closes.
+    fn logout_start(&mut self) {
+        if let Some(t) = self.logout.take() {
+            t.abort();
+        }
+        self.game.log("   exit: in 5.0 s");
+        let tx = self.tx.clone();
+        let alive = self.alive.clone();
+        let game = self.game.clone();
+        let done = self.logged_out.clone();
+        self.logout = Some(tokio::spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_secs_f64(5.0)).await;
+            game.save_profile();
+            let msgs = vec![game.items.legacy("0|l")];
+            let msgs: Vec<Msg> = msgs.into_iter().map(|(n, m)| (n.to_string(), m)).collect();
+            let data = game.encode_msgs(msgs.clone());
+            let len = data.len();
+            let _ = tx.send(data);
+            game.log(&format!("-> logout ({} messages, {len} bytes)", msgs.len()));
+            alive.store(false, std::sync::atomic::Ordering::SeqCst);
+            done.notify_waiters();
+        }));
     }
 
     fn write(&self, data: Vec<u8>) -> std::io::Result<()> {

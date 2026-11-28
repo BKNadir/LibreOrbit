@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **47 / 286** cases cochées, soit **42 / 273** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **49 / 286** cases cochées, soit **44 / 273** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **3 / 6** clés faites.
 - Modules Python : **10 complets**, 15 partiels,
   89 à faire.
@@ -186,7 +186,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [ ] `KillScreenRepairRequest`
 - [ ] `LogbookDataListRequest`
 - [x] `LoginRequest` — `tools/game_diff` login
-- [ ] `LogoutCancelRequest`
+- [x] `LogoutCancelRequest` — `tools/game_diff` logout_cancel (`0|t`, journal `exit cancelled`)
 - [ ] `MapAssetActivationRequest`
 - [x] `MenuActionRequest` — `tools/game_diff` menu (achat rapide, formation de drones avec son minuteur)
 - [x] `MoveRequest` — `tools/game_diff` move (position + gs.log)
@@ -208,7 +208,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [ ] `SlotBarConfigSetRequest`
 - [ ] `TradeRequest`
 - [ ] `TradeSellOreRequest`
-- [ ] `UIButtonTriggerRequest`
+- [x] `UIButtonTriggerRequest` — `tools/game_diff` button (aucune réponse ; sortie : décompte de 5 s, `0|l`, déconnexion) — fenêtres ship_warp/Plutus non portées
 - [ ] `UIWindowUpdateRequest`
 - [ ] `UpLevelSkillTreeRequest`
 - [ ] `UridiumBankClaimRequest`

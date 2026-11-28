@@ -221,6 +221,16 @@ premier appel de la session (`sent_lists`, par session) avant `HangarShipsComman
 Les trois premières sont refusées hors d'une station (`docked`). Vérification : `tools/game_diff/compare.py …
 equipment,config_save:0,config_clear:0:0,config_load:0,equipment` — messages et journal identiques au fork.
 
+## Fenêtres et sortie (`UIButtonTriggerRequest`, `LogoutCancelRequest`)
+
+`UIButtonTriggerRequest { itemId }` : une fenêtre ordinaire ne reçoit pas de réponse (le fork ne répond qu'à la
+fenêtre de saut `ship_warp` et à Plutus, non portées ; la notification doublée au démarrage est filtrée par
+`social.last_window`). `itemId = "logout"` lance le décompte de sortie (Premium : 5 s) : `exit: in 5.0 s`, puis
+`0|l` et la fermeture de la connexion. `LogoutCancelRequest` annule le décompte s'il tourne (journal
+`exit cancelled`) et envoie toujours `0|t` (`-> exit cancelled`). Vérification : `tools/game_diff … "version,login,
+ready,button:settings,logout_cancel,logout,wait:7"` — mêmes lignes de journal, `0|t` et `0|l` reçus, et déconnexion
+5 s après `logout` des deux côtés.
+
 ## Liste des quêtes (`QuestSettingsRequest`, `QuestListRequest`)
 
 `QuestSettingsRequest` écrit le module `questSettingsModule` du profil (comme les autres réglages) puis envoie
