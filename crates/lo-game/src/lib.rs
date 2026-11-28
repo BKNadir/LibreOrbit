@@ -48,6 +48,7 @@ pub mod map_layout;
 pub mod map_links;
 pub mod match_modes;
 pub mod mode_passes;
+pub mod monthly_rankings;
 pub mod pet;
 pub mod quest;
 pub mod rankings;
@@ -243,6 +244,8 @@ pub struct Game {
     pub event_points: std::sync::Mutex<event_points::EventPoints>,
     /// The currencies and CPUs cleaned up when an event ends (`event_end.py`).
     pub event_end: event_end::EventEnd,
+    /// The monthly rankings' payout (`monthly_rankings.py`).
+    pub monthly: std::sync::Mutex<monthly_rankings::MonthlyRankings>,
     /// The Synthesis window (`synthesis.py`).
     pub synthesis: synthesis::Synthesis,
     /// The Xeno Resonators (`resonator.py`).
@@ -301,6 +304,7 @@ impl Game {
         let event_systems = event_systems::EventSystems::load(&data)?;
         let event_points = std::sync::Mutex::new(event_points::EventPoints::load(&data)?);
         let event_end = event_end::EventEnd::load(&data)?;
+        let monthly = std::sync::Mutex::new(monthly_rankings::MonthlyRankings::new());
         let return_pass = return_pass::ReturnPass::load(&data)?;
         let gm_console = gm_console::GmConsole::new();
         let event_requests = event_requests::EventRequests::load(&data)?;
@@ -364,6 +368,7 @@ impl Game {
             event_systems,
             event_points,
             event_end,
+            monthly,
             return_pass,
             gm_console,
             event_requests,
@@ -765,6 +770,49 @@ impl Session {
                         "RerollWindowSettingsModule".to_string(),
                         json!({"rerollPopupSettings": game.ship_modules.reroll_popup(&p)}),
                     ));
+                    // game.py: the monthly rankings' ended month pays at login
+                    let log = |s: &str| game.log(s);
+                    let rng = &mut self.rng;
+                    let menu = &mut self.menu.status_cache;
+                    let mut reward = |p: &mut Profile, loot: &str, n: i64| {
+                        game.shop
+                            .reward(
+                                &game.items,
+                                &game.ship_modules,
+                                &game.skill_tree,
+                                &game.settings,
+                                Some(&game.cal),
+                                p,
+                                rng,
+                                menu,
+                                loot,
+                                n,
+                                1,
+                                now,
+                                &log,
+                            )
+                            .unwrap_or_default()
+                    };
+                    let mut gain = |p: &mut Profile, kind: &str, n: i64| match kind {
+                        "uridium" => {
+                            ranks::gain_currency(p, "uridium", n, Some("ranking_reward"), "");
+                            game.bank.accrue(p, n, Some("ranking_reward"));
+                        }
+                        "credits" => {
+                            ranks::gain_currency(p, "credits", n, Some("ranking_reward"), "")
+                        }
+                        "honor" => {
+                            ranks::gain_currency(p, "honourPoints", n, Some("ranking_reward"), "")
+                        }
+                        "ep" => ranks::gain_currency(p, "ep", n, Some("ranking_reward"), ""),
+                        _ => {}
+                    };
+                    msgs.extend(
+                        game.monthly
+                            .lock()
+                            .unwrap_or_else(|e| e.into_inner())
+                            .login_msgs(&mut p, &game.rankings, now, &mut reward, &mut gain, &log),
+                    );
                     msgs
                 };
                 self.send_bundle(msgs, "ready bundle").await?;
@@ -4623,6 +4671,73 @@ impl Session {
         }
         let w = Arc::new(Mutex::new(w));
         self.world = Some(w.clone());
+        // game.py's monthly rankings: an ended month's payout every minute
+        let month_game = game.clone();
+        let month_tx = self.tx.clone();
+        let month_alive = self.alive.clone();
+        tokio::spawn(async move {
+            let mut timer = tokio::time::interval(std::time::Duration::from_secs(60));
+            timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+            let mut rng = Random::default();
+            let menu = serde_json::Map::new();
+            while month_alive.load(std::sync::atomic::Ordering::SeqCst) {
+                timer.tick().await;
+                let now = lo_core::pytime::now();
+                let log = |s: &str| month_game.log(s);
+                let msgs = {
+                    let mut p = month_game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let mut reward = |p: &mut Profile, loot: &str, n: i64| {
+                        month_game
+                            .shop
+                            .reward(
+                                &month_game.items,
+                                &month_game.ship_modules,
+                                &month_game.skill_tree,
+                                &month_game.settings,
+                                Some(&month_game.cal),
+                                p,
+                                &mut rng,
+                                &menu,
+                                loot,
+                                n,
+                                1,
+                                now,
+                                &log,
+                            )
+                            .unwrap_or_default()
+                    };
+                    let mut gain = |p: &mut Profile, kind: &str, n: i64| match kind {
+                        "uridium" => {
+                            ranks::gain_currency(p, "uridium", n, Some("ranking_reward"), "");
+                            month_game.bank.accrue(p, n, Some("ranking_reward"));
+                        }
+                        "credits" => {
+                            ranks::gain_currency(p, "credits", n, Some("ranking_reward"), "")
+                        }
+                        "honor" => {
+                            ranks::gain_currency(p, "honourPoints", n, Some("ranking_reward"), "")
+                        }
+                        "ep" => ranks::gain_currency(p, "ep", n, Some("ranking_reward"), ""),
+                        _ => {}
+                    };
+                    month_game
+                        .monthly
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .tick(
+                            &mut p,
+                            &month_game.rankings,
+                            now,
+                            &mut reward,
+                            &mut gain,
+                            &log,
+                        )
+                };
+                if !msgs.is_empty() && month_tx.send(month_game.encode_msgs(msgs)).is_err() {
+                    break;
+                }
+            }
+        });
         // game.py's extra.tick: the events' ends (currencies, CPUs, delayed cleanups) every second
         let end_game = game.clone();
         let end_tx = self.tx.clone();

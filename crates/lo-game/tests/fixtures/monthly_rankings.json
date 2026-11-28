@@ -1,0 +1,201 @@
+{
+ "now": 1795881162.881334,
+ "cur": "2026-11",
+ "record": {
+  "astral": {
+   "prev": null,
+   "month": {
+    "key": "2026-11",
+    "best": 600,
+    "runs": [
+     300,
+     200,
+     100
+    ]
+   }
+  },
+  "ebl": {
+   "prev": null,
+   "month": {
+    "key": "2026-11",
+    "best": 7,
+    "runs": []
+   }
+  }
+ },
+ "rows_astral": [
+  [
+   1,
+   "Tester",
+   600,
+   true,
+   0
+  ]
+ ],
+ "rows_ebl": [
+  [
+   1,
+   "Tester",
+   7,
+   true,
+   0
+  ]
+ ],
+ "table_astral": {
+  "top": [
+   [
+    1,
+    "Tester",
+    600,
+    true,
+    0
+   ]
+  ],
+  "me": [
+   1,
+   "Tester",
+   600,
+   true,
+   0
+  ]
+ },
+ "titles": [
+  {
+   "mode": "astral",
+   "key": "2026-11",
+   "default": "t_astral",
+   "expected": "t_astral"
+  },
+  {
+   "mode": "ebl",
+   "key": "2026-11",
+   "default": "t_ebl",
+   "expected": "title_blacklightRankings-nov2026set1"
+  }
+ ],
+ "settle": {
+  "msgs": [
+   [
+    "LegacyModule",
+    {
+     "message": "REWARD|resource_premium-weeks-2|1"
+    }
+   ],
+   [
+    "LegacyModule",
+    {
+     "message": "REWARD|ammunition_laser_ucb-100|325000"
+    }
+   ],
+   [
+    "LegacyModule",
+    {
+     "message": "REWARD|ammunition_laser_rsb-75|40000"
+    }
+   ],
+   [
+    "LegacyModule",
+    {
+     "message": "REWARD|resource_collectable_astralite|6000"
+    }
+   ],
+   [
+    "LegacyModule",
+    {
+     "message": "REWARD|resource_collectable_permit|15"
+    }
+   ],
+   [
+    "LegacyModule",
+    {
+     "message": "REWARD|resource_collectable_ggeu|10"
+    }
+   ],
+   [
+    "LegacyModule",
+    {
+     "message": "REWARD|resource_collectable_atlas-shard|1000"
+    }
+   ],
+   [
+    "LegacyModule",
+    {
+     "message": "REWARD|resource_ore_seprom|75000"
+    }
+   ],
+   [
+    "LegacyModule",
+    {
+     "message": "REWARD|ammunition_laser_a-bl|30000"
+    }
+   ],
+   [
+    "LegacyModule",
+    {
+     "message": "REWARD|equipment_shipupgrade_dmg-xt10|3"
+    }
+   ],
+   [
+    "LegacyModule",
+    {
+     "message": "REWARD|equipment_shipupgrade_hp-xt10|3"
+    }
+   ],
+   [
+    "LegacyModule",
+    {
+     "message": "REWARD|equipment_shipupgrade_shd-xt10|3"
+    }
+   ],
+   [
+    "LegacyModule",
+    {
+     "message": "REWARD|equipment_shipupgrade_spc-xt10|3"
+    }
+   ],
+   [
+    "LegacyModule",
+    {
+     "message": "REWARD|resource_premium-weeks-2|1"
+    }
+   ]
+  ],
+  "logs": [
+   "   monthly ranking Astral Ascension 2025-01: rank 1, rewards paid",
+   "   monthly ranking Eternal Black Light 2025-01: rank 1, rewards paid"
+  ],
+  "gains": [
+   {
+    "uridium": 600000
+   },
+   {
+    "uridium": 750000
+   }
+  ],
+  "monthly": {
+   "astral": {
+    "month": {
+     "key": "2025-01",
+     "best": 900,
+     "runs": [
+      300,
+      300,
+      300
+     ],
+     "paid": true
+    }
+   },
+   "ebl": {
+    "month": {
+     "key": "2025-01",
+     "best": 12,
+     "paid": true
+    }
+   }
+  },
+  "pilot": {
+   "userName": "Tester",
+   "uridium": 1350000
+  }
+ }
+}

@@ -13,8 +13,8 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 - Requêtes du protocole : **305 / 308** cases cochées, 3 BLOQUÉES, soit **292 / 295** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
-- Modules Python : **25 complets**, 27 partiels,
-  63 à faire.
+- Modules Python : **26 complets**, 27 partiels,
+  62 à faire.
 
 ## 1. Protocole du serveur de jeu
 
@@ -529,7 +529,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [ ] | `mimesis.py` | 575 | à porter |
 | [ ] | `mimesis_chest.py` | 117 | à porter |
 | [~] | `mode_passes.py` | 128 | fenêtres et réclamations des passes Voyagers et Trinity ; le reste des passes à vérifier |
-| [ ] | `monthly_rankings.py` | 144 | à porter |
+| [x] | `monthly_rankings.py` | 144 | lo-game::monthly_rankings (`crates/lo-game/tests/monthly_rankings.rs`, fixture de `tools/monthly_diff/gen_fixture.py` : enregistrement du mois, lignes et tableau, paiement d'un mois fini, titres de set) ; login et tick d'une minute branchés (sans bots, le joueur seul est classé) |
 | [ ] | `multiplayer.py` | 677 | à porter |
 | [ ] | `name_log.py` | 225 | à porter |
 | [~] | `new_systems.py` | 115 | Armory Unlock, Hyperforge (liste et refus), roster/ressources N.O.V.A., verrous sans drive ; QFC réel, capitaines et autopilote de carte à faire |

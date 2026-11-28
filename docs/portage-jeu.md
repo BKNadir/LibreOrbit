@@ -1485,3 +1485,14 @@ ligne `0|LM|ST|HON|n|total`, l'entrée de carnet et le journal du fork. Le tick 
 du monde, comme `extra.tick`. Vérification : `crates/lo-game/tests/event_end.rs` contre
 `tests/fixtures/event_end.json` écrit par `tools/eventend_diff/gen_fixture.py` (Halloween + Empyrian vus ouverts puis
 fermés, CPU de Plutus, Byte Remnant, titre du Labyrinthe) — messages, journaux et état identiques.
+
+## Classements mensuels (`monthly_rankings.py`)
+
+`monthly_rankings.rs` tient les classements mensuels d'Astral Ascension (meilleurs trois runs) et d'Eternal Black Light
+(vague la plus lointaine) : enregistrement d'un run, enregistrement d'un bot (état du bot), valeur du mois (`month` ou
+`prev`), lignes et tableau (le joueur seul sans bots), titre de set du mois (`title_for`) et paiement d'un mois fini
+(rang, récompenses de la plage, monnaie par `gain`, titre). Le paiement se fait à la connexion et toutes les minutes,
+comme `MonthlyRankings.login_msgs`/`tick` ; le gain d'uridium passe par `ranks::gain_currency` et la banque. Vérification :
+`crates/lo-game/tests/monthly_rankings.rs` contre `tests/fixtures/monthly_rankings.json` écrit par
+`tools/monthly_diff/gen_fixture.py` (enregistrements, lignes, tableau, titres, paiement de deux mois) — messages,
+journaux, gains et états identiques.
