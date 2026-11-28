@@ -1681,6 +1681,61 @@ impl Session {
                     }
                 }
             }
+            "ShipSelectRequest" => {
+                // selecting an alien: `ShipSelectionCommand` and the attack hint (once); assets, P.E.T. and other players are not ported
+                let tid = d.msg.int("targetId").unwrap_or(0);
+                let (sel, hint) = {
+                    let Some(world) = &self.world else {
+                        return Ok(());
+                    };
+                    let mut w = world.lock().unwrap_or_else(|e| e.into_inner());
+                    match w.npcs.get(&tid).filter(|n| n.alive) {
+                        Some(n) => {
+                            let stype = match &n.model {
+                                Value::String(s) => s
+                                    .parse::<i64>()
+                                    .ok()
+                                    .or_else(|| n.d["npc_id"].as_i64())
+                                    .unwrap_or(0),
+                                v => v.as_i64().unwrap_or(0),
+                            };
+                            let shield = n.d["shield"].as_f64().unwrap_or(0.0) as i64;
+                            let hp = n.d["hp"].as_f64().unwrap_or(0.0) as i64;
+                            let friendly =
+                                n.d.get("friendly").is_some_and(lo_core::settings::truthy);
+                            w.target = Some(tid);
+                            (
+                                Some((
+                                    "ShipSelectionCommand".to_string(),
+                                    json!({
+                                        "userId": tid, "shipType": stype, "shield": shield,
+                                        "shieldMax": if shield != 0 { shield + 1 } else { 0 },
+                                        "hitpoints": hp, "hitpointsMax": hp, "nanoHull": 0,
+                                        "maxNanoHull": 0, "shieldSkill": false,
+                                    }),
+                                )),
+                                !friendly,
+                            )
+                        }
+                        None => (None, false),
+                    }
+                };
+                if let Some(sel) = sel {
+                    let mut msgs = vec![sel];
+                    if hint {
+                        let log = |s: &str| self.game.log(s);
+                        let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                        msgs.extend(crate::tips::show(
+                            &self.game.settings,
+                            &mut p,
+                            crate::tips::ATTACK,
+                            &log,
+                        ));
+                    }
+                    self.write(self.game.encode_msgs(msgs))?;
+                }
+                Ok(())
+            }
             "MoveRequest" => {
                 let g = |k: &str| d.msg.get(k).and_then(|v| v.as_f64()).unwrap_or(0.0);
                 self.game.log(&format!(

@@ -525,6 +525,10 @@ fn main() {
                         .with("wasOpenedFromArchive", archive),
                 );
             }
+            "ship_select" => {
+                let id: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(Struct::new("ShipSelectRequest").with("targetId", id));
+            }
             "hangar" => p.send(Struct::new("HangarListRequest")),
             "favourite" => {
                 // favourite:<shipId>:<1|0>

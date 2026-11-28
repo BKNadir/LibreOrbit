@@ -281,6 +281,15 @@ turc suivra avec la langue du tchat. Vérification : `tools/game_diff … "versi
 rename:admin,rename:NewName,rename:SecondName"` — quatre réponses identiques octet pour octet et mêmes lignes de
 journal.
 
+## Ciblage (`ShipSelectRequest`)
+
+Sélectionner un alien vivant pose la cible et renvoie `ShipSelectionCommand` (`shipType` du modèle ou `npc_id`,
+bouclier et points de vie actuels, `shieldMax` = définition + 1 quand il y a un bouclier), puis l'indice d'attaque
+(`tips.py` type 19, une seule fois) s'il n'est pas amical ; une cible inconnue ne répond pas. Les entités de carte,
+le P.E.T. et les autres joueurs ne sont pas portés. Vérification : `tools/game_diff … "version,login,ready,
+ship_select:150300001,ship_select:150300001,ship_select:999"` — quatre messages identiques octet pour octet et même
+ligne `hint: 19` ; la cible inconnue ne répond pas.
+
 ## Fiche du pilote, carte (`InternalPilotBioRequest`)
 
 La carte enregistrée (`Templates.response`) est fusionnée avec les champs enregistrés de `pilot_bio` et le rang du
@@ -323,8 +332,8 @@ crédits débités, uridium ajouté (historique `title_uridium_bank`), banque re
 ou refuse avec `Uridium Bank: could not claim (accumulated N, credits N / N)`. Vérification :
 `tools/game_diff … "version,login,ready,bank"` (refus, 23 octets) et `… "bank,bank" --bank=1500 --money=1000000`
 (achat 4 messages/170 octets puis refus) — journaux identiques, profil identique (850 000 crédits, 1 001 500 U,
-banque 0). Non branché : l'accumulation automatique sur les gains (`BANK.accrue` dans `Profile.gain`), à ajouter aux
-chemins d'uridium gagné.
+banque 0). L'accumulation (`BANK.accrue`) vit dans `Profile.gain`, appelé par les quêtes, le monde et les portails, non portés ;
+les récompenses de boutique (`PAY_CURRENCY`) ne l'alimentent pas, comme le fork.
 
 ## Messagerie, lecture (`UserMessageInitRequest`, `UserMessageGetTargetRequest`, `UserMessageInboxListRequest`, `UserMessageOutboxListRequest`, `BlackListGetRequest`)
 

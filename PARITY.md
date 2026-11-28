@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **97 / 295** cases cochées, soit **89 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **98 / 295** cases cochées, soit **90 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **3 / 6** clés faites.
 - Modules Python : **12 complets**, 15 partiels,
   88 à faire.
@@ -211,7 +211,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `ReadyRequest` — `tools/game_diff` ready
 - [x] `RerollWindowSettingsRequest` — `tools/game_diff`
 - [ ] `ResetSkillTreeRequest`
-- [ ] `ShipSelectRequest`
+- [x] `ShipSelectRequest` — `tools/game_diff` ship_select (`ShipSelectionCommand` identique octet pour octet, indice d'attaque une fois, cible inconnue sans réponse) ; entités/P.E.T./joueurs non portés
 - [ ] `SkillTreeListRequest`
 - [x] `SlotBarConfigSetRequest` — `tools/game_diff` slotbar (échange et retrait, `MenuInitializationCommand` identique octet pour octet) ; événements de quête `slot_bar` non portés
 - [x] `TrackVariableRequest` — aucune réponse ni journal, comme le fork (requête silencieuse)
@@ -220,7 +220,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `UIButtonTriggerRequest` — `tools/game_diff` button (aucune réponse ; sortie : décompte de 5 s, `0|l`, déconnexion) — fenêtres ship_warp/Plutus non portées
 - [ ] `UIWindowUpdateRequest`
 - [ ] `UpLevelSkillTreeRequest`
-- [x] `UridiumBankClaimRequest` — `tools/game_diff` bank (refus sans accumulation, achat avec `--bank` : journal, monnaie et `UridiumBankInfoCommand` identiques) ; accumulation sur les gains à brancher
+- [x] `UridiumBankClaimRequest` — `tools/game_diff` bank (refus sans accumulation, achat avec `--bank` : journal, monnaie et `UridiumBankInfoCommand` identiques) ; `BANK.accrue` suit `Profile.gain` (quêtes/monde), non porté
 - [x] `VersionRequest` — `tools/game_diff` version
 
 ### 1.14 `gm_console.py` (1)

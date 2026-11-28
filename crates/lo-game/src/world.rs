@@ -161,6 +161,8 @@ pub struct World {
     pub visible: HashSet<i64>,
     pub seen_items: HashSet<String>,
     pub hero: Mover,
+    /// The selected NPC (`self.target`).
+    pub target: Option<i64>,
     pub hero_speed: f64,
     /// The map's `SpaceStationCommand` (`station`) and the pilot's company: the "docked" test needs them.
     pub station: Option<Value>,
@@ -276,6 +278,7 @@ impl World {
             entered: now,
             sight: (c.data.combat("box_sight"), c.data.combat("box_drop")),
             next_uid: 150_300_000, // shared_maps.UID_BASE
+            target: None,
             zones,
             rng: Random::new((now * 1e6) as i64),
             out: Vec::new(),
