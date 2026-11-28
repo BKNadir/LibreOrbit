@@ -4,6 +4,7 @@
 //! `LoginRequest` and `ReadyRequest` (`bundles`) with the systems ported so far; the map simulation and the other systems
 //! come next (see `docs/portage-jeu.md`). A request the server does not handle yet is logged as such and left unanswered.
 
+pub mod admin_mode;
 pub mod booster;
 pub mod bundles;
 pub mod combat_items;
