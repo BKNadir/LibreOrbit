@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **26 / 282** cases cochées, soit **23 / 269** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **28 / 282** cases cochées, soit **25 / 269** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Modules Python : **10 complets**, 15 partiels,
   89 à faire.
 
@@ -338,11 +338,11 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `HangarShipImportConfigRequest` — `tools/game_diff` config_import (liberator -> defcom)
 - [x] `HangarShipLoadConfigRequest` — `tools/game_diff` config_load (sauver, vider, recharger)
 - [x] `HangarShipMoveItemsRequest` — `tools/game_diff` hangar_move (retirer, remettre, sur un drone)
-- [ ] `HangarShipRenamePetRequest`
+- [x] `HangarShipRenamePetRequest` — `tools/game_diff` pet_rename (sans P.E.T. ; succès à comparer)
 - [x] `HangarShipSaveConfigRequest` — `tools/game_diff` config_save
 - [x] `HangarShipSellDroneRequest` — `tools/game_diff` sell_drone (drone acheté)
 - [x] `HangarShipSellItemRequest` — `tools/game_diff` sell (objet acheté, munitions)
-- [ ] `HangarShipUnlockSlotRequest`
+- [x] `HangarShipUnlockSlotRequest` — `tools/game_diff` pet_unlock (sans P.E.T. ; achat à porter)
 - [ ] `LabRefinementRequest`
 - [ ] `LabUpdateItemRequest`
 - [x] `LabUpdateRequest` — `tools/game_diff` lab
