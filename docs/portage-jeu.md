@@ -291,6 +291,17 @@ placer une offre, l'achat immédiat, le règlement des périodes et les rivaux. 
 "version,login,ready,auction_list"` — `AuctionListCommand` identique octet pour octet hors compteurs de période
 (tolérance de 120 s ajoutée à l'outil), `GetNamFlagCommand` identique.
 
+## Enchères, offres (`AuctionBidRequest`)
+
+`auction.rs::bid` reprend `Auction.bid` avec les rivaux virtuels hors jeu : lot inconnu (`auction_error_generic`),
+lot déjà possédé (`drone_have_max`/`items_shop_error_ship_contains_ship`), offre sous le minimum ou sous la
+dernière offre (`auction_bid_minBid_not_reached` avec le pas formaté), crédits insuffisants ; une offre acceptée
+débite la différence (`inventory.spend`), enregistre `auction.bids` (offre, fin de période, heure), journalise
+`auction bid: …` et renvoie `AuctionBidCommand`, la liste (avec `myBidList`) et les monnaies. Non portés : offre
+rivale, achat immédiat, règlement des périodes. Vérification : `tools/game_diff … "version,login,ready,
+auction_bid:hour:ammunition_laser_mcb-25:20000,auction_bid:hour:ammunition_laser_mcb-25:25000,auction_list"
+--money=500000` — cinq réponses identiques octet pour octet hors compteurs de période.
+
 ## Enchères, confirmation par courrier (`GetNamFIagRequest`, `UpdateNamFIagRequest`, `AuctionTestRequest`)
 
 Le réglage « messages de confirmation » est lu et écrit dans `profile.auction.confirm_mail`

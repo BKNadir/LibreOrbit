@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **108 / 295** cases cochées, soit **100 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **109 / 295** cases cochées, soit **101 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **3 / 6** clés faites.
 - Modules Python : **12 complets**, 15 partiels,
   88 à faire.
@@ -38,7 +38,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 
 ### 1.3 `auction.py` (6)
 
-- [ ] `AuctionBidRequest`
+- [x] `AuctionBidRequest` — `tools/game_diff` auction_bid (lot inconnu, offre trop basse, offre acceptée avec `--money` ; `myBidList` identique) ; offre rivale, achat immédiat et règlement à porter
 - [x] `AuctionListRequest` — `tools/game_diff` auction_list (`AuctionListCommand` identique hors compteurs de période, tolérés) ; lots/offres/achat immédiat à porter
 - [ ] `AuctionQuickBuyRequest`
 - [x] `AuctionTestRequest` — `tools/game_diff` auction_test (`AuctionTestCommand` identique)

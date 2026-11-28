@@ -110,14 +110,124 @@ impl Auction {
         items: &ItemData,
         p: &Profile,
         lot: &(String, String, String, i64, bool, i64),
+        now: f64,
     ) -> Value {
         let (loot, group, kind, count, instant, price) = lot;
+        let mine = self.bid_of(p, kind, loot, now);
+        let lead = mine > 0;
+        let name = if lead {
+            p.d["pilot"].get("userName").cloned().unwrap_or(json!(""))
+        } else {
+            json!("")
+        };
+        let uid = if lead {
+            json!(p.user_id().unwrap_or(0))
+        } else {
+            json!(0)
+        };
         json!({
             "_": "AuctionDataCommand", "instantBuy": instant,
             "price": self.unit_price(shop, items, p, loot, *price),
-            "highestBid": 0, "highestBidderName": "", "id": loot, "myBid": 0,
-            "type": kind, "highestBidderId": 0, "group": group, "amount": count,
+            "highestBid": mine, "highestBidderName": name, "id": loot, "myBid": mine,
+            "type": kind, "highestBidderId": uid, "group": group, "amount": count,
         })
+    }
+
+    fn bid_time(&self, p: &Profile, kind: &str, loot: &str, now: f64) -> Option<(i64, i64)> {
+        let key = format!("{kind}|{loot}");
+        let b = &p.d["auction"]["bids"][&key];
+        if b.get("end_time").and_then(num) == Some(self.period_end(kind, now) as f64) {
+            Some((
+                b.get("bid").and_then(Value::as_i64).unwrap_or(0),
+                b.get("time").and_then(Value::as_i64).unwrap_or(0),
+            ))
+        } else {
+            None
+        }
+    }
+
+    /// `bid`: `AuctionBidRequest` (virtual rivals off: the lot's top is the player's own bid).
+    #[allow(clippy::too_many_arguments)]
+    pub fn bid(
+        &self,
+        shop: &Shop,
+        items: &ItemData,
+        settings: &lo_core::settings::Settings,
+        p: &mut Profile,
+        f: &Value,
+        now: f64,
+        log: &dyn Fn(&str),
+    ) -> Vec<Msg> {
+        let kind = f.get("type").and_then(Value::as_str).unwrap_or("");
+        let loot = f.get("lootId").and_then(Value::as_str).unwrap_or("");
+        let lot = self
+            .lots()
+            .into_iter()
+            .find(|(l, _, t, _, _, _)| l == loot && t == kind);
+        let empty = json!({
+            "_": "AuctionDataCommand", "instantBuy": false, "price": 0, "highestBid": 0,
+            "highestBidderName": "", "id": "", "myBid": 0, "type": "", "highestBidderId": 0,
+            "group": "", "amount": 0,
+        });
+        let fail = |stack: Value, p: &Profile| -> Vec<Msg> {
+            let mut out = vec![(
+                "AuctionBidCommand".to_string(),
+                json!({"success": false, "myBid": empty, "curBid": empty, "stack": stack}),
+            )];
+            out.extend(self.list_cmd(shop, items, settings, p, now));
+            out
+        };
+        let Some(lot) = lot else {
+            return fail(shop.stack_msg("auction_error_generic"), p);
+        };
+        let rec = self.bid_time(p, kind, loot, now);
+        if self.owned(shop, items, settings, p, loot) && rec.is_none() {
+            let key = if items.e["drones"].get(loot).is_some() {
+                "drone_have_max"
+            } else {
+                "items_shop_error_ship_contains_ship"
+            };
+            return fail(shop.stack_msg(key), p);
+        }
+        let price = f.get("price").and_then(num).unwrap_or(0.0) as i64;
+        let mine = rec.map_or(0, |r| r.0);
+        let min_bid = self.d["min_bid"].as_i64().unwrap_or(0);
+        let increase = self.d["increase"].as_i64().unwrap_or(0);
+        let top = mine;
+        if price < min_bid || price <= top || (mine > 0 && price < mine + increase) {
+            let shown = thousands(increase);
+            let stack = shop.stack_msg_args(
+                "auction_bid_minBid_not_reached",
+                &[("_MINIMUM_BID_", &shown)],
+            );
+            return fail(stack, p);
+        }
+        let need = [("currency_credits".to_string(), price - mine)];
+        if crate::inventory::spend(items, p, &need, "buy_SPECIAL", loot).is_none() {
+            return fail(shop.stack_msg("auction_bid_credits_to_little"), p);
+        }
+        {
+            if !p.d["auction"].is_object() {
+                p.d["auction"] = json!({});
+            }
+            if !p.d["auction"]["bids"].is_object() {
+                p.d["auction"]["bids"] = json!({});
+            }
+            p.d["auction"]["bids"][format!("{kind}|{loot}")] = json!({
+                "bid": price, "end_time": self.period_end(kind, now), "time": now as i64,
+            });
+            p.mark_dirty();
+        }
+        log(&format!("   auction bid: {kind} {loot} {price} credits"));
+        let cur = self.data(shop, items, p, &lot, now);
+        let mut out = vec![(
+            "AuctionBidCommand".to_string(),
+            json!({"success": true, "myBid": cur, "curBid": cur,
+                   "stack": shop.stack_msg("auction_bid_saved")}),
+        )];
+        out.extend(self.list_cmd(shop, items, settings, p, now));
+        out.extend(shop.money_msgs(items, p));
+        out
     }
 
     /// `list_cmd`: `AuctionListCommand`, then the confirmation-mail flag.
@@ -133,7 +243,12 @@ impl Auction {
         let list: Vec<Value> = lots
             .iter()
             .filter(|l| !self.owned(shop, items, settings, p, &l.0))
-            .map(|l| self.data(shop, items, p, l))
+            .map(|l| self.data(shop, items, p, l, now))
+            .collect();
+        let my_bids: Vec<Value> = lots
+            .iter()
+            .filter(|l| self.bid_of(p, &l.2, &l.0, now) > 0)
+            .map(|l| self.data(shop, items, p, l, now))
             .collect();
         let flag = p.d["auction"]
             .get("confirm_mail")
@@ -146,7 +261,7 @@ impl Auction {
                     "hourSubSec": self.period_end("hour", now) - now as i64,
                     "daySubSec": self.period_end("day", now) - now as i64,
                     "historyList": [],
-                    "myBidList": [],
+                    "myBidList": my_bids,
                     "auctionList": list,
                 }),
             ),
@@ -164,4 +279,17 @@ impl Auction {
             0
         }
     }
+}
+
+/// `'{:,}'.format(n)`: thousands separators.
+fn thousands(n: i64) -> String {
+    let digits = n.abs().to_string();
+    let mut out = String::new();
+    for (i, c) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i) % 3 == 0 {
+            out.push(',');
+        }
+        out.push(c);
+    }
+    if n < 0 { format!("-{out}") } else { out }
 }

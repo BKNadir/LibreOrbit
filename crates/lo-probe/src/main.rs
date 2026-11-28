@@ -193,6 +193,18 @@ fn main() {
                 }
                 continue;
             }
+            "auction_bid" => {
+                // auction_bid:<type>:<lootId>:<price>
+                let t = parts.get(1).copied().unwrap_or("hour");
+                let loot = parts.get(2).copied().unwrap_or("");
+                let price: i64 = parts.get(3).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(
+                    Struct::new("AuctionBidRequest")
+                        .with("type", t)
+                        .with("lootId", loot)
+                        .with("price", price),
+                );
+            }
             "auction_list" => p.send(Struct::new("AuctionListRequest")),
             "namflag_get" => p.send(Struct::new("GetNamFIagRequest")),
             "namflag_set" => {

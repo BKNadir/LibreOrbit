@@ -2588,6 +2588,25 @@ impl Session {
                 };
                 self.send_bundle(msgs, "account history").await
             }
+            "AuctionBidRequest" => {
+                // a bid on a lot (virtual rivals are off by default)
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let log = |s: &str| game.log(s);
+                    game.auction.bid(
+                        &game.shop,
+                        &game.items,
+                        &game.settings,
+                        &mut p,
+                        &f,
+                        lo_core::pytime::now(),
+                        &log,
+                    )
+                };
+                self.send_bundle(msgs, "sosyal: AuctionBidRequest").await
+            }
             "AuctionListRequest" => {
                 // the auction window's lots and periods
                 let msgs = {
