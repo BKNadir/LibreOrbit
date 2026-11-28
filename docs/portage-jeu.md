@@ -273,13 +273,15 @@ ready,button:settings,logout_cancel,logout,wait:7"` — mêmes lignes de journal
 ## Récompenses de classement (`RankRewardRequest`) et bons (`EvoucherHistoryListRequest`)
 
 `rankings.rs` reprend `rankings.reward` (table `data/ranking_rewards.json`, `RankRewardCommand` avec la plage et ses
-`RewardModule`/`RewardTitleModule`, titre de l'ensemble du mois par `set_title`), pour les tables présentes (types 2,
-7 et 9). Les types 3/4 (`galactic_strife.py`) et 5 (`mimesis.py`, Payload Escort) sont enregistrés à l'import de ces
-modules, non portés : la requête tombe alors sur `unanswered: RankRewardRequest` au lieu d'une réponse.
+`RewardModule`/`RewardTitleModule`, titre de l'ensemble du mois par `set_title`). Comme les imports de `game.py`, les
+tables des événements sont enregistrées : type 3 (`galactic_strife.py` : jalons fixes puis tous les `milestone_step`),
+type 5 (`mimesis.py` : édition du mois, design et titres échangés) et type 12 (`title_hunt.py`, table du client) ;
+le type 4 n'a pas de table dans le fork, la requête reste donc `unanswered`.
 `EvoucherHistoryListRequest` renvoie la liste vide (`EvoucherHistoryListCommand`), comme le fork (aucun décodage de
-code en local). Vérification : `tools/game_diff … "version,login,ready,rank_reward:2:1,rank_reward:7:1,
-rank_reward:9:1,rank_reward:2:999999,rank_reward:8:1,evoucher"` — mêmes trois `RankRewardCommand`, même envoi vide
-pour la plage absente, même ligne `unanswered` pour un type sans table, et même bon vide.
+code en local). Vérification : `tools/game_diff … "version,login,ready,rank_reward:2:1,rank_reward:3:750,rank_reward:3:2000,
+rank_reward:5:1,rank_reward:7:1,rank_reward:9:1,rank_reward:12:1,rank_reward:2:999999,rank_reward:4:1,evoucher"` —
+toutes les `RankRewardCommand` identiques octet pour octet (types 2, 3, 5, 7, 9, 12, y compris les lignes générées
+après le dernier jalon), même envoi vide pour une plage absente, même `unanswered` pour le type 4, et même bon vide.
 
 ## Barres de raccourcis (`SlotBarConfigSetRequest`)
 

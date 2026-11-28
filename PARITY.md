@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **67 / 292** cases cochées, soit **62 / 279** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **68 / 292** cases cochées, soit **63 / 279** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **3 / 6** clés faites.
 - Modules Python : **10 complets**, 15 partiels,
   89 à faire.
@@ -204,7 +204,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `QuestListRequest` — `tools/game_diff` quest_list (liste identique octet pour octet)
 - [x] `QuestPrivilegeRequest` — `tools/game_diff` quest_privilege (`QuestPrivilegeCommand` identique, envoi silencieux)
 - [x] `QuestSettingsRequest` — `tools/game_diff` quest_settings (profil identique, liste des quêtes silencieuse)
-- [ ] `RankRewardRequest`
+- [x] `RankRewardRequest` — `tools/game_diff` rank_reward (tables 2/3/5/7/9/12 identiques octet pour octet, plage vide, type sans table -> `unanswered`)
 - [x] `ReadyRequest` — `tools/game_diff` ready
 - [x] `RerollWindowSettingsRequest` — `tools/game_diff`
 - [ ] `ResetSkillTreeRequest`
