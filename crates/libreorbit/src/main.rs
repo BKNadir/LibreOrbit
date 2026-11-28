@@ -5,6 +5,8 @@
 //!                             [--uid=<id>] [--remote=<host:port>]       the web login (web.py's arguments)
 //! libreorbit game <log_folder> [--profile=<path>] [--settings=<path>] [--stop-file=<file>] …
 //!                                                                       the game server (game.py's arguments; in progress)
+//! libreorbit panel [--port=8077] [--frontend=<folder>]                  the panel (panel.py; the interface served from
+//!                                                                       frontend/openorbit, /api/ping only so far)
 //! ```
 //!
 //! Environment: `LO_ROOT` (installation folder: data/, cdn/), `OO_SAVE_DIR` (saves), `OO_WORLD` (World Editor world).
@@ -76,6 +78,48 @@ fn main() -> ExitCode {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(e) => {
                     eprintln!("{e}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
+        "panel" => {
+            // libreorbit panel [--port=8077] [--frontend=<folder>]
+            let opt = |k: &str| {
+                rest.iter()
+                    .find_map(|a| a.strip_prefix(&format!("--{k}=")).map(str::to_string))
+            };
+            let port = opt("port")
+                .and_then(|p| p.parse().ok())
+                .unwrap_or(lo_panel::PORT);
+            let root = lo_core::Layout::from_env().root;
+            let front = opt("frontend")
+                .map(std::path::PathBuf::from)
+                .unwrap_or_else(|| {
+                    let copy = root.join("frontend").join("openorbit");
+                    if copy.is_dir() {
+                        copy
+                    } else {
+                        root.join("frontends").join("openorbit")
+                    }
+                });
+            if !front.join("index.html").is_file() {
+                eprintln!("panel front: {} has no index.html", front.display());
+                return ExitCode::FAILURE;
+            }
+            let rt = tokio::runtime::Builder::new_multi_thread()
+                .enable_all()
+                .build()
+                .expect("tokio runtime");
+            let started = rt.block_on(lo_panel::start(front.clone(), port));
+            match started {
+                Some(real) => {
+                    println!("panel opened: http://127.0.0.1:{real}/");
+                    // the interface stays up until the process is stopped (the panel watches it)
+                    rt.block_on(std::future::pending::<()>());
+                    ExitCode::SUCCESS
+                }
+                None => {
+                    eprintln!("panel: {port} could not listen");
                     ExitCode::FAILURE
                 }
             }

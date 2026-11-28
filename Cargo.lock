@@ -474,6 +474,7 @@ version = "0.1.0"
 dependencies = [
  "lo-core",
  "lo-game",
+ "lo-panel",
  "lo-protocol",
  "lo-web",
  "tokio",
@@ -516,6 +517,18 @@ dependencies = [
  "lo-protocol",
  "lo-save",
  "regex",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
+name = "lo-panel"
+version = "0.1.0"
+dependencies = [
+ "bytes",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
  "serde_json",
  "tokio",
 ]
