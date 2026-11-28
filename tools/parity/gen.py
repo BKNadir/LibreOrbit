@@ -196,9 +196,9 @@ DONE = {
     'AchievementListRequest': "`tools/game_diff` achievements (liste de connexion : `list` (3D), `unlockAchievements1`/`nextAchievements` (niveau du pilote), `displayTitleId` -1, titre obtenu ; puis sélection du titre 1138 et retrait : `0|n|t`/`0|n|trm` et journaux identiques octet pour octet, `lastUpdate` à la tolérance d'horloge)",
     'FoundClanRequest': "`tools/game_diff` clan_found (champs vides, nom ou tag vide, nom trop long, tag invalide, nom interdit, crédits insuffisants : `FoundClanCommand` et textes `BaseStackCommand` identiques octet pour octet) ; création réelle (clan, membres) à porter",
     'SeasonPassRefreshRequest': "`tools/game_diff` season_refresh:999999 (quête hors des listes : `SeasonPassMissionInfoCommand` inchangée, identique) ; le tirage de la quête suivante vient du `random` global non semé du fork, non comparable octet pour octet",
-    'SkylabViewModuleRequest': "`tools/game_diff` skylab_view (BASE, collecteur, stockage, raffinerie, Xeno, transport : `SkylabViewModuleBackCommand` identiques octet pour octet) ; actions et robots à porter",
-    'SkylabPurchaseRobotRequest': "`tools/game_diff` skylab_robot (module sans robots ou type invalide : aucune réponse, comme le fork) ; achat réel à porter",
-    'SkylabActionRequest': "`tools/game_diff` skylab_action (rafraîchissement vide et opération inconnue : `SkylabMainViewCommand` et `SkylabUnifiedReceiptCommand` identiques octet pour octet, production hors ligne comprise grâce à `--skylab-last` ; les actions réelles — upgrade, instant, abort, on/off, transport — restent à porter)",
+    'SkylabViewModuleRequest': "`tools/game_diff` skylab_view (BASE, collecteur, stockage, raffinerie, Xeno, transport : `SkylabViewModuleBackCommand` identiques octet pour octet ; les événements d'une seconde sont d'abord envoyés, comme le tick)",
+    'SkylabPurchaseRobotRequest': "`tools/game_diff` skylab_robot (module sans robots, type invalide, achat refusé faute de crédits et achats réels en crédits puis uridium avec `--money` : message, productivité et fenêtre identiques ; `leftTime` à la tolérance d'horloge près)",
+    'SkylabActionRequest': "`tools/game_diff` skylab_action (rafraîchissement, opération inconnue, upgrade refusé puis réussi, instantUpgrade, instantFinishUpgrade, abortUpgrade, on/off, startTransport normal et instantané avec `--skylab-last --skylab-off --skylab-upgrade --money` : messages, reçus et journal identiques ; tick d'une seconde compris)",
     'GalaxyGateBuilderInfoRequest': "`tools/game_diff` gate_info (fenêtre identique octet pour octet, bonus de la période et pourcentages compris ; `countdown` à la tolérance d'horloge) ; spirales et préparation de porte à faire",
     'ArmoryUnlockInfoRequest': "`tools/game_diff` armory_info (13690 octets identiques : pools, probabilités, groupes, comptes)",
     'ArmoryUnlockSelectGroupRequest': "`tools/game_diff` armory_select (verrou posé, refus de changer de vaisseau avec `armoryunlock_draw_prompt`, groupe hors plage : `ArmoryUnlockInfoCommand` identiques)",
@@ -365,6 +365,7 @@ DONE_MODULES = {
     'bank.py': "lo-game::bank (`tools/game_diff` bank_claim ; l'accumulation des gains d'uridium de la boutique est portée)",
     'rankings.py': "lo-game::rankings (`tools/game_diff` rank_reward ; plages et titres de set dans les fenêtres EBL/Astral) — `confirmation` portée, exercée par les portes d'événement à venir", 
     'dispatch.py': "lo-game::dispatch (`tools/game_diff` dispatch_*, liste, envoi, accélération, coupon, slot, collecte et paquet, portes) ; `slot_info` remplace le message enregistré de la connexion",
+    'skylab.py': "lo-game::skylab (page des modules, production hors ligne, événements d'une seconde, upgrades et achats instantanés, abandon, marche/arrêt, transport normal/rapide/fini, robots, reçus ; `tools/game_diff` skylab_* et tick)",
     'ship_module.py': "lo-game::ship_module (`tools/game_diff` restab_* sur les modules instables et les canons/briseurs ; fixtures `particle` et `tools/game_diff` : listes, reroll, retour, recyclage, équipement et effets)",
 }
 
@@ -395,7 +396,6 @@ PARTIAL_MODULES = {
     'autopilot.py': "info et sauvegarde du pilote automatique ; vol automatique à faire",
     'admin_mode.py': "rang admin, apparence et filtres de vaisseau, rôle de tchat ; panneau à faire",
     "daily_rewards.py": "fenêtres, connexion et réclamations (Mini Client, Monthly Deluxe, Unity) ; progression des quêtes Unity (`quest_tracker`) et achat de l'abonnement à faire",
-    'skylab.py': 'état et son horloge, production hors ligne, page des modules, rafraîchissement et opération inconnue ; upgrade, robots et transport à faire',
     'achievement.py': "état, synchronisation (niveau, P.E.T., vue 3D, équipement), niveaux, titres et liste ; les autres événements de jeu (combat, boîtes, portes, quêtes) viendront avec le monde",
     'season.py': "liste de connexion (état, missions tirées par `random.Random` semé, points, récompenses), réclamations, tout réclamer, rafraîchissement et achat de niveaux ; progression des quêtes par les événements, succès de niveau, `grant` de la boutique et panneau (`catalog`/`switch_state`) à faire",
 }

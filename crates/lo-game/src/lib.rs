@@ -1715,8 +1715,18 @@ impl Session {
                     let f = d.msg.to_json(true);
                     let now = lo_core::pytime::now();
                     let log = |s: &str| game.log(s);
-                    game.skylab
-                        .handle(&kind, &f, &game.settings, &mut p, now, &log)
+                    game.skylab.handle(
+                        &kind,
+                        &f,
+                        &game.shop,
+                        &game.items,
+                        &game.ship_modules,
+                        &game.settings,
+                        &mut p,
+                        &mut self.rng,
+                        now,
+                        &log,
+                    )
                 };
                 match msgs {
                     Some(msgs) if !msgs.is_empty() => {
@@ -5042,6 +5052,36 @@ impl Session {
                     )
                 };
                 if !msgs.is_empty() && tick_tx.send(tick_game.encode_msgs(msgs)).is_err() {
+                    break;
+                }
+            }
+        });
+        // skylab.tick: the upgrades, robots and transports that ended every second
+        let sky_game = game.clone();
+        let sky_tx = self.tx.clone();
+        let sky_alive = self.alive.clone();
+        tokio::spawn(async move {
+            let mut timer = tokio::time::interval(std::time::Duration::from_secs(1));
+            timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+            let mut rng = Random::default();
+            while sky_alive.load(std::sync::atomic::Ordering::SeqCst) {
+                timer.tick().await;
+                let now = lo_core::pytime::now();
+                let log = |s: &str| sky_game.log(s);
+                let msgs = {
+                    let mut p = sky_game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    sky_game.skylab.tick(
+                        &sky_game.shop,
+                        &sky_game.items,
+                        &sky_game.ship_modules,
+                        &sky_game.settings,
+                        &mut p,
+                        &mut rng,
+                        now,
+                        &log,
+                    )
+                };
+                if !msgs.is_empty() && sky_tx.send(sky_game.encode_msgs(msgs)).is_err() {
                     break;
                 }
             }

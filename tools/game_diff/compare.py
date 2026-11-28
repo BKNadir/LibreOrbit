@@ -45,6 +45,13 @@ AJP = '--ajp' in sys.argv[6:]
 # `--skylab-last=N`: the Skylab state started N seconds ago (the test profile has none), so that the offline production
 # fills the storage to its capacity: a deterministic amount (the fresh profile's first units follow the clock)
 SKYLAB_LAST = next((float(a.split('=', 1)[1]) for a in sys.argv[6:] if a.startswith('--skylab-last=')), None)
+# `--skylab-storage=<ore>:<count>` (repeatable): the Skylab's stored ores (with `--skylab-last`)
+SKYLAB_STORAGE = [(a.split('=', 1)[1].rsplit(':', 1)[0], int(a.split('=', 1)[1].rsplit(':', 1)[1]))
+                  for a in sys.argv[6:] if a.startswith('--skylab-storage=')]
+# `--skylab-off`: the collectors, refineries and Xeno module off, so the stored ores are stable across the two runs
+SKYLAB_OFF = '--skylab-off' in sys.argv[6:]
+# `--skylab-upgrade=<module>:<seconds>`: a running upgrade ending in N seconds (the one-second tick notifies it)
+SKYLAB_UPGRADE = next((a.split('=', 1)[1] for a in sys.argv[6:] if a.startswith('--skylab-upgrade=')), None)
 SERVER = os.path.join(OO, 'server')
 STARTUP = ('settings:', 'world:', 'chat listening', 'gs listening')
 
@@ -124,7 +131,7 @@ def run(kind, base):
 
 
 # Counters that follow the clock: the two servers run a few seconds apart, so these may differ by that much (unit: tolerance).
-CLOCK = {'timeLeft': 120000, 'timestamp': 120000, 'nextMonthSeconds': 120, 'timeToEndEvent': 120,
+CLOCK = {'timeLeft': 120000, 'leftTime': 120, 'timestamp': 120000, 'nextMonthSeconds': 120, 'timeToEndEvent': 120,
          'weekSubSec': 120, 'hourSubSec': 120, 'daySubSec': 120, 'eventRemainSeconds': 120, 'remainingTimeMillis': 120000, 'countdown': 120, 'remainSeconds': 120,
          'buildSeconds': 120, 'timeToPassEnd': 120, 'timeToEventEnd': 120, 'currentServerTimestamp': 120000}
 
@@ -215,6 +222,14 @@ def main():
         profile['skylab'] = {'modules': {k: {'level': v[0], 'enabled': v[1], 'upgrade': None} for k, v in start['modules'].items()},
                              'storage': {k: float(v) for k, v in start['storage'].items()},
                              'robots': {}, 'backup': {}, 'transport': None, 'last': time.time() - SKYLAB_LAST}
+        if SKYLAB_OFF:
+            for k, m in profile['skylab']['modules'].items():
+                if k not in ('BASE_MODULE', 'SOLAR_MODULE', 'STORAGE_MODULE', 'TRANSPORT_MODULE'):
+                    m['enabled'] = False
+        if SKYLAB_UPGRADE:
+            mod, sec = SKYLAB_UPGRADE.rsplit(':', 1)
+            m = profile['skylab']['modules'].setdefault(mod, {'level': 0, 'enabled': True, 'upgrade': None})
+            m['upgrade'] = time.time() + float(sec)
     if ORES is not None or MONEY is not None or LOOT or BANK is not None or ITEMS or ARMORY is not None or ENERGY is not None or GATE_BUILT is not None or AJP or GATE_DONE or SKYLAB_LAST is not None:
         with open(profile_path, 'w', encoding='utf8') as fh:
             json.dump(profile, fh)
@@ -249,7 +264,7 @@ def main():
                 print('DIFF message %s/%s\n  python: %s\n  rust:   %s' % (i1 + k + 1, j1 + k + 1, json.dumps(x)[:600], json.dumps(y)[:600]))
             elif shown < 20 and (not ONLY):
                 shown += 1
-                print('DIFF message %s/%s\n  python: %s\n  rust:   %s' % (i1 + k + 1, j1 + k + 1, json.dumps(x)[:300], json.dumps(y)[:300]))
+                print('DIFF message %s/%s\n  python: %s\n  rust:   %s' % (i1 + k + 1, j1 + k + 1, json.dumps(x)[:600], json.dumps(y)[:600]))
     for i in range(max(len(pyl), len(rsl))):
         x = pyl[i] if i < len(pyl) else None
         y = rsl[i] if i < len(rsl) else None

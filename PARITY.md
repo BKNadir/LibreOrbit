@@ -13,7 +13,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 - Requêtes du protocole : **305 / 308** cases cochées, 3 BLOQUÉES, soit **292 / 295** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
-- Modules Python : **29 complets**, 28 partiels,
+- Modules Python : **30 complets**, 27 partiels,
   58 à faire.
 
 ## 1. Protocole du serveur de jeu
@@ -394,9 +394,9 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 
 ### 1.33 `skylab.py` (3)
 
-- [x] `SkylabActionRequest` — `tools/game_diff` skylab_action (rafraîchissement vide et opération inconnue : `SkylabMainViewCommand` et `SkylabUnifiedReceiptCommand` identiques octet pour octet, production hors ligne comprise grâce à `--skylab-last` ; les actions réelles — upgrade, instant, abort, on/off, transport — restent à porter)
-- [x] `SkylabPurchaseRobotRequest` — `tools/game_diff` skylab_robot (module sans robots ou type invalide : aucune réponse, comme le fork) ; achat réel à porter
-- [x] `SkylabViewModuleRequest` — `tools/game_diff` skylab_view (BASE, collecteur, stockage, raffinerie, Xeno, transport : `SkylabViewModuleBackCommand` identiques octet pour octet) ; actions et robots à porter
+- [x] `SkylabActionRequest` — `tools/game_diff` skylab_action (rafraîchissement, opération inconnue, upgrade refusé puis réussi, instantUpgrade, instantFinishUpgrade, abortUpgrade, on/off, startTransport normal et instantané avec `--skylab-last --skylab-off --skylab-upgrade --money` : messages, reçus et journal identiques ; tick d'une seconde compris)
+- [x] `SkylabPurchaseRobotRequest` — `tools/game_diff` skylab_robot (module sans robots, type invalide, achat refusé faute de crédits et achats réels en crédits puis uridium avec `--money` : message, productivité et fenêtre identiques ; `leftTime` à la tolérance d'horloge près)
+- [x] `SkylabViewModuleRequest` — `tools/game_diff` skylab_view (BASE, collecteur, stockage, raffinerie, Xeno, transport : `SkylabViewModuleBackCommand` identiques octet pour octet ; les événements d'une seconde sont d'abord envoyés, comme le tick)
 
 ### 1.34 `social.py` (1)
 
@@ -565,7 +565,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [~] | `ship_warp.py` | 126 | refus sans vaisseau favori et fenêtre du warp ; warp réel (paiement, décompte, changement de vaisseau) à faire |
 | [~] | `shop.py` | 2615 | connexion, `ShopItemListRequest`, étoile et équipement du hangar, détail, achats (munitions, ressources, vaisseaux, drones, formations, équipement, boosters, achat rapide), récompenses de canons/briseurs/drives/lentilles (`particle.py`, attributs et lignes de hangar) ; packages, P.E.T., déplacer/vendre/configs et labo à faire |
 | [~] | `skill_tree.py` | 181 | lecture des compétences |
-| [~] | `skylab.py` | 623 | état et son horloge, production hors ligne, page des modules, rafraîchissement et opération inconnue ; upgrade, robots et transport à faire |
+| [x] | `skylab.py` | 623 | lo-game::skylab (page des modules, production hors ligne, événements d'une seconde, upgrades et achats instantanés, abandon, marche/arrêt, transport normal/rapide/fini, robots, reçus ; `tools/game_diff` skylab_* et tick) |
 | [~] | `social.py` | 150 | connexion (tchat local, bienvenue) ; requêtes à faire |
 | [ ] | `spaceball.py` | 245 | à porter |
 | [x] | `status_effects.py` | 126 | lo-game::status_effects (`crates/lo-game/tests/status_effects.rs`, fixture de `tools/status_diff/gen_fixture.py` : effets, valeurs combinées, poison, expiration, retraits, bonus) |

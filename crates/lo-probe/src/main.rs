@@ -333,6 +333,20 @@ fn main() {
                         .with("subaction", sub),
                 );
             }
+            "skylab_transport" => {
+                // skylab_transport:<countField>:<n>[:fast|instantFinish]
+                let field = parts.get(1).copied().unwrap_or("countPrometium");
+                let n: i64 = parts.get(2).and_then(|v| v.parse().ok()).unwrap_or(0);
+                let mode = parts.get(3).copied().unwrap_or("");
+                let mut s = Struct::new("SkylabActionRequest")
+                    .with("construction", "TRANSPORT_MODULE")
+                    .with("subaction", "startTransport")
+                    .with("transportMode", mode);
+                if mode != "instantFinish" {
+                    s = s.with(field, n);
+                }
+                p.send(s);
+            }
             "skylab_robot" => {
                 let k = parts.get(1).copied().unwrap_or("BASE_MODULE");
                 let t: i64 = parts.get(2).and_then(|v| v.parse().ok()).unwrap_or(1);
