@@ -153,6 +153,8 @@ DONE = {
     'TrinityTrialsClaimPassRewardRequest': "`tools/game_diff` trinity_claim (niveaux non atteints : fenêtre et journal identiques) ; récompense réelle à comparer avec des points",
     'ExpeditionSelectShipRequest': "`tools/game_diff` exp_select (sélection vide : `ExpeditionSelectShipCommand` en échec + `ExpeditionShowUiCommand` type 6, identiques) ; sélection valide et roster à porter",
     'ExpeditionActivateShipRequest': "`tools/game_diff` exp_activate:0 (vaisseau hors roster : écran « This ship cannot be used. », identique) ; départ réel, permis et carte à porter",
+    'VoyagersGateEnterRequest': "`tools/game_diff` voyagers_enter:0:0 (difficulté impossible : `VoyagersGateWindowCommand` et écran « You cannot enter… » identiques) ; entrée réelle à porter",
+    'TrinityTrialsGateEnterRequest': "`tools/game_diff` trinity_enter:0:0 (arène fermée : `TrinityTrialsGateWindowCommand` et écran identiques) ; entrée réelle à porter",
     'GalaxyGateBuilderInfoRequest': "`tools/game_diff` gate_info (fenêtre identique octet pour octet, bonus de la période et pourcentages compris ; `countdown` à la tolérance d'horloge) ; spirales et préparation de porte à faire",
     'ArmoryUnlockInfoRequest': "`tools/game_diff` armory_info (13690 octets identiques : pools, probabilités, groupes, comptes)",
     'ArmoryUnlockSelectGroupRequest': "`tools/game_diff` armory_select (verrou posé, refus de changer de vaisseau avec `armoryunlock_draw_prompt`, groupe hors plage : `ArmoryUnlockInfoCommand` identiques)",

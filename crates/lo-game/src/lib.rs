@@ -5,6 +5,7 @@
 //! come next (see `docs/portage-jeu.md`). A request the server does not handle yet is logged as such and left unanswered.
 
 pub mod admin_mode;
+pub mod arena;
 pub mod armory;
 pub mod assembly;
 pub mod auction;
@@ -186,6 +187,8 @@ pub struct Game {
     pub event_requests: event_requests::EventRequests,
     /// The Vortex of Greed's window and shop.
     pub vortex: vortex::Vortex,
+    /// Voyagers' Ascent and Trinity Trials entrances (`arena.py`).
+    pub arena: arena::Arena,
     /// Deep Space Echoes (`echoes.py`), the first refusals.
     pub expedition: expedition::Expedition,
     /// The mode passes (`mode_passes.py`), the lists.
@@ -273,6 +276,7 @@ impl Game {
         let daily_rewards = daily_rewards::DailyRewards::new();
         let mode_passes = mode_passes::ModePasses::load(&data)?;
         let expedition = expedition::Expedition::new();
+        let arena = arena::Arena::load(&data)?;
         let vortex = vortex::Vortex::load(&data)?;
         let auction = auction::Auction::load(&data)?;
         let autopilot = autopilot::Autopilot::load(&data)?;
@@ -326,6 +330,7 @@ impl Game {
             daily_rewards,
             mode_passes,
             expedition,
+            arena,
             vortex,
             auction,
             autopilot,
@@ -1409,6 +1414,23 @@ impl Session {
                         .drop_level(&game.shop, &kind, &f, &mut p, now, &log)
                 };
                 self.send_bundle(msgs, &format!("mod: {name}")).await
+            }
+            "VoyagersGateEnterRequest" | "TrinityTrialsGateEnterRequest" => {
+                let kind = name.to_string();
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    let log = |s: &str| game.log(s);
+                    game.arena.handle(&kind, &game.shop, &mut p, &f, now, &log)
+                };
+                if msgs.is_empty() {
+                    self.game.log(&format!("   unanswered: {name}"));
+                    Ok(())
+                } else {
+                    self.send_bundle(msgs, &format!("mod: {name}")).await
+                }
             }
             _ if expedition::Expedition::handles(name) => {
                 let kind = name.to_string();

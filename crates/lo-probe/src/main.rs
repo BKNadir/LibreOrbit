@@ -287,6 +287,24 @@ fn main() {
                         .with("isVip", vip == 1),
                 );
             }
+            "voyagers_enter" => {
+                let lv: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                let free: i64 = parts.get(2).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(
+                    Struct::new("VoyagersGateEnterRequest")
+                        .with("instanceLevel", lv)
+                        .with("isFree", free == 1),
+                );
+            }
+            "trinity_enter" => {
+                let attr: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                let lv: i64 = parts.get(2).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(
+                    Struct::new("TrinityTrialsGateEnterRequest")
+                        .with("attributeType", attr)
+                        .with("difficulty", lv),
+                );
+            }
             "exp_select" => {
                 p.send(
                     Struct::new("ExpeditionSelectShipRequest").with("hangarId", Vec::<i64>::new()),

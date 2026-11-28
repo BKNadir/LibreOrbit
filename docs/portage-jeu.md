@@ -1231,3 +1231,13 @@ vaisseau ») ; un vaisseau hors du roster répond l'écran « This ship cannot b
 note `mod: <requête>`. Vérification : `tools/game_diff … exp_select,exp_activate:0` — commandes et journaux
 identiques octet pour octet. Le hall, la liste des vaisseaux, le roster valide, le départ réel (permis, niveau,
 carte) et les niveaux restent à porter.
+
+## Entrées de Voyagers et Trinity (`VoyagersGateEnterRequest`, `TrinityTrialsGateEnterRequest`)
+
+`arena.rs` porte les refus d'entrée des deux modes : une difficulté impossible ou une arène fermée répond la fenêtre du
+mode (`VoyagersGateWindowCommand` avec étoiles, secondes, jetons, entrées gratuites ; `TrinityTrialsGateWindowCommand`
+avec les arènes du jour, l'arène ouverte, l'entrée gratuite) et l'écran « You cannot enter this difficulty right now. »
+ou « This arena or difficulty is not available right now. », avec le journal `cannot enter (...)`. L'état du jour
+(`pve.<mode>.day`, `entries`) et les fenêtres sont ceux du fork. Vérification : `tools/game_diff …
+voyagers_enter:0:0,trinity_enter:0:0` — fenêtres, écrans et journaux identiques octet pour octet. Les entrées réelles
+(carte, vagues, étoiles) restent à porter avec le monde.

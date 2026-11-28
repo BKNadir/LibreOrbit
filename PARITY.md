@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **259 / 295** cases cochées, soit **246 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **261 / 295** cases cochées, soit **248 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
 - Modules Python : **14 complets**, 15 partiels,
   86 à faire.
@@ -292,10 +292,10 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [ ] `RogueLiteSelectShipRequest`
 - [x] `TrinityTrialsClaimPassRewardRequest` — `tools/game_diff` trinity_claim (niveaux non atteints : fenêtre et journal identiques) ; récompense réelle à comparer avec des points
 - [x] `TrinityTrialsDropLevelOptionalRequest` — `tools/game_diff` trinity_drop (sans Quantum Prism : refus ; avec `--loot` : amélioration OS lancée, fenêtre et journal identiques)
-- [ ] `TrinityTrialsGateEnterRequest`
+- [x] `TrinityTrialsGateEnterRequest` — `tools/game_diff` trinity_enter:0:0 (arène fermée : `TrinityTrialsGateWindowCommand` et écran identiques) ; entrée réelle à porter
 - [x] `TrinityTrialsUIRequest` — `tools/game_diff` trinity_ui:0/1/2 (`TrinityTrialsPassCommand`, `TrinityTrialsRewardDescriptionCommand` et `TrinityTrialsDropLevelCommand` identiques octet pour octet)
 - [x] `VoyagersClaimPassRewardRequest` — `tools/game_diff` voyagers_claim (niveau 1 réclamé puis plus rien : récompense, statuts, fenêtre et journal identiques)
-- [ ] `VoyagersGateEnterRequest`
+- [x] `VoyagersGateEnterRequest` — `tools/game_diff` voyagers_enter:0:0 (difficulté impossible : `VoyagersGateWindowCommand` et écran « You cannot enter… » identiques) ; entrée réelle à porter
 - [x] `VoyagersUIRequest` — `tools/game_diff` voyagers_ui (`VoyagersPassCommand` identique octet pour octet : niveaux, deux pistes, statuts, VIP, restant du mois)
 
 ### 1.20 `refraction_zone.py` (1)
