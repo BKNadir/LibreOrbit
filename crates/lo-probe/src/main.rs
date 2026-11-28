@@ -228,6 +228,19 @@ fn main() {
             }
             "logout_cancel" => p.send(Struct::new("LogoutCancelRequest")),
             "logout" => p.send(Struct::new("UIButtonTriggerRequest").with("itemId", "logout")),
+            "track" => p.send(
+                Struct::new("TrackVariableRequest")
+                    .with("data", lo_protocol::Value::List(Vec::new())),
+            ),
+            "probar" => p.send(
+                Struct::new("ProActionBarOpenStateChangeRequest").with("proActionBarOpened", true),
+            ),
+            "quest_closed" => {
+                p.send(Struct::new("QuestGiverWindowClosedRequest").with("questGiverId", 1i32))
+            }
+            "dontshow" => {
+                p.send(Struct::new("CommandCenterUpdateDontShowRequest").with("inspected", true))
+            }
             "news_click" => {
                 // news_click:<newsId>
                 p.send(

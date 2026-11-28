@@ -221,6 +221,13 @@ premier appel de la session (`sent_lists`, par session) avant `HangarShipsComman
 Les trois premières sont refusées hors d'une station (`docked`). Vérification : `tools/game_diff/compare.py …
 equipment,config_save:0,config_clear:0:0,config_load:0,equipment` — messages et journal identiques au fork.
 
+## Requêtes silencieuses (`SILENT`)
+
+`TrackVariableRequest`, `PerformanceTrackingSendInfoRequest`, `ProActionBarOpenStateChangeRequest`,
+`QuestGiverWindowClosedRequest` et `CommandCenterUpdateDontShowRequest` ne reçoivent ni réponse ni ligne
+`unanswered`, comme le fork (`SILENT`). Vérification : `tools/game_diff … "version,login,ready,track,probar,
+quest_closed,dontshow"` — mêmes lignes de journal, aucune réponse.
+
 ## Centre de commandement (`CommandCenterNewsClickedRequest`, `CommandCenterNewsInfoRequest`)
 
 Un clic sur une nouvelle incrémente `news_read` (sans réponse ni journal) ; `CommandCenterNewsInfoRequest` renvoie

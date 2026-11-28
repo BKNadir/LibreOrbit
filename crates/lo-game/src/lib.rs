@@ -1644,6 +1644,12 @@ impl Session {
                 self.game.log(&format!("   profile written: {name}"));
                 Ok(())
             }
+            // `SILENT`: the fork answers nothing and does not mark them unanswered
+            "TrackVariableRequest"
+            | "PerformanceTrackingSendInfoRequest"
+            | "ProActionBarOpenStateChangeRequest"
+            | "QuestGiverWindowClosedRequest"
+            | "CommandCenterUpdateDontShowRequest" => Ok(()),
             "CommandCenterNewsClickedRequest" => {
                 // the news' click counter (`news_read`)
                 if let Some(id) = d.msg.str("newsId") {

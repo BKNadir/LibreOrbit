@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **54 / 286** cases cochées, soit **49 / 273** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **59 / 291** cases cochées, soit **54 / 278** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **3 / 6** clés faites.
 - Modules Python : **10 complets**, 15 partiels,
   89 à faire.
@@ -144,7 +144,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 
 - [ ] `RewardContentRequest`
 
-### 1.13 `game.py` (67)
+### 1.13 `game.py` (72)
 
 - [ ] `AchievementListRequest`
 - [ ] `AttackAbortLaserRequest`
@@ -155,6 +155,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [ ] `CollectBoxRequest`
 - [x] `CommandCenterNewsClickedRequest` — `tools/game_diff` news_click (`news_read` identique)
 - [x] `CommandCenterNewsInfoRequest` — `tools/game_diff` news_info (réponses identiques octet pour octet)
+- [x] `CommandCenterUpdateDontShowRequest` — aucune réponse ni journal, comme le fork
 - [ ] `ConvertResearchPointsRequest`
 - [ ] `DailyLoginClaimTodayRequest`
 - [ ] `DailyLoginRewardDayRequest`
@@ -190,11 +191,14 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [ ] `MapAssetActivationRequest`
 - [x] `MenuActionRequest` — `tools/game_diff` menu (achat rapide, formation de drones avec son minuteur)
 - [x] `MoveRequest` — `tools/game_diff` move (position + gs.log)
+- [x] `PerformanceTrackingSendInfoRequest` — aucune réponse ni journal, comme le fork
 - [ ] `PetGearActivationRequest`
 - [ ] `PetRequest`
+- [x] `ProActionBarOpenStateChangeRequest` — aucune réponse ni journal, comme le fork
 - [ ] `QuestAcceptRequest`
 - [ ] `QuestCancelRequest`
 - [ ] `QuestGiverApproachedRequest`
+- [x] `QuestGiverWindowClosedRequest` — aucune réponse ni journal, comme le fork
 - [ ] `QuestInfoRequest`
 - [x] `QuestListRequest` — `tools/game_diff` quest_list (liste identique octet pour octet)
 - [ ] `QuestPrivilegeRequest`
@@ -206,6 +210,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [ ] `ShipSelectRequest`
 - [ ] `SkillTreeListRequest`
 - [ ] `SlotBarConfigSetRequest`
+- [x] `TrackVariableRequest` — aucune réponse ni journal, comme le fork (requête silencieuse)
 - [ ] `TradeRequest`
 - [ ] `TradeSellOreRequest`
 - [x] `UIButtonTriggerRequest` — `tools/game_diff` button (aucune réponse ; sortie : décompte de 5 s, `0|l`, déconnexion) — fenêtres ship_warp/Plutus non portées

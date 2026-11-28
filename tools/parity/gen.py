@@ -40,6 +40,11 @@ DONE = {
     'BalanceInfoListRequest': "`tools/game_diff` balance (après un achat ; même historique, horodatage près)",
     'CommandCenterNewsClickedRequest': "`tools/game_diff` news_click (`news_read` identique)",
     'CommandCenterNewsInfoRequest': "`tools/game_diff` news_info (réponses identiques octet pour octet)",
+    'TrackVariableRequest': "aucune réponse ni journal, comme le fork (requête silencieuse)",
+    'CommandCenterUpdateDontShowRequest': "aucune réponse ni journal, comme le fork",
+    'PerformanceTrackingSendInfoRequest': "aucune réponse ni journal, comme le fork",
+    'ProActionBarOpenStateChangeRequest': "aucune réponse ni journal, comme le fork",
+    'QuestGiverWindowClosedRequest': "aucune réponse ni journal, comme le fork",
     'player_profile.py|GameplaySettingsRequest': '`tools/game_diff` settings (profil identique)',
     'player_profile.py|AudioSettingsRequest': '`tools/game_diff` settings (profil identique)',
     'player_profile.py|QualitySettingsRequest': '`tools/game_diff` settings (profil identique)',
@@ -160,6 +165,12 @@ DISPATCH = re.compile(
 
 IN_TUPLE = re.compile(r"name\s+in\s*\(([^)]*)\)")
 
+# Requests dispatched through a set rather than a literal tuple in a dispatch (`name in SILENT`).
+EXTRA = {
+    'game.py': ['TrackVariableRequest', 'CommandCenterUpdateDontShowRequest', 'PerformanceTrackingSendInfoRequest',
+                'ProActionBarOpenStateChangeRequest', 'QuestGiverWindowClosedRequest'],
+}
+
 
 def requests_by_module():
     """Every `…Request` a top-level server module dispatches, grouped by module.
@@ -173,7 +184,7 @@ def requests_by_module():
         if not (f.endswith('.py') and os.path.isfile(p)):
             continue
         text = read(p)
-        names = {a or b for a, b in DISPATCH.findall(text)}
+        names = {a or b for a, b in DISPATCH.findall(text)} | set(EXTRA.get(f, []))
         # `name in ('ARequest', 'BRequest')`: every name of the tuple, not only the first
         for group in IN_TUPLE.findall(text):
             names.update(re.findall(r"'([A-Z][A-Za-z0-9_]*Request)'", group))
