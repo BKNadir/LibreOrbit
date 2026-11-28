@@ -139,6 +139,79 @@ impl Profile {
             .collect()
     }
 
+    /// The items' upgrade levels in the same order as `loadout` (`loadout_levels`).
+    pub fn loadout_levels(&mut self, sid: Option<&str>, cid: Option<&str>) -> Map<String, Value> {
+        let items: std::collections::HashSet<String> = self.d["items"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .map(|(k, _)| k.clone())
+            .collect();
+        let lv = self
+            .d
+            .get("upgrade_level")
+            .and_then(Value::as_object)
+            .cloned()
+            .unwrap_or_default();
+        let cfg = self.config(cid, sid);
+        let mut out = Map::new();
+        for slot in ["laser", "generators", "extra", "rocket"] {
+            let levels: Vec<i64> = cfg
+                .get(slot)
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(|i| py_str(i).into())
+                .filter(|i: &String| items.contains(i))
+                .map(|i| lv.get(&i).and_then(num).unwrap_or(0.0) as i64)
+                .collect();
+            out.insert(slot.to_string(), json!(levels));
+        }
+        out
+    }
+
+    /// In `drone_loadout` order: drone lootId, the drone's upgrade level, the levels of its items (`drone_levels`).
+    pub fn drone_levels(
+        &mut self,
+        sid: Option<&str>,
+        cid: Option<&str>,
+    ) -> Vec<(String, i64, Vec<i64>)> {
+        let items: std::collections::HashSet<String> = self.d["items"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .map(|(k, _)| k.clone())
+            .collect();
+        let lv = self
+            .d
+            .get("upgrade_level")
+            .and_then(Value::as_object)
+            .cloned()
+            .unwrap_or_default();
+        let cfg = self.drone_config(cid, sid);
+        let drones = self.d["drones"].as_array().cloned().unwrap_or_default();
+        drones
+            .iter()
+            .map(|x| {
+                let uid = py_str(&x["uid"]);
+                let levels: Vec<i64> = cfg
+                    .get(&uid)
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                    .map(py_str)
+                    .filter(|i| items.contains(i))
+                    .map(|i| lv.get(&i).and_then(num).unwrap_or(0.0) as i64)
+                    .collect();
+                (
+                    x["lootId"].as_str().unwrap_or("").to_string(),
+                    x.get("upgrade").and_then(num).unwrap_or(0.0) as i64,
+                    levels,
+                )
+            })
+            .collect()
+    }
+
     /// Ammo count (`ammo`).
     pub fn ammo(&self, loot: &str) -> f64 {
         self.d["ammunition"].get(loot).and_then(num).unwrap_or(0.0)
@@ -232,9 +305,21 @@ impl Profile {
 
     /// The drone's design or appearance loot in the active config (`drone_design`).
     pub fn drone_design(&self, x: &Value, slot: &str) -> Option<String> {
+        self.drone_design_in(x, slot, None, None)
+    }
+
+    /// The drone's design in a ship's config and slot (`drone_design_id`): `design` (with its bonus) or `visual`.
+    pub fn drone_design_in(
+        &self,
+        x: &Value,
+        slot: &str,
+        cid: Option<&str>,
+        sid: Option<&str>,
+    ) -> Option<String> {
         let key = if slot == "visual" { "appearance" } else { slot };
-        let s = self.ship(None);
-        let cfg = s.get("drone_design")?.get(py_str(&s["active_config"]))?;
+        let s = self.ship(sid);
+        let cid = cid.map_or_else(|| py_str(&s["active_config"]), str::to_string);
+        let cfg = s.get("drone_design")?.get(&cid)?;
         let iid = cfg.get(py_str(&x["uid"]))?.get(key)?;
         self.d["items"]
             .get(py_str(iid))

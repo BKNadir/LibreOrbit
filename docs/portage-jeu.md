@@ -91,6 +91,26 @@ sauvegarde, messages adaptés au profil (`patch_template`), monde de la carte (e
   (N.O.V.A., QFC, Synthesis…), modes (EBL, Rogue-Lite, Escort), événements supplémentaires,
   puis le monde de la carte (aliens, boîtes, minerais) au chargement.
 
+## Valeurs du vaisseau (`stats`, `apply_stats`, `mods`)
+
+`lo_game::stats` reprend `shop.py` `stats` / `apply_stats` et `player_profile.py` `mods` / `ship_mods` / `lab_bonus` :
+`ship_row` (les données du vaisseau corrigées par le design porté), la formation en cours, les designs de drones
+(dont le bonus de série et ceux d'un design d'apparence pendant son événement), les boosters, les bonus permanents du
+vaisseau (bonus, par module, HP des lasers, régénération des boucliers Fusion, bonus des lanceurs, modules de
+vaisseau), les compétences, puis les plafonds du client (esquive, temps de recharge). `apply_stats` en déduit la
+vitesse, la coque, le bouclier et son absorption, la soute (dont les 500 unités Premium — tout joueur est Premium en
+solo —, les CPU de soute, le protocole du P.E.T. et le multiplicateur du panneau), les icônes des modules et le stade
+d'extension. Au démarrage du monde, la session applique `apply_stats` comme le premier pas de `world.py`.
+
+**Pas encore porté dans `mods`** (et donc neutre pour l'instant, car ces systèmes ne le sont pas) : QFC, les
+sous-attributs de `particle.py`, les capacités de vaisseau actives, les modes de jeu, les événements, CBS, TDM,
+Spaceball, CTB, Sector Control, le HEAT du P.E.T. et les effets de statut. Chacun devra ajouter ses bonus ici quand il
+sera porté.
+
+Vérification : `tools/inventory_diff/compare.py ..\OpenOrbit` pose les mêmes questions (`stats`, `mods`) à `shop.py` /
+`player_profile.py` et à l'exemple `inventory_query` sur les profils construits par l'outil (drones, designs, objets
+améliorés, compétences, équipement). Résultat : **827 requêtes, 29 294 valeurs, aucune différence**.
+
 ## Requêtes de la boutique dans la session
 
 `Session::on_packet` répond maintenant à `ShopItemListRequest` (`shop.rs::shop_list`, journal

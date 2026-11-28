@@ -1,5 +1,6 @@
-"""Compares LibreOrbit's inventory counts, upgrade helpers and skill shield (crates/lo-game/src/inventory.rs,
-upgrades.rs, skill_tree.rs) with OpenOrbit's inventory.py, upgrades.py and skill_tree.py.
+"""Compares LibreOrbit's inventory counts, upgrade helpers, skill shield and ship values (crates/lo-game/src/inventory.rs,
+upgrades.rs, skill_tree.rs, stats.rs) with OpenOrbit's inventory.py, upgrades.py, skill_tree.py, shop.py (stats/mods)
+and player_profile.py.
 
 Both answer the same queries (oracle.py for Python, the inventory_query example for Rust) on the same synthetic profiles:
 counts by store (currency, ore, log disks, ammo, technology, item instances, ships, resources), the client's Assembly
@@ -351,6 +352,20 @@ def main():
                          for m in e['response'] if m.get('_m') == 'ShopItemListCommand'})
     for cat in categories:
         qs.append({'op': 'shop_list', 'profile': pet_doc, 'category': cat, 'now': 1000000.0})
+    stats_doc = dict(pet_doc, position={'mapId': 1})
+    qs.append({'op': 'stats', 'profile': stats_doc, 'now': 1000000.0, 'seed': 42})
+    qs.append({'op': 'mods', 'profile': stats_doc, 'now': 1000000.0, 'seed': 42})
+    for doc in profiles(ore0):
+        if str(doc.get('active_ship')) not in doc.get('ships', {}):
+            continue
+        d = json.loads(json.dumps(doc))
+        d.setdefault('position', {'mapId': 1})
+        for sid, s in d.get('ships', {}).items():
+            s.setdefault('active_config', '1')
+            s.setdefault('configs', {})
+            s.setdefault('hangarId', int(sid) if sid.isdigit() else 0)
+        qs.append({'op': 'stats', 'profile': d, 'now': 1000000.0, 'seed': 42})
+        qs.append({'op': 'mods', 'profile': d, 'now': 1000000.0, 'seed': 42})
     needs = [
         {'currency_credits': 10},
         {'currency_credits': 1000},

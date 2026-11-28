@@ -26,6 +26,7 @@ pub mod ship_module;
 pub mod shop;
 pub mod skill_tree;
 pub mod social;
+pub mod stats;
 pub mod technology;
 pub mod templates;
 pub mod tips;
@@ -568,6 +569,7 @@ impl Session {
                     game.shop.buy(
                         &game.items,
                         &game.ship_modules,
+                        &game.skill_tree,
                         &game.settings,
                         Some(&game.cal),
                         &mut p,
@@ -618,6 +620,7 @@ impl Session {
                         game.shop.buy(
                             &game.items,
                             &game.ship_modules,
+                            &game.skill_tree,
                             &game.settings,
                             Some(&game.cal),
                             &mut p,
@@ -725,6 +728,22 @@ impl Session {
         for line in std::mem::take(&mut w.log) {
             game.log(&line);
         }
+        // game.py: the world's first step recalculates the ship's values (`stats_msgs`, shop.apply_stats)
+        let stats_msgs = {
+            let game2 = game.clone();
+            let mut p = game2.profile.lock().unwrap_or_else(|e| e.into_inner());
+            stats::apply_stats(
+                &game.items,
+                &game.ship_modules,
+                &game.skill_tree,
+                &game.settings,
+                &mut p,
+                &mut self.rng,
+                now,
+                Some(&game.cal),
+            )
+        };
+        self.send_plain(stats_msgs);
         let msgs = w.take(now);
         if !msgs.is_empty() {
             let _ = self.write(game.encode_msgs(msgs));
@@ -815,6 +834,24 @@ impl Session {
         self.tx
             .send(data)
             .map_err(|_| std::io::Error::new(std::io::ErrorKind::BrokenPipe, "connection closed"))
+    }
+
+    /// Sends messages logged one by one, as `send(msgs)` does in `game.py`.
+    fn send_plain(&mut self, msgs: Vec<Msg>) {
+        if msgs.is_empty() {
+            return;
+        }
+        let data = self.game.encode_msgs(msgs.clone());
+        let _ = self.write(data);
+        for (name, f) in &msgs {
+            let mut s = match Struct::from_json(f, Some(name)) {
+                Ok(s) => s,
+                Err(_) => continue,
+            };
+            s.class = name.clone();
+            self.game
+                .log(&format!("-> {} {}", name, fmt(&s, true, 160)));
+        }
     }
 
     /// Sends a bundle and logs it as one line (`send(msgs, note)`).

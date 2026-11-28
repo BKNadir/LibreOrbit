@@ -255,6 +255,39 @@ fn main() {
             "pet_view" => {
                 lo_game::pet::view(&items, &settings, &mut p, q["now"].as_f64().unwrap_or(0.0))
             }
+            "stats" => {
+                let mut rng = lo_core::pyrandom::Random::new(q["seed"].as_i64().unwrap_or(0));
+                let sid = q.get("sid").and_then(Value::as_str);
+                let s = lo_game::stats::stats(
+                    &items,
+                    &modules,
+                    &tree,
+                    &settings,
+                    &mut p,
+                    &mut rng,
+                    sid,
+                    q["now"].as_f64().unwrap_or(0.0),
+                    Some(&cal),
+                );
+                serde_json::json!({
+                    "display": s.display, "speed": s.speed, "shield_max": s.shield_max,
+                    "absorb": s.absorb, "lasers": s.lasers, "speed_gens": s.speed_gens,
+                    "shield_gens": s.shield_gens, "hp_max": s.hp_max,
+                })
+            }
+            "mods" => {
+                let mut rng = lo_core::pyrandom::Random::new(q["seed"].as_i64().unwrap_or(0));
+                serde_json::Value::Object(lo_game::stats::mods(
+                    &items,
+                    &modules,
+                    &tree,
+                    &settings,
+                    &mut p,
+                    &mut rng,
+                    q["now"].as_f64().unwrap_or(0.0),
+                    Some(&cal),
+                ))
+            }
             "ships_cmd" => {
                 let mut rng = lo_core::pyrandom::Random::new(q["seed"].as_i64().unwrap_or(0));
                 let (name, f) = shop.ships_cmd(

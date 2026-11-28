@@ -135,6 +135,16 @@ for q in queries:
     elif op == 'shop_list':
         r = shop(p).shop_list(q['category'])
         ans = None if r is None else list(r)
+    elif op in ('stats', 'mods'):
+        import time as T
+        T.time = lambda: q['now']
+        if op == 'stats':
+            s = shop(p).stats(q.get('sid'))
+            ans = dict(display=s['display'], speed=s['speed'], shield_max=s['shield_max'],
+                       absorb=s['absorb'], lasers=s['lasers'], speed_gens=s['speed_gens'],
+                       shield_gens=s['shield_gens'], hp_max=s['hp_max'])
+        else:
+            ans = p.mods()
     else:
         raise SystemExit('unknown op %r' % op)
     out.append(ans)

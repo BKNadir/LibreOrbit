@@ -12,6 +12,8 @@ use std::collections::HashSet;
 pub const LASER: &str = "LASER_DAMAGE_UPGRADE";
 pub const SHIELD: &str = "GENERATOR_SHIELD_UPGRADE";
 pub const ROCKET: &str = "ROCKETLAUNCHER_DAMAGE_UPGRADE";
+pub const DRONE_DAMAGE: &str = "DRONE_DAMAGE_UPGRADE";
+pub const DRONE_SHIELD: &str = "DRONE_SHIELD_UPGRADE";
 
 /// The hangar badge field per upgrade type (`BADGE`).
 fn badge_field(kind: &str) -> Option<&'static str> {

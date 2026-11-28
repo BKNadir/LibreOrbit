@@ -1662,13 +1662,15 @@ impl Shop {
     }
 
     /// `buy`: one purchase (`ShopItemBuyRequest`). `log` receives OpenOrbit's gs.log lines. `None`: the product's
-    /// grant path is not ported yet — nothing is charged and the session logs it. Ported: ammunition and the resource
-    /// store's plain resources (`resource_msgs`); ships, equipment, drones, boosters, packages and the P.E.T. follow.
+    /// grant path is not ported yet — nothing is charged and the session logs it. Ported: ammunition, the resource
+    /// store's plain resources (`resource_msgs`), ships, drones, formations and boosters (with `apply_stats`); the
+    /// equipment, packages and the P.E.T. follow.
     #[allow(clippy::too_many_arguments, clippy::too_many_lines)]
     pub fn buy(
         &self,
         items: &ItemData,
         modules: &ShipModules,
+        skills: &crate::skill_tree::SkillTree,
         settings: &Settings,
         cal: Option<&EventCalendar>,
         p: &mut Profile,
@@ -1821,6 +1823,7 @@ impl Shop {
                 || items.e["ships"].get(g).is_some()
                 || items.e["drones"].get(g).is_some()
                 || items.e["formations"].get(g).is_some()
+                || booster::is_booster(items, g)
         };
         if !grants.iter().all(|(g, _)| simple(g)) {
             return None;
@@ -2033,6 +2036,26 @@ impl Shop {
                 let (name, line) = items.legacy(&format!("0|LM|ST|LOT|{g}|1"));
                 msgs.push((name.to_string(), line));
                 log(&format!("   new formation: {g}"));
+            } else if booster::is_booster(items, g) {
+                booster::add(
+                    items,
+                    p,
+                    settings,
+                    g,
+                    booster::Gain::Shop { n, hours: None },
+                    now,
+                );
+                msgs.push((
+                    "AttributeBoosterUpdateCommand".to_string(),
+                    booster::update_cmd(items, p, settings, &[], now),
+                ));
+                let (name, line) = items.legacy(&format!("0|LM|ST|LOT|{g}|{n}"));
+                msgs.push((name.to_string(), line));
+                msgs.extend(crate::stats::apply_stats(
+                    items, modules, skills, settings, p, rng, now, cal,
+                ));
+                let left = booster::left(p, g, now).round() as i64;
+                log(&format!("   booster: {g} x{n} ({left} s left)"));
             } else if g.starts_with("ammunition_") {
                 let before = p.ammo(g);
                 let total = p.add_ammo(g, n as f64).round() as i64;

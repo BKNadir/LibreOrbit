@@ -152,6 +152,18 @@ impl ShipModules {
             .and_then(Value::as_str)
     }
 
+    /// `MODULE_TYPE_IDS`: the client's module type of a fitted module (1 DAMAGE, 2 HP, 3 SHIELD, 4 SPECIAL).
+    pub fn module_type_id(&self, loot: &str) -> Option<i64> {
+        let t = self.info(loot)?.get("type")?.as_str()?;
+        Some(match t {
+            "DAMAGE" => 1,
+            "HP" => 2,
+            "SHIELD" => 3,
+            "SPECIAL" => 4,
+            _ => 1,
+        })
+    }
+
     /// `slots(ship_loot)`: the ship's module slots (the client's ship data).
     pub fn slots(&self, ship_loot: &str) -> i64 {
         self.client_items["items"]

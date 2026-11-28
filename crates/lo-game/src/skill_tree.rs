@@ -43,6 +43,44 @@ impl SkillTree {
         self.level(p, sid) >= values as i64
     }
 
+    /// `mods`: the skills' bonuses (percentages as ratios, Ship Hull absolute). Tier II continues tier I: if II is open,
+    /// I does not count.
+    pub fn mods(&self, p: &mut Profile) -> Vec<(String, f64)> {
+        let levels = state(p)
+            .get("level")
+            .and_then(Value::as_object)
+            .cloned()
+            .unwrap_or_default();
+        let mut out: Vec<(String, f64)> = Vec::new();
+        for (sid, lv) in levels {
+            let Some(s) = self.skills().get(&sid) else {
+                continue;
+            };
+            let lv = num(&lv).unwrap_or(0.0) as i64;
+            let effect = s.get("effect").and_then(Value::as_str).unwrap_or("");
+            if lv == 0 || effect.is_empty() {
+                continue;
+            }
+            if sid.ends_with('a') && self.level(p, &format!("{}b", &sid[..sid.len() - 1])) > 0 {
+                continue;
+            }
+            let v = s["values"]
+                .get((lv - 1).max(0) as usize)
+                .and_then(num)
+                .unwrap_or(0.0);
+            let v = if s.get("unit").and_then(Value::as_str) == Some("absolute") {
+                v
+            } else {
+                v / 100.0
+            };
+            match out.iter_mut().find(|(k, _)| k == effect) {
+                Some(slot) => slot.1 += v,
+                None => out.push((effect.to_string(), v)),
+            }
+        }
+        out
+    }
+
     /// `shield_cmd(p)`: `AttributeSkillShieldUpdateCommand` (0 none, 1 white shield, 2 bubble).
     pub fn shield_cmd(&self, p: &mut Profile) -> (String, Value) {
         let sid = if self.maxed(p, SHIELD_MECHANICS) {

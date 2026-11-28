@@ -227,6 +227,11 @@ fn main() {
                         .with("sourceType", 0),
                 );
             }
+            "equipment" => {
+                // HangarShipEquipmentRequest:<shipId> (default: the active ship, 0)
+                let sid: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(Struct::new("HangarShipEquipmentRequest").with("shipId", sid));
+            }
             "wait" => {
                 let s: f64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(1.0);
                 p.read(Some(Duration::from_secs_f64(s)));
