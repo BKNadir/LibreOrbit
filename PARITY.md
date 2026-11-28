@@ -26,7 +26,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 
 ### 1.2 `armory.py` (4)
 
-- [x] `ArmoryUnlockClaimRequest` — `tools/game_diff` armory_claim (refus et récompense cumulative en jetons avec `--armory=120` identiques ; récompenses de canons à comparer avec `particle.py`)
+- [x] `ArmoryUnlockClaimRequest` — `tools/game_diff` armory_claim (refus et récompense cumulative en jetons avec `--armory=120` identiques ; canon avec `--armory=30 armory_claim:1` : même suite de messages, attributs tirés non semés exceptés)
 - [x] `ArmoryUnlockDrawRequest` — `tools/game_diff` armory_draw (refus sans jeton et Mega Draw sans verrou identiques ; tirage réussi non comparable octet pour octet, `random` global non semé)
 - [x] `ArmoryUnlockInfoRequest` — `tools/game_diff` armory_info (13690 octets identiques : pools, probabilités, groupes, comptes)
 - [x] `ArmoryUnlockSelectGroupRequest` — `tools/game_diff` armory_select (verrou posé, refus de changer de vaisseau avec `armoryunlock_draw_prompt`, groupe hors plage : `ArmoryUnlockInfoCommand` identiques)
@@ -535,7 +535,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [~] | `new_systems.py` | 115 | Armory Unlock, Hyperforge (liste et refus), roster/ressources N.O.V.A., verrous du Singularity Drive (reroll réel, fixture `particle` et `tools/game_diff`) ; QFC réel, capitaines et autopilote de carte à faire |
 | [ ] | `nova.py` | 297 | à porter |
 | [ ] | `panel_channel.py` | 593 | à porter |
-| [~] | `particle.py` | 650 | partie profil : rangs et qualité, tirage des attributs, instances, sous-attributs, outil de hangar, Restabilize (liste, reroll, retour, recyclage), verrous du Singularity Drive ; fixture `particle`, intégration aux requêtes Restabilize et au verrou (0 différence `game_diff`) ; reste le vol (`Shot` : slugs, GSP, effets visuels) et les récompenses de canons (`new_systems.reward`) à faire avec le monde |
+| [~] | `particle.py` | 650 | partie profil et intégration : rangs et qualité, tirages, instances, sous-attributs, outil de hangar, Restabilize, verrous du Singularity Drive, récompenses d'objets (`shop.reward` : objet, ligne de hangar, liste) ; fixture `particle` et `tools/game_diff` (Restabilize 0 différence, canon d'Armory même suite de messages) ; reste le vol (`Shot` : slugs, GSP, effets visuels) avec le monde |
 | [x] | `paths.py` | 77 | lo-core::Layout (`save`, `slots`, `slot_dir`, `panel.json`, `profile_path`, `settings_path`, `trash`, `legacy_profile`, templates) |
 | [ ] | `payment.py` | 190 | à porter |
 | [~] | `pet.py` | 1879 | connexion (réparation, HEAT) ; requêtes et monde à faire |
@@ -563,7 +563,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [~] | `ship_ability.py` | 781 | partie profil |
 | [x] | `ship_module.py` | 330 | lo-game::ship_module (`tools/game_diff` restab_* sur les modules instables et les canons/briseurs ; fixtures `particle` et `tools/game_diff` : listes, reroll, retour, recyclage, équipement et effets) |
 | [~] | `ship_warp.py` | 126 | refus sans vaisseau favori et fenêtre du warp ; warp réel (paiement, décompte, changement de vaisseau) à faire |
-| [~] | `shop.py` | 2615 | connexion, `ShopItemListRequest`, étoile et équipement du hangar, détail, achats (munitions, ressources, vaisseaux, drones, formations, équipement, boosters, achat rapide) ; packages, P.E.T., déplacer/vendre/configs et labo à faire |
+| [~] | `shop.py` | 2615 | connexion, `ShopItemListRequest`, étoile et équipement du hangar, détail, achats (munitions, ressources, vaisseaux, drones, formations, équipement, boosters, achat rapide), récompenses de canons/briseurs/drives/lentilles (`particle.py`, attributs et lignes de hangar) ; packages, P.E.T., déplacer/vendre/configs et labo à faire |
 | [~] | `skill_tree.py` | 181 | lecture des compétences |
 | [~] | `skylab.py` | 623 | état et son horloge, production hors ligne, page des modules, rafraîchissement et opération inconnue ; upgrade, robots et transport à faire |
 | [~] | `social.py` | 150 | connexion (tchat local, bienvenue) ; requêtes à faire |

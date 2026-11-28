@@ -203,7 +203,7 @@ DONE = {
     'ArmoryUnlockInfoRequest': "`tools/game_diff` armory_info (13690 octets identiques : pools, probabilités, groupes, comptes)",
     'ArmoryUnlockSelectGroupRequest': "`tools/game_diff` armory_select (verrou posé, refus de changer de vaisseau avec `armoryunlock_draw_prompt`, groupe hors plage : `ArmoryUnlockInfoCommand` identiques)",
     'ArmoryUnlockDrawRequest': "`tools/game_diff` armory_draw (refus sans jeton et Mega Draw sans verrou identiques ; tirage réussi non comparable octet pour octet, `random` global non semé)",
-    'ArmoryUnlockClaimRequest': "`tools/game_diff` armory_claim (refus et récompense cumulative en jetons avec `--armory=120` identiques ; récompenses de canons à comparer avec `particle.py`)",
+    'ArmoryUnlockClaimRequest': "`tools/game_diff` armory_claim (refus et récompense cumulative en jetons avec `--armory=120` identiques ; canon avec `--armory=30 armory_claim:1` : même suite de messages, attributs tirés non semés exceptés)",
 
     'SlotBarConfigSetRequest': "`tools/game_diff` slotbar (échange et retrait, `MenuInitializationCommand` identique octet pour octet) ; événements de quête `slot_bar` non portés",
     'EggTriggerRequest': "`tools/game_diff` egg_trigger (aucune réponse ni journal, comme le fork : `SILENT` et `UNLOGGED`)",
@@ -370,7 +370,7 @@ DONE_MODULES = {
 # Modules ported for the part the login needs; their requests are still to do.
 PARTIAL_MODULES = {
     'game.py': 'boucle, connexion et chargement de la carte ; les autres requêtes ne répondent pas encore',
-    'shop.py': 'connexion, `ShopItemListRequest`, étoile et équipement du hangar, détail, achats (munitions, ressources, vaisseaux, drones, formations, équipement, boosters, achat rapide) ; packages, P.E.T., déplacer/vendre/configs et labo à faire',
+    'shop.py': 'connexion, `ShopItemListRequest`, étoile et équipement du hangar, détail, achats (munitions, ressources, vaisseaux, drones, formations, équipement, boosters, achat rapide), récompenses de canons/briseurs/drives/lentilles (`particle.py`, attributs et lignes de hangar) ; packages, P.E.T., déplacer/vendre/configs et labo à faire',
     'pet.py': 'connexion (réparation, HEAT) ; requêtes et monde à faire',
     'quest.py': 'liste et offres à la connexion ; accepter/progresser à faire',
     'mail.py': 'boîtes à la connexion ; requêtes à faire',
@@ -386,7 +386,7 @@ PARTIAL_MODULES = {
     'game_data.py': 'chargement des JSON et des patches du monde par `lo_core::GameData`',
     'refraction_zone.py': "requêtes de veille (file et inscription) et état de file renvoyé au départ du monde (attach) ; rechargement de carte à faire",
     'auction.py': "listes, offres, achat immédiat, drapeau de courrier, rivaux virtuels, règlement de fin de période (gagné, perdu, déjà possédé, lot retiré), remboursement d'offre dépassée, courrier de confirmation, auto-enchères et alarmes (fixture `auction_settle`) ; reste `refresh` (rechargement par l'éditeur de monde) et les offres des autres joueurs (serveur mono-joueur)",
-    'particle.py': "partie profil : rangs et qualité, tirage des attributs, instances, sous-attributs, outil de hangar, Restabilize (liste, reroll, retour, recyclage), verrous du Singularity Drive ; fixture `particle`, intégration aux requêtes Restabilize et au verrou (0 différence `game_diff`) ; reste le vol (`Shot` : slugs, GSP, effets visuels) et les récompenses de canons (`new_systems.reward`) à faire avec le monde",
+    'particle.py': "partie profil et intégration : rangs et qualité, tirages, instances, sous-attributs, outil de hangar, Restabilize, verrous du Singularity Drive, récompenses d'objets (`shop.reward` : objet, ligne de hangar, liste) ; fixture `particle` et `tools/game_diff` (Restabilize 0 différence, canon d'Armory même suite de messages) ; reste le vol (`Shot` : slugs, GSP, effets visuels) avec le monde",
     'ship_warp.py': "refus sans vaisseau favori et fenêtre du warp ; warp réel (paiement, décompte, changement de vaisseau) à faire",
     'new_systems.py': "Armory Unlock, Hyperforge (liste et refus), roster/ressources N.O.V.A., verrous du Singularity Drive (reroll réel, fixture `particle` et `tools/game_diff`) ; QFC réel, capitaines et autopilote de carte à faire",
     'extra_events.py': "Fiesta, Vortex, boutiques d'événement, Galactic Trek et missions urgentes hors état, TDM/Sector Control ; événements ouverts et runs à faire",

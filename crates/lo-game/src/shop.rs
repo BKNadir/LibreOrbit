@@ -3867,7 +3867,10 @@ impl Shop {
         let msgs = self.reward_inner(
             items, modules, skills, settings, cal, p, rng, menu, loot, n, level, now, log,
         );
-        if loot == crate::ship_module::SHARD || loot == crate::ship_module::CHIP {
+        if loot == crate::ship_module::SHARD
+            || loot == crate::ship_module::CHIP
+            || self.particle.restabilizable(loot)
+        {
             let mut out = msgs.unwrap_or_default();
             let (name, f) = modules.list_cmd(items, settings, &self.particle, p, rng);
             out.push((name, f));
@@ -3912,6 +3915,31 @@ impl Shop {
             || loot == "resource_repairvoucher"
         {
             return None;
+        }
+        if crate::particle::is_item(loot) {
+            // `new_systems.reward` -> `particle`: a new instance with its attributes, the item and its hangar row
+            let mut msgs: Vec<Msg> = Vec::new();
+            let count = n.max(0);
+            for _ in 0..count {
+                let iid = self.particle.create(p, loot, rng, 0);
+                let hangar = p.hangar_map().get(&iid).copied().unwrap_or(0);
+                msgs.push(self.inv_item(p, iid, loot, 1, hangar, None));
+                msgs.push(Self::pack(vec![
+                    self.hangar_item(items, modules, p, rng, iid, loot, 1, hangar, None),
+                ]));
+            }
+            if self.particle.d["drives"].get(loot).is_some()
+                || self.particle.d["lenses"].get(loot).is_some()
+            {
+                let (name, f) = self.particle.lock_list_cmd(p, rng);
+                msgs.push((name, f));
+            } else {
+                let (name, f) = modules.list_cmd(items, settings, &self.particle, p, rng);
+                msgs.push((name, f));
+            }
+            let (name, line) = items.legacy(&format!("0|LM|ST|LOT|{loot}|{n}"));
+            msgs.push((name.to_string(), line));
+            return Some(msgs);
         }
         let mut msgs: Vec<Msg> = Vec::new();
         let currency = match loot {
@@ -5207,7 +5235,15 @@ impl Shop {
                 o.insert("modifiers".into(), json!(modifiers));
             }
         }
-        // the particle cannon, Xeno Resonator, QFC and attached-ammo branches are not ported yet
+        // the Xeno Resonator, QFC and attached-ammo branches are not ported yet
+        if crate::particle::is_item(loot) && owned {
+            let fields = self.particle.hangar_fields(modules, p, iid, loot, rng);
+            if let Some(o) = it.as_object_mut() {
+                for (k, v) in fields {
+                    o.insert(k, v);
+                }
+            }
+        }
         if has_levels(items, loot) {
             let lv = level.unwrap_or_else(|| profile_item_level(p, iid));
             if let Some(o) = it.as_object_mut() {
