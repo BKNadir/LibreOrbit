@@ -277,6 +277,10 @@ fn main() {
                         .with("action", 0),
                 );
             }
+            "clan_firma" => {
+                let n: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(Struct::new("ChangeClanFirmaRequest").with("firma", n));
+            }
             "clan_req" => {
                 let n = parts.get(1).copied().unwrap_or("ClanListRequest");
                 let mut m = Struct::new(n);

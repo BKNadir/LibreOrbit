@@ -1159,8 +1159,12 @@ d'argent, et les demandes de membre (sortie, suppression, acceptation/refus, des
 salaire...) répondent le texte `err_clan_user_not_in_clan` ou rien, avec la ligne de journal `clan request while
 clanless: <requête>` du fork. Les réponses partent avec la note `sosyal: <requête>` (social.py).
 
-Non portés : `FoundClanRequest`, `LoginInitClanRequest` et `ChangeClanFirmaRequest` (création et changement de
-compagnie, qui demandent l'enregistrement du clan et la compagnie des joueurs), ainsi que le clan lui-même, ses
-membres, messages, diplomatie et station de combat (serveur d'amis). Vérification : `tools/game_diff …` avec
+`LoginInitClanRequest` répond la fenêtre sans clan (`LoginInitMyApplyCommand` : candidatures et refus vides, coût de
+fondation, compagnie du pilote avec ses chiffres — membres, vaisseaux, EP, aliens, honneur, points).
+`ChangeClanFirmaRequest` porte ses refus (`firmChange_notavailable` pour une compagnie invalide ou identique,
+`err_changing_company_tips` hors X-1, `err_clan_firmchange_closeQuest` avec une quête active,
+`not_enough_uridium` sans les 5 000 U), avec la compagnie renvoyée. Non portés : `FoundClanRequest` et le changement
+de compagnie réussi (il crée le clan ou change la faction et la carte), ainsi que le clan lui-même, ses membres,
+messages, diplomatie et station de combat (serveur d'amis). Vérification : `tools/game_diff …` avec
 `clan_req:<requête>` pour les recherches, listes, `ShowClanInfo`, candidatures, sortie et demandes de membre —
 réponses identiques octet pour octet, journal compris.

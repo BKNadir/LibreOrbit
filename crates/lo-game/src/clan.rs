@@ -36,6 +36,84 @@ impl Clan {
         log: &dyn Fn(&str),
     ) -> Option<Vec<Msg>> {
         match name {
+            "LoginInitClanRequest" => {
+                let pl = &p.d["pilot"];
+                let counters = p.d.get("counters").cloned().unwrap_or_else(|| json!({}));
+                let sum = |k: &str| -> i64 {
+                    counters
+                        .get(k)
+                        .and_then(Value::as_object)
+                        .into_iter()
+                        .flatten()
+                        .filter_map(|(_, v)| v.as_f64())
+                        .sum::<f64>() as i64
+                };
+                Some(vec![(
+                    "LoginInitMyApplyCommand".to_string(),
+                    json!({
+                        "applyClanList": [],
+                        "foundCost": 300000,
+                        "companyDateInfoCommand": {
+                            "_": "CompanyDateInfoCommand",
+                            "members": 1,
+                            "ships": sum("player"),
+                            "EP": pl.get("ep").and_then(Value::as_f64).unwrap_or(0.0) as i64,
+                            "aliens": sum("npc"),
+                            "hounr": pl.get("honourPoints").and_then(Value::as_f64).unwrap_or(0.0) as i64,
+                            "ranking": crate::ranks::user_score(p),
+                        },
+                        "rejectApplyClanList": [],
+                    }),
+                )])
+            }
+            "ChangeClanFirmaRequest" => {
+                let pl = &p.d["pilot"];
+                let old = pl.get("factionId").and_then(Value::as_i64).unwrap_or(0);
+                let firm = f.get("firma").and_then(Value::as_i64).unwrap_or(0);
+                let company = |p: &Profile| {
+                    let pl = &p.d["pilot"];
+                    json!({
+                        "_": "CompanyDateInfoCommand", "members": 1, "ships": 0,
+                        "EP": pl.get("ep").and_then(Value::as_f64).unwrap_or(0.0) as i64,
+                        "aliens": 0,
+                        "hounr": pl.get("honourPoints").and_then(Value::as_f64).unwrap_or(0.0) as i64,
+                        "ranking": crate::ranks::user_score(p),
+                    })
+                };
+                let reply = |p: &Profile, ok: bool, key: &str| {
+                    vec![(
+                        "ChangeClanFirmaCommand".to_string(),
+                        json!({"success": ok, "firm": p.d["pilot"].get("factionId").and_then(Value::as_i64).unwrap_or(0),
+                               "companyDateInfoCommand": company(p),
+                               "errorMsg": Self::err(shop, key)}),
+                    )]
+                };
+                if !(1..=3).contains(&firm) || firm == old {
+                    return Some(reply(p, false, "firmChange_notavailable"));
+                }
+                let map_id = p.d["position"]
+                    .get("mapId")
+                    .and_then(Value::as_i64)
+                    .unwrap_or(0);
+                if ![1, 5, 9].contains(&map_id) {
+                    return Some(reply(p, false, "err_changing_company_tips"));
+                }
+                if p.d
+                    .get("quests")
+                    .and_then(|q| q.get("active"))
+                    .is_some_and(lo_core::settings::truthy)
+                {
+                    return Some(reply(p, false, "err_clan_firmchange_closeQuest"));
+                }
+                let uri = p.d["pilot"]
+                    .get("uridium")
+                    .and_then(Value::as_f64)
+                    .unwrap_or(0.0);
+                if uri < 5000.0 {
+                    return Some(reply(p, false, "not_enough_uridium"));
+                }
+                None
+            }
             "ClanFilterSearchRequest" => Some(vec![(
                 "ClanFilterSearchInfoCommand".to_string(),
                 json!({"list": [], "count": 0}),

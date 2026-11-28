@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **230 / 295** cases cochées, soit **218 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **233 / 295** cases cochées, soit **220 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
 - Modules Python : **14 complets**, 15 partiels,
   86 à faire.
@@ -73,7 +73,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `ApplyDeclineRequest` — `tools/game_diff` clan_req (sans clan : aucune réponse, journal `clan request while clanless`, identique)
 - [x] `BattleStationHistoryListRequest` — `tools/game_diff` clan_req (sans clan : `BattleStationHistoryListCommand` vide, identique)
 - [x] `ChangeClanDescriptionRequest` — `tools/game_diff` clan_req (sans clan : aucune réponse, journal `clan request while clanless`, identique)
-- [ ] `ChangeClanFirmaRequest`
+- [x] `ChangeClanFirmaRequest` — `tools/game_diff` clan_firma (compagnie invalide ou identique, hors X-1, quête active : `ChangeClanFirmaCommand` identique) ; changement réussi et carte à porter
 - [x] `ChangeClanLeaderRequest` — `tools/game_diff` clan_req (sans clan : aucune réponse, journal `clan request while clanless`, identique)
 - [x] `ChangeClanTaxRequest` — `tools/game_diff` clan_req (sans clan : aucune réponse, journal `clan request while clanless`, identique)
 - [x] `ClanAddNewsRequest` — `tools/game_diff` clan_req (sans clan : aucune réponse, journal `clan request while clanless`, identique)
@@ -108,7 +108,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `EditClanRanksRequest` — `tools/game_diff` clan_req (sans clan : aucune réponse, journal `clan request while clanless`, identique)
 - [ ] `FoundClanRequest`
 - [x] `LeaveClanRequest` — `tools/game_diff` clan_req (sans clan : aucune réponse, journal `clan request while clanless`, identique)
-- [ ] `LoginInitClanRequest`
+- [x] `LoginInitClanRequest` — `tools/game_diff` clan_req (sans clan : `LoginInitMyApplyCommand` avec listes vides, coût de fondation 300000, compagnie du pilote (membres, vaisseaux, EP, aliens, honneur, points), identique)
 - [x] `PayoutClanRequest` — `tools/game_diff` clan_req (sans clan : aucune réponse, journal `clan request while clanless`, identique)
 - [x] `ShowClanInfoRequest` — `tools/game_diff` clan_req (sans clan : `ShowClanInfoCommand` en échec `err_clan_noClanID`, identique)
 
@@ -154,7 +154,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `AttackLaserRequest` — `tools/game_diff` attack_laser (cible inconnue : silence identique) ; combat non porté
 - [x] `AttackRocketRequest` — `tools/game_diff` attack_rocket_req (cible inconnue : silence identique) ; combat non porté
 - [x] `BalanceInfoListRequest` — `tools/game_diff` balance (après un achat ; même historique, horodatage près)
-- [ ] `ChangeClanFirmaRequest`
+- [x] `ChangeClanFirmaRequest` — `tools/game_diff` clan_firma (mêmes refus, note `company change`) ; changement réussi non porté
 - [x] `CollectBoxRequest` — `tools/game_diff` collect_box (hash inconnu : silence identique) ; collecte réelle non portée
 - [x] `CommandCenterGetDontShowRequest` — `tools/game_diff` dontshow_get (réponse enregistrée, `inspected` forcé à vrai ; 6 octets)
 - [x] `CommandCenterNewsClickedRequest` — `tools/game_diff` news_click (`news_read` identique)
