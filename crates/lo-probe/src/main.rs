@@ -266,6 +266,17 @@ fn main() {
                 let slot: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(1);
                 p.send(Struct::new("DispatchInstantCompleteRequest").with("slotId", slot));
             }
+            "vortex_info" => {
+                p.send(Struct::new("StrikeAndExitInfoRequest"));
+            }
+            "vortex_shop" => {
+                let ev = parts.get(1).copied().unwrap_or("StrikeAndExit");
+                p.send(
+                    Struct::new("ExchangeShopRequest")
+                        .with("eventName", ev)
+                        .with("action", 0),
+                );
+            }
             "group_invite_name" => {
                 let n = parts.get(1).copied().unwrap_or("Tester");
                 p.send(Struct::new("InvitationCreationRequest").with("name", n));

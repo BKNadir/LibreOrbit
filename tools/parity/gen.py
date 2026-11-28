@@ -82,6 +82,8 @@ DONE = {
     'PingPositionRequest': "`tools/game_diff` group_pingpos (aucun groupe : NO_GROUP, identique)",
     'PingMemberRequest': "`tools/game_diff` group_pingmember (aucun groupe : NO_GROUP, identique)",
     'FollowRequest': "`tools/game_diff` group_follow (aucun groupe : NO_GROUP, identique)",
+    'StrikeAndExitInfoRequest': "`tools/game_diff` vortex_info (`StrikeAndExitInfoCommand` identique octet pour octet : session ouverte/fermée, double, VIP, limite hebdomadaire)",
+    'ExchangeShopRequest': "`tools/game_diff` vortex_shop (`ExchangeShopCommand` de StrikeAndExit identique octet pour octet : limites, prix, pièce, VIP) ; achat et boutique VIP à porter",
     'GalaxyGateBuilderInfoRequest': "`tools/game_diff` gate_info (fenêtre identique octet pour octet, bonus de la période et pourcentages compris ; `countdown` à la tolérance d'horloge) ; spirales et préparation de porte à faire",
     'ArmoryUnlockInfoRequest': "`tools/game_diff` armory_info (13690 octets identiques : pools, probabilités, groupes, comptes)",
     'ArmoryUnlockSelectGroupRequest': "`tools/game_diff` armory_select (verrou posé, refus de changer de vaisseau avec `armoryunlock_draw_prompt`, groupe hors plage : `ArmoryUnlockInfoCommand` identiques)",

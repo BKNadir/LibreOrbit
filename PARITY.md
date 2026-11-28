@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **188 / 295** cases cochées, soit **176 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **190 / 295** cases cochées, soit **178 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
 - Modules Python : **14 complets**, 15 partiels,
   86 à faire.
@@ -413,8 +413,8 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 
 ### 1.34 `vortex.py` (2)
 
-- [ ] `ExchangeShopRequest`
-- [ ] `StrikeAndExitInfoRequest`
+- [x] `ExchangeShopRequest` — `tools/game_diff` vortex_shop (`ExchangeShopCommand` de StrikeAndExit identique octet pour octet : limites, prix, pièce, VIP) ; achat et boutique VIP à porter
+- [x] `StrikeAndExitInfoRequest` — `tools/game_diff` vortex_info (`StrikeAndExitInfoCommand` identique octet pour octet : session ouverte/fermée, double, VIP, limite hebdomadaire)
 
 ### 1.35 `world_boss.py` (1)
 

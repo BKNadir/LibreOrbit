@@ -1135,3 +1135,15 @@ Vérification : `tools/game_diff … "version,login,group_invite_name:Tester,gro
 group_reject:0,group_cancel:0,group_leave,group_kick,group_changeleader,group_mode,group_pingpos,group_pingmember,
 group_follow"` — toutes les réponses identiques octet pour octet, les trois silences compris. Les groupes réels
 (serveur d'amis), invitations, membres et états viendront avec `community.py`.
+
+## Vortex of Greed, fenêtre et boutique (`StrikeAndExitInfoRequest`, `ExchangeShopRequest`)
+
+`vortex.rs` reprend la fenêtre de Strike and Exit (`StrikeAndExitInfoCommand` : pièces de la semaine, VIP, session
+ouverte et double, limite hebdomadaire ou VIP) et la liste de la boutique (`ExchangeShopCommand` : lignes avec prix,
+limite par type de période et compteur, pièce de la semaine en réserve, boutique VIP et reste de l'événement).
+Les sessions suivent `sessions`/`session_sec` (ou `session_always_open`), le double les jours et l'heure de
+`double_days`/`double_hour`, les limites se réinitialisent par jour, semaine, mois ou période d'événement, et l'état
+du profil (`vortex.earnings`, `claimed`, `week`) est tenu comme le fork. Un nom de boutique inconnu ne répond rien.
+Non portés : l'achat (`action` 1, échange de pièces), les runs sur la carte et le portail. Vérification :
+`tools/game_diff … "version,login,vortex_info,vortex_shop:StrikeAndExit,vortex_shop:Unknown"` — les deux commandes
+sont identiques octet pour octet, la boutique inconnue silencieuse.

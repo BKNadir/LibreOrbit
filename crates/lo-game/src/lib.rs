@@ -49,6 +49,7 @@ pub mod technology;
 pub mod templates;
 pub mod tips;
 pub mod upgrades;
+pub mod vortex;
 pub mod world;
 
 use bundles::{Msg, Templates};
@@ -176,6 +177,8 @@ pub struct Game {
     pub daily_months: Value,
     /// The events' requests outside their events (`galactic_strife.py`, `hitac_lottery.py`).
     pub event_requests: event_requests::EventRequests,
+    /// The Vortex of Greed's window and shop.
+    pub vortex: vortex::Vortex,
     /// Groups (`group.py`), single-player answers.
     pub group: group::Group,
     /// The GM console (disabled unless the panel enables it).
@@ -242,6 +245,7 @@ impl Game {
         let gm_console = gm_console::GmConsole::new();
         let event_requests = event_requests::EventRequests::load(&data)?;
         let group = group::Group::new();
+        let vortex = vortex::Vortex::load(&data)?;
         let auction = auction::Auction::load(&data)?;
         let autopilot = autopilot::Autopilot::load(&data)?;
         let gates = gates::Gates::load(&data)?;
@@ -287,6 +291,7 @@ impl Game {
             gm_console,
             event_requests,
             group,
+            vortex,
             auction,
             autopilot,
             gates,
@@ -1317,6 +1322,27 @@ impl Session {
                         let note =
                             format!("{}: {name}", name.split("Request").next().unwrap_or(name));
                         self.send_bundle(msgs, &note).await
+                    }
+                    Some(_) => Ok(()),
+                    None => {
+                        self.game.log(&format!("   unanswered: {name}"));
+                        Ok(())
+                    }
+                }
+            }
+            "StrikeAndExitInfoRequest" | "ExchangeShopRequest" => {
+                let kind = name.to_string();
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    game.vortex
+                        .handle(&kind, &f, &game.settings, &game.cal, &mut p, now)
+                };
+                match msgs {
+                    Some(msgs) if !msgs.is_empty() => {
+                        self.send_bundle(msgs, &format!("event: {name}")).await
                     }
                     Some(_) => Ok(()),
                     None => {
