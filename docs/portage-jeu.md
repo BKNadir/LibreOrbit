@@ -221,6 +221,15 @@ premier appel de la session (`sent_lists`, par session) avant `HangarShipsComman
 Les trois premières sont refusées hors d'une station (`docked`). Vérification : `tools/game_diff/compare.py …
 equipment,config_save:0,config_clear:0:0,config_load:0,equipment` — messages et journal identiques au fork.
 
+## Liste des quêtes (`QuestSettingsRequest`, `QuestListRequest`)
+
+`QuestSettingsRequest` écrit le module `questSettingsModule` du profil (comme les autres réglages) puis envoie
+`QuestListCommand` ; `QuestListRequest` renvoie la même liste. L'envoi est silencieux (aucune ligne `->`), comme
+`send(..., quiet=True)` du fork. Vérification : `tools/game_diff … "version,login,ready,quest_settings,quest_list"` —
+les trois `QuestListCommand` (connexion + deux réponses) sont identiques octet pour octet, le module du profil est
+identique, et aucune ligne de journal n'est ajoutée. L'inventaire `PARITY.md` rattrape aussi les noms des tuples
+`name in (...)` (`tools/parity/gen.py`), d'où 4 requêtes de plus.
+
 ## Réglages du client (`GameplaySettingsRequest`, `AudioSettingsRequest`, `QualitySettingsRequest`, `WindowSettingsRequest`)
 
 `settings_requests::apply` reprend la branche `SETTINGS_REQUESTS` de `Profile.apply` : le module de la requête est

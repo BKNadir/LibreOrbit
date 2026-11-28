@@ -32,6 +32,8 @@ DONE = {
     'MoveRequest': '`tools/game_diff` move (position + gs.log)',
     'RerollWindowSettingsRequest': '`tools/game_diff`',
     'HintWindowClosedRequest': '`tools/game_diff` hint (aucune réponse ; `hints_closed` identique dans les deux profils)',
+    'QuestSettingsRequest': '`tools/game_diff` quest_settings (profil identique, liste des quêtes silencieuse)',
+    'QuestListRequest': '`tools/game_diff` quest_list (liste identique octet pour octet)',
     'player_profile.py|GameplaySettingsRequest': '`tools/game_diff` settings (profil identique)',
     'player_profile.py|AudioSettingsRequest': '`tools/game_diff` settings (profil identique)',
     'player_profile.py|QualitySettingsRequest': '`tools/game_diff` settings (profil identique)',
@@ -149,6 +151,9 @@ DISPATCH = re.compile(
 )
 
 
+IN_TUPLE = re.compile(r"name\s+in\s*\(([^)]*)\)")
+
+
 def requests_by_module():
     """Every `…Request` a top-level server module dispatches, grouped by module.
 
@@ -160,7 +165,12 @@ def requests_by_module():
         p = os.path.join(SERVER, f)
         if not (f.endswith('.py') and os.path.isfile(p)):
             continue
-        names = sorted({a or b for a, b in DISPATCH.findall(read(p))})
+        text = read(p)
+        names = {a or b for a, b in DISPATCH.findall(text)}
+        # `name in ('ARequest', 'BRequest')`: every name of the tuple, not only the first
+        for group in IN_TUPLE.findall(text):
+            names.update(re.findall(r"'([A-Z][A-Za-z0-9_]*Request)'", group))
+        names = sorted(names)
         if names:
             out[f] = names
     return out

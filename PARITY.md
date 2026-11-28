@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **44 / 282** cases cochées, soit **40 / 269** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **47 / 286** cases cochées, soit **42 / 273** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **3 / 6** clés faites.
 - Modules Python : **10 complets**, 15 partiels,
   89 à faire.
@@ -66,7 +66,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [ ] `MapAssetActivationRequest`
 - [ ] `UnequipModuleRequest`
 
-### 1.7 `clan.py` (41)
+### 1.7 `clan.py` (43)
 
 - [ ] `ApplyAcceptRequest`
 - [ ] `ApplyClanRequest`
@@ -80,6 +80,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [ ] `ClanApplyInfoListRequest`
 - [ ] `ClanBattleStationInfoRequest`
 - [ ] `ClanDeleteAllMessageRequest`
+- [ ] `ClanDeleteDiploRequest`
 - [ ] `ClanDeleteMessageRequest`
 - [ ] `ClanDeleteOpenDiploRequest`
 - [ ] `ClanDeleteRankRequest`
@@ -94,6 +95,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [ ] `ClanRankListRequest`
 - [ ] `ClanReportAdminRequest`
 - [ ] `ClanSearchNameTagRequest`
+- [ ] `ClanSendAllMessageRequest`
 - [ ] `ClanSendMessageRequest`
 - [ ] `CompanyHierarchyRequest`
 - [ ] `DelClanRequest`
@@ -142,7 +144,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 
 - [ ] `RewardContentRequest`
 
-### 1.13 `game.py` (66)
+### 1.13 `game.py` (67)
 
 - [ ] `AchievementListRequest`
 - [ ] `AttackAbortLaserRequest`
@@ -194,8 +196,9 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [ ] `QuestCancelRequest`
 - [ ] `QuestGiverApproachedRequest`
 - [ ] `QuestInfoRequest`
+- [x] `QuestListRequest` — `tools/game_diff` quest_list (liste identique octet pour octet)
 - [ ] `QuestPrivilegeRequest`
-- [ ] `QuestSettingsRequest`
+- [x] `QuestSettingsRequest` — `tools/game_diff` quest_settings (profil identique, liste des quêtes silencieuse)
 - [ ] `RankRewardRequest`
 - [x] `ReadyRequest` — `tools/game_diff` ready
 - [x] `RerollWindowSettingsRequest` — `tools/game_diff`
@@ -259,7 +262,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `GameplaySettingsRequest` — `tools/game_diff` settings (profil identique)
 - [x] `MoveRequest` — `tools/game_diff` move (position + gs.log)
 - [x] `QualitySettingsRequest` — `tools/game_diff` settings (profil identique)
-- [ ] `QuestSettingsRequest`
+- [x] `QuestSettingsRequest` — `tools/game_diff` quest_settings (profil identique, liste des quêtes silencieuse)
 - [ ] `ResetSettingsRequest`
 - [ ] `UIWindowUpdateRequest`
 - [x] `WindowSettingsRequest` — `tools/game_diff` settings (`minmapScale`, profil identique)
@@ -361,8 +364,9 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 
 - [ ] `ChatAuthenticateUserRequest`
 
-### 1.29 `stores.py` (9)
+### 1.29 `stores.py` (10)
 
+- [ ] `EventANewHopeActionRequest`
 - [ ] `EventReturnOfHeroActionRequest`
 - [ ] `MileageMarketEventBuyRequest`
 - [ ] `MileageMarketExchangeRequest`

@@ -1556,6 +1556,27 @@ impl Session {
                 }
                 Ok(())
             }
+            "QuestSettingsRequest" | "QuestListRequest" => {
+                // the quest window's filter is written, then the list goes quietly (no log line in the fork)
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    if name == "QuestSettingsRequest" {
+                        let f = d.msg.to_json(true);
+                        settings_requests::apply(&mut p, name, &f);
+                    }
+                    let now = lo_core::pytime::now();
+                    let ctx = quest::QuestCtx {
+                        data: &game.quests,
+                        links: &game.links,
+                        cal: &game.cal,
+                        settings: &game.settings,
+                        now,
+                    };
+                    vec![self.quest.list_cmd(&ctx, &p)]
+                };
+                self.send_quiet(msgs)
+            }
             "GameplaySettingsRequest"
             | "AudioSettingsRequest"
             | "QualitySettingsRequest"
@@ -1826,6 +1847,15 @@ impl Session {
             self.game
                 .log(&format!("-> {} {}", name, fmt(&s, true, 160)));
         }
+    }
+
+    /// Sends without a log line (`send(msgs, quiet=True)`).
+    fn send_quiet(&mut self, msgs: Vec<Msg>) -> std::io::Result<()> {
+        if msgs.is_empty() {
+            return Ok(());
+        }
+        let data = self.game.encode_msgs(msgs);
+        self.write(data)
     }
 
     /// Sends a bundle and logs it as one line (`send(msgs, note)`).

@@ -219,6 +219,10 @@ fn main() {
                         .with("lootId", loot),
                 );
             }
+            "quest_settings" => {
+                p.send(Struct::new("QuestSettingsRequest").with("showFinished", true))
+            }
+            "quest_list" => p.send(Struct::new("QuestListRequest")),
             "settings" => {
                 // settings:<Gameplay|Audio|Quality|Window>
                 let kind = parts.get(1).copied().unwrap_or("Gameplay");
