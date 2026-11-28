@@ -270,6 +270,17 @@ fenêtre de saut `ship_warp` et à Plutus, non portées ; la notification doubl�
 ready,button:settings,logout_cancel,logout,wait:7"` — mêmes lignes de journal, `0|t` et `0|l` reçus, et déconnexion
 5 s après `logout` des deux côtés.
 
+## Récompenses de classement (`RankRewardRequest`) et bons (`EvoucherHistoryListRequest`)
+
+`rankings.rs` reprend `rankings.reward` (table `data/ranking_rewards.json`, `RankRewardCommand` avec la plage et ses
+`RewardModule`/`RewardTitleModule`, titre de l'ensemble du mois par `set_title`), pour les tables présentes (types 2,
+7 et 9). Les types 3/4 (`galactic_strife.py`) et 5 (`mimesis.py`, Payload Escort) sont enregistrés à l'import de ces
+modules, non portés : la requête tombe alors sur `unanswered: RankRewardRequest` au lieu d'une réponse.
+`EvoucherHistoryListRequest` renvoie la liste vide (`EvoucherHistoryListCommand`), comme le fork (aucun décodage de
+code en local). Vérification : `tools/game_diff … "version,login,ready,rank_reward:2:1,rank_reward:7:1,
+rank_reward:9:1,rank_reward:2:999999,rank_reward:8:1,evoucher"` — mêmes trois `RankRewardCommand`, même envoi vide
+pour la plage absente, même ligne `unanswered` pour un type sans table, et même bon vide.
+
 ## Barres de raccourcis (`SlotBarConfigSetRequest`)
 
 `Profile::slot_bar_set` reprend `slot_bar_set` : un objet lâché sur une barre (échange si l'emplacement est pris, retrait

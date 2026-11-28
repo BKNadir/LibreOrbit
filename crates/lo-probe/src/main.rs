@@ -306,6 +306,17 @@ fn main() {
                         .with("maximized", max),
                 );
             }
+            "rank_reward" => {
+                // rank_reward:<rankType>:<ranking>
+                let rt: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                let rk: i64 = parts.get(2).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(
+                    Struct::new("RankRewardRequest")
+                        .with("rankType", rt)
+                        .with("ranking", rk),
+                );
+            }
+            "evoucher" => p.send(Struct::new("EvoucherHistoryListRequest")),
             "quest_privilege" => {
                 let qid: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
                 p.send(Struct::new("QuestPrivilegeRequest").with("questId", qid));

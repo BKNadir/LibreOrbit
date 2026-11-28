@@ -21,6 +21,7 @@ pub mod map_layout;
 pub mod map_links;
 pub mod pet;
 pub mod quest;
+pub mod rankings;
 pub mod ranks;
 pub mod settings_requests;
 pub mod ship_ability;
@@ -142,6 +143,8 @@ pub struct Game {
     pub shop: shop::Shop,
     /// The pilot skill tree's login state (`skill_tree.py`).
     pub skill_tree: skill_tree::SkillTree,
+    /// The ranking reward tables (`rankings.py`).
+    pub rankings: rankings::Rankings,
     /// `daily_login.json`: the months' rewards of the daily login calendar.
     pub daily_months: Value,
     /// The chat server (port 7771), started with the game server (`game.py`).
@@ -186,6 +189,7 @@ impl Game {
         let ship_modules = ship_module::ShipModules::load(&data)?;
         let shop = shop::Shop::load(&data)?;
         let assembly = assembly::Assembly::load(&data)?;
+        let rankings = rankings::Rankings::load(&data)?;
         let daily_months = data
             .raw("daily_login.json")
             .map(|v| v["months"].clone())
@@ -216,6 +220,7 @@ impl Game {
             world_data,
             ship_modules,
             assembly,
+            rankings,
             daily_months,
             shop,
             skill_tree,
@@ -1782,6 +1787,27 @@ impl Session {
                 }
                 self.game.log("   profile written: UIWindowUpdateRequest");
                 Ok(())
+            }
+            "RankRewardRequest" => {
+                let f = d.msg.to_json(true);
+                match self.game.rankings.reward(&f, lo_core::pytime::now()) {
+                    Some(msgs) => self.send_bundle(msgs, "ranking rewards").await,
+                    None => {
+                        self.game.log("   unanswered: RankRewardRequest");
+                        Ok(())
+                    }
+                }
+            }
+            "EvoucherHistoryListRequest" => {
+                // no code decoding locally: the history is empty
+                self.send_bundle(
+                    vec![(
+                        "EvoucherHistoryListCommand".to_string(),
+                        json!({"list": []}),
+                    )],
+                    "voucher history",
+                )
+                .await
             }
             "QuestPrivilegeRequest" => {
                 // the quest window's privilege check, quietly (no log line in the fork)
