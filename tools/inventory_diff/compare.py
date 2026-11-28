@@ -271,6 +271,8 @@ def main():
     }
     for doc in (pet_doc, profiles(ore0)[0]):
         qs.append({'op': 'pet_view', 'profile': doc, 'now': 1000000.0})
+    for doc in (pet_doc, profiles(ore0)[0], profiles(ore0)[1], profiles(ore0)[2]):
+        qs.append({'op': 'ships_cmd', 'profile': doc, 'now': 1000000.0, 'seed': 42})
     needs = [
         {'currency_credits': 10},
         {'currency_credits': 1000},

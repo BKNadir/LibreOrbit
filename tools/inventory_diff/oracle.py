@@ -112,6 +112,10 @@ for q in queries:
         import pet as PETM
         PETM.time.time = lambda now=q['now']: now
         ans = PETM.Pet(p).view()
+    elif op == 'ships_cmd':
+        import pet as PETM
+        PETM.time.time = lambda now=q['now']: now
+        ans = list(shop(p).ships_cmd())
     else:
         raise SystemExit('unknown op %r' % op)
     out.append(ans)

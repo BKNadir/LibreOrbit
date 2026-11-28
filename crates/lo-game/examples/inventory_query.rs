@@ -247,6 +247,18 @@ fn main() {
             "pet_view" => {
                 lo_game::pet::view(&items, &settings, &mut p, q["now"].as_f64().unwrap_or(0.0))
             }
+            "ships_cmd" => {
+                let mut rng = lo_core::pyrandom::Random::new(q["seed"].as_i64().unwrap_or(0));
+                let (name, f) = shop.ships_cmd(
+                    &items,
+                    &modules,
+                    &settings,
+                    &mut p,
+                    &mut rng,
+                    q["now"].as_f64().unwrap_or(0.0),
+                );
+                serde_json::json!([name, f])
+            }
             other => {
                 eprintln!("unknown op {other:?}");
                 std::process::exit(2);

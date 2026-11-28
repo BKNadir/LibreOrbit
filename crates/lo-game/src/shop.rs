@@ -12,7 +12,7 @@ use lo_core::GameData;
 use lo_core::pyrandom::Random;
 use lo_core::settings::{Settings, fmt_g, truthy};
 use lo_save::Profile;
-use lo_save::hangar::num;
+use lo_save::hangar::{num, py_str};
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeSet, HashMap, HashSet};
 
@@ -32,6 +32,8 @@ pub struct Shop {
     world_shop: Map<String, Value>,
     /// The recorded hangar inventory item (`item_tpl`).
     item_tpl: Option<Value>,
+    /// The recorded hangar list message (`ships_tpl`).
+    ships_tpl: Option<Value>,
 }
 
 impl Shop {
@@ -44,6 +46,7 @@ impl Shop {
         let world = data.load("shop").unwrap_or(Value::Null);
         let mut tpl_ids = HashMap::new();
         let mut item_tpl = None;
+        let mut ships_tpl = None;
         for e in responses["HangarListRequest"]
             .as_array()
             .into_iter()
@@ -52,6 +55,9 @@ impl Shop {
             for m in e["response"].as_array().into_iter().flatten() {
                 if m["_m"] != "HangarShipsCommand" {
                     continue;
+                }
+                if ships_tpl.is_none() {
+                    ships_tpl = Some(m.clone());
                 }
                 for pack in m["items"].as_array().into_iter().flatten() {
                     for it in pack["items"].as_array().into_iter().flatten() {
@@ -92,6 +98,7 @@ impl Shop {
             credit,
             world_shop,
             item_tpl,
+            ships_tpl,
         })
     }
 
@@ -441,6 +448,84 @@ impl Shop {
             out.push(self.hangar_item(items, modules, p, rng, iid, &loot, count, 0, None));
         }
         Shop::pack(out)
+    }
+
+    /// `ships_cmd`: the hangar list (`HangarShipsCommand`) with the ships, designs, inventory, drones and P.E.T. panel.
+    #[allow(clippy::too_many_arguments)]
+    pub fn ships_cmd(
+        &self,
+        items: &ItemData,
+        modules: &ShipModules,
+        settings: &Settings,
+        p: &mut Profile,
+        rng: &mut Random,
+        now: f64,
+    ) -> Msg {
+        let mut t = self
+            .ships_tpl
+            .clone()
+            .unwrap_or_else(|| json!({"_m": "HangarShipsCommand"}));
+        if let Some(o) = t.as_object_mut() {
+            o.shift_remove("_m");
+        }
+        let active = py_str(&p.d["active_ship"]);
+        let mut sids: Vec<(i64, String)> = p.d["ships"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .filter_map(|(sid, _)| sid.parse::<i64>().ok().map(|n| (n, sid.clone())))
+            .collect();
+        sids.sort();
+        let sids: Vec<String> = sids
+            .into_iter()
+            .filter(|(_, sid)| {
+                *sid == active || {
+                    let loot = p.ship(Some(sid))["lootId"].as_str().unwrap_or("");
+                    crate::admin_mode::ship_allowed(settings, loot)
+                }
+            })
+            .map(|(_, sid)| sid)
+            .collect();
+        let ships: Vec<Value> = sids
+            .iter()
+            .map(|sid| {
+                let s = p.ship(Some(sid));
+                json!({
+                    "isActive": *sid == active,
+                    "lootId": p.ship_look(Some(sid)),
+                    "shipId": sid.parse::<i64>().unwrap_or(0),
+                    "isFavorite": s.get("favorite").is_some_and(truthy),
+                    "_": "HangarShipBriefCommand",
+                })
+            })
+            .collect();
+        let designs: Vec<Value> = sids
+            .iter()
+            .map(|sid| {
+                json!({
+                    "designList": self.designs(p, Some(sid)),
+                    "_": "ShipDesignPack",
+                })
+            })
+            .collect();
+        let inventory = self.inventory_items(items, modules, p, rng);
+        let mut packs: Vec<Value> = inventory
+            .chunks(255)
+            .map(|chunk| json!({"items": chunk, "_": "InventoryItemPack"}))
+            .collect();
+        if packs.is_empty() {
+            packs.push(json!({"items": [], "_": "InventoryItemPack"}));
+        }
+        let drones = self.drone_views(items, p);
+        let pet_view = crate::pet::view(items, settings, p, now);
+        if let Some(o) = t.as_object_mut() {
+            o.insert("ships".into(), Value::Array(ships));
+            o.insert("allDesignPack".into(), Value::Array(designs));
+            o.insert("items".into(), Value::Array(packs));
+            o.insert("drones".into(), Value::Array(drones));
+            o.insert("petView".into(), pet_view);
+        }
+        ("HangarShipsCommand".to_string(), t)
     }
 
     /// `designs`: the hangar's design drop-down (the ship's own appearance, then the purchased designs).
