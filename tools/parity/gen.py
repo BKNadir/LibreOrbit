@@ -295,9 +295,9 @@ DONE = {
     'LabUpdateRequest': '`tools/game_diff` lab',
     'LabRefinementRequest': '`tools/game_diff` refine (refus sans matières ; succès à comparer sur un profil avec minerai)',
     'LabUpdateItemRequest': '`tools/game_diff` lab_upgrade (refus : minerai absent, pièce pleine ; succès à comparer)',
-    'UnstableModuleRerollRequest': '`tools/game_diff` restab_reroll (refus ; succès : 2 messages comme le fork, valeurs tirées au hasard non semé donc non comparables octet pour octet)',
-    'UnstableModuleRestabiliseRequest': '`tools/game_diff` restab_salvage (refus, conservation du nouveau tirage, et succès du retour aux anciens attributs avec `--unstable` : identiques octet pour octet)',
-    'UnstableModuleRecycleRequest': '`tools/game_diff` restab_recycle (refus et succès avec `--item --unstable` : 7 messages identiques, shard rendu et liste comprise)',
+    'UnstableModuleRerollRequest': "`tools/game_diff` restab_reroll (refus identique ; succès d'un module instable : 2 messages ; canon/briseur avec `--item --item-level=6 --loot=optigrad-chip:100 --particle-fixed` : 4 messages, liste et ressources identiques hors valeurs tirées, `random` global non semé ; tirages semés couverts par la fixture `particle`)",
+    'UnstableModuleRestabiliseRequest': "`tools/game_diff` restab_salvage (refus, conservation et retour aux anciens attributs avec `--unstable` : identiques octet pour octet ; canon/briseur avec `--particle-fixed` : 0 différence)",
+    'UnstableModuleRecycleRequest': "`tools/game_diff` restab_recycle (refus ; succès d'un module instable : 7 messages identiques ; canon/briseur avec `--item --item-level=6` : 0 différence, 80 % du matériel et puce OptiGrad rendus, liste comprise)",
     'HangarShipRenamePetRequest': '`tools/game_diff` pet_rename (sans P.E.T. ; succès à comparer)',
     'HangarShipUnlockSlotRequest': '`tools/game_diff` pet_unlock (sans P.E.T. vérifié ; achat à comparer)',
     'MenuActionRequest': '`tools/game_diff` menu (achat rapide, formation de drones avec son minuteur)',
@@ -364,6 +364,7 @@ DONE_MODULES = {
     'reward_renewal.py': 'lo-game::reward_renewal (`crates/lo-game/tests/reward_renewal.rs`, fixture de `tools/reward_diff/gen_fixture.py`)',
     'bank.py': "lo-game::bank (`tools/game_diff` bank_claim ; l'accumulation des gains d'uridium de la boutique est portée)",
     'rankings.py': "lo-game::rankings (`tools/game_diff` rank_reward ; plages et titres de set dans les fenêtres EBL/Astral) — `confirmation` portée, exercée par les portes d'événement à venir", 
+    'ship_module.py': "lo-game::ship_module (`tools/game_diff` restab_* sur les modules instables et les canons/briseurs ; fixtures `particle` et `tools/game_diff` : listes, reroll, retour, recyclage, équipement et effets)",
 }
 
 # Modules ported for the part the login needs; their requests are still to do.
@@ -371,7 +372,6 @@ PARTIAL_MODULES = {
     'game.py': 'boucle, connexion et chargement de la carte ; les autres requêtes ne répondent pas encore',
     'shop.py': 'connexion, `ShopItemListRequest`, étoile et équipement du hangar, détail, achats (munitions, ressources, vaisseaux, drones, formations, équipement, boosters, achat rapide) ; packages, P.E.T., déplacer/vendre/configs et labo à faire',
     'pet.py': 'connexion (réparation, HEAT) ; requêtes et monde à faire',
-    'ship_module.py': 'données, tirage instable, connexion et requêtes de Restabilize ; la partie profil de `particle.py` est portée (fixture `particle`), son intégration aux requêtes Restabilize reste à faire',
     'quest.py': 'liste et offres à la connexion ; accepter/progresser à faire',
     'mail.py': 'boîtes à la connexion ; requêtes à faire',
     'social.py': 'connexion (tchat local, bienvenue) ; requêtes à faire',
@@ -386,7 +386,7 @@ PARTIAL_MODULES = {
     'game_data.py': 'chargement des JSON et des patches du monde par `lo_core::GameData`',
     'refraction_zone.py': "requêtes de veille (file et inscription) et état de file renvoyé au départ du monde (attach) ; rechargement de carte à faire",
     'auction.py': "listes, offres, achat immédiat, drapeau de courrier, rivaux virtuels, règlement de fin de période (gagné, perdu, déjà possédé, lot retiré), remboursement d'offre dépassée, courrier de confirmation, auto-enchères et alarmes (fixture `auction_settle`) ; reste `refresh` (rechargement par l'éditeur de monde) et les offres des autres joueurs (serveur mono-joueur)",
-    'particle.py': "partie profil : rangs et qualité, tirage des attributs (`random.sample`/`uniform`), instances, sous-attributs des drives et lentilles, outil de hangar, Restabilize (liste, reroll, retour, recyclage), verrous du Singularity Drive (liste, reroll) ; fixture `particle` ; vol (`Shot` : slugs, GSP, effets visuels) à faire avec le monde",
+    'particle.py': "partie profil : rangs et qualité, tirage des attributs, instances, sous-attributs, outil de hangar, Restabilize (liste, reroll, retour, recyclage), verrous du Singularity Drive ; fixture `particle`, intégration aux requêtes Restabilize et au verrou (0 différence `game_diff`) ; reste le vol (`Shot` : slugs, GSP, effets visuels) et les récompenses de canons (`new_systems.reward`) à faire avec le monde",
     'ship_warp.py': "refus sans vaisseau favori et fenêtre du warp ; warp réel (paiement, décompte, changement de vaisseau) à faire",
     'new_systems.py': "Armory Unlock, Hyperforge (liste et refus), roster/ressources N.O.V.A., verrous du Singularity Drive (reroll réel, fixture `particle` et `tools/game_diff`) ; QFC réel, capitaines et autopilote de carte à faire",
     'extra_events.py': "Fiesta, Vortex, boutiques d'événement, Galactic Trek et missions urgentes hors état, TDM/Sector Control ; événements ouverts et runs à faire",

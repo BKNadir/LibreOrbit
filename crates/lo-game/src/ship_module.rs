@@ -346,9 +346,17 @@ impl ShipModules {
         json!({"_": "UnstableModulesShardCommand", "chipLeft": resource_value(p, CHIP), "shardsLeft": resource_value(p, SHARD)})
     }
 
-    /// `list_cmd(p)`: every unstable module in the inventory (`resetUI` follows `reset`). The particle cannons and
-    /// breakers (`particle.py` `modules`, stage 9b) are not ported and add nothing yet.
-    pub fn list_cmd(&self, p: &mut Profile, rng: &mut Random) -> (String, Value) {
+    /// `list_cmd(p)`: every unstable module in the inventory, then the particle cannons and breakers
+    /// (`particle.py` `modules`) (`resetUI` follows `reset`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn list_cmd(
+        &self,
+        items: &crate::items::ItemData,
+        settings: &lo_core::settings::Settings,
+        particle: &crate::particle::Particle,
+        p: &mut Profile,
+        rng: &mut Random,
+    ) -> (String, Value) {
         let mut ids: Vec<i64> = p.d["items"]
             .as_object()
             .into_iter()
@@ -357,10 +365,11 @@ impl ShipModules {
             .filter_map(|(i, _)| i.parse().ok())
             .collect();
         ids.sort_unstable();
-        let all: Vec<Value> = ids
+        let mut all: Vec<Value> = ids
             .into_iter()
             .filter_map(|i| self.module_msg(p, i, rng))
             .collect();
+        all.extend(particle.modules(items, settings, p, rng));
         (
             "UnstableModulesListCommand".to_string(),
             json!({
@@ -589,6 +598,7 @@ impl ShipModules {
         skills: &crate::skill_tree::SkillTree,
         settings: &lo_core::settings::Settings,
         cal: Option<&crate::event_calendar::EventCalendar>,
+        particle: &crate::particle::Particle,
         p: &mut Profile,
         rng: &mut lo_core::pyrandom::Random,
         iid: i64,
@@ -596,7 +606,7 @@ impl ShipModules {
         now: f64,
     ) -> Vec<Msg> {
         let mut out = msgs;
-        let (name, f) = self.list_cmd(p, rng);
+        let (name, f) = self.list_cmd(items, settings, particle, p, rng);
         out.push((name, f));
         if p.equipped_ids().contains(&iid) {
             if let Some(eq) = shop.equipment_cmd(items, modules, p, None) {
@@ -618,9 +628,10 @@ impl ShipModules {
         skills: &crate::skill_tree::SkillTree,
         settings: &lo_core::settings::Settings,
         cal: Option<&crate::event_calendar::EventCalendar>,
+        particle: &crate::particle::Particle,
         p: &mut Profile,
         rng: &mut lo_core::pyrandom::Random,
-        _updates: &RestabUpdates<'_>,
+        updates: &RestabUpdates<'_>,
         f: &Value,
         now: f64,
         log: &dyn Fn(&str),
@@ -634,8 +645,46 @@ impl ShipModules {
             .as_deref()
             .is_some_and(|l| items.o6["resonator"]["items"].get(l).is_some())
         {
-            // the particle cannons' restabilize is not ported
             return None;
+        }
+        if let Some(loot) = loot.as_deref().filter(|l| particle.restabilizable(l)) {
+            let loot = loot.to_string();
+            return Some(match particle.reroll(items, settings, p, iid, rng) {
+                Err(key) => {
+                    let (n, m) = items.legacy(&format!("0|A|STM|{key}"));
+                    let mut out = vec![(n.to_string(), m)];
+                    out.push(self.list_cmd(items, settings, particle, p, rng));
+                    out
+                }
+                Ok((old, new)) => {
+                    let attrs = particle
+                        .state(p, iid)
+                        .and_then(|st| st.get("attribute"))
+                        .cloned()
+                        .unwrap_or(json!([]));
+                    log(&format!("   Restabilize: {loot} -> {}", py_repr(&attrs)));
+                    let chip = particle.d["renewal"]["chip_item"]
+                        .as_str()
+                        .unwrap_or("")
+                        .to_string();
+                    let mut out = updates(p, rng, &[chip], &[]);
+                    out.extend(self.after(
+                        shop,
+                        items,
+                        self,
+                        skills,
+                        settings,
+                        cal,
+                        particle,
+                        p,
+                        rng,
+                        iid,
+                        vec![self.restab_result(iid, old, new, true)],
+                        now,
+                    ));
+                    out
+                }
+            });
         }
         if loot.as_deref().is_none_or(|l| !self.unstable(l)) {
             let (n, m) = items.legacy("0|A|STM|msg_reroll_error_item");
@@ -653,7 +702,7 @@ impl ShipModules {
             let mut out = Vec::new();
             let (n, m) = items.legacy("0|A|STM|msg_reroll_error_shards");
             out.push((n.to_string(), m));
-            out.push(self.list_cmd(p, rng));
+            out.push(self.list_cmd(items, settings, particle, p, rng));
             return Some(out);
         }
         let old = self.module_msg(p, iid, rng).unwrap_or(Value::Null);
@@ -684,6 +733,7 @@ impl ShipModules {
             skills,
             settings,
             cal,
+            particle,
             p,
             rng,
             iid,
@@ -701,6 +751,7 @@ impl ShipModules {
         skills: &crate::skill_tree::SkillTree,
         settings: &lo_core::settings::Settings,
         cal: Option<&crate::event_calendar::EventCalendar>,
+        particle: &crate::particle::Particle,
         p: &mut Profile,
         rng: &mut lo_core::pyrandom::Random,
         updates: &RestabUpdates<'_>,
@@ -719,6 +770,30 @@ impl ShipModules {
         {
             return None;
         }
+        if loot.as_deref().is_some_and(|l| particle.restabilizable(l)) {
+            if f["isSalvage"].as_bool().is_some_and(|b| b) {
+                particle.revert(p, iid);
+            } else if let Some(st) = p.d["particle"]
+                .get_mut(iid.to_string())
+                .and_then(Value::as_object_mut)
+            {
+                st.shift_remove("previous");
+            }
+            return Some(self.after(
+                shop,
+                items,
+                self,
+                skills,
+                settings,
+                cal,
+                particle,
+                p,
+                rng,
+                iid,
+                Vec::new(),
+                now,
+            ));
+        }
         if p.d
             .get("unstable")
             .and_then(|u| u.get(iid.to_string()))
@@ -733,14 +808,14 @@ impl ShipModules {
                 }
             }
             p.mark_dirty();
-            let (n, m) = self.list_cmd(p, rng);
+            let (n, m) = self.list_cmd(items, settings, particle, p, rng);
             return Some(vec![(n, m)]);
         }
         let has_previous = p.d["unstable"][&iid.to_string()]
             .get("previous")
             .is_some_and(truthy);
         if !has_previous {
-            let (n, m) = self.list_cmd(p, rng);
+            let (n, m) = self.list_cmd(items, settings, particle, p, rng);
             return Some(vec![(n, m)]);
         }
         let retain: Vec<(String, i64)> = RETAIN_ORDER
@@ -752,7 +827,7 @@ impl ShipModules {
             let mut out = Vec::new();
             let (n, m) = items.legacy("0|A|STM|msg_reroll_error_salvage");
             out.push((n.to_string(), m));
-            out.push(self.list_cmd(p, rng));
+            out.push(self.list_cmd(items, settings, particle, p, rng));
             return Some(out);
         }
         let old = self.module_msg(p, iid, rng).unwrap_or(Value::Null);
@@ -784,6 +859,7 @@ impl ShipModules {
             skills,
             settings,
             cal,
+            particle,
             p,
             rng,
             iid,
@@ -802,6 +878,7 @@ impl ShipModules {
         skills: &crate::skill_tree::SkillTree,
         settings: &lo_core::settings::Settings,
         cal: Option<&crate::event_calendar::EventCalendar>,
+        particle: &crate::particle::Particle,
         p: &mut Profile,
         rng: &mut lo_core::pyrandom::Random,
         menu: &Map<String, Value>,
@@ -819,6 +896,36 @@ impl ShipModules {
             .is_some_and(|l| items.o6["resonator"]["items"].get(l).is_some())
         {
             return None;
+        }
+        if let Some(loot) = loot.as_deref().filter(|l| particle.restabilizable(l)) {
+            let loot = loot.to_string();
+            let Some(got) = particle.recycle(items, settings, p, iid) else {
+                let (n, m) = items.legacy("0|A|STM|msg_reroll_error_item");
+                let mut out = vec![(n.to_string(), m)];
+                out.push(self.list_cmd(items, settings, particle, p, rng));
+                return Some(out);
+            };
+            let mut msgs: Vec<Msg> = vec![(
+                "InventoryItemRemovedCommand".to_string(),
+                json!({"itemId": iid}),
+            )];
+            for (l, n) in &got {
+                msgs.extend(
+                    shop.reward(
+                        items, self, skills, settings, cal, p, rng, menu, l, *n, 1, now, log,
+                    )
+                    .unwrap_or_default(),
+                );
+            }
+            let shown = Value::Object(got.iter().map(|(k, v)| (k.clone(), json!(v))).collect());
+            log(&format!("   recycle: {loot} -> {}", py_repr(&shown)));
+            msgs.push((
+                "UnstableModuleRecycleResultCommand".to_string(),
+                json!({"itemId": iid, "shardCommand": self.shard_cmd(p)}),
+            ));
+            let (n, m) = self.list_cmd(items, settings, particle, p, rng);
+            msgs.push((n, m));
+            return Some(msgs);
         }
         let Some(loot) = loot.filter(|l| self.unstable(l)) else {
             let (n, m) = items.legacy("0|A|STM|msg_reroll_error_item");
@@ -871,7 +978,7 @@ impl ShipModules {
             "UnstableModuleRecycleResultCommand".to_string(),
             json!({"itemId": iid, "shardCommand": self.shard_cmd(p)}),
         ));
-        let (n, m) = self.list_cmd(p, rng);
+        let (n, m) = self.list_cmd(items, settings, particle, p, rng);
         msgs.push((n, m));
         Some(msgs)
     }

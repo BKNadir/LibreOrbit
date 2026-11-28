@@ -65,6 +65,8 @@ pub struct Shop {
     bank_max: i64,
     /// The client's language (the chat's `ChatAuthenticateUserRequest`; the raw refusal texts are English until then).
     pub lang: String,
+    /// The particle cannons and breakers (`particle.py`), for the Restabilize list of a chip reward.
+    pub particle: crate::particle::Particle,
 }
 
 impl Shop {
@@ -199,6 +201,7 @@ impl Shop {
             .cloned()
             .unwrap_or_default();
         Ok(Shop {
+            particle: crate::particle::Particle::load(data)?,
             assembly_ingredients,
             lists,
             extra_entry,
@@ -3866,7 +3869,7 @@ impl Shop {
         );
         if loot == crate::ship_module::SHARD || loot == crate::ship_module::CHIP {
             let mut out = msgs.unwrap_or_default();
-            let (name, f) = modules.list_cmd(p, rng);
+            let (name, f) = modules.list_cmd(items, settings, &self.particle, p, rng);
             out.push((name, f));
             return Some(out);
         }

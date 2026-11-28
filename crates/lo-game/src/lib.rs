@@ -869,7 +869,13 @@ impl Session {
                     ));
                     msgs.extend(pet::login_msgs(&game.items, &game.settings, &mut p, now));
                     // game.py ReadyRequest: the Restabilize list and the Recycle "don't show again" choice (`unstable`)
-                    let (name, list) = game.ship_modules.list_cmd(&mut p, &mut self.rng);
+                    let (name, list) = game.ship_modules.list_cmd(
+                        &game.items,
+                        &game.settings,
+                        &game.particle,
+                        &mut p,
+                        &mut self.rng,
+                    );
                     msgs.push((name, list));
                     msgs.push((
                         "RerollWindowSettingsModule".to_string(),
@@ -1065,6 +1071,7 @@ impl Session {
                             &game.skill_tree,
                             &game.settings,
                             Some(&game.cal),
+                            &game.particle,
                             &mut p,
                             &mut self.rng,
                             &updates,
@@ -1078,6 +1085,7 @@ impl Session {
                             &game.skill_tree,
                             &game.settings,
                             Some(&game.cal),
+                            &game.particle,
                             &mut p,
                             &mut self.rng,
                             &updates,
@@ -1091,6 +1099,7 @@ impl Session {
                             &game.skill_tree,
                             &game.settings,
                             Some(&game.cal),
+                            &game.particle,
                             &mut p,
                             &mut self.rng,
                             &self.menu.status_cache,

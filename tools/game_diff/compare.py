@@ -26,6 +26,9 @@ BANK = next((int(a.split('=', 1)[1]) for a in sys.argv[6:] if a.startswith('--ba
 ITEMS = [a.split('=', 1)[1] for a in sys.argv[6:] if a.startswith('--item=')]
 # `--item-level=N`: the upgrade level of the `--item`s (a drive/lens gets its sub-attributes at 5/10/15/20)
 ITEM_LEVEL = next((int(a.split('=', 1)[1]) for a in sys.argv[6:] if a.startswith('--item-level=')), None)
+# `--particle-fixed`: a fixed particle record on the `--item`s (a cannon's/breaker's attributes and allowance), so
+# the windows that only read them are byte-identical (the fork otherwise rolls them with the unseeded global `random`)
+PARTICLE_FIXED = '--particle-fixed' in sys.argv[6:]
 # `--unstable`: give the `--item`s a fixed unstable record (the module's attributes and a previous roll), so that the
 # Restabilize paths that do not draw new attributes can be compared byte for byte
 UNSTABLE = '--unstable' in sys.argv[6:]
@@ -201,6 +204,10 @@ def main():
             levels = profile.setdefault('upgrade_level', {})
             for n in range(len(ITEMS)):
                 levels[str(next_id + n)] = ITEM_LEVEL
+        if PARTICLE_FIXED:
+            part = profile.setdefault('particle', {})
+            for n in range(len(ITEMS)):
+                part[str(next_id + n)] = {'attribute': [['hitpoints', 4.3]], 'right': 5, 'star': 0}
         profile['next_id'] = next_id + len(ITEMS)
     if SKYLAB_LAST is not None:
         # skylab.py's `st`: the start then `last` N seconds ago (the offline production reaches the capacity)

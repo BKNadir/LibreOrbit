@@ -13,7 +13,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 - Requêtes du protocole : **305 / 308** cases cochées, 3 BLOQUÉES, soit **292 / 295** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
-- Modules Python : **27 complets**, 29 partiels,
+- Modules Python : **28 complets**, 28 partiels,
   59 à faire.
 
 ## 1. Protocole du serveur de jeu
@@ -362,9 +362,9 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 ### 1.30 `ship_module.py` (4)
 
 - [x] `RerollWindowSettingsRequest` — `tools/game_diff`
-- [x] `UnstableModuleRecycleRequest` — `tools/game_diff` restab_recycle (refus et succès avec `--item --unstable` : 7 messages identiques, shard rendu et liste comprise)
-- [x] `UnstableModuleRerollRequest` — `tools/game_diff` restab_reroll (refus ; succès : 2 messages comme le fork, valeurs tirées au hasard non semé donc non comparables octet pour octet)
-- [x] `UnstableModuleRestabiliseRequest` — `tools/game_diff` restab_salvage (refus, conservation du nouveau tirage, et succès du retour aux anciens attributs avec `--unstable` : identiques octet pour octet)
+- [x] `UnstableModuleRecycleRequest` — `tools/game_diff` restab_recycle (refus ; succès d'un module instable : 7 messages identiques ; canon/briseur avec `--item --item-level=6` : 0 différence, 80 % du matériel et puce OptiGrad rendus, liste comprise)
+- [x] `UnstableModuleRerollRequest` — `tools/game_diff` restab_reroll (refus identique ; succès d'un module instable : 2 messages ; canon/briseur avec `--item --item-level=6 --loot=optigrad-chip:100 --particle-fixed` : 4 messages, liste et ressources identiques hors valeurs tirées, `random` global non semé ; tirages semés couverts par la fixture `particle`)
+- [x] `UnstableModuleRestabiliseRequest` — `tools/game_diff` restab_salvage (refus, conservation et retour aux anciens attributs avec `--unstable` : identiques octet pour octet ; canon/briseur avec `--particle-fixed` : 0 différence)
 
 ### 1.31 `ship_warp.py` (1)
 
@@ -535,7 +535,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [~] | `new_systems.py` | 115 | Armory Unlock, Hyperforge (liste et refus), roster/ressources N.O.V.A., verrous du Singularity Drive (reroll réel, fixture `particle` et `tools/game_diff`) ; QFC réel, capitaines et autopilote de carte à faire |
 | [ ] | `nova.py` | 297 | à porter |
 | [ ] | `panel_channel.py` | 593 | à porter |
-| [~] | `particle.py` | 650 | partie profil : rangs et qualité, tirage des attributs (`random.sample`/`uniform`), instances, sous-attributs des drives et lentilles, outil de hangar, Restabilize (liste, reroll, retour, recyclage), verrous du Singularity Drive (liste, reroll) ; fixture `particle` ; vol (`Shot` : slugs, GSP, effets visuels) à faire avec le monde |
+| [~] | `particle.py` | 650 | partie profil : rangs et qualité, tirage des attributs, instances, sous-attributs, outil de hangar, Restabilize (liste, reroll, retour, recyclage), verrous du Singularity Drive ; fixture `particle`, intégration aux requêtes Restabilize et au verrou (0 différence `game_diff`) ; reste le vol (`Shot` : slugs, GSP, effets visuels) et les récompenses de canons (`new_systems.reward`) à faire avec le monde |
 | [x] | `paths.py` | 77 | lo-core::Layout (`save`, `slots`, `slot_dir`, `panel.json`, `profile_path`, `settings_path`, `trash`, `legacy_profile`, templates) |
 | [ ] | `payment.py` | 190 | à porter |
 | [~] | `pet.py` | 1879 | connexion (réparation, HEAT) ; requêtes et monde à faire |
@@ -561,7 +561,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [x] | `settings.py` | 561 | lo-core::settings (`tools/settings_diff`) |
 | [ ] | `shared_maps.py` | 232 | à porter |
 | [~] | `ship_ability.py` | 781 | partie profil |
-| [~] | `ship_module.py` | 330 | données, tirage instable, connexion et requêtes de Restabilize ; la partie profil de `particle.py` est portée (fixture `particle`), son intégration aux requêtes Restabilize reste à faire |
+| [x] | `ship_module.py` | 330 | lo-game::ship_module (`tools/game_diff` restab_* sur les modules instables et les canons/briseurs ; fixtures `particle` et `tools/game_diff` : listes, reroll, retour, recyclage, équipement et effets) |
 | [~] | `ship_warp.py` | 126 | refus sans vaisseau favori et fenêtre du warp ; warp réel (paiement, décompte, changement de vaisseau) à faire |
 | [~] | `shop.py` | 2615 | connexion, `ShopItemListRequest`, étoile et équipement du hangar, détail, achats (munitions, ressources, vaisseaux, drones, formations, équipement, boosters, achat rapide) ; packages, P.E.T., déplacer/vendre/configs et labo à faire |
 | [~] | `skill_tree.py` | 181 | lecture des compétences |
