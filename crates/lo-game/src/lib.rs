@@ -2229,9 +2229,72 @@ impl Session {
                     let game = self.game.clone();
                     let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
                     let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
                     let log = |s: &str| game.log(s);
-                    game.synthesis
-                        .handle(&kind, &f, &game.items, &game.resonator, &mut p, &log)
+                    let daily = crate::login_calendar::fields(&mut p, now);
+                    let hook = |_: &str| None;
+                    let ctx = templates::Ctx {
+                        items: &game.items,
+                        maps: &game.links,
+                        markers: &game.markers,
+                        cal: &game.cal,
+                        settings: &game.settings,
+                        now,
+                        hook: &hook,
+                        daily: Some(daily),
+                    };
+                    let menu = &self.menu;
+                    let mut updates = |p: &mut Profile,
+                                       rng: &mut lo_core::pyrandom::Random,
+                                       loots: &[String],
+                                       removed: &[i64]| {
+                        crate::inventory::update_msgs(
+                            &game.shop,
+                            &game.ship_modules,
+                            &ctx,
+                            menu,
+                            p,
+                            rng,
+                            loots,
+                            removed,
+                        )
+                    };
+                    let mut rrng = lo_core::pyrandom::Random::default();
+                    let empty_menu = serde_json::Map::new();
+                    let mut reward = |p: &mut Profile, loot: &str, n: i64| {
+                        game.shop
+                            .reward(
+                                &game.items,
+                                &game.ship_modules,
+                                &game.skill_tree,
+                                &game.settings,
+                                Some(&game.cal),
+                                p,
+                                &mut rrng,
+                                &empty_menu,
+                                loot,
+                                n,
+                                1,
+                                now,
+                                &log,
+                            )
+                            .unwrap_or_default()
+                    };
+                    game.synthesis.handle(
+                        &kind,
+                        &f,
+                        &game.shop,
+                        &game.items,
+                        &game.ship_modules,
+                        &game.particle,
+                        &game.settings,
+                        &game.resonator,
+                        &mut p,
+                        &mut self.rng,
+                        &mut updates,
+                        &mut reward,
+                        &log,
+                    )
                 };
                 match msgs {
                     Some(msgs) if !msgs.is_empty() => {

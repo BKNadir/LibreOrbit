@@ -13,8 +13,8 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 - Requêtes du protocole : **305 / 308** cases cochées, 3 BLOQUÉES, soit **292 / 295** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
-- Modules Python : **30 complets**, 27 partiels,
-  58 à faire.
+- Modules Python : **31 complets**, 27 partiels,
+  57 à faire.
 
 ## 1. Protocole du serveur de jeu
 
@@ -418,7 +418,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 ### 1.36 `synthesis.py` (2)
 
 - [x] `SynthesisInventoryRequest` — `tools/game_diff` synthesis_inventory (`SynthesisListCommand` complet — canons, drives, Star Up, Assemblages, résonateurs — et `SynthesisInventoryCommand` vide identiques octet pour octet)
-- [x] `SynthesisItemRequest` — `tools/game_diff` synthesis_item:nope (recette inconnue : journal, `Synthesis_error` et inventaire vide identiques) ; synthèse réussie non portée (particle.py)
+- [x] `SynthesisItemRequest` — `tools/game_diff` synthesis_item (recette inconnue : `Synthesis_error` et inventaire identiques ; succès : canon (`--item` ×5, attributs tirés non semés exceptés), munitions et design de drone de l'onglet Assembly, design de vaisseau non possédé — messages, journal et listes identiques)
 
 ### 1.37 `team_deathmatch.py` (6)
 
@@ -570,7 +570,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [ ] | `spaceball.py` | 245 | à porter |
 | [x] | `status_effects.py` | 126 | lo-game::status_effects (`crates/lo-game/tests/status_effects.rs`, fixture de `tools/status_diff/gen_fixture.py` : effets, valeurs combinées, poison, expiration, retraits, bonus) |
 | [ ] | `stores.py` | 505 | à porter |
-| [ ] | `synthesis.py` | 200 | à porter |
+| [x] | `synthesis.py` | 200 | lo-game::synthesis (listes, inventaire, onglet Assembly, recettes de canons/drives, Star Up : objets et ressources dépensés, remboursement 50 %, nouvelle instance par `particle.py`, listes et journal ; `tools/game_diff` synthesis_*) |
 | [ ] | `team_deathmatch.py` | 920 | à porter |
 | [~] | `technology.py` | 378 | partie profil |
 | [x] | `tips.py` | 118 | lo-game::tips (`crates/lo-game/tests/tips.rs`, fixture de `tools/tips_diff/gen_fixture.py` : fenêtres uniques, invitations par niveau, fonctions déjà utilisées, notifications d'événement) ; les appels par le niveau et la session (event_maps) restent à brancher |

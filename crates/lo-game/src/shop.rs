@@ -4036,15 +4036,13 @@ impl Shop {
             }
             return Some(msgs);
         }
-        if design_base(loot).is_some() {
-            if self.grant_design(p, loot, log) {
-                msgs.push((
-                    "ShipDesignAddedCommand".to_string(),
-                    json!({"lootId": loot}),
-                ));
-                let (name, line) = items.legacy(&format!("0|LM|ST|LOT|{loot}|1"));
-                msgs.push((name.to_string(), line));
-            }
+        if design_base(loot).is_some() && self.grant_design(p, loot, log) {
+            msgs.push((
+                "ShipDesignAddedCommand".to_string(),
+                json!({"lootId": loot}),
+            ));
+            let (name, line) = items.legacy(&format!("0|LM|ST|LOT|{loot}|1"));
+            msgs.push((name.to_string(), line));
             return Some(msgs);
         }
         if items.ores.contains_key(loot) {
@@ -4136,7 +4134,8 @@ impl Shop {
         {
             // the store: a resource keeps its counter, anything else waits there (OpenOrbit's last branch)
             let total = ranks::add_resource(items, p, loot, n);
-            if !crate::upgrades::no_traits(items).contains(loot) {
+            // a yet-unowned ship design waits in the store: the fork only sends its log line
+            if !crate::upgrades::no_traits(items).contains(loot) && design_base(loot).is_none() {
                 let iid = self.item_id(p, loot);
                 msgs.push(self.inv_item(p, iid, loot, total, 0, None));
                 msgs.push(Shop::pack(vec![

@@ -56,7 +56,7 @@ DONE = {
     'XenoResonatorUpgradeRequest': "`tools/game_diff` xeno_upgrade (objet principal absent ou non libre, matières invalides : journal et `XenoResonatorUpgradeResult` identiques) ; succès (tirage et effet) non porté",
     'XenoResonatorEffectRequest': "`tools/game_diff` xeno_effect (objet inconnu, niveau non maximal, objet équipé : refus identiques) ; opérations et jetons non portés",
     'SynthesisInventoryRequest': "`tools/game_diff` synthesis_inventory (`SynthesisListCommand` complet — canons, drives, Star Up, Assemblages, résonateurs — et `SynthesisInventoryCommand` vide identiques octet pour octet)",
-    'SynthesisItemRequest': "`tools/game_diff` synthesis_item:nope (recette inconnue : journal, `Synthesis_error` et inventaire vide identiques) ; synthèse réussie non portée (particle.py)",
+    'SynthesisItemRequest': "`tools/game_diff` synthesis_item (recette inconnue : `Synthesis_error` et inventaire identiques ; succès : canon (`--item` ×5, attributs tirés non semés exceptés), munitions et design de drone de l'onglet Assembly, design de vaisseau non possédé — messages, journal et listes identiques)",
     'BattlePassCollectRequest': "`tools/game_diff` battle_pass_collect (sans passe en cours : aucune réponse ni journal, comme le fork) ; passe en cours, collecte et clés à porter",
     'BattlePassKeyExchangeRequest': "`tools/game_diff` battle_pass_exchange (sans passe : silence identique ; échange réel à porter)",
     'BattlePassSetFilterRequest': "`tools/game_diff` battle_pass_filter (sans passe : rien n'est enregistré, aucune réponse, comme le fork)",
@@ -366,6 +366,7 @@ DONE_MODULES = {
     'rankings.py': "lo-game::rankings (`tools/game_diff` rank_reward ; plages et titres de set dans les fenêtres EBL/Astral) — `confirmation` portée, exercée par les portes d'événement à venir", 
     'dispatch.py': "lo-game::dispatch (`tools/game_diff` dispatch_*, liste, envoi, accélération, coupon, slot, collecte et paquet, portes) ; `slot_info` remplace le message enregistré de la connexion",
     'skylab.py': "lo-game::skylab (page des modules, production hors ligne, événements d'une seconde, upgrades et achats instantanés, abandon, marche/arrêt, transport normal/rapide/fini, robots, reçus ; `tools/game_diff` skylab_* et tick)",
+    'synthesis.py': "lo-game::synthesis (listes, inventaire, onglet Assembly, recettes de canons/drives, Star Up : objets et ressources dépensés, remboursement 50 %, nouvelle instance par `particle.py`, listes et journal ; `tools/game_diff` synthesis_*)",
     'ship_module.py': "lo-game::ship_module (`tools/game_diff` restab_* sur les modules instables et les canons/briseurs ; fixtures `particle` et `tools/game_diff` : listes, reroll, retour, recyclage, équipement et effets)",
 }
 
