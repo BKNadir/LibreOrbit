@@ -1050,7 +1050,7 @@ cette copie n'est pas versionnée.
 - [x] `images/world_void.webp`
 - [x] `images/zemin_hero.webp`
 - [x] `images/zemin_sihirbaz.webp`
-- [x] `index.html`
+- [ ] `index.html` — adapté pour LibreOrbit (titre, marque, couche de compatibilité) : écart volontaire
 - [x] `panel.css`
 - [x] `panel.js`
 - [x] `pilot.css`
@@ -1064,7 +1064,7 @@ cette copie n'est pas versionnée.
 - [x] `world_editor.css`
 - [x] `world_editor.js`
 
-Fichiers identiques : **169 / 169**.
+Fichiers identiques : **168 / 169**.
 
 ### 6.2 Client de jeu (`DarkOrbit_Version1.1.119`, 31 entrées à la racine)
 

@@ -672,7 +672,8 @@ def main():
             equal = False
         if equal:
             same += 1
-        a(f'- {TICK if equal else TODO} `{f}`')
+        note = ' — adapté pour LibreOrbit (titre, marque, couche de compatibilité) : écart volontaire' if f == 'index.html' else ''
+        a(f'- {TICK if equal else TODO} `{f}`{note}')
     a('')
     a(f'Fichiers identiques : **{same} / {len(front_files())}**.')
     a('')
