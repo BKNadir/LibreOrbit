@@ -280,6 +280,18 @@ fn main() {
             "quest_settings" => {
                 p.send(Struct::new("QuestSettingsRequest").with("showFinished", true))
             }
+            "slotbar" => {
+                // slotbar:<item>:<fromBar>:<fromSlot>:<toBar>:<toSlot>
+                let g = |i: usize| parts.get(i).copied().unwrap_or("");
+                p.send(
+                    Struct::new("SlotBarConfigSetRequest")
+                        .with("menuItemId", g(1))
+                        .with("slotBarIdFrom", g(2))
+                        .with("slotIdFrom", g(3).parse::<i32>().unwrap_or(-1))
+                        .with("slotBarIdTo", g(4))
+                        .with("slotIdTo", g(5).parse::<i32>().unwrap_or(-1)),
+                );
+            }
             "window_update" => {
                 // window_update:<itemId>:<maximized 1|0>
                 let item = parts.get(1).copied().unwrap_or("");

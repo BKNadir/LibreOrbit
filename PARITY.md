@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **65 / 292** cases cochées, soit **60 / 279** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **66 / 292** cases cochées, soit **61 / 279** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **3 / 6** clés faites.
 - Modules Python : **10 complets**, 15 partiels,
   89 à faire.
@@ -210,7 +210,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [ ] `ResetSkillTreeRequest`
 - [ ] `ShipSelectRequest`
 - [ ] `SkillTreeListRequest`
-- [ ] `SlotBarConfigSetRequest`
+- [x] `SlotBarConfigSetRequest` — `tools/game_diff` slotbar (échange et retrait, `MenuInitializationCommand` identique octet pour octet) ; événements de quête `slot_bar` non portés
 - [x] `TrackVariableRequest` — aucune réponse ni journal, comme le fork (requête silencieuse)
 - [ ] `TradeRequest`
 - [ ] `TradeSellOreRequest`

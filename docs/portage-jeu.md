@@ -270,6 +270,17 @@ fenêtre de saut `ship_warp` et à Plutus, non portées ; la notification doubl�
 ready,button:settings,logout_cancel,logout,wait:7"` — mêmes lignes de journal, `0|t` et `0|l` reçus, et déconnexion
 5 s après `logout` des deux côtés.
 
+## Barres de raccourcis (`SlotBarConfigSetRequest`)
+
+`Profile::slot_bar_set` reprend `slot_bar_set` : un objet lâché sur une barre (échange si l'emplacement est pris, retrait
+sans cible), les barres Premium créées au besoin, `shortcuts` initialisé depuis les barres du modèle ; la réponse est
+`MenuInitializationCommand` reconstruit par `patch_template` (journal `shortcut bar`). Au démarrage du monde, les
+munitions par défaut du canon à particules et du Singularity Drive (`selected.slug`, `selected.gsp`, comme
+`particle.Shot.__init__`) sont posées, sinon le menu renvoyé différait. Les événements de quête `slot_bar` ne sont pas
+portés. Vérification : `tools/game_diff … "version,login,ready,slotbar:<objet>:standardSlotBar:1:standardSlotBar:2,
+slotbar:<objet>:standardSlotBar:1::,slotbar:x:standardSlotBar:1:nope:3"` — trois `MenuInitializationCommand`
+identiques octet pour octet (604 006 octets), même `shortcuts` et même `selected` ; la barre invalide ne répond pas.
+
 ## Fenêtre déplacée (`UIWindowUpdateRequest`)
 
 `settings_requests::apply` écrit les champs de `WINDOW_KEYS` (position, taille, maximisé) dans l'élément de

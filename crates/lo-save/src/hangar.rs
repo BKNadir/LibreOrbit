@@ -438,6 +438,85 @@ impl Profile {
         self.mark_dirty();
     }
 
+    /// `slot_bar_set`: an item dropped on a shortcut bar (swaps when the slot is taken; without a target it leaves the
+    /// bar). `bars`: the template's bars. True when something changed.
+    pub fn slot_bar_set(&mut self, f: &Value, bars: &Value) -> bool {
+        const PREMIUM: [&str; 2] = ["premiumSlotBar", "proActionBar"];
+        let item = f
+            .get("menuItemId")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string();
+        let src = f
+            .get("slotBarIdFrom")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string();
+        let dst = f
+            .get("slotBarIdTo")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string();
+        if !self.d.get("shortcuts").is_some_and(Value::is_object) {
+            let mut kb = Map::new();
+            for b in bars.as_array().into_iter().flatten() {
+                let bid = py_str(b.get("slotBarId").unwrap_or(&Value::Null));
+                let mut slots = Map::new();
+                for s in b["slots"].as_array().into_iter().flatten() {
+                    slots.insert(
+                        py_str(s.get("slotId").unwrap_or(&Value::Null)),
+                        s.get("menuItemId").cloned().unwrap_or(Value::Null),
+                    );
+                }
+                kb.insert(bid, Value::Object(slots));
+            }
+            self.d["shortcuts"] = Value::Object(kb);
+        }
+        let kb = self.d["shortcuts"].as_object_mut().expect("shortcuts");
+        for bid in [&src, &dst] {
+            if PREMIUM.contains(&bid.as_str()) && !kb.contains_key(bid) {
+                kb.insert(bid.clone(), Value::Object(Map::new()));
+            }
+        }
+        if item.is_empty()
+            || (!dst.is_empty() && !kb.contains_key(&dst))
+            || (!src.is_empty() && !kb.contains_key(&src))
+        {
+            return false;
+        }
+        let sfrom = py_str(f.get("slotIdFrom").unwrap_or(&Value::Null));
+        let stock = py_str(f.get("slotIdTo").unwrap_or(&Value::Null));
+        let moved = !src.is_empty()
+            && kb
+                .get(&src)
+                .and_then(|m| m.get(&sfrom))
+                .and_then(Value::as_str)
+                == Some(item.as_str());
+        if moved && let Some(m) = kb.get_mut(&src).and_then(Value::as_object_mut) {
+            m.shift_remove(&sfrom);
+        }
+        if !dst.is_empty() {
+            let old = kb
+                .get(&dst)
+                .and_then(|m| m.get(&stock))
+                .cloned()
+                .unwrap_or(Value::Null);
+            if let Some(m) = kb.get_mut(&dst).and_then(Value::as_object_mut) {
+                m.insert(stock.clone(), json!(item));
+            }
+            let old_s = old.as_str().unwrap_or("");
+            if moved
+                && !old_s.is_empty()
+                && old_s != item
+                && let Some(m) = kb.get_mut(&src).and_then(Value::as_object_mut)
+            {
+                m.insert(sfrom.clone(), json!(old_s));
+            }
+        }
+        self.mark_dirty();
+        true
+    }
+
     /// The ship's look: the design worn, otherwise the ship itself (`ship_look`).
     pub fn ship_look(&self, sid: Option<&str>) -> String {
         let s = self.ship(sid);

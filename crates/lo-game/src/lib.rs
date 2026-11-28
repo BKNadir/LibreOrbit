@@ -1729,6 +1729,49 @@ impl Session {
                 };
                 self.send_bundle(msgs, "daily login: reward").await
             }
+            "SlotBarConfigSetRequest" => {
+                // an item dropped on a shortcut bar: the menu is rebuilt (`MenuInitializationCommand`); quest events
+                // (`slot_bar`) are not ported
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let tpl = game.templates.entry["ready"]
+                        .as_array()
+                        .and_then(|a| a.iter().find(|m| m["_m"] == "MenuInitializationCommand"))
+                        .cloned();
+                    let f = d.msg.to_json(true);
+                    match tpl {
+                        Some(tpl) if p.slot_bar_set(&f, &tpl["slotBars"]) => {
+                            let now = lo_core::pytime::now();
+                            let daily = login_calendar::fields(&mut p, now);
+                            let hook = |_: &str| None;
+                            let ctx = templates::Ctx {
+                                items: &game.items,
+                                maps: &game.links,
+                                markers: &game.markers,
+                                cal: &game.cal,
+                                settings: &game.settings,
+                                now,
+                                hook: &hook,
+                                daily: Some(daily),
+                            };
+                            let m = templates::patch_template(
+                                &ctx,
+                                &mut p,
+                                &mut self.menu,
+                                "MenuInitializationCommand",
+                                &tpl,
+                            );
+                            Some(vec![("MenuInitializationCommand".to_string(), m)])
+                        }
+                        _ => None,
+                    }
+                };
+                match msgs {
+                    Some(msgs) => self.send_bundle(msgs, "shortcut bar").await,
+                    None => Ok(()),
+                }
+            }
             "UIWindowUpdateRequest" => {
                 // a window moved, resized or closed: the interface layout is written (event windows are not ported)
                 let f = d.msg.to_json(true);
@@ -1989,6 +2032,19 @@ impl Session {
     fn start_world(&mut self) {
         let game = self.game.clone();
         let now = lo_core::pytime::now();
+        {
+            // particle.Shot.__init__: the particle cannon's and the Singularity Drive's ammo are selected by default
+            let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+            if !p.d["selected"].is_object() {
+                p.d["selected"] = json!({});
+            }
+            if let Some(sel) = p.d["selected"].as_object_mut() {
+                sel.entry("slug")
+                    .or_insert(json!("ammunition_slug_ths-d01"));
+                sel.entry("gsp").or_insert(json!("ammunition_spool_gsp-30"));
+            }
+            p.mark_dirty();
+        }
         let (map_id, pos, fac, speed) = {
             let p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
             let f = |v: &Value| v.as_f64().unwrap_or(0.0);
