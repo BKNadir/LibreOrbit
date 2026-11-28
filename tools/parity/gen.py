@@ -146,6 +146,7 @@ DONE = {
     'upgrades.py|AssemblyCollectRequest': "`tools/game_diff` up_collect (rien en cours ; succès après le minuteur : niveau posé, équipement et stats identiques, hors liste des recettes)",
     'upgrades.py|AssemblySkipRequest': "`tools/game_diff` up_skip (aucune amélioration en cours ; succès à comparer)",
     'HangarShipDetailRequest': '`tools/game_diff` detail + `tools/inventory_diff` detail_cmd (tous les vaisseaux)',
+    'HangarShipActivateShipRequest': "`tools/game_diff` activate (vaisseau inconnu, vaisseau déjà actif, bascule vers un vaisseau acheté : réponses et stats identiques) ; rechargement du vaisseau (`ShipInitializationCommand`, monde) non porté",
     'HangarShipChangeShipModelRequest': '`tools/game_diff` model (refus vaisseau inconnu, refus design inconnu, apparence inchangée ; rechargement du vaisseau à faire)',
 }
 

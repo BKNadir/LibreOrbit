@@ -588,6 +588,19 @@ connue, les drones de l'espace et le P.E.T. Vérification : `tools/game_diff …
 wait:6,cfg:1"` — les trois réponses (10 messages/171 octets, 1/40, 10/171), les lignes `config n: …` et
 `config switch waiting` sont identiques au fork.
 
+## Hangar : changer de vaisseau (`HangarShipActivateShipRequest`)
+
+`shop`/session activent un vaisseau comme `Shop.activate` : vaisseau inconnu (`eqt_error_generic`), vaisseau déjà
+actif (`info_text_switch_active_hangar_success`), vaisseau de modérateur refusé, hors station refusé
+(`info_text_switch_hangar_station_only`), sinon coque et position du vaisseau quitté enregistrées, touches
+propres à chaque vaisseau, `active_ship`, position d'arrivée si la carte est « garée », `typeId`/HP/coque nano/cargo,
+`sync_cargo`, `sync_equipment`, `apply_stats` ; la réponse nomme le vaisseau actif et le journal écrit
+`ship changed: … -> … (shipId …)`. Non porté : le rechargement du vaisseau (`world.reload_ship`,
+`ShipInitializationCommand` et le paquet du monde). Vérification : `tools/game_diff … "version,login,ready,
+buy:ship_defcom:1:ship:ship,activate:3710087,activate:3710086" --money=1000000` — réponses
+`HangarShipActivateShipCommand` (inconnu, actif, deux bascules) et `apply_stats` identiques ; seuls les messages du
+rechargement manquent.
+
 ## Hangar : apparence (`HangarShipChangeShipModelRequest`)
 
 `shop.rs::change_model` reprend `Shop.change_model` : le menu de designs du hangar (vaisseau inconnu →

@@ -2873,6 +2873,213 @@ impl Session {
                 )
                 .await
             }
+            "HangarShipActivateShipRequest" => {
+                // switching ships in the hangar at the station (the reload that follows is not ported)
+                let sid = d.msg.int("shipId").unwrap_or(0).to_string();
+                let (msgs, reload) = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let current_loot = p.ship(None)["lootId"].clone();
+                    let reply = |res: i64, err: Value, ok: Value| {
+                        (
+                            "HangarShipActivateShipCommand".to_string(),
+                            json!({"errorMessage": err, "successMessage": ok,
+                                   "currentShipLootId": current_loot, "result": res}),
+                        )
+                    };
+                    if p.d["ships"].get(&sid).is_none() {
+                        (
+                            vec![reply(
+                                0,
+                                game.shop.stack_msg("eqt_error_generic"),
+                                Value::Null,
+                            )],
+                            false,
+                        )
+                    } else if sid == py_str(&p.d["active_ship"]) {
+                        (
+                            vec![reply(
+                                1,
+                                Value::Null,
+                                game.shop
+                                    .stack_msg("info_text_switch_active_hangar_success"),
+                            )],
+                            false,
+                        )
+                    } else {
+                        let loot = p.ship(Some(&sid))["lootId"]
+                            .as_str()
+                            .unwrap_or("")
+                            .to_string();
+                        if !admin_mode::ship_allowed(&game.settings, &loot) {
+                            game.log(&format!(
+                                "   moderator ship not allowed: {loot} (setting mod_ships_players)"
+                            ));
+                            (
+                                vec![reply(
+                                    0,
+                                    game.shop.stack_msg("eqt_error_generic"),
+                                    Value::Null,
+                                )],
+                                false,
+                            )
+                        } else {
+                            let now = lo_core::pytime::now();
+                            let at_station = match &self.world {
+                                Some(w) => {
+                                    let w = w.lock().unwrap_or_else(|e| e.into_inner());
+                                    let (x, y) = w.hero.pos(now);
+                                    w.in_station(&game.layout, &game.settings, x, y)
+                                }
+                                None => true,
+                            };
+                            if !at_station {
+                                game.log("   ship not changed: not at the station");
+                                (
+                                    vec![reply(
+                                        0,
+                                        game.shop.stack_msg("info_text_switch_hangar_station_only"),
+                                        Value::Null,
+                                    )],
+                                    false,
+                                )
+                            } else {
+                                let old_sid = py_str(&p.d["active_ship"]);
+                                let old_loot =
+                                    p.ship(None)["lootId"].as_str().unwrap_or("").to_string();
+                                let g = p.d["ship"].clone();
+                                let hp0 =
+                                    g.get("hitPoints")
+                                        .and_then(lo_save::hangar::num)
+                                        .unwrap_or(0.0) as i64;
+                                let nano0 =
+                                    g.get("nanoHull")
+                                        .and_then(lo_save::hangar::num)
+                                        .unwrap_or(0.0) as i64;
+                                let hitmax0 =
+                                    g.get("hitMax")
+                                        .and_then(lo_save::hangar::num)
+                                        .unwrap_or(0.0) as i64;
+                                let cargo0 =
+                                    g.get("cargoSpaceMax")
+                                        .and_then(lo_save::hangar::num)
+                                        .unwrap_or(0.0) as i64;
+                                let map_id = p.d["position"]["mapId"].as_i64().unwrap_or(0);
+                                if let Some(ship) = p.d["ships"]
+                                    .get_mut(&old_sid)
+                                    .and_then(Value::as_object_mut)
+                                {
+                                    ship.insert(
+                                        "hull".into(),
+                                        json!({"hitPoints": hp0, "nanoHull": nano0}),
+                                    );
+                                }
+                                if game.links.parked(map_id) {
+                                    let pos = p.d["position"].clone();
+                                    if let Some(ship) = p.d["ships"]
+                                        .get_mut(&old_sid)
+                                        .and_then(Value::as_object_mut)
+                                    {
+                                        ship.insert("position".into(), pos);
+                                    }
+                                }
+                                if p.d.get("shortcuts").is_some() {
+                                    let sc = p.d["shortcuts"].clone();
+                                    if let Some(ship) = p.d["ships"]
+                                        .get_mut(&old_sid)
+                                        .and_then(Value::as_object_mut)
+                                    {
+                                        ship.insert("shortcuts".into(), sc);
+                                    }
+                                }
+                                p.d["active_ship"] = json!(sid);
+                                let new_sc = p.d["ships"][&sid].get("shortcuts").cloned();
+                                if let Some(sc) = new_sc {
+                                    p.d["shortcuts"] = sc;
+                                }
+                                let dest = p.d["ships"][&sid].get("position").cloned();
+                                if let Some(dest) = dest.filter(|d| {
+                                    d.get("mapId")
+                                        .and_then(Value::as_i64)
+                                        .is_some_and(|m| game.links.parked(m))
+                                }) {
+                                    p.d["position"] = dest;
+                                }
+                                let row = crate::stats::ship_row(&game.items, &p, Some(&sid));
+                                let hp = row
+                                    .get("hp")
+                                    .and_then(lo_save::hangar::num)
+                                    .unwrap_or(hitmax0 as f64)
+                                    as i64;
+                                let hull = p.d["ships"][&sid]
+                                    .get("hull")
+                                    .cloned()
+                                    .unwrap_or_else(|| json!({"hitPoints": hp, "nanoHull": 0}));
+                                let cargo = row
+                                    .get("cargo")
+                                    .and_then(lo_save::hangar::num)
+                                    .unwrap_or(cargo0 as f64)
+                                    as i64;
+                                let look = p.ship_look(Some(&sid));
+                                let hit = hull
+                                    .get("hitPoints")
+                                    .and_then(lo_save::hangar::num)
+                                    .unwrap_or(hp as f64)
+                                    as i64;
+                                if let Some(g) = p.d["ship"].as_object_mut() {
+                                    g.insert("typeId".into(), json!(look));
+                                    g.insert("hitMax".into(), json!(hp));
+                                    g.insert("maxNanoHull".into(), json!(hp));
+                                    g.insert("hitPoints".into(), json!(hit.min(hp)));
+                                    g.insert(
+                                        "nanoHull".into(),
+                                        hull.get("nanoHull").cloned().unwrap_or(json!(0)),
+                                    );
+                                    g.insert("cargoSpaceMax".into(), json!(cargo));
+                                }
+                                p.sync_cargo(&game.settings);
+                                p.sync_equipment();
+                                p.mark_dirty();
+                                let new_loot = p.ship(Some(&sid))["lootId"]
+                                    .as_str()
+                                    .unwrap_or("")
+                                    .to_string();
+                                let stats_msgs = crate::stats::apply_stats(
+                                    &game.items,
+                                    &game.ship_modules,
+                                    &game.skill_tree,
+                                    &game.settings,
+                                    &mut p,
+                                    &mut self.rng,
+                                    now,
+                                    Some(&game.cal),
+                                );
+                                game.log(&format!(
+                                    "   ship changed: {old_loot} -> {new_loot} (shipId {sid})"
+                                ));
+                                // the reply names the ship that is active now
+                                let now_loot = p.ship(None)["lootId"].clone();
+                                let mut out = vec![(
+                                    "HangarShipActivateShipCommand".to_string(),
+                                    json!({"errorMessage": Value::Null,
+                                           "successMessage": game.shop.stack_msg(
+                                               "info_text_switch_active_hangar_success"),
+                                           "currentShipLootId": now_loot, "result": 1}),
+                                )];
+                                out.extend(stats_msgs);
+                                (out, true)
+                            }
+                        }
+                    }
+                };
+                self.send_bundle(msgs, "hangar: activate ship").await?;
+                if reload {
+                    self.game.log(
+                        "   LibreOrbit: ship reload after the switch not ported yet (ShipInitializationCommand)",
+                    );
+                }
+                Ok(())
+            }
             "SkillTreeListRequest" => {
                 let msgs = {
                     let game = self.game.clone();
