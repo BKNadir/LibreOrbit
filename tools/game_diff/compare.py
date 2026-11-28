@@ -31,6 +31,8 @@ UNSTABLE = '--unstable' in sys.argv[6:]
 ARMORY = next((int(a.split('=', 1)[1]) for a in sys.argv[6:] if a.startswith('--armory=')), None)
 # `--energy=N`: gate energy in the test profile (so that builder spins can be tried)
 ENERGY = next((int(a.split('=', 1)[1]) for a in sys.argv[6:] if a.startswith('--energy=')), None)
+# `--gate-built=alpha`: fill a gate's parts so that it can be prepared (`GalaxyGateBuilderSetupGateRequest`)
+GATE_BUILT = next((a.split('=', 1)[1] for a in sys.argv[6:] if a.startswith('--gate-built=')), None)
 SERVER = os.path.join(OO, 'server')
 STARTUP = ('settings:', 'world:', 'chat listening', 'gs listening')
 
@@ -141,6 +143,12 @@ def main():
         profile.setdefault('other_items', {})[loot] = n
     if BANK is not None:
         profile['bank'] = BANK
+    if GATE_BUILT is not None:
+        gates_data = json.load(open(os.path.join(LO_ROOT, 'data', 'gates.json'), encoding='utf8'))['gates']
+        g = gates_data[GATE_BUILT]
+        profile['gates'] = {'energy': 0, 'multiplier': 0, 'spin': 1, 'log_disk': 0, 'voucher': 0,
+                            'gates': {GATE_BUILT: {'parts': list(range(1, int(g['part']) + 1)), 'ready': False,
+                                                   'wave': 0, 'hp': g['hp'], 'lives_bought': 0, 'done': 0}}}
     if ENERGY is not None:
         profile['gates'] = {'energy': ENERGY, 'multiplier': 0, 'spin': 1, 'log_disk': 0,
                             'voucher': 0, 'gates': {}}
@@ -166,7 +174,7 @@ def main():
                     'previous': {'attribute': [['damage', 0.4]]},
                 }
         profile['next_id'] = next_id + len(ITEMS)
-    if ORES is not None or MONEY is not None or LOOT or BANK is not None or ITEMS or ARMORY is not None or ENERGY is not None:
+    if ORES is not None or MONEY is not None or LOOT or BANK is not None or ITEMS or ARMORY is not None or ENERGY is not None or GATE_BUILT is not None:
         with open(profile_path, 'w', encoding='utf8') as fh:
             json.dump(profile, fh)
     py, pyl = run('python', base)

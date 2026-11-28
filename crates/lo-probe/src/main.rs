@@ -254,6 +254,10 @@ fn main() {
                 let id: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
                 p.send(Struct::new("GalaxyGateBuilderBuyLifeRequest").with("gateId", id));
             }
+            "gate_setup" => {
+                let gid: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(Struct::new("GalaxyGateBuilderSetupGateRequest").with("gateId", gid));
+            }
             "gate_mult" => {
                 let gid: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
                 let n: i64 = parts.get(2).and_then(|v| v.parse().ok()).unwrap_or(1);

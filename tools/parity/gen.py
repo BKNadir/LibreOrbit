@@ -162,7 +162,8 @@ DONE = {
     'HallOfFameTopRequest': "`tools/game_diff` hof_top (pages 18, 1, 2, 17 : identiques octet pour octet, page des PNJ comprise) ; pages des clans non portées (clan.py)",
     'HallOfFamePagesRequest': "`tools/game_diff` hof_pages (types 1 et 2 : identiques octet pour octet)",
     'HallOfFameDataListRequest': "`tools/game_diff` hof_events (types 0, 2, 4 : identiques octet pour octet)",
-    'GalaxyGateBuilderBuyLifeRequest': "`tools/game_diff` gate_life (porte non préparée ou inconnue : refus identiques octet pour octet) ; achat réel à faire avec la préparation",
+    'GalaxyGateBuilderBuyLifeRequest': "`tools/game_diff` gate_life (refus ; avec `--gate-built --money`, cinq achats réels puis refus à la limite : commandes et journal identiques) ; portail de porte non ajouté",
+    'GalaxyGateBuilderSetupGateRequest': "`tools/game_diff` gate_setup (porte inconnue : fenêtre identique ; avec `--gate-built=alpha`, préparation identique — vies du panneau, prix de vie) ; portail dans X-1 non ajouté",
     'DisplaySettingsRequest': "`tools/game_diff` display_settings (`MenuInitializationCommand` des barres reconstruit, identique octet pour octet ; l'achèvement « display » n'envoie rien dans le fork)",
     'HangarShipChangeShipModelRequest': '`tools/game_diff` model (refus vaisseau inconnu, refus design inconnu, apparence inchangée ; rechargement du vaisseau à faire)',
 }

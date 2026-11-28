@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **144 / 295** cases cochées, soit **133 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **145 / 295** cases cochées, soit **134 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **3 / 6** clés faites.
 - Modules Python : **14 complets**, 15 partiels,
   86 à faire.
@@ -166,12 +166,12 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `DisplaySettingsRequest` — `tools/game_diff` display_settings (`MenuInitializationCommand` des barres reconstruit, identique octet pour octet ; l'achèvement « display » n'envoie rien dans le fork)
 - [ ] `EggTriggerRequest`
 - [x] `EvoucherHistoryListRequest` — `tools/game_diff` evoucher (`EvoucherHistoryListCommand` liste vide identique)
-- [x] `GalaxyGateBuilderBuyLifeRequest` — `tools/game_diff` gate_life (porte non préparée ou inconnue : refus identiques octet pour octet) ; achat réel à faire avec la préparation
+- [x] `GalaxyGateBuilderBuyLifeRequest` — `tools/game_diff` gate_life (refus ; avec `--gate-built --money`, cinq achats réels puis refus à la limite : commandes et journal identiques) ; portail de porte non ajouté
 - [x] `GalaxyGateBuilderGetGatePartsRequest` — `tools/game_diff` gate_parts (portes connues : liste vide et code 0, porte inconnue : code 2, identiques octet pour octet) ; parties réelles et spirales à porter
 - [x] `GalaxyGateBuilderInfoRequest` — `tools/game_diff` gate_info (fenêtre identique octet pour octet, bonus de la période et pourcentages compris ; `countdown` à la tolérance d'horloge) ; spirales et préparation de porte à faire
 - [x] `GalaxyGateBuilderMultiEnergyRequest` — `tools/game_diff` gate_mult (refus : porte inconnue, montant nul, uridium insuffisant — identiques ; succès avec `--energy --money` : énergie libre, parties, multiplicateurs, récompenses et synchronisation ABG, mais tirages aléatoires non semés non comparables octet pour octet)
 - [x] `GalaxyGateBuilderSaveSpinAmountRequest` — `tools/game_diff` gate_spin (montant retenu ou ignoré, sans réponse) ; fenêtre du constructeur à porter
-- [ ] `GalaxyGateBuilderSetupGateRequest`
+- [x] `GalaxyGateBuilderSetupGateRequest` — `tools/game_diff` gate_setup (porte inconnue : fenêtre identique ; avec `--gate-built=alpha`, préparation identique — vies du panneau, prix de vie) ; portail dans X-1 non ajouté
 - [x] `GroupInvitationBlockToggleRequest` — `tools/game_diff` invite_block (`InvitationBlockModule` identique, profil identique après trois bascules)
 - [x] `HallOfFameDataListRequest` — `tools/game_diff` hof_events (types 0, 2, 4 : identiques octet pour octet)
 - [x] `HallOfFamePagesRequest` — `tools/game_diff` hof_pages (types 1 et 2 : identiques octet pour octet)

@@ -658,6 +658,22 @@ identiques). Avec `--energy` et `--money`, le succès produit les mêmes types d
 récompenses, partie, synchronisation ABG) mais les tirages, l'énergie et les récompenses diffèrent : le fork tire
 avec le `random` global non semé. La préparation de porte et les cartes restent à porter.
 
+## Portes galactiques, préparation et vies (`GalaxyGateBuilderSetupGateRequest`, `GalaxyGateBuilderBuyLifeRequest`)
+
+`gates.rs::setup` prépare une porte construite : `ready`, vague 0, vies du panneau (`gate_lives`, 5 par défaut) et
+`lives_bought` remis à zéro, journal `<nom> gate ready: N lives`, réponse `GalaxyGateBuilderSetupGateCommand`
+(`livesLeft`, `lifePrice` avec `gate_price`, `id`, `errorCode` 0). Une porte inconnue ou non construite journalise
+`gate could not be prepared` et renvoie la fenêtre (son `seen` est retenu). `buy_life` applique maintenant l'achat
+réel : prix de la vie suivante (`life_prices` avec `gate_price`), uridium débité, `hp` et `lives_bought` avancés,
+historique du compte, `money_msgs`, journal `<nom> gate lives bought (N U), lives N` ; au-delà de cinq vies il renvoie
+le texte « You cannot buy more lives for this gate. » et la commande, comme le fork.
+
+Non porté : le portail de la porte dans X-1 (`home_portal`/`add_gate`) et les cartes de porte, le monde n'ayant pas
+encore de portails. Vérification : `tools/game_diff … "version,login,gate_setup:99"` (fenêtre identique) et
+`… gate_setup:1,gate_life:1` cinq fois puis une sixième, avec `--gate-built=alpha --money=50000` — préparation,
+cinq achats (prix successifs 5 000 à 80 000, uridium, vies) et refus à la limite identiques (le moteur de quêtes
+ajoute seulement, côté fork, ses messages de dépense d'uridium).
+
 ## Portes galactiques, parties et montant (`GalaxyGateBuilderGetGatePartsRequest`, `GalaxyGateBuilderSaveSpinAmountRequest`)
 
 `gates.rs` crée les enregistrements de portes du profil (`gates.d`, `fresh`) et répond aux parties collectées

@@ -2918,7 +2918,7 @@ impl Shop {
     }
 
     /// `galaxy_gates.screen`: an on-screen message (`MessageCommand`).
-    fn screen(text: &str) -> Msg {
+    pub(crate) fn screen(text: &str) -> Msg {
         (
             "MessageCommand".to_string(),
             json!({

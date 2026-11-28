@@ -1939,15 +1939,63 @@ impl Session {
                 self.send_bundle(msgs, "gate builder: spin").await
             }
             "GalaxyGateBuilderBuyLifeRequest" => {
-                // buying a life (only once the gate is prepared; the refusal path is the one reachable here)
+                // buying a life (five at most) once the gate is prepared
                 let msgs = {
                     let game = self.game.clone();
                     let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
                     game.gates.ensure(&mut p);
                     let f = d.msg.to_json(true);
-                    vec![game.gates.buy_life(&p, &f)]
+                    let now = lo_core::pytime::now();
+                    let log = |s: &str| game.log(s);
+                    game.gates.buy_life(
+                        &game.shop,
+                        &game.items,
+                        &game.settings,
+                        &mut p,
+                        &f,
+                        now,
+                        &log,
+                    )
                 };
                 self.send_bundle(msgs, "gate builder: lives").await
+            }
+            "GalaxyGateBuilderSetupGateRequest" => {
+                // preparing a built gate: its profile record and the reply (the portal in X-1 is not added yet)
+                let (msgs, sent) = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    game.gates.ensure(&mut p);
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    let log = |s: &str| game.log(s);
+                    let tpl = game
+                        .templates
+                        .response("GalaxyGateBuilderInfoRequest", &json!({}))
+                        .and_then(|msgs| {
+                            msgs.into_iter()
+                                .find(|(n, _)| n == "GalaxyGateBuilderInfoCommand")
+                                .map(|(_, f)| f)
+                        })
+                        .unwrap_or_else(|| {
+                            json!({"gates": [], "spinAmounts": game.gates.d["spin_amounts"].clone(),
+                                   "bonusRewardsDay": false, "galaxyGateDay": false})
+                        });
+                    let discount = game.shop.discount(&game.items, &p, now);
+                    game.gates.setup(
+                        &tpl,
+                        &mut p,
+                        &game.settings,
+                        &game.cal,
+                        discount,
+                        &f,
+                        now,
+                        &log,
+                    )
+                };
+                if let Some(seen) = sent {
+                    self.gates_sent = Some(seen);
+                }
+                self.send_bundle(msgs, "gate builder: prepare").await
             }
             "GalaxyGateBuilderSaveSpinAmountRequest" => {
                 // the spin amount chosen in the builder (no reply)

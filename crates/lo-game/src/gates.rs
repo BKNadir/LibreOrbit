@@ -1,7 +1,8 @@
 //! Galaxy Gates (OpenOrbit's `galaxy_gates.py`). Ported so far: the profile's gate records (`d`, `fresh`), the
 //! builder's window (`info_cmd`, from the recorded template with the profile's gate values and the period's timed
 //! bonuses), the parts of a gate, the saved spin amount, buying a life and the spins (`spin`, with the draws,
-//! multipliers, rewards and the ABG synchronisation). Preparing a gate and the gate maps come next.
+//! multipliers, rewards and the ABG synchronisation), preparing a gate and buying its lives. The gate portal in X-1
+//! and the gate maps come next.
 
 use crate::bundles::Msg;
 use lo_core::GameData;
@@ -147,46 +148,174 @@ impl Gates {
             .unwrap_or(-1)
     }
 
-    /// `buy_life`: `GalaxyGateBuilderBuyLifeRequest`.
-    pub fn buy_life(&self, p: &Profile, f: &Value) -> Msg {
+    /// `life_price` with the panel's `gate_price` multiplier.
+    fn life_price_scaled(
+        &self,
+        p: &Profile,
+        key: &str,
+        settings: &lo_core::settings::Settings,
+    ) -> i64 {
+        let raw = self.life_price(p, key);
+        if raw < 0 {
+            -1
+        } else {
+            crate::upgrades::round_half_even(raw as f64 * settings.multiplier("gate_price", None))
+        }
+    }
+
+    /// `buy_life`: `GalaxyGateBuilderBuyLifeRequest` (five lives at most, then the fork's refusal).
+    #[allow(clippy::too_many_arguments)]
+    pub fn buy_life(
+        &self,
+        shop: &crate::shop::Shop,
+        items: &crate::items::ItemData,
+        settings: &lo_core::settings::Settings,
+        p: &mut Profile,
+        f: &Value,
+        now: f64,
+        log: &dyn Fn(&str),
+    ) -> Vec<Msg> {
         let gid = f.get("gateId").and_then(Value::as_i64).unwrap_or(0);
         let key = self
             .by_id
             .get(&gid.to_string())
             .and_then(Value::as_str)
             .map(str::to_string);
-        let price = key.as_deref().map_or(-1, |k| self.life_price(p, k));
+        let price = key
+            .as_deref()
+            .map_or(-1, |k| self.life_price_scaled(p, k, settings));
+        let command = |p: &Profile, key: Option<&str>, err: i64, price: i64, lives: Value| {
+            (
+                "GalaxyGateBuilderBuyLifeCommand".to_string(),
+                json!({
+                    "samples": p.d["gates"]["energy"].clone(),
+                    "multiplier": key.map_or(0, |k| self.mult(p, k)),
+                    "gateId": gid,
+                    "errorCode": err,
+                    "lifePrice": price,
+                    "money": p.d["pilot"].get("uridium").cloned().unwrap_or(json!(0)),
+                    "gateMode": key.unwrap_or("").to_string(),
+                    "livesLeft": lives,
+                }),
+            )
+        };
+        let Some(k) = key.clone() else {
+            return vec![command(p, None, ERR_OTHER, -1, json!(-1))];
+        };
+        let max = self.d["life_prices"].as_array().map_or(0, Vec::len) as i64;
+        let bought = p.d["gates"]["gates"][&k]["lives_bought"]
+            .as_i64()
+            .unwrap_or(0);
+        if price >= 0 && bought >= max {
+            return vec![
+                crate::shop::Shop::screen("You cannot buy more lives for this gate."),
+                command(
+                    p,
+                    Some(&k),
+                    ERR_NONE,
+                    price,
+                    p.d["gates"]["gates"][&k]["hp"].clone(),
+                ),
+            ];
+        }
+        let money = p.d["pilot"]
+            .get("uridium")
+            .and_then(Value::as_i64)
+            .unwrap_or(0);
         let err = if price < 0 {
             ERR_OTHER
+        } else if money < price {
+            1
         } else {
-            let money = p.d["pilot"]
-                .get("uridium")
-                .and_then(lo_save::hangar::num)
-                .unwrap_or(0.0) as i64;
-            if money < price { 1 } else { ERR_NONE }
+            ERR_NONE
         };
-        let g = key
-            .as_deref()
-            .map_or(json!(-1), |k| p.d["gates"]["gates"][k]["hp"].clone());
-        let mult = key.as_deref().map_or(0, |k| {
-            if ["alpha", "beta", "gamma"].contains(&k) {
-                p.d["gates"]["multiplier"].as_i64().unwrap_or(0)
-            } else {
-                p.d["gates"]["gates"][k]
-                    .get("multiplier")
-                    .and_then(Value::as_i64)
-                    .unwrap_or(0)
-            }
-        });
+        let mut msgs: Vec<Msg> = Vec::new();
+        if err == ERR_NONE {
+            p.d["pilot"]["uridium"] = json!(money - price);
+            p.d["gates"]["gates"][&k]["hp"] =
+                json!(p.d["gates"]["gates"][&k]["hp"].as_i64().unwrap_or(0) + 1);
+            p.d["gates"]["gates"][&k]["lives_bought"] = json!(bought + 1);
+            p.mark_dirty();
+            crate::ranks::money(p, "uridium", -price, "buy_SPECIAL", "", 0, Some(now));
+            log(&format!(
+                "   {} gate lives bought ({price} U), lives {}",
+                self.d["gates"][&k]["name"].as_str().unwrap_or(&k),
+                p.d["gates"]["gates"][&k]["hp"].as_i64().unwrap_or(0)
+            ));
+            msgs.extend(shop.money_msgs(items, p));
+        }
+        let reply_price = if err == ERR_NONE {
+            self.life_price_scaled(p, &k, settings)
+        } else {
+            price
+        };
+        msgs.push(command(
+            p,
+            Some(&k),
+            err,
+            reply_price,
+            p.d["gates"]["gates"][&k]["hp"].clone(),
+        ));
+        msgs
+    }
+
+    /// `setup`: `GalaxyGateBuilderSetupGateRequest`; the gate is prepared (its portal in X-1 is not added yet).
+    #[allow(clippy::too_many_arguments)]
+    pub fn setup(
+        &self,
+        tpl: &Value,
+        p: &mut Profile,
+        settings: &lo_core::settings::Settings,
+        cal: &crate::event_calendar::EventCalendar,
+        discount: f64,
+        f: &Value,
+        now: f64,
+        log: &dyn Fn(&str),
+    ) -> (Vec<Msg>, Option<String>) {
+        let gid = f.get("gateId").and_then(Value::as_i64).unwrap_or(0);
+        let key = self
+            .by_id
+            .get(&gid.to_string())
+            .and_then(Value::as_str)
+            .map(str::to_string);
+        if key.as_deref().is_none_or(|k| !self.built(p, k)) {
+            log(&format!("   gate could not be prepared: {gid}"));
+            let cmd = self.info_cmd(tpl, p, settings, cal, discount, now);
+            let seen = Self::seen(&cmd.1);
+            return (vec![cmd], Some(seen));
+        }
+        let k = key.unwrap_or_default();
+        if !p.d["gates"]["gates"][&k]["ready"]
+            .as_bool()
+            .unwrap_or(false)
+        {
+            let hp = settings.count(
+                "gate_lives",
+                self.d["gates"][&k]["hp"].as_i64().unwrap_or(0),
+                None,
+            );
+            p.d["gates"]["gates"][&k]["ready"] = json!(true);
+            p.d["gates"]["gates"][&k]["wave"] = json!(0);
+            p.d["gates"]["gates"][&k]["hp"] = json!(hp);
+            p.d["gates"]["gates"][&k]["lives_bought"] = json!(0);
+        }
+        p.mark_dirty();
+        let hp = p.d["gates"]["gates"][&k]["hp"].as_i64().unwrap_or(0);
+        log(&format!(
+            "   {} gate ready: {hp} lives",
+            self.d["gates"][&k]["name"].as_str().unwrap_or(&k)
+        ));
         (
-            "GalaxyGateBuilderBuyLifeCommand".to_string(),
-            json!({
-                "samples": p.d["gates"]["energy"].as_i64().unwrap_or(0),
-                "multiplier": mult, "gateId": gid, "errorCode": err,
-                "lifePrice": price,
-                "money": p.d["pilot"].get("uridium").cloned().unwrap_or(json!(0)),
-                "gateMode": key.unwrap_or_default(), "livesLeft": g,
-            }),
+            vec![(
+                "GalaxyGateBuilderSetupGateCommand".to_string(),
+                json!({
+                    "livesLeft": hp,
+                    "lifePrice": self.life_price_scaled(p, &k, settings),
+                    "id": gid,
+                    "errorCode": 0,
+                }),
+            )],
+            None,
         )
     }
 
