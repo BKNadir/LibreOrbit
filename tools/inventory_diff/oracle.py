@@ -102,6 +102,12 @@ for q in queries:
         ans = [[n, f] for n, f in shop(p).ship_count_msgs(q['loots'])]
     elif op == 'ore_pack':
         ans = list(shop(p).ore_pack(q['types']))
+    elif op == 'designs':
+        ans = shop(p).designs()
+    elif op == 'drone_views':
+        ans = shop(p).drone_views()
+    elif op == 'inventory_items':
+        ans = shop(p).inventory_items()
     else:
         raise SystemExit('unknown op %r' % op)
     out.append(ans)

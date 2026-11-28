@@ -238,6 +238,12 @@ fn main() {
                 let (name, f) = shop.ore_pack(&items, &modules, &mut p, &mut rng, &types);
                 serde_json::json!([name, f])
             }
+            "designs" => Value::Array(shop.designs(&p, None)),
+            "drone_views" => Value::Array(shop.drone_views(&items, &p)),
+            "inventory_items" => {
+                let mut rng = lo_core::pyrandom::Random::new(q["seed"].as_i64().unwrap_or(0));
+                Value::Array(shop.inventory_items(&items, &modules, &mut p, &mut rng))
+            }
             other => {
                 eprintln!("unknown op {other:?}");
                 std::process::exit(2);

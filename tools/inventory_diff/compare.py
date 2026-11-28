@@ -100,7 +100,7 @@ def profiles(ore0):
          'skills': {'level': {'17': 99}},
          'ores': [], 'ammunition': {}, 'other_items': {}, 'technology': {}},
         {'pilot': {'userId': 7}, 'formation': 0,
-         'drones': [{'uid': 9, 'lootId': 'drone_flax', 'level': 2}],
+         'drones': [{'uid': 9, 'lootId': 'drone_flax', 'level': 2, 'points': 0}],
          'items': {'5': 'drone_designs_havoc', '10': 'equipment_weapon_laser_lf-3'},
          'ships': {'1': {'lootId': 'ship_goliath', 'active_config': '1', 'hangarId': 1,
                          'configs': {'1': {'laser': [10], 'upgrades': []}},
@@ -248,6 +248,10 @@ def main():
         qs.append({'op': 'ship_count_msgs', 'profile': doc,
                    'loots': ['ship_goliath', 'ship_liberator', 'nope']})
         qs.append({'op': 'ore_pack', 'profile': doc, 'types': [0, 1, 4, 99], 'seed': 42})
+        qs.append({'op': 'drone_views', 'profile': doc})
+        qs.append({'op': 'inventory_items', 'profile': doc, 'seed': 42})
+        if '1' in doc.get('ships', {}):
+            qs.append({'op': 'designs', 'profile': doc})
     needs = [
         {'currency_credits': 10},
         {'currency_credits': 1000},

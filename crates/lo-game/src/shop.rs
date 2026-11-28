@@ -443,6 +443,136 @@ impl Shop {
         Shop::pack(out)
     }
 
+    /// `designs`: the hangar's design drop-down (the ship's own appearance, then the purchased designs).
+    pub fn designs(&self, p: &Profile, sid: Option<&str>) -> Vec<Value> {
+        let s = p.ship(sid);
+        let mut out = vec![s["lootId"].clone()];
+        out.extend(
+            s.get("designs")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .cloned(),
+        );
+        out
+    }
+
+    /// `drone_views`: the drones in the hangar list (order, level, points, next level).
+    pub fn drone_views(&self, items: &ItemData, p: &Profile) -> Vec<Value> {
+        let levels = items.e["drone_levels"]
+            .as_array()
+            .map(Vec::as_slice)
+            .unwrap_or(&[]);
+        p.d["drones"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .enumerate()
+            .map(|(i, x)| {
+                let lv = x["level"].as_i64().unwrap_or(0);
+                let idx = (lv as usize).min(levels.len().saturating_sub(1));
+                let next = levels
+                    .get(idx)
+                    .and_then(|l| l.get("points"))
+                    .cloned()
+                    .unwrap_or(json!(0));
+                json!({
+                    "position": i,
+                    "damage": 0.0,
+                    "droneId": x["uid"],
+                    "points": x["points"],
+                    "level": x["level"],
+                    "lootId": x["lootId"],
+                    "nextLevel": next,
+                    "droneTypeId": items.e["drones"][x["lootId"].as_str().unwrap_or("")]["type"],
+                    "_": "HangarShipDroneView",
+                })
+            })
+            .collect()
+    }
+
+    /// `inventory_items`: every hangar inventory item (instances, ammo, ores, resources).
+    pub fn inventory_items(
+        &self,
+        items: &ItemData,
+        modules: &ShipModules,
+        p: &mut Profile,
+        rng: &mut Random,
+    ) -> Vec<Value> {
+        let hangar = p.hangar_map();
+        let mut out = Vec::new();
+        let instances: Vec<(String, String)> = p.d["items"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .filter_map(|(i, l)| Some((i.clone(), l.as_str()?.to_string())))
+            .collect();
+        for (i, loot) in instances {
+            let iid = i.parse::<i64>().unwrap_or(0);
+            out.push(self.hangar_item(
+                items,
+                modules,
+                p,
+                rng,
+                iid,
+                &loot,
+                1,
+                hangar.get(&iid).copied().unwrap_or(0),
+                None,
+            ));
+        }
+        let ammo: Vec<(String, i64)> = p.d["ammunition"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .filter_map(|(l, v)| {
+                let n = v.as_f64().unwrap_or(0.0) as i64;
+                (n > 0).then(|| (l.clone(), n))
+            })
+            .collect();
+        for (loot, n) in ammo {
+            let iid = self.item_id(p, &loot);
+            out.push(self.hangar_item(items, modules, p, rng, iid, &loot, n, 0, None));
+        }
+        let ores: Vec<(i64, i64)> = p.d["ores"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|m| Some((m["oreType"]["typeValue"].as_i64()?, m["count"].as_i64()?)))
+            .collect();
+        for (t, n) in ores {
+            if n <= 0 {
+                continue;
+            }
+            if let Some(loot) = items.e["ores"]["kinds"]
+                .get(t.to_string())
+                .and_then(Value::as_str)
+                .map(str::to_string)
+            {
+                let iid = self.item_id(p, &loot);
+                out.push(self.hangar_item(items, modules, p, rng, iid, &loot, n, 0, None));
+            }
+        }
+        let no_traits = upgrades::no_traits(items);
+        let mut resources: Vec<(String, i64)> =
+            p.d.get("other_items")
+                .and_then(Value::as_object)
+                .into_iter()
+                .flatten()
+                .filter_map(|(l, v)| {
+                    let n = v.as_f64().unwrap_or(0.0) as i64;
+                    (l.starts_with("resource_") && n > 0 && !no_traits.contains(l))
+                        .then(|| (l.clone(), n))
+                })
+                .collect();
+        resources.sort();
+        for (loot, n) in resources {
+            let iid = self.item_id(p, &loot);
+            out.push(self.hangar_item(items, modules, p, rng, iid, &loot, n, 0, None));
+        }
+        out
+    }
+
     /// `money_msgs`: the credits/uridium line and the two currency counters.
     pub fn money_msgs(&self, items: &ItemData, p: &Profile) -> Vec<Msg> {
         let credits = p.d["pilot"].get("credits").and_then(num).unwrap_or(0.0) as i64;

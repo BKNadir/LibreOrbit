@@ -236,4 +236,14 @@ impl Profile {
             .and_then(Value::as_str)
             .map(str::to_string)
     }
+
+    /// The ship's look: the design worn, otherwise the ship itself (`ship_look`).
+    pub fn ship_look(&self, sid: Option<&str>) -> String {
+        let s = self.ship(sid);
+        s.get("design")
+            .and_then(Value::as_str)
+            .filter(|d| !d.is_empty())
+            .map(str::to_string)
+            .unwrap_or_else(|| s["lootId"].as_str().unwrap_or("").to_string())
+    }
 }
