@@ -1624,7 +1624,7 @@ impl Shop {
                 Value::Array(Shop::resonator_slots_msg(items, p, Some(&sid_s), &cid)),
             );
             // Python compares the int `setId` to the profile's value as it is (an int in real saves)
-            c.insert("active".into(), json!(Value::from(set_id) == cur));
+            c.insert("active".into(), json!(cur.as_i64() == Some(set_id)));
             out.push(Value::Object(c));
         }
         t["shipConfigs"] = Value::Array(out);
@@ -1641,7 +1641,7 @@ impl Shop {
                     p,
                     Some(&sid_s),
                     &cid.to_string(),
-                    Value::from(cid) == cur,
+                    cur.as_i64() == Some(cid),
                 )
             })
             .collect();
