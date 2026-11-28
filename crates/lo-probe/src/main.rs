@@ -227,6 +227,28 @@ fn main() {
                         .with("sourceType", 0),
                 );
             }
+            "hangar_move" => {
+                // hangar_move:<itemId[,itemId]...>:<source>:<destination>:<configId>:<hangarId>:<droneId>
+                let ids: Vec<i64> = parts
+                    .get(1)
+                    .copied()
+                    .unwrap_or("")
+                    .split(',')
+                    .filter_map(|v| v.parse().ok())
+                    .collect();
+                let conf: i64 = parts.get(4).and_then(|v| v.parse().ok()).unwrap_or(0);
+                let hangar: i64 = parts.get(5).and_then(|v| v.parse().ok()).unwrap_or(0);
+                let drone: i64 = parts.get(6).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(
+                    Struct::new("HangarShipMoveItemsRequest")
+                        .with("items", ids)
+                        .with("source", parts.get(2).copied().unwrap_or(""))
+                        .with("destination", parts.get(3).copied().unwrap_or(""))
+                        .with("configId", conf)
+                        .with("hangarId", hangar)
+                        .with("droneId", drone),
+                );
+            }
             "detail" => {
                 // HangarShipDetailRequest:<shipId> (default: the active ship, 0)
                 let sid: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);

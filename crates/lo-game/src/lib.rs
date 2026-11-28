@@ -692,6 +692,53 @@ impl Session {
                     }
                 }
             }
+            "HangarShipMoveItemsRequest" => {
+                let docked = self.docked();
+                if !docked {
+                    self.game
+                        .log("   hangar: HangarShipMoveItemsRequest refused (not at a station)");
+                    let msg = (
+                        "HangarShipMoveItemsCommand".to_string(),
+                        json!({
+                            "result": 0,
+                            "errorMessage": self.game.shop.stack_msg("eqt_error_playerMayNotEquip2"),
+                        }),
+                    );
+                    return self
+                        .send_bundle(vec![msg], "shop/hangar: HangarShipMoveItemsRequest")
+                        .await;
+                }
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let log = |s: &str| game.log(s);
+                    game.shop.move_items(
+                        &game.items,
+                        &game.ship_modules,
+                        &game.skill_tree,
+                        &game.settings,
+                        Some(&game.cal),
+                        &mut p,
+                        &mut self.rng,
+                        &f,
+                        lo_core::pytime::now(),
+                        &log,
+                    )
+                };
+                match msgs {
+                    Some(msgs) if !msgs.is_empty() => {
+                        self.send_bundle(msgs, "shop/hangar: HangarShipMoveItemsRequest")
+                            .await
+                    }
+                    Some(_) => Ok(()),
+                    None => {
+                        self.game
+                            .log("   LibreOrbit: this hangar move is not ported yet, no reply");
+                        Ok(())
+                    }
+                }
+            }
             "HangarShipEquipmentRequest" => {
                 let msgs = {
                     let game = self.game.clone();

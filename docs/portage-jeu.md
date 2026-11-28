@@ -160,6 +160,23 @@ Vérification : `tools/game_diff/compare.py … version,login,ready,buy:<loot>:<
 deuxième vaisseau), `booster_dmg-b02`, `equipment_weapon_laser_lf-1` (avec l'astuce du premier équipement et l'ordre
 liste/commande), l'achat rapide `menu:buy_ammunition_laser_lcb-10:1`, et le refus faute d'argent.
 
+## Hangar : équiper et déplacer (`HangarShipMoveItemsRequest`)
+
+`shop.rs::move_items` reprend `Shop.move` pour les emplacements du vaisseau (laser, générateurs, extras, roquettes,
+modules), les drones (leurs armes, boucliers et extras, leurs designs) et l'inventaire : règles « un module de chaque
+type », « un CPU d'emplacement par configuration », « un robot de réparation », emplacements du client, objets
+équipés sur un autre vaisseau, plafond des slots. Les messages suivent `shop.py` : `HangarShipMoveItemsCommand`,
+`InventoryItemUpdatedCommand` par objet déplacé, `HangarShipEquipmentCommand`, le paquet des objets de la
+configuration, `apply_stats` (vaisseau actif) et les drones de l'espace quand un design change. Le journal
+(`hangar <vaisseau> config <n>: … <source> -> <destination>`) est identique.
+
+Pas encore porté (la requête ne répond pas, rien ne bouge) : les emplacements du P.E.T., les résonateurs Xeno, les
+QFC et les objets de `particle.py`. La config n'est pas encore changée par les requêtes de configuration
+(enregistrer/charger/effacer/importer), ni la vente.
+
+Vérification : `tools/game_diff/compare.py … equipment,hangar_move:<ids>:<source>:<destination>:<config>:<hangar>:<drone>`
+— retirer un laser, le remettre, et le déplacer sur un drone donnent les mêmes messages que le fork.
+
 ## Monde de la carte (premier morceau)
 
 `lo_game::world` reprend le début de `world.py` : à la première `ReadyRequest`, les aliens de la carte (`npc.json`,

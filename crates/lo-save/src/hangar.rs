@@ -80,6 +80,48 @@ impl Profile {
             .unwrap_or_default()
     }
 
+    /// Mutable access to a ship's config section (the mutating calls: fitting, moving, clearing).
+    pub fn section_mut(
+        &mut self,
+        section: &str,
+        cid: Option<&str>,
+        sid: Option<&str>,
+    ) -> &mut Map<String, Value> {
+        let c = self.config_id(cid, sid);
+        let s = self.ship_mut(sid);
+        s.entry(section.to_string())
+            .or_insert_with(|| json!({}))
+            .as_object_mut()
+            .expect("config section")
+            .entry(c)
+            .or_insert_with(|| json!({}))
+            .as_object_mut()
+            .expect("config")
+    }
+
+    /// A ship's config, mutable (`config`, for the systems that fit or remove items).
+    pub fn config_mut(&mut self, cid: Option<&str>, sid: Option<&str>) -> &mut Map<String, Value> {
+        self.section_mut("configs", cid, sid)
+    }
+
+    /// A ship's drone config, mutable.
+    pub fn drone_config_mut(
+        &mut self,
+        cid: Option<&str>,
+        sid: Option<&str>,
+    ) -> &mut Map<String, Value> {
+        self.section_mut("drone_config", cid, sid)
+    }
+
+    /// A ship's P.E.T. config, mutable.
+    pub fn pet_config_mut(
+        &mut self,
+        cid: Option<&str>,
+        sid: Option<&str>,
+    ) -> &mut Map<String, Value> {
+        self.section_mut("pet_config", cid, sid)
+    }
+
     /// A ship's P.E.T. config: slot -> fitted item ids (`pet_config`).
     pub fn pet_config(&mut self, cid: Option<&str>, sid: Option<&str>) -> Map<String, Value> {
         self.section("pet_config", cid, sid)
@@ -343,6 +385,57 @@ impl Profile {
             .get(py_str(iid))
             .and_then(Value::as_str)
             .map(str::to_string)
+    }
+
+    /// `set_drone_design`: an item into the drone's design/appearance slot of a config (`None` empties it).
+    pub fn set_drone_design(
+        &mut self,
+        x: &Value,
+        slot: &str,
+        iid: Option<i64>,
+        cid: Option<&str>,
+        sid: Option<&str>,
+    ) {
+        let key = if slot == "visual" { "appearance" } else { slot };
+        let sid_s = sid.map_or_else(|| self.ship_id(None), str::to_string);
+        let cid_s = cid.map_or_else(
+            || {
+                py_str(
+                    &self.d["ships"][&sid_s]
+                        .get("active_config")
+                        .cloned()
+                        .unwrap_or(json!('1')),
+                )
+            },
+            str::to_string,
+        );
+        let d = self.d.as_object_mut().expect("profile");
+        let per = d
+            .get_mut("ships")
+            .and_then(|s| s.get_mut(&sid_s))
+            .and_then(|s| s.get_mut("drone_design"))
+            .and_then(|m| m.get_mut(&cid_s))
+            .and_then(Value::as_object_mut)
+            .expect("drone_design");
+        let uid = py_str(&x["uid"]);
+        match iid {
+            Some(i) => {
+                per.entry(uid)
+                    .or_insert_with(|| json!({}))
+                    .as_object_mut()
+                    .expect("drone design")
+                    .insert(key.to_string(), json!(i));
+            }
+            None => {
+                if let Some(cur) = per.get_mut(&uid).and_then(Value::as_object_mut) {
+                    cur.shift_remove(key);
+                    if cur.is_empty() {
+                        per.shift_remove(&uid);
+                    }
+                }
+            }
+        }
+        self.mark_dirty();
     }
 
     /// The ship's look: the design worn, otherwise the ship itself (`ship_look`).
