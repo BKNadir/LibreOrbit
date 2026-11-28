@@ -355,6 +355,7 @@ DONE_MODULES = {
     'loot.py': 'lo-game::loot (`crates/lo-game/tests/loot.rs`, fixture de `tools/loot_diff/gen_fixture.py` : apparitions, délais, objets uniques, tirages semés, compteurs de clés) ; la collecte par le monde reste à faire',
     'paths.py': 'lo-core::Layout (`save`, `slots`, `slot_dir`, `panel.json`, `profile_path`, `settings_path`, `trash`, `legacy_profile`, templates)',
     'legacy_protocol.py': "lo-game::items (`legacy`, `loot_line`, `stm`, `parse`) et lo-protocol ; les clés `i` et `XCP` relèvent de `world.py`",
+    'status_effects.py': 'lo-game::status_effects (`crates/lo-game/tests/status_effects.rs`, fixture de `tools/status_diff/gen_fixture.py` : effets, valeurs combinées, poison, expiration, retraits, bonus)',
     'event_schedule.py': 'lo-game::event_schedule (`crates/lo-game/tests/event_schedule.rs`, fixture de `tools/schedule_diff/gen_fixture.py` : intervalles, sections, sessions des contenus majeurs, choix manuels, prochains intervalles)',
     'reward_renewal.py': 'lo-game::reward_renewal (`crates/lo-game/tests/reward_renewal.rs`, fixture de `tools/reward_diff/gen_fixture.py`)',
     'bank.py': "lo-game::bank (`tools/game_diff` bank_claim ; l'accumulation des gains d'uridium de la boutique est portée)",

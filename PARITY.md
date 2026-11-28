@@ -13,8 +13,8 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 - Requêtes du protocole : **305 / 308** cases cochées, 3 BLOQUÉES, soit **292 / 295** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
-- Modules Python : **22 complets**, 27 partiels,
-  66 à faire.
+- Modules Python : **23 complets**, 27 partiels,
+  65 à faire.
 
 ## 1. Protocole du serveur de jeu
 
@@ -568,7 +568,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [~] | `skylab.py` | 623 | état et son horloge, production hors ligne, page des modules, rafraîchissement et opération inconnue ; upgrade, robots et transport à faire |
 | [~] | `social.py` | 150 | connexion (tchat local, bienvenue) ; requêtes à faire |
 | [ ] | `spaceball.py` | 245 | à porter |
-| [ ] | `status_effects.py` | 126 | à porter |
+| [x] | `status_effects.py` | 126 | lo-game::status_effects (`crates/lo-game/tests/status_effects.rs`, fixture de `tools/status_diff/gen_fixture.py` : effets, valeurs combinées, poison, expiration, retraits, bonus) |
 | [ ] | `stores.py` | 505 | à porter |
 | [ ] | `synthesis.py` | 200 | à porter |
 | [ ] | `team_deathmatch.py` | 920 | à porter |

@@ -1450,3 +1450,13 @@ délai d'entrée, `extra_events.json` : Title Frenzy), découpées par les inter
 `tests/fixtures/event_schedule.json` écrit par `tools/schedule_diff/gen_fixture.py` (trois fenêtres dont une avec
 choix manuels et une toujours ouverte, sept « prochains intervalles ») — identiques. L'endpoint `/api/calendar` du
 panneau reste à porter avec les autres.
+
+## Effets de statut (`status_effects.py`)
+
+`status_effects.rs` porte les effets temporaires d'une entité : ajout, lecture des effets en cours, retrait par type
+ou par source, expiration (types à recalculer), valeurs combinées (ralentissement le plus fort, infection, gel,
+perte de précision plafonnée à 1, multiplicateur de bouclier, bonus de dégâts, invulnérabilité, plafond de vitesse,
+effet d'aptitude, facteur de vitesse), les coups de poison (valeur, montée, maximum, restant, prochain coup) et les
+bonus de profil qui en découlent (`mods`). Vérification : `crates/lo-game/tests/status_effects.rs` contre
+`tests/fixtures/status_effects.json` écrit par `tools/status_diff/gen_fixture.py` (dix-huit effets, valeurs
+combinées, poison, expiration, retraits, bonus) — identiques. Le monde appliquera ces effets.

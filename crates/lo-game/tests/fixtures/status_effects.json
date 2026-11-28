@@ -1,0 +1,45 @@
+{
+ "queries": {
+  "slow": 0.3,
+  "frozen": true,
+  "accuracy": 1.0,
+  "shield": 2.0,
+  "bonus": 0.15000000000000002,
+  "immune": true,
+  "cap": 120,
+  "mirror": 1,
+  "nope": null,
+  "factor": 0.0,
+  "mods": {
+   "laser": 0.15,
+   "rocket": 0.020000000000000004,
+   "hp_multiplier": 0.85,
+   "speed": -0.3,
+   "fixed_speed": 0,
+   "hit": -1.0,
+   "floor_speed": 1800,
+   "max_speed": 220
+  },
+  "skills": 2
+ },
+ "poison": [
+  [
+   5
+  ],
+  [],
+  [
+   3
+  ],
+  []
+ ],
+ "expired": [
+  "frozen"
+ ],
+ "after_kind": {
+  "accuracy": 0
+ },
+ "after_source": {
+  "slow": 0.1,
+  "factor": 0.9
+ }
+}

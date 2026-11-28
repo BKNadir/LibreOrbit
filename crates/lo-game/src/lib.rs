@@ -62,6 +62,7 @@ pub mod skill_tree;
 pub mod skylab;
 pub mod social;
 pub mod stats;
+pub mod status_effects;
 pub mod stores;
 pub mod synthesis;
 pub mod technology;
