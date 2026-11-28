@@ -324,6 +324,19 @@ fn main() {
                         .with("difficulty", lv),
                 );
             }
+            "exp_info" => {
+                p.send(Struct::new("ExpeditionInfoRequest"));
+            }
+            "exp_reset" => {
+                p.send(Struct::new("ExpeditionResetRequest"));
+            }
+            "exp_ticket" => {
+                p.send(Struct::new("ExpeditionBuyTicketRequest"));
+            }
+            "exp_jump" => {
+                let lv: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(Struct::new("ExpeditionJumpTargetLevelRequest").with("jumpTargetLevel", lv));
+            }
             "exp_ships" => {
                 p.send(Struct::new("ExpeditionShipListRequest"));
             }

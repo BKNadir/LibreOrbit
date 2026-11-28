@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **266 / 295** cases cochées, soit **253 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **270 / 295** cases cochées, soit **257 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
 - Modules Python : **14 complets**, 15 partiels,
   86 à faire.
@@ -281,10 +281,10 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `EternalBlacklightChooseOptionRequest` — `tools/game_diff` ebl_choose (sans run : `EternalBlacklightBoosterInfoCommand` à trois options vides, aucun point, identique) ; choix réel et run à porter
 - [x] `ExpeditionActivateShipRequest` — `tools/game_diff` exp_activate:0 (vaisseau hors roster : écran « This ship cannot be used. », identique) ; départ réel, permis et carte à porter
 - [ ] `ExpeditionBackRequest`
-- [ ] `ExpeditionBuyTicketRequest`
-- [ ] `ExpeditionInfoRequest`
-- [ ] `ExpeditionJumpTargetLevelRequest`
-- [ ] `ExpeditionResetRequest`
+- [x] `ExpeditionBuyTicketRequest` — `tools/game_diff` exp_ticket (refus sans uridium ; achat avec `--money` : permis, argent et information identiques)
+- [x] `ExpeditionInfoRequest` — `tools/game_diff` exp_info (`ExpeditionInfoCommand` identique octet pour octet : niveau, permis, classement, récompenses, première fois, fin du mois)
+- [x] `ExpeditionJumpTargetLevelRequest` — `tools/game_diff` exp_jump:6 (saut impossible : `ExpeditionJumpTargetLevelCommand`, texte et information identiques) ; saut réel à comparer avec des niveaux atteints
+- [x] `ExpeditionResetRequest` — `tools/game_diff` exp_reset (état remis à zéro, journal `Echoes reset` et information identiques)
 - [x] `ExpeditionSelectShipRequest` — `tools/game_diff` exp_select (sélection vide : `ExpeditionSelectShipCommand` en échec + `ExpeditionShowUiCommand` type 6, identiques) ; sélection valide et roster à porter
 - [x] `ExpeditionShipListRequest` — `tools/game_diff` exp_ships (`ExpeditionShipListCommand` identique octet pour octet : coque, bouclier, nano, slots, vaisseau détruit), identique)
 - [x] `RogueLiteChangeEquipmentRequest` — `tools/game_diff` rl_change (sans run : réponse vide journalisée, identique)

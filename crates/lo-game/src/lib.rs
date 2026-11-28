@@ -281,7 +281,7 @@ impl Game {
         let stores = stores::Stores::new();
         let daily_rewards = daily_rewards::DailyRewards::new();
         let mode_passes = mode_passes::ModePasses::load(&data)?;
-        let expedition = expedition::Expedition::new();
+        let expedition = expedition::Expedition::load(&data)?;
         let arena = arena::Arena::load(&data)?;
         let astral = astral::Astral::load(&data)?;
         let ebl = ebl::Ebl::new();
@@ -1481,8 +1481,10 @@ impl Session {
                     let game = self.game.clone();
                     let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
                     let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    let log = |s: &str| game.log(s);
                     game.expedition
-                        .handle(&kind, &game.shop, &game.items, &mut p, &f)
+                        .handle(&kind, &game.shop, &game.items, &mut p, &f, now, &log)
                 };
                 self.send_bundle(msgs, &format!("mod: {name}")).await
             }

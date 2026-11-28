@@ -1229,8 +1229,12 @@ trinity_claim:0:0` — récompense du niveau 1, statuts, fenêtres et journaux i
 `ExpeditionSelectShipCommand` en échec (pile générique) et `ExpeditionShowUiCommand` type 6 (« choisissez un
 vaisseau ») ; un vaisseau hors du roster répond l'écran « This ship cannot be used. » ; `ExpeditionShipListRequest`
 liste les vaisseaux du hangar avec coque, bouclier, nano-coque, slots et l'état « détruit » du run. Les réponses partent avec la
-note `mod: <requête>`. Vérification : `tools/game_diff … exp_select,exp_activate:0,exp_ships` — commandes, écran et liste
-identiques octet pour octet. Le hall, la liste des vaisseaux, le roster valide, le départ réel (permis, niveau,
+note `mod: <requête>`. `ExpeditionInfoRequest` construit l'information (niveau, permis, classement, récompenses du mois, première fois,
+temps, fin du mois, récompenses normales) ; `ExpeditionResetRequest` remet le niveau à 1 et vide le roster (journal
+`Echoes reset`) ; `ExpeditionBuyTicketRequest` achète le permis (8 000 U, refus et succès) ; `ExpeditionJumpTargetLevelRequest`
+refuse un saut impossible (cible, bloc, uridium) avec le texte brut. Vérification : `tools/game_diff …
+exp_select,exp_activate:0,exp_ships,exp_info,exp_reset,exp_ticket,exp_jump:6` — commandes, écrans, informations et
+journaux identiques octet pour octet (et l'achat du permis avec `--money`). Le hall, la liste des vaisseaux, le roster valide, le départ réel (permis, niveau,
 carte) et les niveaux restent à porter.
 
 ## Entrées de Voyagers et Trinity (`VoyagersGateEnterRequest`, `TrinityTrialsGateEnterRequest`)

@@ -4,14 +4,23 @@
 use crate::bundles::Msg;
 use crate::items::ItemData;
 use crate::shop::Shop;
+use chrono::Datelike;
+use lo_core::GameData;
 use serde_json::{Value, json};
 
-#[derive(Default)]
-pub struct Expedition;
+pub struct Expedition {
+    /// `pve_modes.json`'s `echoes`.
+    d: Value,
+}
 
 impl Expedition {
-    pub fn new() -> Expedition {
-        Expedition
+    pub fn load(data: &GameData) -> Result<Expedition, String> {
+        let d = data
+            .raw("pve_modes.json")
+            .map_err(|e| format!("pve_modes.json: {e}"))?;
+        Ok(Expedition {
+            d: d["echoes"].clone(),
+        })
     }
 
     pub fn handles(name: &str) -> bool {
@@ -20,32 +29,60 @@ impl Expedition {
             "ExpeditionSelectShipRequest"
                 | "ExpeditionActivateShipRequest"
                 | "ExpeditionShipListRequest"
+                | "ExpeditionInfoRequest"
+                | "ExpeditionResetRequest"
+                | "ExpeditionBuyTicketRequest"
+                | "ExpeditionJumpTargetLevelRequest"
         )
     }
 
-    fn state(&self, p: &mut lo_save::Profile) {
-        let d = p.d.as_object_mut().expect("profile");
-        let pve = d
-            .entry("pve")
-            .or_insert_with(|| json!({}))
-            .as_object_mut()
-            .expect("pve");
-        let s = pve
-            .entry("echoes")
-            .or_insert_with(|| json!({}))
-            .as_object_mut()
-            .expect("echoes");
-        if s.get("period").and_then(Value::as_str).is_none() {
-            s.insert("period".into(), json!(""));
+    fn period(now: f64) -> String {
+        lo_core::pytime::localtime(now as i64)
+            .map(|t| t.at.format("%Y-%m").to_string())
+            .unwrap_or_default()
+    }
+
+    fn state(&self, p: &mut lo_save::Profile, now: f64) {
+        let period = Self::period(now);
+        {
+            let d = p.d.as_object_mut().expect("profile");
+            let pve = d
+                .entry("pve")
+                .or_insert_with(|| json!({}))
+                .as_object_mut()
+                .expect("pve");
+            let s = pve
+                .entry("echoes")
+                .or_insert_with(|| json!({}))
+                .as_object_mut()
+                .expect("echoes");
+            if s.get("period").and_then(Value::as_str) != Some(period.as_str()) {
+                let first = s.get("first").cloned().unwrap_or_else(|| json!([]));
+                let top = s.get("highest").and_then(Value::as_i64).unwrap_or(0);
+                s.clear();
+                s.insert("period".into(), json!(period));
+                s.insert("level".into(), json!(1));
+                s.insert("highest".into(), json!(0));
+                s.insert("duration".into(), json!(0));
+                s.insert("first".into(), first);
+                s.insert("roster".into(), json!([]));
+                s.insert("none".into(), json!([]));
+                s.insert("order".into(), json!({}));
+                s.insert("run".into(), json!(false));
+                if top > 0 {
+                    s.insert("title_pending".into(), json!(true));
+                }
+            }
             s.entry("level".to_string()).or_insert(json!(1));
             s.entry("highest".to_string()).or_insert(json!(0));
+            s.entry("duration".to_string()).or_insert(json!(0));
             s.entry("first".to_string()).or_insert_with(|| json!([]));
             s.entry("roster".to_string()).or_insert_with(|| json!([]));
             s.entry("none".to_string()).or_insert_with(|| json!([]));
             s.entry("order".to_string()).or_insert_with(|| json!({}));
             s.entry("run".to_string()).or_insert(json!(false));
-            p.mark_dirty();
         }
+        p.mark_dirty();
     }
 
     fn ship_cmd(&self, items: &ItemData, p: &mut lo_save::Profile, sid: &str) -> Value {
@@ -84,6 +121,131 @@ impl Expedition {
         })
     }
 
+    fn end_of_month(now: f64) -> String {
+        let Some(tm) = lo_core::pytime::localtime(now as i64) else {
+            return String::new();
+        };
+        let date = tm.at.date();
+        let (y, m) = (
+            date.year() + i32::from(date.month() == 12),
+            date.month() % 12 + 1,
+        );
+        let Some(first) = chrono::NaiveDate::from_ymd_opt(y, m, 1) else {
+            return String::new();
+        };
+        let last = first - chrono::Duration::days(1);
+        format!("{} 23:59", last.format("%d.%m.%Y"))
+    }
+
+    fn level_row(&self, n: i64) -> Value {
+        self.d["levels"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|r| r["level"].as_i64() == Some(n))
+            .cloned()
+            .unwrap_or_else(|| json!({}))
+    }
+
+    fn info_cmd(&self, p: &mut lo_save::Profile, now: f64) -> Msg {
+        self.state(p, now);
+        let st = p.d["pve"]["echoes"].clone();
+        let highest = st["highest"].as_i64().unwrap_or(0);
+        let level = st["level"].as_i64().unwrap_or(1);
+        let count = self.d["levels"].as_array().map_or(0, Vec::len) as i64;
+        let n = level.min(count);
+        let lvl = self.level_row(n);
+        let pl = &p.d["pilot"];
+        let user = pl.get("userName").cloned().unwrap_or(json!(""));
+        let uid = pl.get("userId").and_then(Value::as_i64).unwrap_or(0);
+        let fac = pl.get("factionId").and_then(Value::as_i64).unwrap_or(1);
+        let ranks: Vec<Value> = if highest > 0 {
+            vec![json!({
+                "_": "ExpeditionRankUserInfoCommand", "rank": 1, "curLevel": highest,
+                "clearanceTime": st["duration"].as_i64().unwrap_or(0),
+                "userId": uid, "userName": user,
+            })]
+        } else {
+            Vec::new()
+        };
+        let rewards: Vec<Value> = self.d["ranking"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|r| {
+                json!({
+                    "_": "RankRewardCommand", "rankType": 13,
+                    "rewardContentModuleList": r["items"].as_array().into_iter().flatten()
+                        .map(|x| json!({"_": "RewardModule", "lootId": x[0], "amount": x[1]}))
+                        .collect::<Vec<_>>(),
+                    "rewardRange": {"_": "RankRewardRangeModule", "from": r["from_"], "to": r["e"]},
+                })
+            })
+            .collect();
+        let first_done = st["first"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|x| x.as_i64() == Some(n));
+        let firsts: Vec<Value> = if first_done {
+            Vec::new()
+        } else {
+            lvl["first"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|x| {
+                    let amount = x[1]
+                        .as_i64()
+                        .or_else(|| {
+                            x[1].as_array()
+                                .and_then(|a| a.first())
+                                .and_then(Value::as_i64)
+                        })
+                        .unwrap_or(0);
+                    json!({"_": "ExpeditionRewardCommand", "lootId": x[0], "amount": amount})
+                })
+                .collect()
+        };
+        let rep = &self.d["repeat"];
+        let uridium = rep["uridium_base"].as_i64().unwrap_or(0)
+            + rep["uridium_level"].as_i64().unwrap_or(0) * n;
+        let ucb =
+            rep["ucb_base"].as_i64().unwrap_or(0) + rep["ucb_level"].as_i64().unwrap_or(0) * n;
+        (
+            "ExpeditionInfoCommand".to_string(),
+            json!({
+                "keyCount": p.resource(self.d["ticket"].as_str().unwrap_or("")) as i64,
+                "curLevel": n,
+                "rankRewards": rewards,
+                "ranks": ranks,
+                "failureCondition": "window_dse_fail_con1",
+                "victoryCondition": "window_dse_vic_con1",
+                "conditionNpcId": 0,
+                "firstRewards": firsts,
+                "expeditionClearanceTimeCommand": {
+                    "_": "ExpeditionClearanceTimeCommand",
+                    "seconds": st["duration"].as_i64().unwrap_or(0),
+                    "faction": {"_": "FactionModule", "faction": fac},
+                    "userName": user,
+                    "shipLootId": p.ship_look(None),
+                    "userId": uid,
+                },
+                "eventEndTime": Self::end_of_month(now),
+                "timeLimit": lvl.get("duration_sec").and_then(Value::as_i64)
+                    .unwrap_or_else(|| self.d["duration_sec"].as_i64().unwrap_or(0)),
+                "popup": false,
+                "myRank": if highest > 0 { 1 } else { -1 },
+                "normalRewards": [
+                    {"_": "ExpeditionRewardCommand", "lootId": "currency_uridium", "amount": uridium},
+                    {"_": "ExpeditionRewardCommand", "lootId": "ammunition_laser_ucb-100", "amount": ucb},
+                ],
+                "maxLevel": highest,
+            }),
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
     pub fn handle(
         &self,
         name: &str,
@@ -91,9 +253,11 @@ impl Expedition {
         items: &ItemData,
         p: &mut lo_save::Profile,
         f: &Value,
+        now: f64,
+        log: &dyn Fn(&str),
     ) -> Vec<Msg> {
         if name == "ExpeditionShipListRequest" {
-            self.state(p);
+            self.state(p, now);
             let mut sids: Vec<String> = p.d["ships"]
                 .as_object()
                 .into_iter()
@@ -106,6 +270,103 @@ impl Expedition {
                 "ExpeditionShipListCommand".to_string(),
                 json!({"shipCommands": sids.iter().map(|sid| self.ship_cmd(items, p, sid)).collect::<Vec<_>>()}),
             )];
+        }
+        if name == "ExpeditionInfoRequest" {
+            return vec![self.info_cmd(p, now)];
+        }
+        if name == "ExpeditionResetRequest" {
+            self.state(p, now);
+            if let Some(s) = p.d["pve"]["echoes"].as_object_mut() {
+                s.insert("level".into(), json!(1));
+                s.insert("roster".into(), json!([]));
+                s.insert("none".into(), json!([]));
+                s.insert("order".into(), json!({}));
+                s.insert("run".into(), json!(false));
+            }
+            p.mark_dirty();
+            log("   Echoes reset");
+            return vec![self.info_cmd(p, now)];
+        }
+        if name == "ExpeditionBuyTicketRequest" {
+            self.state(p, now);
+            let price = self.d["ticket_price"].as_i64().unwrap_or(0);
+            let money = p.d["pilot"]
+                .get("uridium")
+                .and_then(Value::as_f64)
+                .unwrap_or(0.0);
+            let ok = money >= price as f64;
+            let stack = if ok {
+                json!({"_": "BaseStackCommand", "type": 0, "enumBaseKey": 0, "stringBasekey": "", "argsList": []})
+            } else {
+                shop.stack_msg("eqt_error_generic")
+            };
+            let mut out = vec![(
+                "ExpeditionBuyTicketCommand".to_string(),
+                json!({"result": ok, "stack": stack}),
+            )];
+            if ok {
+                crate::ranks::gain_currency(
+                    p,
+                    "uridium",
+                    -price,
+                    Some("buy_expedition_ticket"),
+                    "",
+                );
+                let ticket = self.d["ticket"].as_str().unwrap_or("");
+                crate::ranks::add_resource(items, p, ticket, 1);
+                out.extend(shop.money_msgs(items, p));
+            }
+            out.push(self.info_cmd(p, now));
+            return out;
+        }
+        if name == "ExpeditionJumpTargetLevelRequest" {
+            self.state(p, now);
+            let target = f
+                .get("jumpTargetLevel")
+                .and_then(Value::as_i64)
+                .unwrap_or(0);
+            let top = p.d["pve"]["echoes"]["highest"].as_i64().unwrap_or(0);
+            let level = p.d["pve"]["echoes"]["level"].as_i64().unwrap_or(1);
+            let targets: Vec<i64> = self.d["jump"]["targets"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_i64)
+                .collect();
+            let cost = self.d["jump"]["cost_block"].as_i64().unwrap_or(0) * ((target - 1) / 5);
+            let money = p.d["pilot"]
+                .get("uridium")
+                .and_then(Value::as_f64)
+                .unwrap_or(0.0);
+            let mut ok = targets.contains(&target) && level < target && target <= top;
+            if ok && money >= cost as f64 {
+                crate::ranks::gain_currency(p, "uridium", -cost, Some("expedition_jump"), "");
+                if let Some(s) = p.d["pve"]["echoes"].as_object_mut() {
+                    s.insert("level".into(), json!(target));
+                }
+                p.mark_dirty();
+                log(&format!("   Echoes: skipped to level {target} ({cost} U)"));
+            } else {
+                ok = false;
+            }
+            let stack = if ok {
+                json!({"_": "BaseStackCommand", "type": 0, "enumBaseKey": 0, "stringBasekey": "", "argsList": []})
+            } else {
+                shop.stack_msg("eqt_error_generic")
+            };
+            let mut out = vec![(
+                "ExpeditionJumpTargetLevelCommand".to_string(),
+                json!({"result": ok, "stack": stack}),
+            )];
+            if !ok {
+                let (n, f) = items.legacy("0|A|STM|eqt_error_generic");
+                out.push((n.to_string(), f));
+            }
+            if ok {
+                out.extend(shop.money_msgs(items, p));
+            }
+            out.push(self.info_cmd(p, now));
+            return out;
         }
         if name == "ExpeditionSelectShipRequest" {
             let ids = f
