@@ -244,6 +244,9 @@ fn main() {
                 let mut rng = lo_core::pyrandom::Random::new(q["seed"].as_i64().unwrap_or(0));
                 Value::Array(shop.inventory_items(&items, &modules, &mut p, &mut rng))
             }
+            "pet_view" => {
+                lo_game::pet::view(&items, &settings, &mut p, q["now"].as_f64().unwrap_or(0.0))
+            }
             other => {
                 eprintln!("unknown op {other:?}");
                 std::process::exit(2);

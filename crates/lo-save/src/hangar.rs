@@ -80,6 +80,11 @@ impl Profile {
             .unwrap_or_default()
     }
 
+    /// A ship's P.E.T. config: slot -> fitted item ids (`pet_config`).
+    pub fn pet_config(&mut self, cid: Option<&str>, sid: Option<&str>) -> Map<String, Value> {
+        self.section("pet_config", cid, sid)
+    }
+
     /// A ship's config: slot -> fitted item ids (`config`).
     pub fn config(&mut self, cid: Option<&str>, sid: Option<&str>) -> Map<String, Value> {
         self.section("configs", cid, sid)

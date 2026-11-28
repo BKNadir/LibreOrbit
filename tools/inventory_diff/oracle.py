@@ -108,6 +108,10 @@ for q in queries:
         ans = shop(p).drone_views()
     elif op == 'inventory_items':
         ans = shop(p).inventory_items()
+    elif op == 'pet_view':
+        import pet as PETM
+        PETM.time.time = lambda now=q['now']: now
+        ans = PETM.Pet(p).view()
     else:
         raise SystemExit('unknown op %r' % op)
     out.append(ans)

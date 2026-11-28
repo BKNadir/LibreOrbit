@@ -252,6 +252,25 @@ def main():
         qs.append({'op': 'inventory_items', 'profile': doc, 'seed': 42})
         if '1' in doc.get('ships', {}):
             qs.append({'op': 'designs', 'profile': doc})
+    pet_doc = {
+        'pilot': {'userId': 7},
+        'pet': {'name': 'Rex', 'level': 5, 'ep': 1000, 'hp': 30000, 'fuel': 500,
+                'slot': {'lasers': 2, 'generators': 2, 'gears': 1,
+                         'protocols': 1, 'heat': 0},
+                'hp_upgrade': 1, 'heat': 0.0, 'heat_time': 1000000.0},
+        'items': {'1': 'equipment_weapon_laser_lf-3', '2': protocol0},
+        'ships': {'1': {'lootId': 'ship_goliath', 'active_config': '1', 'hangarId': 1,
+                        'configs': {},
+                        'pet_config': {'1': {'lasers': [1], 'generators': [],
+                                             'gears': [], 'protocols': [2],
+                                             'visual': [], 'heat': []}}}},
+        'active_ship': '1', 'item_level': {'2': 1},
+        'ship': {'cargoSpaceMax': 1500}, 'item_id': {},
+        'drones': [], 'formations': [], 'ores': [], 'ammunition': {},
+        'other_items': {}, 'technology': {}, 'equipment': {},
+    }
+    for doc in (pet_doc, profiles(ore0)[0]):
+        qs.append({'op': 'pet_view', 'profile': doc, 'now': 1000000.0})
     needs = [
         {'currency_credits': 10},
         {'currency_credits': 1000},

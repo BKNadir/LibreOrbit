@@ -198,6 +198,288 @@ pub fn login_msgs(items: &ItemData, settings: &Settings, p: &mut Profile, now: f
     out
 }
 
+fn pet_levels(items: &ItemData) -> &[Value] {
+    pet(items)["levels"]
+        .as_array()
+        .map(Vec::as_slice)
+        .unwrap_or(&[])
+}
+
+fn level_row(items: &ItemData, level: i64) -> Value {
+    pet_levels(items)
+        .get(level.max(0) as usize)
+        .cloned()
+        .unwrap_or(json!({}))
+}
+
+/// The fitted item ids of a P.E.T. slot in the active config.
+fn config_ids(p: &mut Profile, slot: &str) -> Vec<i64> {
+    p.pet_config(None, None)
+        .get(slot)
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|i| num(i).map(|n| n as i64))
+        .collect()
+}
+
+fn loadout_loots(_items: &ItemData, p: &mut Profile, slot: &str) -> Vec<String> {
+    let ids = config_ids(p, slot);
+    let mut out = Vec::new();
+    for i in ids {
+        if let Some(loot) = p.d["items"].get(i.to_string()).and_then(Value::as_str) {
+            out.push(loot.to_string());
+        }
+    }
+    out
+}
+
+/// `at_level`: an item's value at level `lv` (lists are the levels' values).
+fn at_level_value(info: &Value, key: &str, lv: i64) -> f64 {
+    match info.get(key) {
+        Some(Value::Array(a)) => {
+            let idx = (lv.max(1).min(a.len() as i64) - 1).max(0) as usize;
+            a.get(idx).and_then(num).unwrap_or(0.0)
+        }
+        Some(v) => num(v).unwrap_or(0.0),
+        None => 0.0,
+    }
+}
+
+fn open_slots(items: &ItemData, p: &mut Profile, slot: &str) -> i64 {
+    if slot == "visual" {
+        return 1;
+    }
+    let bought = p.d["pet"]["slot"].get(slot).and_then(num).unwrap_or(0.0) as i64;
+    if slot == "generators" {
+        let mut worn = 0i64;
+        for (_, s) in p.d["ships"].as_object().into_iter().flatten() {
+            for (_, cfg) in s
+                .get("pet_config")
+                .and_then(Value::as_object)
+                .into_iter()
+                .flatten()
+            {
+                let n = cfg
+                    .get(slot)
+                    .and_then(Value::as_array)
+                    .map_or(0, |a| a.len()) as i64;
+                worn = worn.max(n);
+            }
+        }
+        return bought.max(worn);
+    }
+    let level = p.d["pet"].get("level").and_then(num).unwrap_or(0.0) as i64;
+    let row = level_row(items, level)["slot"]
+        .get(slot)
+        .and_then(num)
+        .unwrap_or(0.0) as i64;
+    bought.max(row)
+}
+
+fn slot_price(items: &ItemData, settings: &Settings, p: &mut Profile, slot: &str) -> i64 {
+    let n = open_slots(items, p, slot) as usize;
+    let petd = pet(items);
+    let prices = petd["slot_prices"].get(slot).and_then(Value::as_array);
+    let max = petd["max_slots"].get(slot).and_then(num).unwrap_or(0.0) as usize;
+    match prices {
+        Some(prices) if n < max.min(prices.len()) => settings
+            .price(
+                "service_price",
+                prices[n].as_i64().unwrap_or(0),
+                Some("pet"),
+            )
+            .max(1),
+        _ => 0,
+    }
+}
+
+fn rename_price(items: &ItemData, settings: &Settings) -> i64 {
+    settings.price(
+        "service_price",
+        pet(items)["rename_uridium"].as_i64().unwrap_or(0),
+        Some("pet"),
+    )
+}
+
+fn next_xp(items: &ItemData, p: &Profile) -> Value {
+    let level = p.d["pet"].get("level").and_then(num).unwrap_or(0.0) as usize;
+    let rows = pet_levels(items);
+    if level + 1 < rows.len() {
+        rows[level + 1]["ep"].clone()
+    } else {
+        p.d["pet"].get("ep").cloned().unwrap_or(json!(0))
+    }
+}
+
+/// `proto('hp')`: the AI-HP protocol's bonus (N.O.V.A. modifiers not ported).
+fn proto_hp(items: &ItemData, p: &mut Profile) -> f64 {
+    let ids = config_ids(p, "protocols");
+    let protocols = pet(items)["protocols"].clone();
+    let mut sum = 0.0;
+    for iid in ids {
+        let (loot, lv) = {
+            let Some(loot) = p.d["items"].get(iid.to_string()).and_then(Value::as_str) else {
+                continue;
+            };
+            let lv =
+                p.d.get("item_level")
+                    .and_then(|m| m.get(iid.to_string()))
+                    .and_then(num)
+                    .unwrap_or(0.0) as i64;
+            (loot.to_string(), lv)
+        };
+        if let Some(info) = protocols.get(loot.as_str()) {
+            sum += at_level_value(info, "hp", lv);
+        }
+    }
+    sum
+}
+
+fn per_heat(items: &ItemData, p: &Profile) -> f64 {
+    let s = p.ship(None);
+    let loot = s["lootId"].as_str().unwrap_or("");
+    let design = s.get("design").and_then(Value::as_str).unwrap_or("");
+    let row = &items.e["ships"][loot];
+    items.e["designs"]
+        .get(design)
+        .and_then(|o| o.get("per_heat"))
+        .or_else(|| row.get("per_heat"))
+        .and_then(num)
+        .unwrap_or(0.0)
+}
+
+fn heat_bonuses(items: &ItemData, p: &mut Profile, now: f64) -> serde_json::Map<String, Value> {
+    let rows = heat_rows(items);
+    let lv = heat_level(rows, heat(items, p, now));
+    let mut out: serde_json::Map<String, Value> = serde_json::Map::new();
+    for r in rows.iter().take(lv + 1).skip(1) {
+        for (k, v) in r["bonus"].as_object().into_iter().flatten() {
+            let cur = out.get(k).and_then(num).unwrap_or(0.0);
+            out.insert(k.clone(), json!(cur + v.as_f64().unwrap_or(0.0)));
+        }
+    }
+    let per = per_heat(items, p) * lv as f64;
+    if per != 0.0 {
+        for v in out.values_mut() {
+            let cur = v.as_f64().unwrap_or(0.0);
+            *v = json!(cur + per);
+        }
+        for k in [
+            "npc",
+            "pvp_damage",
+            "hp",
+            "shield_penetration",
+            "hit",
+            "evasion",
+        ] {
+            out.entry(k.to_string()).or_insert(json!(per));
+        }
+    }
+    out
+}
+
+fn hp_max(items: &ItemData, p: &mut Profile, now: f64) -> i64 {
+    let petd = pet(items);
+    let base = petd["hp"].as_f64().unwrap_or(0.0)
+        + petd["hp_upgrade"]["step"].as_f64().unwrap_or(0.0)
+            * p.d["pet"].get("hp_upgrade").and_then(num).unwrap_or(0.0);
+    let proto = proto_hp(items, p);
+    let heat_hp = heat_bonuses(items, p, now)
+        .get("hp")
+        .and_then(num)
+        .unwrap_or(0.0);
+    (base * (1.0 + proto + heat_hp)) as i64
+}
+
+/// `view()`: `HangarShipsCommand.petView` (the P.E.T. panel).
+pub fn view(items: &ItemData, settings: &Settings, p: &mut Profile, now: f64) -> Value {
+    let zeros: [(&str, Value); 25] = [
+        ("petHeatSlotPrice", json!(0)),
+        ("maxGearSlots", json!(0)),
+        ("petGearsSlotPrice", json!(0)),
+        ("rootId", json!("")),
+        ("petProtocolsSlotPrice", json!(0)),
+        ("maxFuel", json!(0)),
+        ("maxLaserSlots", json!(0)),
+        ("petRenamePrice", json!(0)),
+        ("maxHeatSlots", json!(0)),
+        ("expNextLevel", json!(0)),
+        ("shieldGenerators", json!(0)),
+        ("fuel", json!(0)),
+        ("hitPoints", json!(0)),
+        ("petGeneratorsSlotPrice", json!(0)),
+        ("petLasersSlotPrice", json!(0)),
+        ("exp", json!(0)),
+        ("maxHitPoints", json!(0)),
+        ("damageDistribution", json!(0)),
+        ("level", json!(0)),
+        ("maxDamageDistribution", json!(0)),
+        ("maxProtocolSlots", json!(0)),
+        ("lasers", json!(0)),
+        ("maxGeneratorSlots", json!(0)),
+        ("name", json!("")),
+        ("maxLasers", json!(0)),
+    ];
+    let mut base: serde_json::Map<String, Value> =
+        zeros.into_iter().map(|(k, v)| (k.to_string(), v)).collect();
+    if owned(p) {
+        let petd = pet(items);
+        let lasers = loadout_loots(items, p, "lasers");
+        let generators = loadout_loots(items, p, "generators");
+        let hp = hp_max(items, p, now);
+        let level = p.d["pet"].get("level").cloned().unwrap_or(json!(0));
+        let hit = p.d["pet"].get("hp").and_then(num).unwrap_or(0.0) as i64;
+        let fuel = p.d["pet"].get("fuel").and_then(num).unwrap_or(0.0) as i64;
+        let mut set = |k: &str, v: Value| {
+            base.insert(k.to_string(), v);
+        };
+        set("rootId", petd["loot"].clone());
+        set("name", p.d["pet"].get("name").cloned().unwrap_or(json!("")));
+        set("level", level);
+        set("exp", p.d["pet"].get("ep").cloned().unwrap_or(json!(0)));
+        set("expNextLevel", next_xp(items, p));
+        set("hitPoints", json!(hit));
+        set("maxHitPoints", json!(hp));
+        set("fuel", json!(fuel));
+        set("maxFuel", petd["max_fuel"].clone());
+        set("lasers", json!(lasers.len() as i64));
+        set("maxLasers", json!(open_slots(items, p, "lasers")));
+        set("shieldGenerators", json!(generators.len() as i64));
+        set("maxLaserSlots", json!(open_slots(items, p, "lasers")));
+        set(
+            "maxGeneratorSlots",
+            json!(open_slots(items, p, "generators")),
+        );
+        set("maxGearSlots", json!(open_slots(items, p, "gears")));
+        set("maxProtocolSlots", json!(open_slots(items, p, "protocols")));
+        set(
+            "petLasersSlotPrice",
+            json!(slot_price(items, settings, p, "lasers")),
+        );
+        set(
+            "petGeneratorsSlotPrice",
+            json!(slot_price(items, settings, p, "generators")),
+        );
+        set(
+            "petGearsSlotPrice",
+            json!(slot_price(items, settings, p, "gears")),
+        );
+        set(
+            "petProtocolsSlotPrice",
+            json!(slot_price(items, settings, p, "protocols")),
+        );
+        set("maxHeatSlots", json!(open_slots(items, p, "heat")));
+        set(
+            "petHeatSlotPrice",
+            json!(slot_price(items, settings, p, "heat")),
+        );
+        set("petRenamePrice", json!(rename_price(items, settings)));
+    }
+    base.insert("_".into(), json!("HangarShipPetView"));
+    Value::Object(base)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
