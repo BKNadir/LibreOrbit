@@ -833,175 +833,180 @@ doit être identique à `server/panel/ui/` d'OpenOrbit.
 
 ### 6.1 Interface du panneau (169 fichiers)
 
-- [ ] `bots.css`
-- [ ] `bots.js`
-- [ ] `de.json`
-- [ ] `es.json`
-- [ ] `fr.json`
-- [ ] `icon.ico`
-- [ ] `icon.png`
-- [ ] `images/bot_llm.webp`
-- [ ] `images/bot_login.webp`
-- [ ] `images/bot_mode_advanced.webp`
-- [ ] `images/bot_mode_normal.webp`
-- [ ] `images/bot_mode_simple.webp`
-- [ ] `images/bt_memory.webp`
-- [ ] `images/bt_personality.webp`
-- [ ] `images/bt_stats.webp`
-- [ ] `images/bt_thought.webp`
-- [ ] `images/clan_logo/clan_001.webp`
-- [ ] `images/clan_logo/clan_002.webp`
-- [ ] `images/clan_logo/clan_003.webp`
-- [ ] `images/clan_logo/clan_004.webp`
-- [ ] `images/clan_logo/clan_005.webp`
-- [ ] `images/clan_logo/clan_006.webp`
-- [ ] `images/clan_logo/clan_007.webp`
-- [ ] `images/clan_logo/clan_008.webp`
-- [ ] `images/clan_logo/clan_009.webp`
-- [ ] `images/clan_logo/clan_010.webp`
-- [ ] `images/clan_logo/clan_011.webp`
-- [ ] `images/clan_logo/clan_012.webp`
-- [ ] `images/clan_logo/clan_013.webp`
-- [ ] `images/clan_logo/clan_014.webp`
-- [ ] `images/clan_logo/clan_015.webp`
-- [ ] `images/clan_logo/clan_016.webp`
-- [ ] `images/clan_logo/clan_017.webp`
-- [ ] `images/clan_logo/clan_018.webp`
-- [ ] `images/clan_logo/clan_019.webp`
-- [ ] `images/clan_logo/clan_020.webp`
-- [ ] `images/clan_logo/clan_021.webp`
-- [ ] `images/clan_logo/clan_022.webp`
-- [ ] `images/clan_logo/clan_023.webp`
-- [ ] `images/clan_logo/clan_024.webp`
-- [ ] `images/clan_logo/clan_025.webp`
-- [ ] `images/clan_logo/clan_026.webp`
-- [ ] `images/clan_logo/clan_027.webp`
-- [ ] `images/clan_logo/clan_028.webp`
-- [ ] `images/clan_logo/clan_029.webp`
-- [ ] `images/clan_logo/clan_030.webp`
-- [ ] `images/clan_logo/clan_031.webp`
-- [ ] `images/clan_logo/clan_032.webp`
-- [ ] `images/clan_logo/clan_033.webp`
-- [ ] `images/clan_logo/clan_034.webp`
-- [ ] `images/clan_logo/clan_035.webp`
-- [ ] `images/clan_logo/clan_036.webp`
-- [ ] `images/clan_logo/clan_037.webp`
-- [ ] `images/clan_logo/clan_038.webp`
-- [ ] `images/clan_logo/clan_039.webp`
-- [ ] `images/clan_logo/clan_040.webp`
-- [ ] `images/clan_logo/clan_041.webp`
-- [ ] `images/clan_logo/clan_042.webp`
-- [ ] `images/clan_logo/clan_043.webp`
-- [ ] `images/clan_logo/clan_044.webp`
-- [ ] `images/clan_logo/clan_045.webp`
-- [ ] `images/clan_logo/clan_046.webp`
-- [ ] `images/clan_logo/clan_047.webp`
-- [ ] `images/clan_logo/clan_048.webp`
-- [ ] `images/clan_logo/clan_049.webp`
-- [ ] `images/clan_logo/clan_050.webp`
-- [ ] `images/clan_logo/clan_051.webp`
-- [ ] `images/clan_logo/clan_052.webp`
-- [ ] `images/clan_logo/clan_053.webp`
-- [ ] `images/clan_logo/clan_054.webp`
-- [ ] `images/clan_logo/clan_055.webp`
-- [ ] `images/clan_logo/clan_056.webp`
-- [ ] `images/clan_logo/clan_057.webp`
-- [ ] `images/clan_logo/clan_058.webp`
-- [ ] `images/clan_logo/clan_059.webp`
-- [ ] `images/clan_logo/clan_060.webp`
-- [ ] `images/company_eic.webp`
-- [ ] `images/company_mmo.webp`
-- [ ] `images/company_vru.webp`
-- [ ] `images/discord/oo_rp_badge_eic_r2.webp`
-- [ ] `images/discord/oo_rp_badge_mmo_r2.webp`
-- [ ] `images/discord/oo_rp_badge_vru_r2.webp`
-- [ ] `images/discord/oo_rp_logo.webp`
-- [ ] `images/discord/oo_rp_region_battle.webp`
-- [ ] `images/discord/oo_rp_region_eic.webp`
-- [ ] `images/discord/oo_rp_region_gate.webp`
-- [ ] `images/discord/oo_rp_region_mmo.webp`
-- [ ] `images/discord/oo_rp_region_upper.webp`
-- [ ] `images/discord/oo_rp_region_vru.webp`
-- [ ] `images/drone_coffee.webp`
-- [ ] `images/drone_editor.webp`
-- [ ] `images/drone_finished.webp`
-- [ ] `images/drone_folder.webp`
-- [ ] `images/drone_lang.webp`
-- [ ] `images/drone_lock.webp`
-- [ ] `images/drone_pilot.webp`
-- [ ] `images/drone_record.webp`
-- [ ] `images/drone_settings.webp`
-- [ ] `images/drone_welcome.webp`
-- [ ] `images/ed_alien_spawns.webp`
-- [ ] `images/ed_auction.webp`
-- [ ] `images/ed_boxes.webp`
-- [ ] `images/ed_economy.webp`
-- [ ] `images/ed_events.webp`
-- [ ] `images/ed_gates.webp`
-- [ ] `images/ed_general.webp`
-- [ ] `images/ed_maps.webp`
-- [ ] `images/ed_quests.webp`
-- [ ] `images/ed_shop.webp`
-- [ ] `images/emblem.webp`
-- [ ] `images/empty_event.webp`
-- [ ] `images/empty_save.webp`
-- [ ] `images/empty_world.webp`
-- [ ] `images/hdr_bots.webp`
-- [ ] `images/hdr_calendar.webp`
-- [ ] `images/hdr_client.webp`
-- [ ] `images/hdr_events.webp`
-- [ ] `images/hdr_friend.webp`
-- [ ] `images/hdr_panel.webp`
-- [ ] `images/hdr_play.webp`
-- [ ] `images/hdr_saves.webp`
-- [ ] `images/hdr_server.webp`
-- [ ] `images/hdr_settings.webp`
-- [ ] `images/hdr_world.webp`
-- [ ] `images/ke_ammunition.webp`
-- [ ] `images/ke_boosters.webp`
-- [ ] `images/ke_drones.webp`
-- [ ] `images/ke_hangar.webp`
-- [ ] `images/ke_inventory.webp`
-- [ ] `images/ke_maintenance.webp`
-- [ ] `images/ke_pet.webp`
-- [ ] `images/ke_pilot.webp`
-- [ ] `images/ke_sources.webp`
-- [ ] `images/map_in.webp`
-- [ ] `images/map_portal.webp`
-- [ ] `images/map_quest_giver.webp`
-- [ ] `images/map_safe.webp`
-- [ ] `images/map_station.webp`
-- [ ] `images/no_connection.webp`
-- [ ] `images/scene_hangar.webp`
-- [ ] `images/scene_space.webp`
-- [ ] `images/source_credits.webp`
-- [ ] `images/source_experience.webp`
-- [ ] `images/source_honor.webp`
-- [ ] `images/source_level.webp`
-- [ ] `images/source_uridium.webp`
-- [ ] `images/world_crimson.webp`
-- [ ] `images/world_crystal.webp`
-- [ ] `images/world_ice.webp`
-- [ ] `images/world_mining.webp`
-- [ ] `images/world_nebula.webp`
-- [ ] `images/world_standard.webp`
-- [ ] `images/world_toxic.webp`
-- [ ] `images/world_void.webp`
-- [ ] `images/zemin_hero.webp`
-- [ ] `images/zemin_sihirbaz.webp`
-- [ ] `index.html`
-- [ ] `panel.css`
-- [ ] `panel.js`
-- [ ] `pilot.css`
-- [ ] `pilot.js`
-- [ ] `pl.json`
-- [ ] `pt.json`
-- [ ] `ru.json`
-- [ ] `saves.css`
-- [ ] `saves.js`
-- [ ] `tr.json`
-- [ ] `world_editor.css`
-- [ ] `world_editor.js`
+Coché quand le fichier de `frontend/openorbit/` est identique à `server/panel/ui/` (comparaison octet par octet);
+cette copie n'est pas versionnée.
+
+- [x] `bots.css`
+- [x] `bots.js`
+- [x] `de.json`
+- [x] `es.json`
+- [x] `fr.json`
+- [x] `icon.ico`
+- [x] `icon.png`
+- [x] `images/bot_llm.webp`
+- [x] `images/bot_login.webp`
+- [x] `images/bot_mode_advanced.webp`
+- [x] `images/bot_mode_normal.webp`
+- [x] `images/bot_mode_simple.webp`
+- [x] `images/bt_memory.webp`
+- [x] `images/bt_personality.webp`
+- [x] `images/bt_stats.webp`
+- [x] `images/bt_thought.webp`
+- [x] `images/clan_logo/clan_001.webp`
+- [x] `images/clan_logo/clan_002.webp`
+- [x] `images/clan_logo/clan_003.webp`
+- [x] `images/clan_logo/clan_004.webp`
+- [x] `images/clan_logo/clan_005.webp`
+- [x] `images/clan_logo/clan_006.webp`
+- [x] `images/clan_logo/clan_007.webp`
+- [x] `images/clan_logo/clan_008.webp`
+- [x] `images/clan_logo/clan_009.webp`
+- [x] `images/clan_logo/clan_010.webp`
+- [x] `images/clan_logo/clan_011.webp`
+- [x] `images/clan_logo/clan_012.webp`
+- [x] `images/clan_logo/clan_013.webp`
+- [x] `images/clan_logo/clan_014.webp`
+- [x] `images/clan_logo/clan_015.webp`
+- [x] `images/clan_logo/clan_016.webp`
+- [x] `images/clan_logo/clan_017.webp`
+- [x] `images/clan_logo/clan_018.webp`
+- [x] `images/clan_logo/clan_019.webp`
+- [x] `images/clan_logo/clan_020.webp`
+- [x] `images/clan_logo/clan_021.webp`
+- [x] `images/clan_logo/clan_022.webp`
+- [x] `images/clan_logo/clan_023.webp`
+- [x] `images/clan_logo/clan_024.webp`
+- [x] `images/clan_logo/clan_025.webp`
+- [x] `images/clan_logo/clan_026.webp`
+- [x] `images/clan_logo/clan_027.webp`
+- [x] `images/clan_logo/clan_028.webp`
+- [x] `images/clan_logo/clan_029.webp`
+- [x] `images/clan_logo/clan_030.webp`
+- [x] `images/clan_logo/clan_031.webp`
+- [x] `images/clan_logo/clan_032.webp`
+- [x] `images/clan_logo/clan_033.webp`
+- [x] `images/clan_logo/clan_034.webp`
+- [x] `images/clan_logo/clan_035.webp`
+- [x] `images/clan_logo/clan_036.webp`
+- [x] `images/clan_logo/clan_037.webp`
+- [x] `images/clan_logo/clan_038.webp`
+- [x] `images/clan_logo/clan_039.webp`
+- [x] `images/clan_logo/clan_040.webp`
+- [x] `images/clan_logo/clan_041.webp`
+- [x] `images/clan_logo/clan_042.webp`
+- [x] `images/clan_logo/clan_043.webp`
+- [x] `images/clan_logo/clan_044.webp`
+- [x] `images/clan_logo/clan_045.webp`
+- [x] `images/clan_logo/clan_046.webp`
+- [x] `images/clan_logo/clan_047.webp`
+- [x] `images/clan_logo/clan_048.webp`
+- [x] `images/clan_logo/clan_049.webp`
+- [x] `images/clan_logo/clan_050.webp`
+- [x] `images/clan_logo/clan_051.webp`
+- [x] `images/clan_logo/clan_052.webp`
+- [x] `images/clan_logo/clan_053.webp`
+- [x] `images/clan_logo/clan_054.webp`
+- [x] `images/clan_logo/clan_055.webp`
+- [x] `images/clan_logo/clan_056.webp`
+- [x] `images/clan_logo/clan_057.webp`
+- [x] `images/clan_logo/clan_058.webp`
+- [x] `images/clan_logo/clan_059.webp`
+- [x] `images/clan_logo/clan_060.webp`
+- [x] `images/company_eic.webp`
+- [x] `images/company_mmo.webp`
+- [x] `images/company_vru.webp`
+- [x] `images/discord/oo_rp_badge_eic_r2.webp`
+- [x] `images/discord/oo_rp_badge_mmo_r2.webp`
+- [x] `images/discord/oo_rp_badge_vru_r2.webp`
+- [x] `images/discord/oo_rp_logo.webp`
+- [x] `images/discord/oo_rp_region_battle.webp`
+- [x] `images/discord/oo_rp_region_eic.webp`
+- [x] `images/discord/oo_rp_region_gate.webp`
+- [x] `images/discord/oo_rp_region_mmo.webp`
+- [x] `images/discord/oo_rp_region_upper.webp`
+- [x] `images/discord/oo_rp_region_vru.webp`
+- [x] `images/drone_coffee.webp`
+- [x] `images/drone_editor.webp`
+- [x] `images/drone_finished.webp`
+- [x] `images/drone_folder.webp`
+- [x] `images/drone_lang.webp`
+- [x] `images/drone_lock.webp`
+- [x] `images/drone_pilot.webp`
+- [x] `images/drone_record.webp`
+- [x] `images/drone_settings.webp`
+- [x] `images/drone_welcome.webp`
+- [x] `images/ed_alien_spawns.webp`
+- [x] `images/ed_auction.webp`
+- [x] `images/ed_boxes.webp`
+- [x] `images/ed_economy.webp`
+- [x] `images/ed_events.webp`
+- [x] `images/ed_gates.webp`
+- [x] `images/ed_general.webp`
+- [x] `images/ed_maps.webp`
+- [x] `images/ed_quests.webp`
+- [x] `images/ed_shop.webp`
+- [x] `images/emblem.webp`
+- [x] `images/empty_event.webp`
+- [x] `images/empty_save.webp`
+- [x] `images/empty_world.webp`
+- [x] `images/hdr_bots.webp`
+- [x] `images/hdr_calendar.webp`
+- [x] `images/hdr_client.webp`
+- [x] `images/hdr_events.webp`
+- [x] `images/hdr_friend.webp`
+- [x] `images/hdr_panel.webp`
+- [x] `images/hdr_play.webp`
+- [x] `images/hdr_saves.webp`
+- [x] `images/hdr_server.webp`
+- [x] `images/hdr_settings.webp`
+- [x] `images/hdr_world.webp`
+- [x] `images/ke_ammunition.webp`
+- [x] `images/ke_boosters.webp`
+- [x] `images/ke_drones.webp`
+- [x] `images/ke_hangar.webp`
+- [x] `images/ke_inventory.webp`
+- [x] `images/ke_maintenance.webp`
+- [x] `images/ke_pet.webp`
+- [x] `images/ke_pilot.webp`
+- [x] `images/ke_sources.webp`
+- [x] `images/map_in.webp`
+- [x] `images/map_portal.webp`
+- [x] `images/map_quest_giver.webp`
+- [x] `images/map_safe.webp`
+- [x] `images/map_station.webp`
+- [x] `images/no_connection.webp`
+- [x] `images/scene_hangar.webp`
+- [x] `images/scene_space.webp`
+- [x] `images/source_credits.webp`
+- [x] `images/source_experience.webp`
+- [x] `images/source_honor.webp`
+- [x] `images/source_level.webp`
+- [x] `images/source_uridium.webp`
+- [x] `images/world_crimson.webp`
+- [x] `images/world_crystal.webp`
+- [x] `images/world_ice.webp`
+- [x] `images/world_mining.webp`
+- [x] `images/world_nebula.webp`
+- [x] `images/world_standard.webp`
+- [x] `images/world_toxic.webp`
+- [x] `images/world_void.webp`
+- [x] `images/zemin_hero.webp`
+- [x] `images/zemin_sihirbaz.webp`
+- [x] `index.html`
+- [x] `panel.css`
+- [x] `panel.js`
+- [x] `pilot.css`
+- [x] `pilot.js`
+- [x] `pl.json`
+- [x] `pt.json`
+- [x] `ru.json`
+- [x] `saves.css`
+- [x] `saves.js`
+- [x] `tr.json`
+- [x] `world_editor.css`
+- [x] `world_editor.js`
+
+Fichiers identiques : **169 / 169**.
 
 ### 6.2 Client de jeu (`DarkOrbit_Version1.1.119`, 31 entrées à la racine)
 

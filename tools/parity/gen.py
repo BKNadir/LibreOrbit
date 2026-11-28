@@ -281,10 +281,25 @@ def main():
     a('Copie locale dans `frontend/openorbit/` (ignorée par git, voir `.gitignore`). Chaque fichier ci-dessous')
     a('doit être identique à `server/panel/ui/` d\'OpenOrbit.')
     a('')
+    local = os.path.join(ROOT, 'frontend', 'openorbit')
+    same = 0
     a(f'### 6.1 Interface du panneau ({len(front_files())} fichiers)')
     a('')
+    a('Coché quand le fichier de `frontend/openorbit/` est identique à `server/panel/ui/` (comparaison octet par octet);')
+    a("cette copie n'est pas versionnée.")
+    a('')
     for f in front_files():
-        a(f'- {TODO} `{f}`')
+        ref = os.path.join(SERVER, 'panel', 'ui', f)
+        mine = os.path.join(local, f)
+        try:
+            equal = os.path.isfile(mine) and open(ref, 'rb').read() == open(mine, 'rb').read()
+        except OSError:
+            equal = False
+        if equal:
+            same += 1
+        a(f'- {TICK if equal else TODO} `{f}`')
+    a('')
+    a(f'Fichiers identiques : **{same} / {len(front_files())}**.')
     a('')
     entries = client_entries()
     a(f'### 6.2 Client de jeu (`DarkOrbit_Version1.1.119`, {len(entries)} entrées à la racine)')

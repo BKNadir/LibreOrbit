@@ -312,6 +312,12 @@ enregistrement de l'emplacement, historique) et réponse `HangarShipUnlockSlotCo
 Vérifié : sans P.E.T., le renommage (`resultId 0`, nom vide) et le déblocage (prix à 0, refus, journal) sont identiques
 au fork. Les chemins avec P.E.T. restent à comparer.
 
+## Front (copie locale)
+
+`frontend/openorbit/` contient la copie de `server/panel/ui/` ; `tools/parity/gen.py` compare chaque fichier octet par
+octet et coche dans `PARITY.md` ceux qui sont identiques. Résultat : **169 / 169**. La copie est ignorée par git
+(`/frontend/`), jamais commitée ; `libreorbit panel` la sert.
+
 ## Monde de la carte (premier morceau)
 
 `lo_game::world` reprend le début de `world.py` : à la première `ReadyRequest`, les aliens de la carte (`npc.json`,
