@@ -386,6 +386,10 @@ fn main() {
                 let id: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
                 p.send(Struct::new("BlackListDeleteRequest").with("blackUserId", id));
             }
+            "rename" => p.send(
+                Struct::new("InternalPilotBioUpdateUserNameRequest")
+                    .with("userName", parts.get(1).copied().unwrap_or("")),
+            ),
             "bio_card" => {
                 p.send(Struct::new("InternalPilotBioRequest").with("userId", 100000001i64))
             }

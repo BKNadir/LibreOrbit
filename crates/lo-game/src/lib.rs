@@ -2025,6 +2025,96 @@ impl Session {
                 };
                 self.send_bundle(msgs, "pilot card").await
             }
+            "InternalPilotBioUpdateUserNameRequest" => {
+                // the pilot's name (game.rename): 4-20 characters, printable, no banned names, 48 h apart with the setting on
+                let name = d.msg.str("userName").unwrap_or("").trim().to_string();
+                let now = lo_core::pytime::now();
+                let (reply, changed) = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let last =
+                        p.d.get("name_change")
+                            .and_then(lo_save::hangar::num)
+                            .unwrap_or(0.0);
+                    let illegal = name.chars().any(|c| NAME_ILLEGAL.contains(c));
+                    let why = if !(4..=20).contains(&name.chars().count()) {
+                        Some("change_pilotname_error_signs_number")
+                    } else if illegal || name.contains("--") || name.chars().any(char::is_control) {
+                        Some("change_pilotname_error_signs_illegal")
+                    } else if name_banned(&name) {
+                        Some("name_banned")
+                    } else if game.settings.switch("clan_cooldown") && now - last < 48.0 * 3600.0 {
+                        Some("name_cooldown")
+                    } else {
+                        None
+                    };
+                    match why {
+                        None => {
+                            if let Some(pl) = p.d["pilot"].as_object_mut() {
+                                pl.insert("userName".into(), json!(name));
+                            }
+                            p.d["name_change"] = json!(now);
+                            p.mark_dirty();
+                            game.log(&format!("   pilot name: {name}"));
+                            (
+                                json!({"_": "InternalPilotBioUpdateResultsCommand", "success": true,
+                                       "baseStackCommand": game.shop.stack_msg("change_pilotname_success")}),
+                                true,
+                            )
+                        }
+                        Some(w) => {
+                            game.log(&format!(
+                                "   pilot name not changed: {} ({w})",
+                                py_repr(&name)
+                            ));
+                            let raw = match w {
+                                "name_banned" => Some("This Pilot name is not permitted."),
+                                // the fork's English text, the last change's date filled in
+                                "name_cooldown" => Some(
+                                    "You can only rename your Pilot once every 48 hours. (Your last name change: %DATETIME%)",
+                                ),
+                                _ => None,
+                            };
+                            let stack = match raw {
+                                Some(text) => {
+                                    let when = lo_core::pytime::localtime(last.floor() as i64)
+                                        .map(|t| t.at.format("%d.%m.%Y %H:%M").to_string())
+                                        .unwrap_or_default();
+                                    json!({"_": "BaseStackCommand", "type": 1, "enumBaseKey": 0,
+                                           "stringBasekey": text.replace("%DATETIME%", &when),
+                                           "argsList": []})
+                                }
+                                None => game.shop.stack_msg(w),
+                            };
+                            (
+                                json!({"_": "InternalPilotBioUpdateResultsCommand", "success": false,
+                                       "baseStackCommand": stack}),
+                                false,
+                            )
+                        }
+                    }
+                };
+                if changed {
+                    let chat = self
+                        .game
+                        .chat
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .clone();
+                    if let Some(chat) = chat {
+                        let uid = {
+                            let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                            p.user_id().unwrap_or(0).to_string()
+                        };
+                        chat.update_user(Some(&uid), Some(&name), None).await;
+                    }
+                }
+                self.send_bundle(
+                    vec![("InternalPilotBioUpdateResultsCommand".to_string(), reply)],
+                    "pilot card: name",
+                )
+                .await
+            }
             "InternalPilotBioUpdateRequest" => {
                 // the pilot card's saved fields (the status text keeps its own request)
                 let f = d.msg.to_json(true);
@@ -2599,4 +2689,53 @@ impl Session {
         }
         Ok(())
     }
+}
+
+/// Characters a pilot name rejects (`NAME_ILLEGAL`).
+const NAME_ILLEGAL: &str = " <>@+'\"&%;/\\?|";
+
+/// Python's `repr()` of a string (single quotes unless it holds one).
+fn py_repr(s: &str) -> String {
+    let esc = s.replace('\\', "\\\\").replace('\'', "\\'");
+    if s.contains('\'') && !s.contains('"') {
+        format!("\"{s}\"")
+    } else {
+        format!("'{esc}'")
+    }
+}
+
+/// `clan.is_banned`: staff names, racist or obscene words after folding look-alike digits.
+fn name_banned(name: &str) -> bool {
+    const BANNED: [&str; 15] = [
+        "admin",
+        "moderator",
+        "gamemaster",
+        "support",
+        "bigpoint",
+        "darkorbit",
+        "communitymanager",
+        "nazi",
+        "hitler",
+        "nigger",
+        "orospu",
+        "sikis",
+        "amcik",
+        "fuck",
+        "porn",
+    ];
+    let folded: String = name
+        .to_lowercase()
+        .chars()
+        .map(|c| match c {
+            '0' => 'o',
+            '1' => 'l',
+            '3' => 'e',
+            '4' => 'a',
+            '5' => 's',
+            '7' => 't',
+            c => c,
+        })
+        .filter(|c| c.is_alphanumeric())
+        .collect();
+    BANNED.iter().any(|w| folded.contains(w)) || folded == "gm" || folded == "mod" || folded == "cm"
 }

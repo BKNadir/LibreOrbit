@@ -778,6 +778,22 @@ impl Chat {
         }
     }
 
+    /// `update_user`: the fields of a logged-in connection (`Chat.update_user`).
+    pub async fn update_user(
+        &self,
+        who: Option<&str>,
+        user_id: Option<&str>,
+        clan_tag: Option<&str>,
+    ) {
+        let mut conns = self.conns.lock().await;
+        for c in conns.values_mut() {
+            let Some(serde_json::Value::Object(u)) = c.user.as_mut() else {
+                continue;
+            };
+            c_user_update(u, who, user_id, clan_tag);
+        }
+    }
+
     /// `announcement`: a system message to the rooms of a type (`who`: the player's id, or everyone logged in).
     pub async fn announcement(&self, text: &str, room_type: &str, who: Option<&str>) {
         let text = text.replace('|', "/");
@@ -835,6 +851,24 @@ fn system_user() -> Value {
         "factionId": "0",
         "instanceId": "1",
     })
+}
+
+/// The connection's user fields a rename or a clan change updates.
+fn c_user_update(
+    u: &mut serde_json::Map<String, serde_json::Value>,
+    who: Option<&str>,
+    user_id: Option<&str>,
+    clan_tag: Option<&str>,
+) {
+    if who.is_some() && who != u.get("id").and_then(serde_json::Value::as_str) {
+        return;
+    }
+    if let Some(n) = user_id {
+        u.insert("userId".into(), serde_json::json!(n));
+    }
+    if let Some(t) = clan_tag {
+        u.insert("clanTag".into(), serde_json::json!(t));
+    }
 }
 
 /// Starts the chat server on `address:port` (0 chooses the port) -> the port and the server, or `None`.

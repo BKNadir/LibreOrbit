@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **92 / 295** cases cochées, soit **87 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **93 / 295** cases cochées, soit **88 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **3 / 6** clés faites.
 - Modules Python : **12 complets**, 15 partiels,
   88 à faire.
@@ -186,7 +186,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `InternalPilotBioRequest` — `tools/game_diff` bio_card (carte enregistrée + champs du profil + rang, identique octet pour octet ; `play_sec` mis à jour)
 - [x] `InternalPilotBioUpdateRequest` — `tools/game_diff` bio_update (`pilot_bio` identique, le texte de statut conservé)
 - [x] `InternalPilotBioUpdateStatusRequest` — `tools/game_diff` bio_status (réponse identique, texte limité à 200)
-- [ ] `InternalPilotBioUpdateUserNameRequest`
+- [x] `InternalPilotBioUpdateUserNameRequest` — `tools/game_diff` rename (nom court, nom interdit, succès, délai de 48 h : quatre réponses identiques octet pour octet)
 - [ ] `JumpRequest`
 - [ ] `KillScreenRepairRequest`
 - [x] `LogbookDataListRequest` — `tools/game_diff` logbook (page 0 identique)

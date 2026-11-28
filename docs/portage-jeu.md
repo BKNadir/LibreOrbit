@@ -270,6 +270,17 @@ fenêtre de saut `ship_warp` et à Plutus, non portées ; la notification doubl�
 ready,button:settings,logout_cancel,logout,wait:7"` — mêmes lignes de journal, `0|t` et `0|l` reçus, et déconnexion
 5 s après `logout` des deux côtés.
 
+## Fiche du pilote, renommage (`InternalPilotBioUpdateUserNameRequest`)
+
+`rename` reprend `game.rename` : nom de 4 à 20 caractères, caractères interdits (`<>@+'"&%;/\?|` et espace), `--`,
+contrôles, noms interdits (liste de `clan.is_banned`, chiffres repliés en lettres), nom d'un autre joueur ou membre de
+clan (personne d'autre en solo), puis le délai de 48 h si `clan_cooldown` est actif. Succès : nom écrit, date
+enregistrée, tchat mis à jour, `change_pilotname_success` ; refus : texte brut anglais de `REASONS` pour
+`name_banned`/`name_cooldown` (avec la date du dernier changement) ou `BaseStackCommand` pour les autres. Le texte
+turc suivra avec la langue du tchat. Vérification : `tools/game_diff … "version,login,ready,rename:ab,
+rename:admin,rename:NewName,rename:SecondName"` — quatre réponses identiques octet pour octet et mêmes lignes de
+journal.
+
 ## Fiche du pilote, carte (`InternalPilotBioRequest`)
 
 La carte enregistrée (`Templates.response`) est fusionnée avec les champs enregistrés de `pilot_bio` et le rang du
