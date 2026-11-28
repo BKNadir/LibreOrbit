@@ -499,6 +499,11 @@ classe inconnue (journal `no Disassembly: <classe> item <id>` sans réponse), ob
 atteindre un niveau tant que l'onglet Upgrade ne l'est pas, et la branche le dit dans `gs.log` plutôt que de
 l'approximer.
 
+À faire, noté : les requêtes `AssemblyBuildRequest` / `AssemblyCollectRequest` / `AssemblySkipRequest` portant une
+clé `upgrade_…` sont aujourd'hui traitées par l'Assembly (ligne de recette « à faire »), alors que le fork les passe
+à `upgrades.py`. Il faut les router vers l'onglet Upgrade (build/collect/skip, `item_msgs`, `upgrade_payé`) avant de
+cocher ces trois cases de `PARITY.md`.
+
 Vérification : `tools/game_diff … "version,login,ready,disassemble:disassemble_disassemble-class0:98780928,
 disassemble:disassemble_disassemble-class0:98780929,disassemble:bogus:98780929,disassemble:disassemble_disassemble-
 class0:0"` — les quatre réponses (2 messages/105 octets, 1/54, aucune, 1/54) et les quatre lignes de journal sont
