@@ -19,8 +19,31 @@ pub fn module_of(name: &str) -> Option<&'static str> {
     }
 }
 
+/// The window fields a `UIWindowUpdateRequest` writes (`WINDOW_KEYS`).
+pub const WINDOW_KEYS: [&str; 5] = ["posX", "posY", "width", "height", "maximized"];
+
 /// `Profile.apply`: writes the request into the profile; false for a request it does not handle.
 pub fn apply(p: &mut Profile, name: &str, f: &Value) -> bool {
+    if name == "UIWindowUpdateRequest" {
+        let item = f.get("itemId").and_then(Value::as_str);
+        for bar in p.d["ui"]["featureBars"]
+            .as_array_mut()
+            .into_iter()
+            .flatten()
+        {
+            for it in bar["featureBarItems"].as_array_mut().into_iter().flatten() {
+                if it.get("itemId").and_then(Value::as_str) == item {
+                    for k in WINDOW_KEYS {
+                        if let Some(v) = f.get(k) {
+                            it[k] = v.clone();
+                        }
+                    }
+                }
+            }
+        }
+        p.mark_dirty();
+        return true;
+    }
     let Some(key) = module_of(name) else {
         return false;
     };

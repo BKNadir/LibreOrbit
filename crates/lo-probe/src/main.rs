@@ -280,6 +280,24 @@ fn main() {
             "quest_settings" => {
                 p.send(Struct::new("QuestSettingsRequest").with("showFinished", true))
             }
+            "window_update" => {
+                // window_update:<itemId>:<maximized 1|0>
+                let item = parts.get(1).copied().unwrap_or("");
+                let max = parts.get(2).copied() == Some("1");
+                p.send(
+                    Struct::new("UIWindowUpdateRequest")
+                        .with("itemId", item)
+                        .with("posX", 10i32)
+                        .with("posY", 20i32)
+                        .with("width", 800i32)
+                        .with("height", 600i32)
+                        .with("maximized", max),
+                );
+            }
+            "quest_privilege" => {
+                let qid: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
+                p.send(Struct::new("QuestPrivilegeRequest").with("questId", qid));
+            }
             "daily_info" => p.send(Struct::new("DailyLoginRewardDayRequest")),
             "daily_claim" => p.send(Struct::new("DailyLoginClaimTodayRequest")),
             "quest_info" => {

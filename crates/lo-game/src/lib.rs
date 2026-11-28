@@ -1729,6 +1729,25 @@ impl Session {
                 };
                 self.send_bundle(msgs, "daily login: reward").await
             }
+            "UIWindowUpdateRequest" => {
+                // a window moved, resized or closed: the interface layout is written (event windows are not ported)
+                let f = d.msg.to_json(true);
+                {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    settings_requests::apply(&mut p, name, &f);
+                }
+                self.game.log("   profile written: UIWindowUpdateRequest");
+                Ok(())
+            }
+            "QuestPrivilegeRequest" => {
+                // the quest window's privilege check, quietly (no log line in the fork)
+                let qid = d.msg.int("questId").unwrap_or(0);
+                self.send_quiet(vec![(
+                    "QuestPrivilegeCommand".to_string(),
+                    json!({"questId": qid}),
+                )])
+            }
             "QuestInfoRequest" => {
                 // the quest window's definition, quietly (no log line in the fork)
                 let msgs = {

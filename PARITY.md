@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **63 / 292** cases cochées, soit **58 / 279** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **65 / 292** cases cochées, soit **60 / 279** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **3 / 6** clés faites.
 - Modules Python : **10 complets**, 15 partiels,
   89 à faire.
@@ -202,7 +202,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `QuestGiverWindowClosedRequest` — aucune réponse ni journal, comme le fork
 - [x] `QuestInfoRequest` — `tools/game_diff` quest_info (définitions identiques octet pour octet, envoi silencieux)
 - [x] `QuestListRequest` — `tools/game_diff` quest_list (liste identique octet pour octet)
-- [ ] `QuestPrivilegeRequest`
+- [x] `QuestPrivilegeRequest` — `tools/game_diff` quest_privilege (`QuestPrivilegeCommand` identique, envoi silencieux)
 - [x] `QuestSettingsRequest` — `tools/game_diff` quest_settings (profil identique, liste des quêtes silencieuse)
 - [ ] `RankRewardRequest`
 - [x] `ReadyRequest` — `tools/game_diff` ready
@@ -270,7 +270,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `QualitySettingsRequest` — `tools/game_diff` settings (profil identique)
 - [x] `QuestSettingsRequest` — `tools/game_diff` quest_settings (profil identique, liste des quêtes silencieuse)
 - [x] `ResetSettingsRequest` — `tools/game_diff` reset_settings (touches du seed, identiques dans les deux profils)
-- [ ] `UIWindowUpdateRequest`
+- [x] `UIWindowUpdateRequest` — `tools/game_diff` window_update (position dans `ui` identique, sans réponse) ; fenêtres d'événement non portées
 - [x] `WindowSettingsRequest` — `tools/game_diff` settings (`minmapScale`, profil identique)
 
 ### 1.19 `pve_modes.py` (19)

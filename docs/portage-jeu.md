@@ -270,6 +270,19 @@ fenêtre de saut `ship_warp` et à Plutus, non portées ; la notification doubl�
 ready,button:settings,logout_cancel,logout,wait:7"` — mêmes lignes de journal, `0|t` et `0|l` reçus, et déconnexion
 5 s après `logout` des deux côtés.
 
+## Fenêtre déplacée (`UIWindowUpdateRequest`)
+
+`settings_requests::apply` écrit les champs de `WINDOW_KEYS` (position, taille, maximisé) dans l'élément de
+`profile.ui.featureBars` dont l'`itemId` correspond, journalise `profile written: UIWindowUpdateRequest` et ne
+répond pas. Restent `windows.opened` (bouton de paiement) et `extra.window_update` (fenêtres d'événement).
+Vérification : `tools/game_diff … "version,login,ready,window_update:settings:0,window_update:settings:1"` —
+même élément `ui` des deux côtés (`posX 10`, `posY 20`, `800x600`, maximisé) et même journal.
+
+## Privilège d'une quête (`QuestPrivilegeRequest`)
+
+`QuestPrivilegeCommand {questId}` est renvoyé sans journal, comme `send(..., quiet=True)`. Vérification :
+`tools/game_diff … "version,login,ready,quest_privilege:2,quest_privilege:999999"` — deux réponses identiques.
+
 ## Calendrier de connexion (`DailyLoginRewardDayRequest`, `DailyLoginClaimTodayRequest`)
 
 `DailyLoginRewardDayRequest` renvoie l'état du calendrier (`DailyLoginRewardDayCommand`, `login_calendar::fields`) ;
