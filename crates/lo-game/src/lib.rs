@@ -1392,6 +1392,19 @@ impl Session {
                 };
                 self.send_bundle(msgs, &format!("mod: {name}")).await
             }
+            "TrinityTrialsDropLevelOptionalRequest" => {
+                let kind = name.to_string();
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let f = d.msg.to_json(true);
+                    let now = lo_core::pytime::now();
+                    let log = |s: &str| game.log(s);
+                    game.mode_passes
+                        .drop_level(&game.shop, &kind, &f, &mut p, now, &log)
+                };
+                self.send_bundle(msgs, &format!("mod: {name}")).await
+            }
             "VoyagersUIRequest" | "TrinityTrialsUIRequest" => {
                 let kind = name.to_string();
                 let msgs = {

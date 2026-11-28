@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **256 / 295** cases cochées, soit **243 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **257 / 295** cases cochées, soit **244 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
 - Modules Python : **14 complets**, 15 partiels,
   86 à faire.
@@ -291,9 +291,9 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [ ] `RogueLiteSelectRewardRequest`
 - [ ] `RogueLiteSelectShipRequest`
 - [x] `TrinityTrialsClaimPassRewardRequest` — `tools/game_diff` trinity_claim (niveaux non atteints : fenêtre et journal identiques) ; récompense réelle à comparer avec des points
-- [ ] `TrinityTrialsDropLevelOptionalRequest`
+- [x] `TrinityTrialsDropLevelOptionalRequest` — `tools/game_diff` trinity_drop (sans Quantum Prism : refus ; avec `--loot` : amélioration OS lancée, fenêtre et journal identiques)
 - [ ] `TrinityTrialsGateEnterRequest`
-- [x] `TrinityTrialsUIRequest` — `tools/game_diff` trinity_ui:1 (`TrinityTrialsPassCommand` identique ; INIT et DROP_LEVEL, qui portent aussi la fenêtre OS, à porter)
+- [x] `TrinityTrialsUIRequest` — `tools/game_diff` trinity_ui:0/1/2 (`TrinityTrialsPassCommand`, `TrinityTrialsRewardDescriptionCommand` et `TrinityTrialsDropLevelCommand` identiques octet pour octet)
 - [x] `VoyagersClaimPassRewardRequest` — `tools/game_diff` voyagers_claim (niveau 1 réclamé puis plus rien : récompense, statuts, fenêtre et journal identiques)
 - [ ] `VoyagersGateEnterRequest`
 - [x] `VoyagersUIRequest` — `tools/game_diff` voyagers_ui (`VoyagersPassCommand` identique octet pour octet : niveaux, deux pistes, statuts, VIP, restant du mois)

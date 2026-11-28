@@ -259,22 +259,187 @@ impl ModePasses {
         out
     }
 
+    /// `os_state`: the Trinity OS module (an upgrade that ran out is completed) -> (level, end time).
+    fn os_state(
+        &self,
+        p: &mut Profile,
+        now: f64,
+        log: Option<&dyn Fn(&str)>,
+    ) -> (i64, Option<f64>) {
+        let d = p.d.as_object_mut().expect("profile");
+        let pve = d
+            .entry("pve")
+            .or_insert_with(|| json!({}))
+            .as_object_mut()
+            .expect("pve");
+        let o = pve
+            .entry("trinity_os")
+            .or_insert_with(|| json!({"level": 1}))
+            .as_object_mut()
+            .expect("trinity_os");
+        let end = o.get("end_time").and_then(Value::as_f64);
+        if end.is_some_and(|e| now >= e) {
+            let lv = o
+                .get("target")
+                .and_then(Value::as_i64)
+                .unwrap_or_else(|| o.get("level").and_then(Value::as_i64).unwrap_or(1) + 1);
+            o.insert("level".into(), json!(lv));
+            o.shift_remove("end_time");
+            o.shift_remove("target");
+            p.mark_dirty();
+            if let Some(log) = log {
+                log(&format!("   Trinity OS module: level {lv}"));
+            }
+            return (lv, None);
+        }
+        let lv = o.get("level").and_then(Value::as_i64).unwrap_or(1);
+        (lv, end)
+    }
+
+    /// `drop_level_cmd`: the OS window (`TrinityTrialsDropLevelCommand`).
+    fn drop_level_cmd(&self, p: &mut Profile, now: f64) -> Msg {
+        let (lv, end) = self.os_state(p, now, None);
+        let levels = self.d["trinity"]["os"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        let mx = lv as usize >= levels.len();
+        let idx = (lv as usize).min(levels.len().saturating_sub(1));
+        let nxt = levels.get(idx).cloned().unwrap_or_else(|| json!({}));
+        let cur = levels
+            .get((lv - 1).max(0) as usize)
+            .cloned()
+            .unwrap_or_else(|| json!({}));
+        let left = end.map_or(0, |e| (e - now).max(0.0) as i64);
+        let building = end.is_some();
+        let qp = self.d["trinity"]["qp"].as_str().unwrap_or("");
+        let xy = self.d["trinity"]["xy"].as_str().unwrap_or("");
+        let per_min = self.d["trinity"]["skip_per_minute"].as_i64().unwrap_or(1);
+        let skip = if left == 0 {
+            0
+        } else {
+            (left + 999) / 1000 * per_min
+        };
+        let cost_id = if building { xy } else { qp };
+        let q = |r: &Value| -> Vec<Value> {
+            r["rarity"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .enumerate()
+                .map(|(i, v)| {
+                    json!({"_": "TupleTwoModule", "param0": (i + 1).to_string(),
+                           "param1": format!("{:.1}", v.as_f64().unwrap_or(0.0))})
+                })
+                .collect()
+        };
+        (
+            "TrinityTrialsDropLevelCommand".to_string(),
+            json!({
+                "costLootAmount": if building { skip } else if mx { 0 } else { nxt["cost"].as_i64().unwrap_or(0) },
+                "currentLevel": lv,
+                "nextLevel": (lv + 1).min(levels.len() as i64),
+                "building": building,
+                "max": mx,
+                "skipConsume": skip,
+                "currentLevelQualityRandomList": q(&cur),
+                "totalBuildSeconds": if mx { 0 } else { nxt["duration_sec"].as_i64().unwrap_or(0) },
+                "lootAmount": p.resource(cost_id) as i64,
+                "nextLevelQualityRandomList": q(&nxt),
+                "buildSeconds": left,
+                "costLootId": cost_id,
+            }),
+        )
+    }
+
+    /// `ui`: `TrinityTrialsUIRequest` (INIT, PASS, DROP_LEVEL).
+    fn trinity_ui(&self, p: &mut Profile, f: &Value, now: f64) -> Vec<Msg> {
+        let t = f.get("optionalType").and_then(Value::as_i64).unwrap_or(0);
+        if t == 1 {
+            return vec![self.cmd(p, "trinity", "TrinityTrialsPassCommand", now)];
+        }
+        if t == 2 {
+            return vec![self.drop_level_cmd(p, now)];
+        }
+        let desc: Vec<Value> = self.d["trinity"]["reward_description"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .cloned()
+            .collect();
+        vec![
+            self.cmd(p, "trinity", "TrinityTrialsPassCommand", now),
+            (
+                "TrinityTrialsRewardDescriptionCommand".to_string(),
+                json!({"rewardDescriptionList": desc}),
+            ),
+            self.drop_level_cmd(p, now),
+        ]
+    }
+
+    /// `drop_level_optional`: upgrading with Quantum Prism or skipping with Xyralith.
+    pub fn drop_level(
+        &self,
+        shop: &crate::shop::Shop,
+        name: &str,
+        f: &Value,
+        p: &mut Profile,
+        now: f64,
+        log: &dyn Fn(&str),
+    ) -> Vec<Msg> {
+        let _ = (name, f);
+        let levels = self.d["trinity"]["os"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        let ok = {
+            let (lv, end) = self.os_state(p, now, Some(log));
+            let mut ok = false;
+            if end.is_none() && (lv as usize) < levels.len() {
+                let row = &levels[lv as usize];
+                let qp = self.d["trinity"]["qp"].as_str().unwrap_or("");
+                let cost = row["cost"].as_i64().unwrap_or(0);
+                if p.resource(qp) as i64 >= cost {
+                    if let Some(m) = p.d["other_items"].as_object_mut() {
+                        let cur = m.get(qp).and_then(Value::as_f64).unwrap_or(0.0);
+                        m.insert(qp.to_string(), json!(cur - cost as f64));
+                    }
+                    if let Some(o) = p.d["pve"]["trinity_os"].as_object_mut() {
+                        o.insert("target".into(), json!(lv + 1));
+                        o.insert(
+                            "end_time".into(),
+                            json!(now + row["duration_sec"].as_f64().unwrap_or(0.0)),
+                        );
+                    }
+                    p.mark_dirty();
+                    ok = true;
+                    log(&format!(
+                        "   Trinity OS: {lv} -> {} started ({} s)",
+                        lv + 1,
+                        row["duration_sec"].as_i64().unwrap_or(0)
+                    ));
+                }
+            }
+            ok
+        };
+        let stack = if ok {
+            json!({"_": "BaseStackCommand", "type": 0, "enumBaseKey": 0, "stringBasekey": "", "argsList": []})
+        } else {
+            shop.stack_msg("eqt_error_generic")
+        };
+        vec![
+            (
+                "TrinityTrialsDropLevelOptionalCommand".to_string(),
+                json!({"success": ok, "stack": stack}),
+            ),
+            self.drop_level_cmd(p, now),
+        ]
+    }
+
     pub fn handle(&self, name: &str, f: &Value, p: &mut Profile, now: f64) -> Option<Vec<Msg>> {
         match name {
             "VoyagersUIRequest" => Some(vec![self.cmd(p, "voyagers", "VoyagersPassCommand", now)]),
-            "TrinityTrialsUIRequest" => {
-                // optionalType 1 (PASS) is the pass list; INIT and DROP_LEVEL also carry the OS window, not ported
-                if f.get("optionalType").and_then(Value::as_i64).unwrap_or(0) == 1 {
-                    Some(vec![self.cmd(
-                        p,
-                        "trinity",
-                        "TrinityTrialsPassCommand",
-                        now,
-                    )])
-                } else {
-                    None
-                }
-            }
+            "TrinityTrialsUIRequest" => Some(self.trinity_ui(p, f, now)),
             _ => None,
         }
     }

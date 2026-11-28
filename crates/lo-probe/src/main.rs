@@ -266,6 +266,9 @@ fn main() {
                 let slot: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(1);
                 p.send(Struct::new("DispatchInstantCompleteRequest").with("slotId", slot));
             }
+            "trinity_drop" => {
+                p.send(Struct::new("TrinityTrialsDropLevelOptionalRequest"));
+            }
             "voyagers_claim" => {
                 let lv: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
                 let vip: i64 = parts.get(2).and_then(|v| v.parse().ok()).unwrap_or(0);
