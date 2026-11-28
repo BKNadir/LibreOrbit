@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **49 / 286** cases cochées, soit **44 / 273** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **50 / 286** cases cochées, soit **45 / 273** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **3 / 6** clés faites.
 - Modules Python : **10 complets**, 15 partiels,
   89 à faire.
@@ -263,7 +263,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `MoveRequest` — `tools/game_diff` move (position + gs.log)
 - [x] `QualitySettingsRequest` — `tools/game_diff` settings (profil identique)
 - [x] `QuestSettingsRequest` — `tools/game_diff` quest_settings (profil identique, liste des quêtes silencieuse)
-- [ ] `ResetSettingsRequest`
+- [x] `ResetSettingsRequest` — `tools/game_diff` reset_settings (touches du seed, identiques dans les deux profils)
 - [ ] `UIWindowUpdateRequest`
 - [x] `WindowSettingsRequest` — `tools/game_diff` settings (`minmapScale`, profil identique)
 

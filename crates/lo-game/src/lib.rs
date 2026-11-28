@@ -1597,6 +1597,18 @@ impl Session {
                 self.send_bundle(vec![(n.to_string(), m)], "exit cancelled")
                     .await
             }
+            "ResetSettingsRequest" => {
+                // Settings > Keyboard > Reset: the seed's key bindings, written to the profile (no reply)
+                let kb = self.game.templates.entry["seed"]["UserKeyBindingsUpdate"]["changedKeyBindings"]
+                    .clone();
+                {
+                    let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    p.d["key_bindings"] = kb;
+                    p.mark_dirty();
+                }
+                self.game.log("   profile written: ResetSettingsRequest");
+                Ok(())
+            }
             "QuestSettingsRequest" | "QuestListRequest" => {
                 // the quest window's filter is written, then the list goes quietly (no log line in the fork)
                 let msgs = {

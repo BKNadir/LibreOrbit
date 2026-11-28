@@ -221,6 +221,13 @@ premier appel de la session (`sent_lists`, par session) avant `HangarShipsComman
 Les trois premières sont refusées hors d'une station (`docked`). Vérification : `tools/game_diff/compare.py …
 equipment,config_save:0,config_clear:0:0,config_load:0,equipment` — messages et journal identiques au fork.
 
+## Réinitialisation des touches (`ResetSettingsRequest`)
+
+Settings > Keyboard > Reset : les touches du seed de la connexion (`UserKeyBindingsUpdate.changedKeyBindings`) sont
+recopiées dans `key_bindings`, le journal écrit `profile written: ResetSettingsRequest`, sans réponse.
+Vérification : `tools/game_diff … "version,login,ready,reset_settings"` — même journal et mêmes 25 touches des deux
+côtés.
+
 ## Fenêtres et sortie (`UIButtonTriggerRequest`, `LogoutCancelRequest`)
 
 `UIButtonTriggerRequest { itemId }` : une fenêtre ordinaire ne reçoit pas de réponse (le fork ne répond qu'à la

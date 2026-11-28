@@ -228,6 +228,7 @@ fn main() {
             }
             "logout_cancel" => p.send(Struct::new("LogoutCancelRequest")),
             "logout" => p.send(Struct::new("UIButtonTriggerRequest").with("itemId", "logout")),
+            "reset_settings" => p.send(Struct::new("ResetSettingsRequest")),
             "quest_settings" => {
                 p.send(Struct::new("QuestSettingsRequest").with("showFinished", true))
             }

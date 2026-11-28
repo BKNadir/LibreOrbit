@@ -40,6 +40,7 @@ DONE = {
     'player_profile.py|AudioSettingsRequest': '`tools/game_diff` settings (profil identique)',
     'player_profile.py|QualitySettingsRequest': '`tools/game_diff` settings (profil identique)',
     'player_profile.py|WindowSettingsRequest': '`tools/game_diff` settings (`minmapScale`, profil identique)',
+    'ResetSettingsRequest': "`tools/game_diff` reset_settings (touches du seed, identiques dans les deux profils)",
     'ShopItemListRequest': '`tools/game_diff` shoplists (11 catégories)',
     'ShopItemBuyRequest': '`tools/game_diff` buy (munitions, ressources, vaisseaux, drones, formations, équipement, boosters, achat rapide ; refus) — livraisons non portées sans réponse',
     'HangarShipFavouriteRequest': '`tools/game_diff` favourite (ajout/retrait, liste du hangar renvoyée)',
