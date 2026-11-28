@@ -18,6 +18,8 @@ KEEP = '--keep' in sys.argv[6:]
 ORES = next((int(a.split('=', 1)[1]) for a in sys.argv[6:] if a.startswith('--ores=')), None)
 # `--money=N`: give the test profile N credits and N uridium (so purchases can be compared)
 MONEY = next((int(a.split('=', 1)[1]) for a in sys.argv[6:] if a.startswith('--money=')), None)
+# `--loot=<lootId>:<n>` (repeatable): stored resources in the test profile (so upgrades and rewards can be compared)
+LOOT = [(l, int(n)) for a in sys.argv[6:] if a.startswith('--loot=') for l, n in [a.split('=', 1)[1].rsplit(':', 1)]]
 SERVER = os.path.join(OO, 'server')
 STARTUP = ('settings:', 'world:', 'chat listening', 'gs listening')
 
@@ -123,7 +125,9 @@ def main():
         profile['ores'] = [{'oreType': {'typeValue': t}, 'count': ORES} for t in range(6)]
     if MONEY is not None:
         profile['pilot']['credits'] = profile['pilot']['uridium'] = MONEY
-    if ORES is not None or MONEY is not None:
+    for loot, n in LOOT:
+        profile.setdefault('other_items', {})[loot] = n
+    if ORES is not None or MONEY is not None or LOOT:
         with open(profile_path, 'w', encoding='utf8') as fh:
             json.dump(profile, fh)
     py, pyl = run('python', base)

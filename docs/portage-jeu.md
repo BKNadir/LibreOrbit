@@ -507,7 +507,11 @@ Non portés : les messages d'achèvement (`ach`) à la collecte, les verrous de 
 modules de station de clan. Vérification : `tools/game_diff … "version,login,ready,
 up_build:upgrade_upgrade-class0:0:1,up_build:upgrade_upgrade-class0:98780928:1,
 up_skip:upgrade_upgrade-class0:98780928,up_collect:upgrade_upgrade-class0:98780928"` — quatre réponses et quatre
-lignes identiques (cible absente, matières manquantes) ; les succès restent à comparer.
+lignes identiques (cible absente, matières manquantes). Chemin de succès, avec `--money` et un `--loot` (nouvelle
+option de `tools/game_diff` : ressources stockées dans `other_items`) : le débit, les trois mises à jour
+d'inventaire, le paquet et la ligne de recette sont identiques ; il manque seulement le renvoi de la liste des
+recettes (`AssemblyRecipeContentModule`, `assembly.content()`) que le fork ajoute quand l'état d'une amélioration
+change — elle dépend de la liste de connexion (recettes de saison) encore à porter.
 
 Vérification : `tools/game_diff … "version,login,ready,disassemble:disassemble_disassemble-class0:98780928,
 disassemble:disassemble_disassemble-class0:98780929,disassemble:bogus:98780929,disassemble:disassemble_disassemble-
