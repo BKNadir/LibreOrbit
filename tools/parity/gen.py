@@ -1,0 +1,287 @@
+#!/usr/bin/env python3
+"""Builds PARITY.md: the exhaustive inventory of what OpenOrbit does, one checkbox per item.
+
+    python tools/parity/gen.py [path/to/OpenOrbit]
+
+Reads the reference tree (server/*.py, the panel's API, the web routes, the front files) and writes
+PARITY.md at the repository root. Status comes from the tables below, not from guessing at the code:
+ticks are added when a comparison tool reports no difference (see docs/portage-jeu.md).
+
+The server (LibreOrbit) never depends on this script; it is a development tool like the other
+`tools/*_diff` comparison scripts.
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
+OO = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, '..', 'OpenOrbit'))
+SERVER = os.path.join(OO, 'server')
+
+# ---------------------------------------------------------------- status
+
+# Requests answered identically today (tool: tools/game_diff/compare.py version,login,ready).
+DONE = {
+    'VersionRequest': '`tools/game_diff` version',
+    'KeepAlive': '`tools/game_diff` keepalive',
+    'LoginRequest': '`tools/game_diff` login',
+    'ReadyRequest': '`tools/game_diff` ready',
+    'MoveRequest': '`tools/game_diff` move (position + gs.log)',
+    'RerollWindowSettingsRequest': '`tools/game_diff`',
+}
+
+# Modules whose behaviour is ported in full (comparison tool in parentheses).
+DONE_MODULES = {
+    'protocol.py': 'lo-protocol (`tools/protocol_diff`)',
+    'player_profile.py': "lo-save (`tools/save_diff`, octet pour octet)",
+    'map_links.py': 'lo-game::map_links (`tools/map_diff`)',
+    'map_layout.py': 'lo-game::map_layout (`tools/map_diff`)',
+    'settings.py': 'lo-core::settings (`tools/settings_diff`)',
+    'event_calendar.py': 'lo-game::event_calendar (`tools/calendar_diff`)',
+    'event_appearances.py': 'lo-game::event_appearances (`tools/calendar_diff`)',
+    'ranks.py': 'lo-game::ranks (`tools/profile_diff`)',
+    'login_calendar.py': 'lo-game::login_calendar (`tools/profile_diff`)',
+    'web.py': 'lo-web (`tools/web_diff`)',
+}
+
+# Modules ported for the part the login needs; their requests are still to do.
+PARTIAL_MODULES = {
+    'game.py': 'boucle, connexion et chargement de la carte ; les autres requêtes ne répondent pas encore',
+    'shop.py': 'messages de connexion et liste (`ShopItemListRequest`) ; achats à faire',
+    'pet.py': 'connexion (réparation, HEAT) ; requêtes et monde à faire',
+    'ship_module.py': 'données, tirage instable et connexion ; requêtes Recycle à faire',
+    'quest.py': 'liste et offres à la connexion ; accepter/progresser à faire',
+    'mail.py': 'boîtes à la connexion ; requêtes à faire',
+    'social.py': 'connexion (tchat local, bienvenue) ; requêtes à faire',
+    'inventory.py': 'filtre et inventaire lu par la connexion ; requêtes à faire',
+    'world.py': 'aliens, boîtes, minerais, déplacement ; combat et le reste à faire',
+    'extras.py': 'partie profil (CPU, utilisations)',
+    'booster.py': 'partie profil',
+    'technology.py': 'partie profil',
+    'ship_ability.py': 'partie profil',
+    'combat_items.py': 'partie profil',
+    'skill_tree.py': 'lecture des compétences',
+}
+
+TICK, TODO, PART = '[x]', '[ ]', '[~]'
+
+
+def read(path):
+    with open(path, encoding='utf8', errors='replace') as f:
+        return f.read()
+
+
+def loc(path):
+    try:
+        return sum(1 for _ in open(path, encoding='utf8', errors='replace'))
+    except OSError:
+        return 0
+
+
+def py_files(folder, recurse=True):
+    out = []
+    for dp, _, fs in os.walk(folder):
+        if recurse and os.path.basename(dp) in ('__pycache__', 'save', 'logs', 'data', 'cdn'):
+            continue
+        for f in fs:
+            if f.endswith('.py'):
+                out.append(os.path.join(dp, f))
+        if not recurse:
+            break
+    return sorted(out)
+
+
+DISPATCH = re.compile(
+    r"name\s*(?:==|in)\s*[^\n]*?'([A-Z][A-Za-z0-9_]*Request)'"   # if name == '…Request' / name in (…)
+    r"|'([A-Z][A-Za-z0-9_]*Request)'\s*:"                        # {'…Request': self.handler}
+)
+
+
+def requests_by_module():
+    """Every `…Request` a top-level server module dispatches, grouped by module.
+
+    Only the names written in an actual dispatch (`name == '…'`, `'…': handler`) count; the names
+    merely quoted in comments, docstrings or the protocol spec do not.
+    """
+    out = {}
+    for f in sorted(os.listdir(SERVER)):
+        p = os.path.join(SERVER, f)
+        if not (f.endswith('.py') and os.path.isfile(p)):
+            continue
+        names = sorted({a or b for a, b in DISPATCH.findall(read(p))})
+        if names:
+            out[f] = names
+    return out
+
+
+def panel_endpoints():
+    return sorted(set(re.findall(r"'(/api/[A-Za-z0-9_/-]+)'", read(os.path.join(SERVER, 'panel', 'panel.py')))))
+
+
+def web_routes():
+    text = read(os.path.join(SERVER, 'web.py'))
+    return sorted(set(re.findall(r"^\s*'(/+[A-Za-z0-9_./-]+)':", text, re.M)))
+
+
+def front_files():
+    ui = os.path.join(SERVER, 'panel', 'ui')
+    out = []
+    for dp, _, fs in os.walk(ui):
+        for f in fs:
+            out.append(os.path.relpath(os.path.join(dp, f), ui).replace('\\', '/'))
+    return sorted(out)
+
+
+def client_entries():
+    d = os.path.join(OO, 'DarkOrbit_Version1.1.119')
+    if not os.path.isdir(d):
+        return []
+    return sorted(os.listdir(d))
+
+
+def git_commit(folder):
+    try:
+        return subprocess.check_output(['git', '-C', folder, 'rev-parse', '--short', 'HEAD'], text=True).strip()
+    except Exception:
+        return '?'
+
+
+def main():
+    reqs = requests_by_module()
+    unique = sorted({n for v in reqs.values() for n in v})
+    done_n = sum(1 for n in unique if n in DONE)
+    L = []
+    a = L.append
+
+    a('# Parité LibreOrbit ↔ OpenOrbit — phase 1')
+    a('')
+    a('Inventaire de tout ce que fait OpenOrbit. Généré par `tools/parity/gen.py` (ne pas éditer à la main :')
+    a('cocher dans la table `DONE` / `DONE_MODULES` du script puis régénérer).')
+    a('')
+    a(f'Référence : `BKNadir/OpenOrbit-patch`, commit `{git_commit(OO)}`. Chaque case cochée s\'appuie sur')
+    a('un outil de comparaison à **zéro différence** et `cargo test` sans échec, comme demandé par')
+    a('`docs/portage-jeu.md`.')
+    a('')
+    a('Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (voir la note).')
+    a('')
+    a('## Avancement')
+    a('')
+    a(f'- Requêtes du protocole : **{done_n} / {len(unique)}** identiques.')
+    a(f'- Modules Python : **{len(DONE_MODULES)} complets**, {len(PARTIAL_MODULES)} partiels,')
+    a(f'  {len([f for f in os.listdir(SERVER) if f.endswith(".py") and f not in DONE_MODULES and f not in PARTIAL_MODULES])} à faire.')
+    a('')
+    a('## 1. Protocole du serveur de jeu')
+    a('')
+    a('Une case par requête que le serveur sait recevoir, groupée par module Python qui la traite.')
+    a('')
+    for module, names in reqs.items():
+        a(f'### 1.{list(reqs).index(module) + 1} `{module}` ({len(names)})')
+        a('')
+        for n in names:
+            if n in DONE:
+                a(f'- {TICK} `{n}` — {DONE[n]}')
+            elif module in PARTIAL_MODULES:
+                a(f'- {TODO} `{n}`')
+            else:
+                a(f'- {TODO} `{n}`')
+        a('')
+    a('## 2. Modules du serveur')
+    a('')
+    a('| Case | Module | Lignes | État |')
+    a('| --- | --- | ---: | --- |')
+    rows = []
+    for f in sorted(os.listdir(SERVER)):
+        p = os.path.join(SERVER, f)
+        if f.endswith('.py') and os.path.isfile(p):
+            rows.append((f, loc(p), False))
+    for sub in ('bot', 'pilot', 'panel'):
+        for p in py_files(os.path.join(SERVER, sub)):
+            rows.append((os.path.relpath(p, SERVER).replace('\\', '/'), loc(p), True))
+    for name, n, nested in rows:
+        if name in DONE_MODULES:
+            a(f'| {TICK} | `{name}` | {n} | {DONE_MODULES[name]} |')
+        elif name in PARTIAL_MODULES:
+            a(f'| {PART} | `{name}` | {n} | {PARTIAL_MODULES[name]} |')
+        else:
+            a(f'| {TODO} | `{name}` | {n} | à porter |')
+    a('')
+    a('## 3. Serveur web (`web.py`)')
+    a('')
+    for r in web_routes():
+        mark = TICK if 'web.py' in DONE_MODULES else TODO
+        a(f'- {mark} `{r}`')
+    a('')
+    a('Cas particuliers de `web.py`, en plus des routes ci-dessus : `redirect_page` (page du navigateur')
+    a('intégré), `/info/<…>`, `indexInternal.es`, fichiers CDN (`cdn_file`), en-tête `X-Custom-Header`,')
+    a('CORS `OPTIONS`, journal `http.log` / `unknown.log`.')
+    a('')
+    a('## 4. Panneau — API HTTP (`server/panel/panel.py`)')
+    a('')
+    a(f'{len(panel_endpoints())} points d\'accès. Le panneau Rust (`lo-panel`) n\'existe pas encore :')
+    a('aucune case cochée. Les interfaces statiques sont dans `frontend/openorbit/` (copie locale non versionnée).')
+    a('')
+    for e in panel_endpoints():
+        a(f'- {TODO} `{e}`')
+    a('')
+    a('## 5. Tchat (`chat.py`)')
+    a('')
+    a('Le tchat est un serveur séparé démarré par le serveur de jeu (`ChatParamCommand` à la connexion est déjà')
+    a('produit). Reste le serveur lui-même et ses requêtes :')
+    a('')
+    for n in ['ChatJoinRequest', 'ChatLeaveRequest', 'ChatMessageRequest', 'ChatWhisperRequest']:
+        a(f'- {TODO} `{n}`')
+    a('')
+    a('## 6. Front')
+    a('')
+    a('Copie locale dans `frontend/openorbit/` (ignorée par git, voir `.gitignore`). Chaque fichier ci-dessous')
+    a('doit être identique à `server/panel/ui/` d\'OpenOrbit.')
+    a('')
+    a(f'### 6.1 Interface du panneau ({len(front_files())} fichiers)')
+    a('')
+    for f in front_files():
+        a(f'- {TODO} `{f}`')
+    a('')
+    entries = client_entries()
+    a(f'### 6.2 Client de jeu (`DarkOrbit_Version1.1.119`, {len(entries)} entrées à la racine)')
+    a('')
+    a('Distribution du client, servie par le panneau ; elle n\'est pas modifiée par OpenOrbit et n\'est pas')
+    a('copiée dans le dépôt (4,6 Go).')
+    a('')
+    for e in entries:
+        a(f'- {TODO} `{e}`')
+    a('')
+    a('## 7. Données, outils et exécutables')
+    a('')
+    for item in [
+        '`data/` — copies identiques de celles d\'OpenOrbit (commit dans NOTICE.md)',
+        '`cdn/` — ressources servies au client (`spacemap-config.xml`, `maps-config.xml`, …)',
+        '`OpenOrbit Panel.pyw` — lanceur du panneau (remplacé par `libreorbit panel`)',
+        '`pyproject.toml` — dépendances Python (aucune pour LibreOrbit)',
+        '`tools/` — scripts de comparaison (portés et étendus dans LibreOrbit)',
+    ]:
+        a(f'- {TODO} {item}')
+    a('')
+    a('## 8. Conditions de fin de la phase 1')
+    a('')
+    for item in [
+        'Toutes les cases ci-dessus cochées ou marquées BLOQUÉ',
+        'Front copié en entier dans `frontend/openorbit/` et ignoré par git (`git check-ignore -v`, `git ls-files`)',
+        '`libreorbit` démarre seul : jeu, tchat et panneau, sans Python',
+        '`cargo build --release`, `cargo test`, `cargo clippy --all-targets`, `cargo fmt --all --check` verts',
+        '`git status` propre, `origin/main` à jour',
+        'Documentation Obsidian à jour avec la liste des éléments BLOQUÉ',
+    ]:
+        a(f'- {TODO} {item}')
+    a('')
+
+    with open(os.path.join(ROOT, 'PARITY.md'), 'w', encoding='utf8', newline='\n') as f:
+        f.write('\n'.join(L))
+    print(f'PARITY.md: {len(unique)} requêtes, {len(DONE_MODULES)} modules complets, '
+          f'{len(panel_endpoints())} points d\'accès du panneau, {len(front_files())} fichiers de front')
+
+
+if __name__ == '__main__':
+    main()

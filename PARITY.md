@@ -1,0 +1,1058 @@
+# Parité LibreOrbit ↔ OpenOrbit — phase 1
+
+Inventaire de tout ce que fait OpenOrbit. Généré par `tools/parity/gen.py` (ne pas éditer à la main :
+cocher dans la table `DONE` / `DONE_MODULES` du script puis régénérer).
+
+Référence : `BKNadir/OpenOrbit-patch`, commit `b376ca5`. Chaque case cochée s'appuie sur
+un outil de comparaison à **zéro différence** et `cargo test` sans échec, comme demandé par
+`docs/portage-jeu.md`.
+
+Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (voir la note).
+
+## Avancement
+
+- Requêtes du protocole : **5 / 269** identiques.
+- Modules Python : **10 complets**, 15 partiels,
+  89 à faire.
+
+## 1. Protocole du serveur de jeu
+
+Une case par requête que le serveur sait recevoir, groupée par module Python qui la traite.
+
+### 1.1 `armory.py` (4)
+
+- [ ] `ArmoryUnlockClaimRequest`
+- [ ] `ArmoryUnlockDrawRequest`
+- [ ] `ArmoryUnlockInfoRequest`
+- [ ] `ArmoryUnlockSelectGroupRequest`
+
+### 1.2 `assembly.py` (6)
+
+- [ ] `AssemblyBuildRequest`
+- [ ] `AssemblyCollectAllRequest`
+- [ ] `AssemblyCollectRequest`
+- [ ] `AssemblyRecipeSelectRequest`
+- [ ] `AssemblySetFilterRequest`
+- [ ] `AssemblySkipRequest`
+
+### 1.3 `auction.py` (6)
+
+- [ ] `AuctionBidRequest`
+- [ ] `AuctionListRequest`
+- [ ] `AuctionQuickBuyRequest`
+- [ ] `AuctionTestRequest`
+- [ ] `GetNamFIagRequest`
+- [ ] `UpdateNamFIagRequest`
+
+### 1.4 `autopilot.py` (2)
+
+- [ ] `AutopilotInfoRequest`
+- [ ] `AutopilotInfoSaveRequest`
+
+### 1.5 `battle_pass.py` (3)
+
+- [ ] `BattlePassCollectRequest`
+- [ ] `BattlePassKeyExchangeRequest`
+- [ ] `BattlePassSetFilterRequest`
+
+### 1.6 `cbs.py` (7)
+
+- [ ] `BuildStationRequest`
+- [ ] `DeflectorShieldStatusChangeRequest`
+- [ ] `EmergencyRepairRequest`
+- [ ] `EquipModuleRequest`
+- [ ] `HangarShipRepairModuleRequest`
+- [ ] `MapAssetActivationRequest`
+- [ ] `UnequipModuleRequest`
+
+### 1.7 `clan.py` (41)
+
+- [ ] `ApplyAcceptRequest`
+- [ ] `ApplyClanRequest`
+- [ ] `ApplyDeclineRequest`
+- [ ] `BattleStationHistoryListRequest`
+- [ ] `ChangeClanDescriptionRequest`
+- [ ] `ChangeClanFirmaRequest`
+- [ ] `ChangeClanLeaderRequest`
+- [ ] `ChangeClanTaxRequest`
+- [ ] `ClanAddNewsRequest`
+- [ ] `ClanApplyInfoListRequest`
+- [ ] `ClanBattleStationInfoRequest`
+- [ ] `ClanDeleteAllMessageRequest`
+- [ ] `ClanDeleteMessageRequest`
+- [ ] `ClanDeleteOpenDiploRequest`
+- [ ] `ClanDeleteRankRequest`
+- [ ] `ClanEditDiploOfferRequest`
+- [ ] `ClanFilterSearchRequest`
+- [ ] `ClanListRequest`
+- [ ] `ClanMemberListRequest`
+- [ ] `ClanMessageListRequest`
+- [ ] `ClanNewDiplomacyRequest`
+- [ ] `ClanNewRankRequest`
+- [ ] `ClanNewsListRequest`
+- [ ] `ClanRankListRequest`
+- [ ] `ClanReportAdminRequest`
+- [ ] `ClanSearchNameTagRequest`
+- [ ] `ClanSendMessageRequest`
+- [ ] `CompanyHierarchyRequest`
+- [ ] `DelClanRequest`
+- [ ] `DeleteClanApplyRequest`
+- [ ] `DeleteClanMemberRequest`
+- [ ] `DeleteClanRequest`
+- [ ] `DeleteMyRankRequest`
+- [ ] `EditClanInfoRequest`
+- [ ] `EditClanMemberRequest`
+- [ ] `EditClanRanksRequest`
+- [ ] `FoundClanRequest`
+- [ ] `LeaveClanRequest`
+- [ ] `LoginInitClanRequest`
+- [ ] `PayoutClanRequest`
+- [ ] `ShowClanInfoRequest`
+
+### 1.8 `contacts.py` (1)
+
+- [ ] `ContactListRequest`
+
+### 1.9 `daily_rewards.py` (3)
+
+- [ ] `ClaimUnityClientRewardRequest`
+- [ ] `MiniClientRewardClaimRequest`
+- [ ] `MonthlyDeluxeClaimRequest`
+
+### 1.10 `dispatch.py` (9)
+
+- [ ] `DispatchBuySlotRequest`
+- [ ] `DispatchCollectGateRewardRequest`
+- [ ] `DispatchCollectRetrieverRequest`
+- [ ] `DispatchGetGateListRequest`
+- [ ] `DispatchGetRetrieverListRequest`
+- [ ] `DispatchGetRewardPackageRequest`
+- [ ] `DispatchInstantCompleteRequest`
+- [ ] `DispatchSendGateRequest`
+- [ ] `DispatchSendRetrieverRequest`
+
+### 1.11 `fiesta.py` (3)
+
+- [ ] `Birthday2025ClaimRequest`
+- [ ] `Birthday2025GateEnterRequest`
+- [ ] `Birthday2025PointRewardRequest`
+
+### 1.12 `galactic_strife.py` (1)
+
+- [ ] `RewardContentRequest`
+
+### 1.13 `game.py` (66)
+
+- [ ] `AchievementListRequest`
+- [ ] `AttackAbortLaserRequest`
+- [ ] `AttackLaserRequest`
+- [ ] `AttackRocketRequest`
+- [ ] `BalanceInfoListRequest`
+- [ ] `ChangeClanFirmaRequest`
+- [ ] `CollectBoxRequest`
+- [ ] `CommandCenterNewsClickedRequest`
+- [ ] `CommandCenterNewsInfoRequest`
+- [ ] `ConvertResearchPointsRequest`
+- [ ] `DailyLoginClaimTodayRequest`
+- [ ] `DailyLoginRewardDayRequest`
+- [ ] `DisplaySettingsRequest`
+- [ ] `EggTriggerRequest`
+- [ ] `EvoucherHistoryListRequest`
+- [ ] `GalaxyGateBuilderBuyLifeRequest`
+- [ ] `GalaxyGateBuilderGetGatePartsRequest`
+- [ ] `GalaxyGateBuilderInfoRequest`
+- [ ] `GalaxyGateBuilderMultiEnergyRequest`
+- [ ] `GalaxyGateBuilderSaveSpinAmountRequest`
+- [ ] `GalaxyGateBuilderSetupGateRequest`
+- [ ] `GroupInvitationBlockToggleRequest`
+- [ ] `HallOfFameDataListRequest`
+- [ ] `HallOfFamePagesRequest`
+- [ ] `HallOfFameTopRequest`
+- [ ] `HangarShipActivateShipRequest`
+- [ ] `HangarShipAutoBuyCpuAmmoRequest`
+- [ ] `HangarShipChangeShipModelRequest`
+- [ ] `HangarShipMoveItemsRequest`
+- [ ] `HarvestRequest`
+- [ ] `HintWindowClosedRequest`
+- [ ] `InstantRepairRequest`
+- [ ] `InternalPilotBioRequest`
+- [ ] `InternalPilotBioUpdateRequest`
+- [ ] `InternalPilotBioUpdateStatusRequest`
+- [ ] `InternalPilotBioUpdateUserNameRequest`
+- [ ] `JumpRequest`
+- [ ] `KillScreenRepairRequest`
+- [ ] `LogbookDataListRequest`
+- [x] `LoginRequest` — `tools/game_diff` login
+- [ ] `LogoutCancelRequest`
+- [ ] `MapAssetActivationRequest`
+- [ ] `MenuActionRequest`
+- [x] `MoveRequest` — `tools/game_diff` move (position + gs.log)
+- [ ] `PetGearActivationRequest`
+- [ ] `PetRequest`
+- [ ] `QuestAcceptRequest`
+- [ ] `QuestCancelRequest`
+- [ ] `QuestGiverApproachedRequest`
+- [ ] `QuestInfoRequest`
+- [ ] `QuestPrivilegeRequest`
+- [ ] `QuestSettingsRequest`
+- [ ] `RankRewardRequest`
+- [x] `ReadyRequest` — `tools/game_diff` ready
+- [x] `RerollWindowSettingsRequest` — `tools/game_diff`
+- [ ] `ResetSkillTreeRequest`
+- [ ] `ShipSelectRequest`
+- [ ] `SkillTreeListRequest`
+- [ ] `SlotBarConfigSetRequest`
+- [ ] `TradeRequest`
+- [ ] `TradeSellOreRequest`
+- [ ] `UIButtonTriggerRequest`
+- [ ] `UIWindowUpdateRequest`
+- [ ] `UpLevelSkillTreeRequest`
+- [ ] `UridiumBankClaimRequest`
+- [x] `VersionRequest` — `tools/game_diff` version
+
+### 1.14 `gm_console.py` (1)
+
+- [ ] `CCInitRequest`
+
+### 1.15 `group.py` (12)
+
+- [ ] `ChangeLeaderRequest`
+- [ ] `FollowRequest`
+- [ ] `GroupInvitationRequest`
+- [ ] `InvitationAcceptRequest`
+- [ ] `InvitationCancelRequest`
+- [ ] `InvitationCreationRequest`
+- [ ] `InvitationModeRequest`
+- [ ] `InvitationRejectRequest`
+- [ ] `KickMemberRequest`
+- [ ] `LeaveGroupRequest`
+- [ ] `PingMemberRequest`
+- [ ] `PingPositionRequest`
+
+### 1.16 `hitac_lottery.py` (1)
+
+- [ ] `LotteryRequest`
+
+### 1.17 `mail.py` (15)
+
+- [ ] `BlackListAddRequest`
+- [ ] `BlackListDeleteRequest`
+- [ ] `BlackListGetRequest`
+- [ ] `UserMessageDeleteRequest`
+- [ ] `UserMessageGetTargetRequest`
+- [ ] `UserMessageInboxListRequest`
+- [ ] `UserMessageInitRequest`
+- [ ] `UserMessageLootRequest`
+- [ ] `UserMessageNoteAddRequest`
+- [ ] `UserMessageNoteDeleteRequest`
+- [ ] `UserMessageNoteListRequest`
+- [ ] `UserMessageNoteUpdateRequest`
+- [ ] `UserMessageOutboxListRequest`
+- [ ] `UserMessageSendRequest`
+- [ ] `UserMessageUpdateStatusRequest`
+
+### 1.18 `player_profile.py` (9)
+
+- [ ] `AudioSettingsRequest`
+- [ ] `DisplaySettingsRequest`
+- [ ] `GameplaySettingsRequest`
+- [x] `MoveRequest` — `tools/game_diff` move (position + gs.log)
+- [ ] `QualitySettingsRequest`
+- [ ] `QuestSettingsRequest`
+- [ ] `ResetSettingsRequest`
+- [ ] `UIWindowUpdateRequest`
+- [ ] `WindowSettingsRequest`
+
+### 1.19 `pve_modes.py` (19)
+
+- [ ] `EternalBlacklightChooseOptionRequest`
+- [ ] `ExpeditionActivateShipRequest`
+- [ ] `ExpeditionBackRequest`
+- [ ] `ExpeditionBuyTicketRequest`
+- [ ] `ExpeditionInfoRequest`
+- [ ] `ExpeditionJumpTargetLevelRequest`
+- [ ] `ExpeditionResetRequest`
+- [ ] `ExpeditionSelectShipRequest`
+- [ ] `ExpeditionShipListRequest`
+- [ ] `RogueLiteChangeEquipmentRequest`
+- [ ] `RogueLiteSelectRewardRequest`
+- [ ] `RogueLiteSelectShipRequest`
+- [ ] `TrinityTrialsClaimPassRewardRequest`
+- [ ] `TrinityTrialsDropLevelOptionalRequest`
+- [ ] `TrinityTrialsGateEnterRequest`
+- [ ] `TrinityTrialsUIRequest`
+- [ ] `VoyagersClaimPassRewardRequest`
+- [ ] `VoyagersGateEnterRequest`
+- [ ] `VoyagersUIRequest`
+
+### 1.20 `refraction_zone.py` (1)
+
+- [ ] `RzoneSignUpRequest`
+
+### 1.21 `resonator.py` (4)
+
+- [ ] `XenoResonatorConfigRequest`
+- [ ] `XenoResonatorEffectRequest`
+- [ ] `XenoResonatorInventoryRequest`
+- [ ] `XenoResonatorUpgradeRequest`
+
+### 1.22 `return_pass.py` (6)
+
+- [ ] `RecallBattlePassActionRequest`
+- [ ] `RecallBattlePassLevelPurchaseRequest`
+- [ ] `RecallBattlePassMissionRefreshRequest`
+- [ ] `RecallBattlePassMissionRequest`
+- [ ] `RecallBattlePassRewardClaimAllRequest`
+- [ ] `RecallBattlePassRewardClaimRequest`
+
+### 1.23 `season.py` (4)
+
+- [ ] `SeasonPassLevelPurchaseRequest`
+- [ ] `SeasonPassRefreshRequest`
+- [ ] `SeasonPassRewardClaimAllRequest`
+- [ ] `SeasonPassRewardClaimRequest`
+
+### 1.24 `sector_control.py` (6)
+
+- [ ] `SectorControlDraftConfirmationRequest`
+- [ ] `SectorControlMatchDetailRequest`
+- [ ] `SectorControlMatchExitRequest`
+- [ ] `SectorControlMatchJoinRequest`
+- [ ] `SectorControlMatchLeaveQueueRequest`
+- [ ] `SectorControlMatchOverviewRequest`
+
+### 1.25 `ship_module.py` (4)
+
+- [x] `RerollWindowSettingsRequest` — `tools/game_diff`
+- [ ] `UnstableModuleRecycleRequest`
+- [ ] `UnstableModuleRerollRequest`
+- [ ] `UnstableModuleRestabiliseRequest`
+
+### 1.26 `shop.py` (19)
+
+- [ ] `HangarListRequest`
+- [ ] `HangarShipClearConfigRequest`
+- [ ] `HangarShipDetailRequest`
+- [ ] `HangarShipEquipmentRequest`
+- [ ] `HangarShipFavouriteRequest`
+- [ ] `HangarShipImportConfigRequest`
+- [ ] `HangarShipLoadConfigRequest`
+- [ ] `HangarShipMoveItemsRequest`
+- [ ] `HangarShipRenamePetRequest`
+- [ ] `HangarShipSaveConfigRequest`
+- [ ] `HangarShipSellDroneRequest`
+- [ ] `HangarShipSellItemRequest`
+- [ ] `HangarShipUnlockSlotRequest`
+- [ ] `LabRefinementRequest`
+- [ ] `LabUpdateItemRequest`
+- [ ] `LabUpdateRequest`
+- [ ] `MenuActionRequest`
+- [ ] `ShopItemBuyRequest`
+- [ ] `ShopItemListRequest`
+
+### 1.27 `skylab.py` (3)
+
+- [ ] `SkylabActionRequest`
+- [ ] `SkylabPurchaseRobotRequest`
+- [ ] `SkylabViewModuleRequest`
+
+### 1.28 `social.py` (1)
+
+- [ ] `ChatAuthenticateUserRequest`
+
+### 1.29 `stores.py` (9)
+
+- [ ] `EventReturnOfHeroActionRequest`
+- [ ] `MileageMarketEventBuyRequest`
+- [ ] `MileageMarketExchangeRequest`
+- [ ] `MileageMarketPackageBuyRequest`
+- [ ] `ReturneeLoginBundleBuyRequest`
+- [ ] `ReturneeLoginHideUIItemRequest`
+- [ ] `ReturneeLoginRewardClaimRequest`
+- [ ] `VIPMerchantExchangeBuyRequest`
+- [ ] `VIPMerchantExchangeRequest`
+
+### 1.30 `synthesis.py` (2)
+
+- [ ] `SynthesisInventoryRequest`
+- [ ] `SynthesisItemRequest`
+
+### 1.31 `team_deathmatch.py` (6)
+
+- [ ] `TeamDeathMatchDetailRequest`
+- [ ] `TeamDeathMatchDraftConfirmationRequest`
+- [ ] `TeamDeathMatchExitRequest`
+- [ ] `TeamDeathMatchJoinRequest`
+- [ ] `TeamDeathMatchLeaveQueueRequest`
+- [ ] `TeamDeathMatchOverviewInitRequest`
+
+### 1.32 `title_hunt.py` (1)
+
+- [ ] `RankingsEventsInfoRequest`
+
+### 1.33 `upgrades.py` (4)
+
+- [ ] `AssemblyBuildRequest`
+- [ ] `AssemblyCollectRequest`
+- [ ] `AssemblySkipRequest`
+- [ ] `DisassemblyRequest`
+
+### 1.34 `vortex.py` (2)
+
+- [ ] `ExchangeShopRequest`
+- [ ] `StrikeAndExitInfoRequest`
+
+### 1.35 `world_boss.py` (1)
+
+- [ ] `RankingsEventsInfoRequest`
+
+## 2. Modules du serveur
+
+| Case | Module | Lignes | État |
+| --- | --- | ---: | --- |
+| [ ] | `achievement.py` | 434 | à porter |
+| [ ] | `admin_mode.py` | 120 | à porter |
+| [ ] | `alien.py` | 956 | à porter |
+| [ ] | `apotheosis.py` | 632 | à porter |
+| [ ] | `arena.py` | 442 | à porter |
+| [ ] | `armory.py` | 200 | à porter |
+| [ ] | `assembly.py` | 431 | à porter |
+| [ ] | `astral.py` | 511 | à porter |
+| [ ] | `auction.py` | 487 | à porter |
+| [ ] | `autopilot.py` | 181 | à porter |
+| [ ] | `bank.py` | 48 | à porter |
+| [ ] | `battle_pass.py` | 309 | à porter |
+| [~] | `booster.py` | 136 | partie profil |
+| [ ] | `capture_beacon.py` | 306 | à porter |
+| [ ] | `cbs.py` | 2101 | à porter |
+| [ ] | `chat.py` | 633 | à porter |
+| [ ] | `chromin.py` | 123 | à porter |
+| [ ] | `clan.py` | 1598 | à porter |
+| [~] | `combat_items.py` | 1443 | partie profil |
+| [ ] | `community.py` | 111 | à porter |
+| [ ] | `contacts.py` | 269 | à porter |
+| [ ] | `control.py` | 310 | à porter |
+| [ ] | `daily_rewards.py` | 266 | à porter |
+| [ ] | `dispatch.py` | 308 | à porter |
+| [ ] | `ebl.py` | 302 | à porter |
+| [ ] | `echoes.py` | 482 | à porter |
+| [x] | `event_appearances.py` | 92 | lo-game::event_appearances (`tools/calendar_diff`) |
+| [x] | `event_calendar.py` | 597 | lo-game::event_calendar (`tools/calendar_diff`) |
+| [ ] | `event_end.py` | 127 | à porter |
+| [ ] | `event_gate.py` | 644 | à porter |
+| [ ] | `event_maps.py` | 449 | à porter |
+| [ ] | `event_points.py` | 165 | à porter |
+| [ ] | `event_schedule.py` | 121 | à porter |
+| [ ] | `extra_events.py` | 186 | à porter |
+| [~] | `extras.py` | 127 | partie profil (CPU, utilisations) |
+| [ ] | `fever.py` | 177 | à porter |
+| [ ] | `fiesta.py` | 180 | à porter |
+| [ ] | `galactic_strife.py` | 510 | à porter |
+| [ ] | `galaxy_gates.py` | 1352 | à porter |
+| [ ] | `galaxy_trek.py` | 284 | à porter |
+| [~] | `game.py` | 1669 | boucle, connexion et chargement de la carte ; les autres requêtes ne répondent pas encore |
+| [ ] | `game_data.py` | 150 | à porter |
+| [ ] | `gm_console.py` | 396 | à porter |
+| [ ] | `group.py` | 520 | à porter |
+| [ ] | `hitac_lottery.py` | 207 | à porter |
+| [ ] | `infiltration.py` | 190 | à porter |
+| [ ] | `invasion.py` | 126 | à porter |
+| [~] | `inventory.py` | 182 | filtre et inventaire lu par la connexion ; requêtes à faire |
+| [ ] | `labyrinth.py` | 321 | à porter |
+| [ ] | `lasers.py` | 151 | à porter |
+| [ ] | `launcher.py` | 115 | à porter |
+| [ ] | `legacy_protocol.py` | 88 | à porter |
+| [ ] | `live_status.py` | 105 | à porter |
+| [x] | `login_calendar.py` | 79 | lo-game::login_calendar (`tools/profile_diff`) |
+| [ ] | `loot.py` | 123 | à porter |
+| [ ] | `low.py` | 326 | à porter |
+| [~] | `mail.py` | 317 | boîtes à la connexion ; requêtes à faire |
+| [x] | `map_layout.py` | 253 | lo-game::map_layout (`tools/map_diff`) |
+| [x] | `map_links.py` | 460 | lo-game::map_links (`tools/map_diff`) |
+| [ ] | `mimesis.py` | 575 | à porter |
+| [ ] | `mimesis_chest.py` | 117 | à porter |
+| [ ] | `mode_passes.py` | 128 | à porter |
+| [ ] | `monthly_rankings.py` | 144 | à porter |
+| [ ] | `multiplayer.py` | 677 | à porter |
+| [ ] | `name_log.py` | 225 | à porter |
+| [ ] | `new_systems.py` | 115 | à porter |
+| [ ] | `nova.py` | 297 | à porter |
+| [ ] | `panel_channel.py` | 593 | à porter |
+| [ ] | `particle.py` | 650 | à porter |
+| [ ] | `paths.py` | 77 | à porter |
+| [ ] | `payment.py` | 190 | à porter |
+| [~] | `pet.py` | 1879 | connexion (réparation, HEAT) ; requêtes et monde à faire |
+| [ ] | `platform_compat.py` | 45 | à porter |
+| [ ] | `player_combat.py` | 228 | à porter |
+| [x] | `player_profile.py` | 1288 | lo-save (`tools/save_diff`, octet pour octet) |
+| [ ] | `plutus_experiments.py` | 233 | à porter |
+| [x] | `protocol.py` | 492 | lo-protocol (`tools/protocol_diff`) |
+| [ ] | `pve_common.py` | 156 | à porter |
+| [ ] | `pve_modes.py` | 250 | à porter |
+| [ ] | `qfc.py` | 229 | à porter |
+| [~] | `quest.py` | 589 | liste et offres à la connexion ; accepter/progresser à faire |
+| [ ] | `quest_tracker.py` | 211 | à porter |
+| [ ] | `rankings.py` | 71 | à porter |
+| [x] | `ranks.py` | 638 | lo-game::ranks (`tools/profile_diff`) |
+| [ ] | `refraction_zone.py` | 31 | à porter |
+| [ ] | `resonator.py` | 337 | à porter |
+| [ ] | `return_pass.py` | 412 | à porter |
+| [ ] | `reward_renewal.py` | 166 | à porter |
+| [ ] | `save_migration.py` | 457 | à porter |
+| [ ] | `season.py` | 721 | à porter |
+| [ ] | `sector_control.py` | 854 | à porter |
+| [x] | `settings.py` | 561 | lo-core::settings (`tools/settings_diff`) |
+| [ ] | `shared_maps.py` | 232 | à porter |
+| [~] | `ship_ability.py` | 781 | partie profil |
+| [~] | `ship_module.py` | 330 | données, tirage instable et connexion ; requêtes Recycle à faire |
+| [ ] | `ship_warp.py` | 126 | à porter |
+| [~] | `shop.py` | 2615 | messages de connexion et liste (`ShopItemListRequest`) ; achats à faire |
+| [~] | `skill_tree.py` | 181 | lecture des compétences |
+| [ ] | `skylab.py` | 623 | à porter |
+| [~] | `social.py` | 150 | connexion (tchat local, bienvenue) ; requêtes à faire |
+| [ ] | `spaceball.py` | 245 | à porter |
+| [ ] | `status_effects.py` | 126 | à porter |
+| [ ] | `stores.py` | 505 | à porter |
+| [ ] | `synthesis.py` | 200 | à porter |
+| [ ] | `team_deathmatch.py` | 920 | à porter |
+| [~] | `technology.py` | 378 | partie profil |
+| [ ] | `tips.py` | 118 | à porter |
+| [ ] | `title_hunt.py` | 376 | à porter |
+| [ ] | `upgrades.py` | 438 | à porter |
+| [ ] | `urgent_quests.py` | 282 | à porter |
+| [ ] | `vortex.py` | 615 | à porter |
+| [x] | `web.py` | 530 | lo-web (`tools/web_diff`) |
+| [~] | `world.py` | 4806 | aliens, boîtes, minerais, déplacement ; combat et le reste à faire |
+| [ ] | `world_boss.py` | 871 | à porter |
+| [ ] | `bot/__init__.py` | 11 | à porter |
+| [ ] | `bot/abilities.py` | 1223 | à porter |
+| [ ] | `bot/abstract_sim.py` | 324 | à porter |
+| [ ] | `bot/active_items.py` | 289 | à porter |
+| [ ] | `bot/admin_warnings.py` | 170 | à porter |
+| [ ] | `bot/agent.py` | 522 | à porter |
+| [ ] | `bot/agent_tools.py` | 529 | à porter |
+| [ ] | `bot/appearance.py` | 213 | à porter |
+| [ ] | `bot/blacklight.py` | 104 | à porter |
+| [ ] | `bot/brain.py` | 304 | à porter |
+| [ ] | `bot/catalog.py` | 327 | à porter |
+| [ ] | `bot/chat_engine.py` | 663 | à porter |
+| [ ] | `bot/clan_management.py` | 419 | à porter |
+| [ ] | `bot/clan_orders.py` | 291 | à porter |
+| [ ] | `bot/clan_stations.py` | 451 | à porter |
+| [ ] | `bot/dostats.py` | 93 | à porter |
+| [ ] | `bot/edit.py` | 302 | à porter |
+| [ ] | `bot/events.py` | 208 | à porter |
+| [ ] | `bot/extras.py` | 164 | à porter |
+| [ ] | `bot/galaxy_gates.py` | 225 | à porter |
+| [ ] | `bot/game_settings.py` | 41 | à porter |
+| [ ] | `bot/goals/__init__.py` | 9 | à porter |
+| [ ] | `bot/goals/assist.py` | 48 | à porter |
+| [ ] | `bot/goals/bl_raid.py` | 112 | à porter |
+| [ ] | `bot/goals/duel.py` | 67 | à porter |
+| [ ] | `bot/goals/exploration.py` | 43 | à porter |
+| [ ] | `bot/goals/gate_run.py` | 53 | à porter |
+| [ ] | `bot/goals/grinding.py` | 45 | à porter |
+| [ ] | `bot/goals/group.py` | 91 | à porter |
+| [ ] | `bot/goals/mode_run.py` | 71 | à porter |
+| [ ] | `bot/goals/palladium_trade.py` | 63 | à porter |
+| [ ] | `bot/goals/pvp.py` | 167 | à porter |
+| [ ] | `bot/goals/pvp_match.py` | 116 | à porter |
+| [ ] | `bot/goals/quest.py` | 307 | à porter |
+| [ ] | `bot/goals/resting.py` | 36 | à porter |
+| [ ] | `bot/goals/selling.py` | 88 | à porter |
+| [ ] | `bot/goals/shopping.py` | 338 | à porter |
+| [ ] | `bot/interaction.py` | 296 | à porter |
+| [ ] | `bot/lab.py` | 128 | à porter |
+| [ ] | `bot/language_data.py` | 38 | à porter |
+| [ ] | `bot/llm.py` | 1317 | à porter |
+| [ ] | `bot/llm_provider.py` | 392 | à porter |
+| [ ] | `bot/llm_server.py` | 202 | à porter |
+| [ ] | `bot/loot.py` | 251 | à porter |
+| [ ] | `bot/manager.py` | 726 | à porter |
+| [ ] | `bot/memories.py` | 199 | à porter |
+| [ ] | `bot/moderation.py` | 141 | à porter |
+| [ ] | `bot/modes.py` | 1160 | à porter |
+| [ ] | `bot/name_style.py` | 139 | à porter |
+| [ ] | `bot/palladium.py` | 124 | à porter |
+| [ ] | `bot/personality.py` | 298 | à porter |
+| [ ] | `bot/pet.py` | 148 | à porter |
+| [ ] | `bot/playstyle.py` | 578 | à porter |
+| [ ] | `bot/ship.py` | 2023 | à porter |
+| [ ] | `bot/simple.py` | 153 | à porter |
+| [ ] | `bot/skylab.py` | 212 | à porter |
+| [ ] | `bot/society.py` | 889 | à porter |
+| [ ] | `bot/speech.py` | 152 | à porter |
+| [ ] | `bot/state.py` | 323 | à porter |
+| [ ] | `bot/tactics.py` | 1048 | à porter |
+| [ ] | `bot/talk/__init__.py` | 3 | à porter |
+| [ ] | `bot/talk/dialog.py` | 1133 | à porter |
+| [ ] | `bot/talk/facts.py` | 498 | à porter |
+| [ ] | `bot/talk/grammar.py` | 131 | à porter |
+| [ ] | `bot/talk/knowledge.py` | 184 | à porter |
+| [ ] | `bot/talk/lexicon.py` | 77 | à porter |
+| [ ] | `bot/talk/nlu.py` | 241 | à porter |
+| [ ] | `bot/talk/params.py` | 45 | à porter |
+| [ ] | `bot/talk/persona.py` | 75 | à porter |
+| [ ] | `bot/talk/style.py` | 106 | à porter |
+| [ ] | `bot/technology.py` | 129 | à porter |
+| [ ] | `bot/weapons.py` | 260 | à porter |
+| [ ] | `pilot/__init__.py` | 9 | à porter |
+| [ ] | `pilot/act/__init__.py` | 16 | à porter |
+| [ ] | `pilot/act/base.py` | 384 | à porter |
+| [ ] | `pilot/act/combat.py` | 149 | à porter |
+| [ ] | `pilot/act/economy.py` | 107 | à porter |
+| [ ] | `pilot/act/gates.py` | 79 | à porter |
+| [ ] | `pilot/act/players.py` | 100 | à porter |
+| [ ] | `pilot/act/quests.py` | 549 | à porter |
+| [ ] | `pilot/act/radar.py` | 101 | à porter |
+| [ ] | `pilot/act/travel.py` | 204 | à porter |
+| [ ] | `pilot/brain.py` | 425 | à porter |
+| [ ] | `pilot/config.py` | 389 | à porter |
+| [ ] | `pilot/stats.py` | 72 | à porter |
+| [ ] | `pilot/system.py` | 647 | à porter |
+| [ ] | `pilot/tasks/__init__.py` | 2 | à porter |
+| [ ] | `pilot/tasks/economy.py` | 100 | à porter |
+| [ ] | `pilot/tasks/gates.py` | 166 | à porter |
+| [ ] | `pilot/tasks/lure.py` | 83 | à porter |
+| [ ] | `pilot/tasks/modes.py` | 83 | à porter |
+| [ ] | `pilot/tasks/players.py` | 76 | à porter |
+| [ ] | `pilot/tasks/quests.py` | 339 | à porter |
+| [ ] | `pilot/tasks/recover.py` | 23 | à porter |
+| [ ] | `pilot/tasks/stop.py` | 27 | à porter |
+| [ ] | `pilot/tasks/support.py` | 87 | à porter |
+| [ ] | `pilot/tasks/travel.py` | 55 | à porter |
+| [ ] | `pilot/walls.py` | 200 | à porter |
+| [ ] | `panel/bots.py` | 689 | à porter |
+| [ ] | `panel/client.py` | 208 | à porter |
+| [ ] | `panel/client_download.py` | 353 | à porter |
+| [ ] | `panel/client_patch.py` | 394 | à porter |
+| [ ] | `panel/client_runner.py` | 299 | à porter |
+| [ ] | `panel/config.py` | 119 | à porter |
+| [ ] | `panel/discord_rp.py` | 236 | à porter |
+| [ ] | `panel/friends.py` | 398 | à porter |
+| [ ] | `panel/lang.py` | 91 | à porter |
+| [ ] | `panel/llm_setup.py` | 311 | à porter |
+| [ ] | `panel/multi_client.py` | 185 | à porter |
+| [ ] | `panel/panel.py` | 2589 | à porter |
+| [ ] | `panel/pilot_panel.py` | 120 | à porter |
+| [ ] | `panel/processes.py` | 601 | à porter |
+| [ ] | `panel/profile_tool.py` | 227 | à porter |
+| [ ] | `panel/protocol_builds.py` | 71 | à porter |
+| [ ] | `panel/save_editor.py` | 1543 | à porter |
+| [ ] | `panel/saves.py` | 778 | à porter |
+| [ ] | `panel/updater.py` | 419 | à porter |
+| [ ] | `panel/wine_engine.py` | 331 | à porter |
+| [ ] | `panel/worlds.py` | 1262 | à porter |
+
+## 3. Serveur web (`web.py`)
+
+- [x] `//unityApi/events/spaceSearch.php`
+- [x] `//unityApi/events/ssRewards.php`
+- [x] `/spacemap/xml/maps.php`
+- [x] `/unityApi/agent.php`
+- [x] `/unityApi/events/spaceSearch.php`
+- [x] `/unityApi/events/ssRewards.php`
+- [x] `/unityApi/guide/ggRewards.php`
+- [x] `/unityApi/instance.php`
+- [x] `/unityApi/links.php`
+- [x] `/unityApi/login.php`
+- [x] `/unityApi/setLang.php`
+
+Cas particuliers de `web.py`, en plus des routes ci-dessus : `redirect_page` (page du navigateur
+intégré), `/info/<…>`, `indexInternal.es`, fichiers CDN (`cdn_file`), en-tête `X-Custom-Header`,
+CORS `OPTIONS`, journal `http.log` / `unknown.log`.
+
+## 4. Panneau — API HTTP (`server/panel/panel.py`)
+
+148 points d'accès. Le panneau Rust (`lo-panel`) n'existe pas encore :
+aucune case cochée. Les interfaces statiques sont dans `frontend/openorbit/` (copie locale non versionnée).
+
+- [ ] `/api/about`
+- [ ] `/api/backups`
+- [ ] `/api/backups/buy`
+- [ ] `/api/backups/delete`
+- [ ] `/api/backups/new_save`
+- [ ] `/api/backups/note`
+- [ ] `/api/backups/restore`
+- [ ] `/api/bot`
+- [ ] `/api/bot/`
+- [ ] `/api/bot/assign`
+- [ ] `/api/bot/create`
+- [ ] `/api/bot/delete`
+- [ ] `/api/bot/detail`
+- [ ] `/api/bot/llm`
+- [ ] `/api/bot/llm/`
+- [ ] `/api/bot/llm/models`
+- [ ] `/api/bot/llm/provider`
+- [ ] `/api/bot/llm/test`
+- [ ] `/api/bot/name`
+- [ ] `/api/bot/reset`
+- [ ] `/api/bot/roster`
+- [ ] `/api/bot/server_restart`
+- [ ] `/api/bot/update`
+- [ ] `/api/bots`
+- [ ] `/api/calendar`
+- [ ] `/api/client`
+- [ ] `/api/client/auto`
+- [ ] `/api/client/close`
+- [ ] `/api/client/download`
+- [ ] `/api/client/download_delete`
+- [ ] `/api/client/download_status`
+- [ ] `/api/client/download_stop`
+- [ ] `/api/client/select`
+- [ ] `/api/client/update`
+- [ ] `/api/client/use`
+- [ ] `/api/close`
+- [ ] `/api/closed`
+- [ ] `/api/discord`
+- [ ] `/api/discord_rp`
+- [ ] `/api/donate`
+- [ ] `/api/editor`
+- [ ] `/api/editor/apply`
+- [ ] `/api/editor/catalog`
+- [ ] `/api/editor/discard`
+- [ ] `/api/editor/save`
+- [ ] `/api/engine`
+- [ ] `/api/engine/install`
+- [ ] `/api/engine/stop`
+- [ ] `/api/events`
+- [ ] `/api/friend`
+- [ ] `/api/friend/host`
+- [ ] `/api/friend/join`
+- [ ] `/api/friend/kick`
+- [ ] `/api/friend/leave`
+- [ ] `/api/friend/public_ip`
+- [ ] `/api/friend/settings`
+- [ ] `/api/friend/test`
+- [ ] `/api/game/auction`
+- [ ] `/api/game/auction/`
+- [ ] `/api/game/auction/events`
+- [ ] `/api/game/buy`
+- [ ] `/api/game/hangar`
+- [ ] `/api/game/hangar/action`
+- [ ] `/api/game/hangar/activate`
+- [ ] `/api/game/hangar/design`
+- [ ] `/api/game/hangar/move`
+- [ ] `/api/game/shop`
+- [ ] `/api/game/shop/subscribe`
+- [ ] `/api/game/skylab`
+- [ ] `/api/game/skylab/action`
+- [ ] `/api/game/skylab/robot`
+- [ ] `/api/goster`
+- [ ] `/api/images/prepare`
+- [ ] `/api/images/stop`
+- [ ] `/api/item_info`
+- [ ] `/api/languages`
+- [ ] `/api/live`
+- [ ] `/api/log`
+- [ ] `/api/log/clear`
+- [ ] `/api/multi/close`
+- [ ] `/api/multi/close_all`
+- [ ] `/api/multi/open`
+- [ ] `/api/open_folder`
+- [ ] `/api/panel_settings`
+- [ ] `/api/patch`
+- [ ] `/api/patch/install`
+- [ ] `/api/patch/stop`
+- [ ] `/api/ping`
+- [ ] `/api/play`
+- [ ] `/api/ports`
+- [ ] `/api/ports/close`
+- [ ] `/api/protocol`
+- [ ] `/api/protocol/apply`
+- [ ] `/api/protocol/generate`
+- [ ] `/api/rosetta/install`
+- [ ] `/api/saves`
+- [ ] `/api/saves/active`
+- [ ] `/api/saves/admin`
+- [ ] `/api/saves/copy`
+- [ ] `/api/saves/delete`
+- [ ] `/api/saves/empty_trash`
+- [ ] `/api/saves/export`
+- [ ] `/api/saves/import`
+- [ ] `/api/saves/new`
+- [ ] `/api/saves/note`
+- [ ] `/api/saves/rename`
+- [ ] `/api/saves/undo`
+- [ ] `/api/saves/world`
+- [ ] `/api/season_banners`
+- [ ] `/api/seasons`
+- [ ] `/api/server/restart`
+- [ ] `/api/server/stop`
+- [ ] `/api/settings`
+- [ ] `/api/settings/copy`
+- [ ] `/api/settings/delete_template`
+- [ ] `/api/settings/export_code`
+- [ ] `/api/settings/export_file`
+- [ ] `/api/settings/import_check`
+- [ ] `/api/settings/import_file`
+- [ ] `/api/settings/import_template`
+- [ ] `/api/settings/presets`
+- [ ] `/api/settings/reset`
+- [ ] `/api/settings/save_template`
+- [ ] `/api/shortcut`
+- [ ] `/api/show`
+- [ ] `/api/status`
+- [ ] `/api/supporters`
+- [ ] `/api/update`
+- [ ] `/api/update/check`
+- [ ] `/api/update/install`
+- [ ] `/api/world`
+- [ ] `/api/world/code`
+- [ ] `/api/world/copy`
+- [ ] `/api/world/create`
+- [ ] `/api/world/delete`
+- [ ] `/api/world/discard_draft`
+- [ ] `/api/world/export`
+- [ ] `/api/world/import`
+- [ ] `/api/world/items`
+- [ ] `/api/world/map`
+- [ ] `/api/world/new_quest`
+- [ ] `/api/world/patch`
+- [ ] `/api/world/quest`
+- [ ] `/api/world/section`
+- [ ] `/api/world/server_restart`
+- [ ] `/api/world/undo`
+- [ ] `/api/world/update`
+- [ ] `/api/worlds`
+
+## 5. Tchat (`chat.py`)
+
+Le tchat est un serveur séparé démarré par le serveur de jeu (`ChatParamCommand` à la connexion est déjà
+produit). Reste le serveur lui-même et ses requêtes :
+
+- [ ] `ChatJoinRequest`
+- [ ] `ChatLeaveRequest`
+- [ ] `ChatMessageRequest`
+- [ ] `ChatWhisperRequest`
+
+## 6. Front
+
+Copie locale dans `frontend/openorbit/` (ignorée par git, voir `.gitignore`). Chaque fichier ci-dessous
+doit être identique à `server/panel/ui/` d'OpenOrbit.
+
+### 6.1 Interface du panneau (169 fichiers)
+
+- [ ] `bots.css`
+- [ ] `bots.js`
+- [ ] `de.json`
+- [ ] `es.json`
+- [ ] `fr.json`
+- [ ] `icon.ico`
+- [ ] `icon.png`
+- [ ] `images/bot_llm.webp`
+- [ ] `images/bot_login.webp`
+- [ ] `images/bot_mode_advanced.webp`
+- [ ] `images/bot_mode_normal.webp`
+- [ ] `images/bot_mode_simple.webp`
+- [ ] `images/bt_memory.webp`
+- [ ] `images/bt_personality.webp`
+- [ ] `images/bt_stats.webp`
+- [ ] `images/bt_thought.webp`
+- [ ] `images/clan_logo/clan_001.webp`
+- [ ] `images/clan_logo/clan_002.webp`
+- [ ] `images/clan_logo/clan_003.webp`
+- [ ] `images/clan_logo/clan_004.webp`
+- [ ] `images/clan_logo/clan_005.webp`
+- [ ] `images/clan_logo/clan_006.webp`
+- [ ] `images/clan_logo/clan_007.webp`
+- [ ] `images/clan_logo/clan_008.webp`
+- [ ] `images/clan_logo/clan_009.webp`
+- [ ] `images/clan_logo/clan_010.webp`
+- [ ] `images/clan_logo/clan_011.webp`
+- [ ] `images/clan_logo/clan_012.webp`
+- [ ] `images/clan_logo/clan_013.webp`
+- [ ] `images/clan_logo/clan_014.webp`
+- [ ] `images/clan_logo/clan_015.webp`
+- [ ] `images/clan_logo/clan_016.webp`
+- [ ] `images/clan_logo/clan_017.webp`
+- [ ] `images/clan_logo/clan_018.webp`
+- [ ] `images/clan_logo/clan_019.webp`
+- [ ] `images/clan_logo/clan_020.webp`
+- [ ] `images/clan_logo/clan_021.webp`
+- [ ] `images/clan_logo/clan_022.webp`
+- [ ] `images/clan_logo/clan_023.webp`
+- [ ] `images/clan_logo/clan_024.webp`
+- [ ] `images/clan_logo/clan_025.webp`
+- [ ] `images/clan_logo/clan_026.webp`
+- [ ] `images/clan_logo/clan_027.webp`
+- [ ] `images/clan_logo/clan_028.webp`
+- [ ] `images/clan_logo/clan_029.webp`
+- [ ] `images/clan_logo/clan_030.webp`
+- [ ] `images/clan_logo/clan_031.webp`
+- [ ] `images/clan_logo/clan_032.webp`
+- [ ] `images/clan_logo/clan_033.webp`
+- [ ] `images/clan_logo/clan_034.webp`
+- [ ] `images/clan_logo/clan_035.webp`
+- [ ] `images/clan_logo/clan_036.webp`
+- [ ] `images/clan_logo/clan_037.webp`
+- [ ] `images/clan_logo/clan_038.webp`
+- [ ] `images/clan_logo/clan_039.webp`
+- [ ] `images/clan_logo/clan_040.webp`
+- [ ] `images/clan_logo/clan_041.webp`
+- [ ] `images/clan_logo/clan_042.webp`
+- [ ] `images/clan_logo/clan_043.webp`
+- [ ] `images/clan_logo/clan_044.webp`
+- [ ] `images/clan_logo/clan_045.webp`
+- [ ] `images/clan_logo/clan_046.webp`
+- [ ] `images/clan_logo/clan_047.webp`
+- [ ] `images/clan_logo/clan_048.webp`
+- [ ] `images/clan_logo/clan_049.webp`
+- [ ] `images/clan_logo/clan_050.webp`
+- [ ] `images/clan_logo/clan_051.webp`
+- [ ] `images/clan_logo/clan_052.webp`
+- [ ] `images/clan_logo/clan_053.webp`
+- [ ] `images/clan_logo/clan_054.webp`
+- [ ] `images/clan_logo/clan_055.webp`
+- [ ] `images/clan_logo/clan_056.webp`
+- [ ] `images/clan_logo/clan_057.webp`
+- [ ] `images/clan_logo/clan_058.webp`
+- [ ] `images/clan_logo/clan_059.webp`
+- [ ] `images/clan_logo/clan_060.webp`
+- [ ] `images/company_eic.webp`
+- [ ] `images/company_mmo.webp`
+- [ ] `images/company_vru.webp`
+- [ ] `images/discord/oo_rp_badge_eic_r2.webp`
+- [ ] `images/discord/oo_rp_badge_mmo_r2.webp`
+- [ ] `images/discord/oo_rp_badge_vru_r2.webp`
+- [ ] `images/discord/oo_rp_logo.webp`
+- [ ] `images/discord/oo_rp_region_battle.webp`
+- [ ] `images/discord/oo_rp_region_eic.webp`
+- [ ] `images/discord/oo_rp_region_gate.webp`
+- [ ] `images/discord/oo_rp_region_mmo.webp`
+- [ ] `images/discord/oo_rp_region_upper.webp`
+- [ ] `images/discord/oo_rp_region_vru.webp`
+- [ ] `images/drone_coffee.webp`
+- [ ] `images/drone_editor.webp`
+- [ ] `images/drone_finished.webp`
+- [ ] `images/drone_folder.webp`
+- [ ] `images/drone_lang.webp`
+- [ ] `images/drone_lock.webp`
+- [ ] `images/drone_pilot.webp`
+- [ ] `images/drone_record.webp`
+- [ ] `images/drone_settings.webp`
+- [ ] `images/drone_welcome.webp`
+- [ ] `images/ed_alien_spawns.webp`
+- [ ] `images/ed_auction.webp`
+- [ ] `images/ed_boxes.webp`
+- [ ] `images/ed_economy.webp`
+- [ ] `images/ed_events.webp`
+- [ ] `images/ed_gates.webp`
+- [ ] `images/ed_general.webp`
+- [ ] `images/ed_maps.webp`
+- [ ] `images/ed_quests.webp`
+- [ ] `images/ed_shop.webp`
+- [ ] `images/emblem.webp`
+- [ ] `images/empty_event.webp`
+- [ ] `images/empty_save.webp`
+- [ ] `images/empty_world.webp`
+- [ ] `images/hdr_bots.webp`
+- [ ] `images/hdr_calendar.webp`
+- [ ] `images/hdr_client.webp`
+- [ ] `images/hdr_events.webp`
+- [ ] `images/hdr_friend.webp`
+- [ ] `images/hdr_panel.webp`
+- [ ] `images/hdr_play.webp`
+- [ ] `images/hdr_saves.webp`
+- [ ] `images/hdr_server.webp`
+- [ ] `images/hdr_settings.webp`
+- [ ] `images/hdr_world.webp`
+- [ ] `images/ke_ammunition.webp`
+- [ ] `images/ke_boosters.webp`
+- [ ] `images/ke_drones.webp`
+- [ ] `images/ke_hangar.webp`
+- [ ] `images/ke_inventory.webp`
+- [ ] `images/ke_maintenance.webp`
+- [ ] `images/ke_pet.webp`
+- [ ] `images/ke_pilot.webp`
+- [ ] `images/ke_sources.webp`
+- [ ] `images/map_in.webp`
+- [ ] `images/map_portal.webp`
+- [ ] `images/map_quest_giver.webp`
+- [ ] `images/map_safe.webp`
+- [ ] `images/map_station.webp`
+- [ ] `images/no_connection.webp`
+- [ ] `images/scene_hangar.webp`
+- [ ] `images/scene_space.webp`
+- [ ] `images/source_credits.webp`
+- [ ] `images/source_experience.webp`
+- [ ] `images/source_honor.webp`
+- [ ] `images/source_level.webp`
+- [ ] `images/source_uridium.webp`
+- [ ] `images/world_crimson.webp`
+- [ ] `images/world_crystal.webp`
+- [ ] `images/world_ice.webp`
+- [ ] `images/world_mining.webp`
+- [ ] `images/world_nebula.webp`
+- [ ] `images/world_standard.webp`
+- [ ] `images/world_toxic.webp`
+- [ ] `images/world_void.webp`
+- [ ] `images/zemin_hero.webp`
+- [ ] `images/zemin_sihirbaz.webp`
+- [ ] `index.html`
+- [ ] `panel.css`
+- [ ] `panel.js`
+- [ ] `pilot.css`
+- [ ] `pilot.js`
+- [ ] `pl.json`
+- [ ] `pt.json`
+- [ ] `ru.json`
+- [ ] `saves.css`
+- [ ] `saves.js`
+- [ ] `tr.json`
+- [ ] `world_editor.css`
+- [ ] `world_editor.js`
+
+### 6.2 Client de jeu (`DarkOrbit_Version1.1.119`, 31 entrées à la racine)
+
+Distribution du client, servie par le panneau ; elle n'est pas modifiée par OpenOrbit et n'est pas
+copiée dans le dépôt (4,6 Go).
+
+- [ ] `.doorstop_version`
+- [ ] `BepInEx`
+- [ ] `DarkOrbit.exe`
+- [ ] `DarkOrbit.exe.hash`
+- [ ] `DarkOrbit_Data`
+- [ ] `DarkOrbit_Data.hash`
+- [ ] `DarkOrbit_MD5.txt`
+- [ ] `DarkOrbit_MD5.txt.hash`
+- [ ] `DarkorbitLauncher.deps.json`
+- [ ] `DarkorbitLauncher.deps.json.hash`
+- [ ] `DarkorbitLauncher.dll`
+- [ ] `DarkorbitLauncher.dll.hash`
+- [ ] `DarkorbitLauncher.exe`
+- [ ] `DarkorbitLauncher.exe.hash`
+- [ ] `DarkorbitLauncher.runtimeconfig.json`
+- [ ] `DarkorbitLauncher.runtimeconfig.json.hash`
+- [ ] `GameAssembly.dll`
+- [ ] `GameAssembly.dll.hash`
+- [ ] `UnityCrashHandler32.exe`
+- [ ] `UnityCrashHandler32.exe.hash`
+- [ ] `UnityPlayer.dll`
+- [ ] `UnityPlayer.dll.hash`
+- [ ] `baselib.dll`
+- [ ] `baselib.dll.hash`
+- [ ] `changelog.txt`
+- [ ] `doorstop_config.ini`
+- [ ] `dotnet`
+- [ ] `main.hash`
+- [ ] `update.ini`
+- [ ] `update.ini.hash`
+- [ ] `winhttp.dll`
+
+## 7. Données, outils et exécutables
+
+- [ ] `data/` — copies identiques de celles d'OpenOrbit (commit dans NOTICE.md)
+- [ ] `cdn/` — ressources servies au client (`spacemap-config.xml`, `maps-config.xml`, …)
+- [ ] `OpenOrbit Panel.pyw` — lanceur du panneau (remplacé par `libreorbit panel`)
+- [ ] `pyproject.toml` — dépendances Python (aucune pour LibreOrbit)
+- [ ] `tools/` — scripts de comparaison (portés et étendus dans LibreOrbit)
+
+## 8. Conditions de fin de la phase 1
+
+- [ ] Toutes les cases ci-dessus cochées ou marquées BLOQUÉ
+- [ ] Front copié en entier dans `frontend/openorbit/` et ignoré par git (`git check-ignore -v`, `git ls-files`)
+- [ ] `libreorbit` démarre seul : jeu, tchat et panneau, sans Python
+- [ ] `cargo build --release`, `cargo test`, `cargo clippy --all-targets`, `cargo fmt --all --check` verts
+- [ ] `git status` propre, `origin/main` à jour
+- [ ] Documentation Obsidian à jour avec la liste des éléments BLOQUÉ
