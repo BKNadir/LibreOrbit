@@ -1179,3 +1179,13 @@ coût en coupons, probabilités et lots). Les données viennent de `extra_events
 fiesta_points:0,fiesta_points:1,fiesta_claim:0,fiesta_claim:1,fiesta_gate:1"` — fenêtre des points, silences,
 réclamation et fenêtre d'entrée identiques octet pour octet. Les paliers avec AP, l'entrée réelle et la carte de la
 Fiesta restent à porter avec le moteur de portes d'événement.
+
+## Station de combat de clan, sans station (`cbs.py`)
+
+`cbs.rs` répond aux demandes de modules d'une station inconnue (`battleStationId` absent des astéroïdes) par
+`BattleStationErrorCommand` UNSPECIFIED (type 0) : équiper, déséquiper, construire, changer le déflecteur et la
+réparation d'urgence. `HangarShipRepairModuleRequest` pour un module qui n'est pas dans l'inventaire ne répond rien
+(le fork renvoie une liste vide). Les réponses partent avec la note `event: <requête>` (extra_events), et une liste
+vide n'est pas journalisée. Vérification : `tools/game_diff … cbs_req:<requête>` pour les six — cinq erreurs
+identiques octet pour octet et un silence. La station elle-même (astéroïdes, modules, états, déflecteur) reste à
+porter.

@@ -13,6 +13,7 @@ pub mod bank;
 pub mod battle_pass;
 pub mod booster;
 pub mod bundles;
+pub mod cbs;
 pub mod clan;
 pub mod combat_items;
 pub mod contacts;
@@ -181,6 +182,8 @@ pub struct Game {
     pub event_requests: event_requests::EventRequests,
     /// The Vortex of Greed's window and shop.
     pub vortex: vortex::Vortex,
+    /// Clan Battle Stations (`cbs.py`), without a station.
+    pub cbs: cbs::Cbs,
     /// The Fiesta Gate (Birthday) outside its event.
     pub fiesta: fiesta::Fiesta,
     /// Clans (`clan.py`), clanless answers.
@@ -253,6 +256,7 @@ impl Game {
         let group = group::Group::new();
         let clan = clan::Clan::new();
         let fiesta = fiesta::Fiesta::load(&data)?;
+        let cbs = cbs::Cbs::new();
         let vortex = vortex::Vortex::load(&data)?;
         let auction = auction::Auction::load(&data)?;
         let autopilot = autopilot::Autopilot::load(&data)?;
@@ -301,6 +305,7 @@ impl Game {
             group,
             clan,
             fiesta,
+            cbs,
             vortex,
             auction,
             autopilot,
@@ -1338,6 +1343,24 @@ impl Session {
                         self.game.log(&format!("   unanswered: {name}"));
                         Ok(())
                     }
+                }
+            }
+            "EquipModuleRequest"
+            | "UnequipModuleRequest"
+            | "BuildStationRequest"
+            | "DeflectorShieldStatusChangeRequest"
+            | "EmergencyRepairRequest"
+            | "HangarShipRepairModuleRequest" => {
+                let kind = name.to_string();
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    game.cbs.handle(&kind, &mut p)
+                };
+                if msgs.is_empty() {
+                    Ok(())
+                } else {
+                    self.send_bundle(msgs, &format!("event: {name}")).await
                 }
             }
             "Birthday2025PointRewardRequest"

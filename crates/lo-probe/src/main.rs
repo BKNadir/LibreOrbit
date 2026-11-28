@@ -266,6 +266,11 @@ fn main() {
                 let slot: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(1);
                 p.send(Struct::new("DispatchInstantCompleteRequest").with("slotId", slot));
             }
+            "cbs_req" => {
+                let n = parts.get(1).copied().unwrap_or("EquipModuleRequest");
+                let m = Struct::new(n).with("battleStationId", 0);
+                p.send(m);
+            }
             "fiesta_points" => {
                 let w: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
                 p.send(Struct::new("Birthday2025PointRewardRequest").with("openWindow", w == 1));

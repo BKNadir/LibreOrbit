@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **236 / 295** cases cochées, soit **223 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **242 / 295** cases cochées, soit **229 / 282** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
 - Modules Python : **14 complets**, 15 partiels,
   86 à faire.
@@ -58,13 +58,13 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 
 ### 1.6 `cbs.py` (7)
 
-- [ ] `BuildStationRequest`
-- [ ] `DeflectorShieldStatusChangeRequest`
-- [ ] `EmergencyRepairRequest`
-- [ ] `EquipModuleRequest`
-- [ ] `HangarShipRepairModuleRequest`
+- [x] `BuildStationRequest` — `tools/game_diff` cbs_req (astéroïde inconnu : UNSPECIFIED, identique)
+- [x] `DeflectorShieldStatusChangeRequest` — `tools/game_diff` cbs_req (astéroïde inconnu : UNSPECIFIED, identique)
+- [x] `EmergencyRepairRequest` — `tools/game_diff` cbs_req (astéroïde inconnu : UNSPECIFIED, identique)
+- [x] `EquipModuleRequest` — `tools/game_diff` cbs_req (astéroïde inconnu : `BattleStationErrorCommand` UNSPECIFIED, identique)
+- [x] `HangarShipRepairModuleRequest` — `tools/game_diff` cbs_req (module absent : aucune réponse, comme le fork)
 - [x] `MapAssetActivationRequest` — `tools/game_diff` map_asset (asset non CBS : silence identique) ; Clan Battle Station non porté
-- [ ] `UnequipModuleRequest`
+- [x] `UnequipModuleRequest` — `tools/game_diff` cbs_req (astéroïde inconnu : UNSPECIFIED, identique)
 
 ### 1.7 `clan.py` (43)
 
