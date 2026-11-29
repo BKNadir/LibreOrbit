@@ -5549,8 +5549,7 @@ impl Session {
         let entry = game
             .templates
             .world_msgs(&game.links, map_id, "entry", None);
-        let mut w = world::World::new(&c, map_id, pos, fac, station.as_ref(), &entry, now);
-        w.hero_speed = speed;
+        let mut w = world::MapPlan::new(&c, map_id, fac, station.as_ref(), &entry, now);
         w.start(&c, now);
         // Migration step 4: the session joins its map's task; the map owns the other ships and broadcasts moves.
         {

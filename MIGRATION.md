@@ -61,10 +61,12 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   hash, expiration), et non plus le `World` de session. La session ne garde que le **plan de départ** (données
   `npc.json`/`items.json`/`map_layout`, construit une fois à `enter_map`) et parle à la carte par `MapCmd`/`SessionMsg`
   (`AddBox`/`AddOre`/`AddMine`, `BoxCheck`/`TakeBox`/`HarvestOre`, `NpcInfo`/`NpcNames`, `PositionOf`). Plus
-  d'`Arc<Mutex<World>>` ni de seconde simulation. Les vérifications de station et les prix de raffinage sont des
-  fonctions pures sur la position du profil (`world::in_station`, `world::trade_info`). Scénario réseau vert (11 tirs,
-  1 objet, 500 crédits, cartes [5, 6, 5]) ; `game_diff version,login,ready` inchangé (les seuls écarts sont ceux des
-  événements actifs, voir étapes 8 et suivantes). `lo-server` (assemblage) reste différé hors jalon solo.
+  d'`Arc<Mutex<World>>` ni de seconde simulation. `lo-game::world` ne garde que le constructeur de plan
+  (`MapPlan`) ; le code mort de l'ancienne simulation (`step`, `think`, `visible_msgs`, `send`, `take`,
+  `#[allow(dead_code)]`) est supprimé. Les vérifications de station et les prix de raffinage sont des fonctions pures
+  sur la position du profil (`world::in_station`, `world::trade_info`). Scénario réseau vert (11 tirs, 1 objet,
+  500 crédits, cartes [5, 6, 5]) ; `game_diff version,login,ready` inchangé (les seuls écarts sont ceux des événements
+  actifs, voir étapes 8 et suivantes). `lo-server` (assemblage) reste différé hors jalon solo.
 - [x] **3. Combat sans valeurs en dur** — `lo-game::combat` calcule le tir depuis les données : dégâts = lasers
   équipés (`items.json` + `lasers.rs::hit`) × multiplicateur de munition × tirage `damage_random` ; portée =
   `combat.laser_range` × `range_factor` ; cadence = `laser_interval_sec` ; roquettes = `rockets.<id>.damage`,

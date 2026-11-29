@@ -11,13 +11,8 @@ use lo_core::pyrandom::Random;
 use lo_core::settings::Settings;
 use lo_data::GameData;
 use serde_json::{Map, Value, json};
-use std::collections::{BTreeMap, HashSet};
+use std::collections::BTreeMap;
 use std::f64::consts::PI;
-
-/// The client plays every movement in 1.05 times the sent duration (`CLIENT_TWEEN`).
-pub const CLIENT_TWEEN: f64 = 1.05;
-pub const CARGO_BOXES: [&str; 3] = ["FROM_SHIP", "CANDY_CARGO", "TURKEY_CARGO"];
-pub const BLOCKED_BOX: &str = "FROM_SHIP_BLOCKED";
 
 type Msg = (String, Value);
 
@@ -59,27 +54,6 @@ impl Mover {
             self.y0 + (self.y1 - self.y0) * f,
         )
     }
-
-    /// Starts a movement -> its duration for the client (ms).
-    pub fn go(&mut self, x: f64, y: f64, speed: f64, now: f64, start: Option<(f64, f64)>) -> i64 {
-        let (sx, sy) = start.unwrap_or_else(|| self.pos(now));
-        let d = (x - sx).hypot(y - sy);
-        let stop = d / speed.max(1.0);
-        *self = Mover {
-            x0: sx,
-            y0: sy,
-            x1: x,
-            y1: y,
-            t0: now,
-            t1: now + stop * CLIENT_TWEEN,
-        };
-        (stop * 1000.0) as i64
-    }
-
-    /// The remaining time of an ongoing movement (timeToTarget, ms).
-    pub fn ms_left(&self, now: f64) -> i64 {
-        ((self.t1 - now) / CLIENT_TWEEN * 1000.0) as i64
-    }
 }
 
 /// An alien (`NPC`).
@@ -90,22 +64,8 @@ pub struct Npc {
     pub d: Value,
     pub model: Value,
     pub mover: Mover,
-    pub next_think: f64,
     pub alive: bool,
     ghost: Option<bool>,
-}
-
-#[allow(dead_code)]
-impl Npc {
-    fn speed(&self, settings: &Settings) -> f64 {
-        let v = self.d["speed"].as_f64().unwrap_or(0.0);
-        let k = settings.multiplier("npc_speed", None);
-        if v > 0.0 && k != 1.0 {
-            (v * k).trunc().max(1.0)
-        } else {
-            v
-        }
-    }
 }
 
 /// A box or an ore on the map.
@@ -138,10 +98,6 @@ impl WorldData {
             ores: items["ores"].clone(),
             ghost_visual: items["combat_items"]["ghost"]["visual"].clone(),
         })
-    }
-
-    fn combat(&self, k: &str) -> f64 {
-        self.cfg["combat"][k].as_f64().unwrap_or(0.0)
     }
 }
 
@@ -220,7 +176,9 @@ pub fn trade_info(
     )
 }
 
-pub struct World {
+/// The data of one map's departure: the aliens, boxes, ores and mines to place. Built once by the session at
+/// `enter_map`; the map task (`lo-world::MapState`) owns the state from then on.
+pub struct MapPlan {
     pub map_id: i64,
     pub map_w: i64,
     pub map_h: i64,
@@ -229,65 +187,13 @@ pub struct World {
     pub ore_fields: Vec<(i64, i64)>,
     /// The mine fields' mines: `(hash, typeId, x, y)`, sent by the map task when a ship joins.
     pub mines: Vec<(String, i64, i64, i64)>,
-    pub visible: HashSet<i64>,
-    pub seen_items: HashSet<String>,
-    pub hero: Mover,
-    /// The selected NPC (`self.target`).
-    pub target: Option<i64>,
-    pub hero_speed: f64,
-    /// The map's `SpaceStationCommand` (`station`) and the pilot's company: the "docked" test needs them.
-    pub station: Option<Value>,
-    pub faction: Option<i64>,
-    pub entered: f64,
-    /// `box_sight`, `box_drop` (npc.json combat).
-    sight: (f64, f64),
     next_uid: i64,
     zones: Vec<(f64, f64, f64)>,
     rng: Random,
-    out: Vec<Msg>,
     pub log: Vec<String>,
 }
 
-impl World {
-    /// `in_station` / `station_at`: at a station or in a safe zone. The combat and death delays of `world.py`
-    /// (`last_combat`, `jumping`, `hero_dead`) are not simulated yet.
-    pub fn in_station(
-        &self,
-        layout: &crate::map_layout::MapLayout,
-        settings: &lo_core::settings::Settings,
-        x: f64,
-        y: f64,
-    ) -> bool {
-        in_station(
-            self.station.as_ref(),
-            self.faction,
-            self.map_id,
-            layout,
-            settings,
-            x,
-            y,
-        )
-    }
-
-    /// `trade_info`: the refinery's prices (`OreTradeInfoCommand`); the standalone trader, the P.E.T. cargo trader and
-    /// the HM-7 drone are not ported.
-    pub fn trade_info(
-        &self,
-        items: &crate::items::ItemData,
-        settings: &lo_core::settings::Settings,
-        layout: &crate::map_layout::MapLayout,
-        p: &lo_save::Profile,
-        now: f64,
-    ) -> Msg {
-        let (x, y) = self.hero.pos(now);
-        let at_trade = self.in_station(layout, settings, x, y);
-        let honor = p.d["pilot"]
-            .get("honourPoints")
-            .and_then(lo_save::hangar::num)
-            .unwrap_or(0.0) as i64;
-        trade_info(items, settings, at_trade, honor)
-    }
-
+impl MapPlan {
     /// The `ShipCreateCommand` fields of one of the map's aliens, without its moving `x`/`y`: the map task sends it
     /// when the alien enters a view.
     pub fn npc_create(&self, c: &Ctx, id: i64, now: f64) -> Option<Value> {
@@ -299,12 +205,11 @@ impl World {
     pub fn new(
         c: &Ctx,
         map_id: i64,
-        pos: (f64, f64),
         faction: Option<i64>,
         station: Option<&Value>,
         entry: &[Msg],
         now: f64,
-    ) -> World {
+    ) -> MapPlan {
         let rules = &c.data.cfg["maps"][map_id.to_string()];
         let (map_w, map_h) = match rules.get("size").and_then(Value::as_array) {
             Some(s) => (s[0].as_i64().unwrap_or(0), s[1].as_i64().unwrap_or(0)),
@@ -354,7 +259,7 @@ impl World {
                 }
             }
         }
-        World {
+        MapPlan {
             map_id,
             map_w,
             map_h,
@@ -362,52 +267,11 @@ impl World {
             items: indexmap::IndexMap::new(),
             ore_fields: Vec::new(),
             mines: Vec::new(),
-            visible: HashSet::new(),
-            seen_items: HashSet::new(),
-            hero: Mover::new(pos.0, pos.1),
-            hero_speed: 300.0,
-            station: station.cloned(),
-            faction,
-            entered: now,
-            sight: (c.data.combat("box_sight"), c.data.combat("box_drop")),
             next_uid: 150_300_000, // shared_maps.UID_BASE
-            target: None,
             zones,
             rng: Random::new((now * 1e6) as i64),
-            out: Vec::new(),
             log: Vec::new(),
         }
-    }
-
-    /// The messages gathered since the last call, after the view filter of boxes and ores (`deliver` / `item_filter`).
-    pub fn take(&mut self, now: f64) -> Vec<Msg> {
-        let out = std::mem::take(&mut self.out);
-        let (hx, hy) = self.hero.pos(now);
-        let mut keep = Vec::with_capacity(out.len());
-        for (n, f) in out {
-            match n.as_str() {
-                "AddBoxCommand" | "AddOreCommand" => {
-                    let h = f["hash"].as_str().unwrap_or("").to_string();
-                    if !self.item_in_view(&h, hx, hy) {
-                        continue;
-                    }
-                    self.seen_items.insert(h);
-                }
-                "RemoveCollectableCommand" => {
-                    let h = f["hash"].as_str().unwrap_or("");
-                    if !self.seen_items.remove(h) {
-                        continue;
-                    }
-                }
-                _ => {}
-            }
-            keep.push((n, f));
-        }
-        keep
-    }
-
-    fn send(&mut self, msgs: Vec<Msg>) {
-        self.out.extend(msgs);
     }
 
     fn near_zone(&self, x: f64, y: f64, margin: f64) -> bool {
@@ -499,7 +363,7 @@ impl World {
         Some((z[0] as i64, z[1] as i64))
     }
 
-    fn spawn_npc(&mut self, c: &Ctx, tip: &str, now: f64) {
+    fn spawn_npc(&mut self, c: &Ctx, tip: &str) {
         let Some(d) = c.data.cfg["types"].get(tip).cloned() else {
             return;
         };
@@ -522,14 +386,12 @@ impl World {
             },
         };
         let model = d.get("model").cloned().unwrap_or_else(|| json!(tip));
-        let next_think = now + self.rng.uniform(1.0, 6.0);
         let n = Npc {
             id: self.next_uid,
             tip: tip.to_string(),
             d,
             model,
             mover: Mover::new(x as f64, y as f64),
-            next_think,
             alive: true,
             ghost: None,
         };
@@ -573,59 +435,6 @@ impl World {
         )
     }
 
-    #[allow(dead_code)]
-    fn in_view(&self, c: &Ctx, n: &Npc, now: f64, hx: f64, hy: f64) -> bool {
-        let (nx, ny) = n.mover.pos(now);
-        let lim = c.data.combat(if self.visible.contains(&n.id) {
-            "view_drop"
-        } else {
-            "sight_range"
-        });
-        (nx - hx).hypot(ny - hy) <= lim
-    }
-
-    fn item_in_view(&self, h: &str, hx: f64, hy: f64) -> bool {
-        let Some(it) = self.items.get(h) else {
-            return false;
-        };
-        let lim = if self.seen_items.contains(h) {
-            self.sight.1
-        } else {
-            self.sight.0
-        };
-        (it.x as f64 - hx).hypot(it.y as f64 - hy) <= lim
-    }
-
-    #[allow(dead_code)]
-    fn show(c: &Ctx, n: &mut Npc, now: f64) -> Vec<Msg> {
-        let mut msgs = vec![Self::ship_create(c, n, now)];
-        let m = &n.mover;
-        if m.t1 > now {
-            msgs.push((
-                "MoveCommand".into(),
-                json!({"userId": n.id, "x": m.x1 as i64, "y": m.y1 as i64, "timeToTarget": m.ms_left(now)}),
-            ));
-        }
-        msgs
-    }
-
-    fn item_msg(&self, h: &str, _settings: &Settings) -> Msg {
-        let it = &self.items[h];
-        if it.ore {
-            (
-                "AddOreCommand".into(),
-                json!({"hash": h, "oreType": {"typeValue": it.tip, "_": "OreTypeModule"}, "x": it.x, "y": it.y}),
-            )
-        } else {
-            // someone else's cargo box would be FROM_SHIP_BLOCKED (cargo_ownership): no other players yet
-            let tip = it.tip.clone();
-            (
-                "AddBoxCommand".into(),
-                json!({"hash": h, "boxType": tip, "x": it.x, "y": it.y}),
-            )
-        }
-    }
-
     fn rand_hash(&mut self) -> String {
         const CH: &[u8] = b"abcdefghijklmnopqrstuvwxyz0123456789";
         let n = self.rng.randint(4, 6);
@@ -641,7 +450,7 @@ impl World {
         }
     }
 
-    fn drop_box(&mut self, c: &Ctx, kind: &str, x: i64, y: i64, life: Option<f64>, now: f64) {
+    fn drop_box(&mut self, kind: &str, x: i64, y: i64, life: Option<f64>, now: f64) {
         let h = self.new_hash();
         self.items.insert(
             h.clone(),
@@ -653,13 +462,11 @@ impl World {
                 ore: false,
             },
         );
-        let m = self.item_msg(&h, c.settings);
-        self.send(vec![m]);
     }
 
     fn spawn_bonus_box(&mut self, c: &Ctx, now: f64) {
         let (x, y) = self.random_spot(c);
-        self.drop_box(c, "BONUS_BOX", x, y, None, now);
+        self.drop_box("BONUS_BOX", x, y, None, now);
     }
 
     fn spawn_ores(&mut self, c: &Ctx) {
@@ -759,7 +566,7 @@ impl World {
                 .settings
                 .count("npc_count", g["count"].as_i64().unwrap_or(0), Some("map"));
             for _ in 0..k {
-                self.spawn_npc(c, &tip, now);
+                self.spawn_npc(c, &tip);
             }
         }
         // The aliens' `ShipCreateCommand`/moves/removes come from the map task (`lo-world`) now; this world keeps
@@ -773,14 +580,6 @@ impl World {
             self.spawn_bonus_box(c, now);
         }
         self.spawn_ores(c);
-        let ores: Vec<String> = self
-            .items
-            .iter()
-            .filter(|(_, it)| it.ore)
-            .map(|(h, _)| h.clone())
-            .collect();
-        let msgs: Vec<Msg> = ores.iter().map(|h| self.item_msg(h, c.settings)).collect();
-        self.send(msgs);
         // The map's mine fields (`map_layout.mine_spots`, 5-1/5-3): endless, ownerless mines.
         let gates: Vec<(f64, f64)> = c
             .links
@@ -813,180 +612,5 @@ impl World {
             boxes,
             self.items.len() - boxes
         ));
-    }
-
-    #[allow(dead_code)]
-    fn visible_msgs(&mut self, c: &Ctx, now: f64) -> Vec<Msg> {
-        self.visible.clear();
-        let (hx, hy) = self.hero.pos(now);
-        let ids: Vec<i64> = self
-            .npcs
-            .values()
-            .filter(|n| self.in_view(c, n, now, hx, hy))
-            .map(|n| n.id)
-            .collect();
-        let mut msgs = Vec::new();
-        for id in ids {
-            self.visible.insert(id);
-            let n = self.npcs.get_mut(&id).expect("npc");
-            msgs.extend(Self::show(c, n, now));
-        }
-        msgs
-    }
-
-    /// Aliens, boxes and ores entering or leaving view (`view_tick`).
-    fn view_tick(&mut self, c: &Ctx, now: f64) {
-        let (hx, hy) = self.hero.pos(now);
-        let mut msgs = Vec::new();
-        let hashes: Vec<String> = self.items.keys().cloned().collect();
-        for h in hashes {
-            let seen = self.seen_items.contains(&h);
-            if self.item_in_view(&h, hx, hy) {
-                if !seen {
-                    let m = self.item_msg(&h, c.settings);
-                    msgs.push(m);
-                }
-            } else if seen {
-                msgs.push((
-                    "RemoveCollectableCommand".into(),
-                    json!({"collected": false, "hash": h}),
-                ));
-            }
-        }
-        self.send(msgs);
-    }
-
-    #[allow(dead_code)]
-    fn spot_away(&mut self, c: &Ctx, hx: f64, hy: f64) -> (i64, i64) {
-        let mut best = None;
-        for _ in 0..20 {
-            let (x, y) = self.random_spot(c);
-            if (x as f64 - hx).hypot(y as f64 - hy) > 3000.0 {
-                return (x, y);
-            }
-            best = best.or(Some((x, y)));
-        }
-        best.expect("spot")
-    }
-
-    #[allow(dead_code)]
-    fn path_near_zone(&self, x: f64, y: f64, tx: f64, ty: f64) -> bool {
-        let (dx, dy) = (tx - x, ty - y);
-        let l2 = dx * dx + dy * dy;
-        self.zones.iter().any(|&(sx, sy, r)| {
-            let f = if l2 > 0.0 {
-                (((sx - x) * dx + (sy - y) * dy) / l2).clamp(0.0, 1.0)
-            } else {
-                0.0
-            };
-            let dist = (x + f * dx - sx).hypot(y + f * dy - sy);
-            let start = (x - sx).hypot(y - sy);
-            dist < r && !(start < r && f == 0.0 && (tx - sx).hypot(ty - sy) > start)
-        })
-    }
-
-    /// An alien's wandering (`think`, the wander branch; chasing and firing come with combat).
-    #[allow(dead_code)]
-    fn think(&mut self, c: &Ctx, id: i64, now: f64) {
-        let n = &self.npcs[&id];
-        if now < n.next_think || n.d.get("friendly").is_some_and(lo_core::settings::truthy) {
-            return;
-        }
-        let speed = n.speed(c.settings);
-        if speed <= 0.0 {
-            self.npcs.get_mut(&id).expect("npc").next_think = now + 3600.0;
-            return;
-        }
-        let (hx, hy) = self.hero.pos(now);
-        let (nx, ny) = n.mover.pos(now);
-        let r = 30f64.max(speed * 0.9 * self.rng.uniform(0.1, 2.9));
-        let a = self.rng.uniform(0.0, 2.0 * PI);
-        let mut tx = (nx + a.cos() * r).max(300.0).min(self.map_w as f64 - 300.0);
-        let mut ty = (ny + a.sin() * r).max(300.0).min(self.map_h as f64 - 300.0);
-        let leaving = self.near_zone(nx, ny, 500.0);
-        if leaving || self.near_zone(tx, ty, 500.0) {
-            let p = self.spot_away(c, hx, hy);
-            (tx, ty) = (p.0 as f64, p.1 as f64);
-        }
-        let nav = c.links.layout.navigates(self.map_id);
-        if nav {
-            (tx, ty) =
-                c.links
-                    .layout
-                    .waypoint(self.map_id, self.map_w, self.map_h, (nx, ny), (tx, ty));
-        }
-        let mut tries = 0;
-        while self.path_near_zone(nx, ny, tx, ty) {
-            tries += 1;
-            if tries > 5 {
-                let n = self.npcs.get_mut(&id).expect("npc");
-                n.mover = Mover::new(nx, ny);
-                n.next_think = now + 2.0;
-                self.send(vec![(
-                    "MoveCommand".into(),
-                    json!({"userId": id, "x": nx as i64, "y": ny as i64, "timeToTarget": 0}),
-                )]);
-                return;
-            }
-            let p = self.spot_away(c, hx, hy);
-            (tx, ty) = (p.0 as f64, p.1 as f64);
-            if nav {
-                (tx, ty) = c.links.layout.waypoint(
-                    self.map_id,
-                    self.map_w,
-                    self.map_h,
-                    (nx, ny),
-                    (tx, ty),
-                );
-            }
-        }
-        let wait = self.rng.uniform(0.0, 1.0);
-        let n = self.npcs.get_mut(&id).expect("npc");
-        let ms = n
-            .mover
-            .go(tx, ty, speed * if leaving { 1.0 } else { 0.9 }, now, None);
-        n.next_think = now + ms as f64 / 1000.0 + wait;
-        if self.visible.contains(&id) {
-            self.send(vec![(
-                "MoveCommand".into(),
-                json!({"userId": id, "x": tx as i64, "y": ty as i64, "timeToTarget": ms}),
-            )]);
-        }
-    }
-
-    /// One step of the loop (0.1 s) (`step`).
-    pub fn step(&mut self, c: &Ctx, now: f64) {
-        self.view_tick(c, now);
-        let expired: Vec<String> = self
-            .items
-            .iter()
-            .filter(|(_, b)| b.end_time.is_some_and(|e| now > e))
-            .map(|(h, _)| h.clone())
-            .collect();
-        for h in expired {
-            self.items.shift_remove(&h);
-            self.send(vec![(
-                "RemoveCollectableCommand".into(),
-                json!({"collected": false, "hash": h}),
-            )]);
-        }
-    }
-
-    /// The player's flight (`on_move`): the client moves its own ship, the server follows it.
-    pub fn on_move(&mut self, f: &Value, now: f64) {
-        let g = |k: &str| f[k].as_f64().unwrap_or(0.0);
-        let (x, y) = (g("targetX"), g("targetY"));
-        if self.hero_speed <= 0.0 {
-            let (px, py) = self.hero.pos(now);
-            self.hero = Mover::new(px, py);
-        } else {
-            self.hero.go(
-                x,
-                y,
-                self.hero_speed,
-                now,
-                Some((g("positionX"), g("positionY"))),
-            );
-        }
     }
 }
