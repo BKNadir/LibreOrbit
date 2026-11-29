@@ -566,10 +566,14 @@ pub struct Portal {
 mod tests {
     use super::*;
 
+    /// The values `Configure` sends in the tests (sight and harvest distances of `npc.json`).
+    const TEST_SIGHT: f64 = 1800.0;
+    const TEST_HARVEST: f64 = 250.0;
+
     #[test]
     fn view_pairs_are_symmetric() {
         let mut m = MapState::new(1);
-        m.configure(1800.0, 250.0);
+        m.configure(TEST_SIGHT, TEST_HARVEST);
         let (a_tx, _a_rx) = tokio::sync::mpsc::unbounded_channel();
         let (b_tx, _b_rx) = tokio::sync::mpsc::unbounded_channel();
         let mk = |p: PlayerId, x: f64| ShipSnapshot {

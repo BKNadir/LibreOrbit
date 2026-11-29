@@ -10,14 +10,12 @@ pub mod loot;
 pub mod mover;
 pub mod msg;
 pub mod state;
-pub mod stats;
 
 pub use alien::{AlienEntity, AlienKind};
 pub use combat::{AttackResult, Weapon};
 pub use loot::{BoxEntity, OreEntity};
 pub use msg::{MapCmd, OutPacket, RewardDelta, SessionMsg, ShipSnapshot};
 pub use state::{MapState, Portal, ShipEntity};
-pub use stats::{ShipStats, ShipStatsInput};
 
 use lo_core::{Clock, MapId};
 use std::collections::HashMap;
