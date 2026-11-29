@@ -119,7 +119,7 @@ def run(kind, base):
         wait_port(8081, p)
         subprocess.run([PROBE, '127.0.0.1:8081', out, '--steps=' + STEPS, '--spec=' + os.path.join(LO_ROOT, 'data', 'protocol_read.json')],
                        check=True, timeout=300)
-        time.sleep(0.5)
+        time.sleep(1.5)  # let the server write its last log lines (disconnect) before reading them
     finally:
         p.terminate()
         try:
