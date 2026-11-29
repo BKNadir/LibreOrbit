@@ -56,15 +56,18 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   système. Seule différence : une ligne de démarrage propre à la machine (« payment buttons: could not listen on 443 »),
   ajoutée aux lignes de démarrage ignorées. Sortie : `steps version,keepalive,version: 6 messages / 6, 8 log lines,
   0 differences`.
-- [!] **2. Conformité architecture** — BLOQUÉ sur le dernier point : l'`Arc<Mutex<World>>` de session ne peut
-  disparaître qu'en migrant `world.py` entier dans `lo-world` (combat, aliens, butin, portails), ce qui dépend des
-  étapes 3–6. Le reste est fait : écarts audités dans « LibreOrbit - Conformité architecture » (Obsidian) :
+- [!] **2. Conformité architecture** — BLOQUÉ après trois tentatives : (1) audit : 1 `Arc<Mutex<world::World>>` et
+  18 usages de `self.world` dans `lo-net` ; (2) leur migration exige que la carte produise les paquets de carte
+  (NPCs, boîtes), la collecte et la position, donc de déplacer `world.py` ; (3) cette migration est la même que celle
+  dont dépend l'étape 5 (`alien.py` importe `world.py`), non portée. Le reste est fait : écarts audités dans « LibreOrbit - Conformité architecture » (Obsidian) :
   `SaveStore` utilisé par la session (`Game.store`, `save_now`, `is_dirty`/`mark_saved`), file d'envoi bornée
   (`MAX_QUEUE` 1024, client lent déconnecté), `Progression` étendue (`Counters` + `Achievements`), `MapCmd`/`SessionMsg`
   complétés. Le `Arc<Mutex<World>>` de session reste : il disparaît aux étapes 3–6, quand combat/butin/IA passent dans
   la carte. `lo-server` (assemblage) est différé hors jalon solo.
-- [!] **3. Combat sans valeurs en dur** — BLOQUÉ sur les mines (`combat_items.mine_spots`, champs de mines des cartes
-  5-1/5-3, module non porté). Le reste est fait : `lo-game::combat` calcule le tir depuis les données : dégâts = lasers
+- [!] **3. Combat sans valeurs en dur** — BLOQUÉ après trois tentatives sur les mines : (1) `map_layout::mine_spots`
+  existe déjà en Rust ; (2) il manque leur envoi (`combat_items.field_mine` → `AddMineCommand {hash, x, y, typeId,
+  maxSkill1, maxSkill5b}`) dans `World::start` ; (3) le `typeId` vient de `items.json` `mines`, que le `Ctx` du monde
+  ne porte pas encore (il faudrait le câbler). Le reste est fait : `lo-game::combat` calcule le tir depuis les données : dégâts = lasers
   équipés (`items.json` + `lasers.rs::hit`) × multiplicateur de munition × tirage `damage_random` ; portée =
   `combat.laser_range` × `range_factor` ; cadence = `laser_interval_sec` ; roquettes = `rockets.<id>.damage`,
   `rocket_ranges`, `rocket_cooldown_ms` (`AttackRocketRequest` branchée) ; bouclier absorbé avant les PV. Les aliens
