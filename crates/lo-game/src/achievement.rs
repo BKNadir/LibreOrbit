@@ -406,7 +406,8 @@ impl Achievement {
             .map(str::to_string)
     }
 
-    fn title_msgs(&self, p: &Profile, items: &ItemData) -> Vec<Msg> {
+    /// The player's title command (`achievement.title_msgs`).
+    pub fn title_msgs(&self, p: &Profile, items: &ItemData) -> Vec<Msg> {
         let title = int(&p.d["achievements"]["title"]);
         let Some(key) = self.key_of(p, title) else {
             return Vec::new();

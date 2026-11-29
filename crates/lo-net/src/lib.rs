@@ -958,13 +958,18 @@ impl Session {
                     self.start_world();
                 }
                 // game.py: ach_event('login') — the level completes the achievement counters.
-                {
+                let title = {
                     let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
                     let log = |s: &str| self.game.log(s);
                     self.game
                         .achievement
                         .sync(&mut p, lo_core::pytime::now(), &log);
+                    let title = self.game.achievement.title_msgs(&p, &self.game.items);
                     p.mark_dirty();
+                    title
+                };
+                if !title.is_empty() {
+                    self.send_bundle(title, "achievement").await?;
                 }
                 Ok(())
             }
