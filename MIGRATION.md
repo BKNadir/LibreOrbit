@@ -128,6 +128,29 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   normalisée dans `compare.py`). `map_sim` couvre caché/passif/révélation/×2. Reste un test réseau dédié aux
   commandos (le scénario solo ne les rencontre pas forcément).
 
+## Vérification contre le client DarkOrbit 1.1.119 (2026-11-29)
+
+Source : vault Obsidian, notes « Données du client … » (client extrait ; `maps-config.xml` et `spacemap-config.xml` de
+`data/` identiques aux TextAssets du client, MD5).
+
+- **Portails** : les **108** portails du client sont tous retrouvés dans `map_links` (même cible, même compagnie, même
+  visibilité ; 0 manquant, 0 différence). Le serveur en ajoute **7** (`990001`–`990007` : 5-4 et LoW, `EXTRA_GATES`),
+  absents du client. Les designs des portails ajoutés par le tail enregistré sont valides (`306` Voyagers Ascent,
+  `304` Trinity Trials, `300` Expedition/Echoes, `1` Standard).
+- **Cartes** : 242 cartes dans le client, **38 navigables** dans `map_links` (seules celles avec géométrie `spacemap` ;
+  3 cartes home 1-1/2-1/3-1). 182 entrées PNJ client ; le fork en ajoute pour les événements et les modes.
+- **Types de PNJ** : les 70 types des règles de carte sont des ids `lib_ships` valides ; `ShipCreateCommand.typeId =
+  tip` est correct, y compris `152`/`153` (modèles « streuner soldier » / « streuner specialist » ; `84` est le
+  Streuner de base). Les deux espaces (spacemap `<npc id>` et `lib_ships`) ne sont pas confondus.
+- **Textes** : les 12 clés émises par le serveur sont dans les 5 515 clés `flashres` du client, donc restent
+  `0|A|STM|…` (jamais `0|A|CSTM|…`). Formats confirmés : `jumplevelfalse|%!|N`,
+  `msg_infiltration_spawned_map_single|%MAP%|<map>`, `msg_equip_ready/not_ready` via `0|n|MSG|3|2|<clé>|`.
+  `jumpgate_failed_pvp_map` n'est pas déclenchable en solo (aucun autre pilote ; le verrou PvP des 4-X viendra avec le
+  PvP). Les textes `msg_booty-key-green_auto_purchased`, `_received_p/_s` et `msg_infiltration_spawned_map_multi` ne
+  sont pas émis par OpenOrbit non plus.
+- Test `crates/lo-game/tests/client_data.rs` : chaque tip des règles de carte existe dans `npc.json`, chaque clé de
+  texte émise existe dans `flashres_keys.json`.
+
 Ensuite, hors jalon, dans l'ordre de la note : P.E.T. en jeu, panneau, client, modules restants par famille, tchat
 complet, bots.
 
