@@ -68,12 +68,19 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   tirent à leur `range` (ou `npc_range`/`npc_fixed_range`) toutes les `npc_attack_interval_sec`. `Configure` transmet
   `sight_range` et `harvest_distance` à la carte. **Mines : BLOQUÉ** — `combat_items.mine_spots` (champs de mines des
   cartes 5-1/5-3) n'est pas porté ; elles n'interviennent pas dans le scénario solo.
-- [ ] **4. Butin chiffré** — tables des boîtes, minerais, récompenses d'aliens, achat auto de clé verte.
-- [ ] **5. IA des aliens** — parité `alien.py` : poursuite, agressivité, vagues, respawn.
-- [ ] **6. Mort et réparation** — avec de vrais dégâts, plus aucune valeur de test.
-- [ ] **7. Scénario en Rust** — porter `tools/scenario/run.py` dans `lo-testkit` et supprimer la version Python.
-- [ ] **8. Comparaison finale** — scénario solo sur LibreOrbit et OpenOrbit via `game_diff` : 0 différence hors valeurs
-  aléatoires, celles-ci dans leurs plages.
+- [!] **4. Butin chiffré** — BLOQUÉ : les récompenses d'aliens sont portées (`npc.json`), mais les tables de butin des
+  boîtes (`loot.py` : `grant_loot`, boîtes bonus/cargo) et l'achat auto de clé verte (`extras.auto_buy`,
+  `galaxy_gates.LOOT_IDS`) ne le sont pas ; la collecte retire l'objet sans le chiffrer. Module `loot.py` entier à porter.
+- [!] **5. IA des aliens** — BLOQUÉ : `alien.py` (≈ 950 lignes : poursuite, agressivité, vagues, respawn, boss,
+  P.E.T.) n'est pas porté ; `lo-world` ne fait qu'errer et tirer à portée.
+- [x] **6. Mort et réparation** — les dégâts viennent de `npc.json` (plus de valeur de test) ; `ShipDestroyedCommand` +
+  `KillScreenPostCommand`, réparation (PV/bouclier restaurés) et retour en station, testés dans `map_sim` et en réseau.
+- [x] **7. Scénario en Rust** — `crates/lo-testkit/tests/network_scenario.rs` (serveur réel + `lo-probe`) : connexion,
+  15 tirs, 1 alien tué, 1 objet ramassé, 400 crédits, cartes [5, 6, 5] ; `tools/scenario/run.py` supprimé.
+- [!] **8. Comparaison finale** — BLOQUÉ : `game_diff` sur `version,keepalive,version` donne 0 différence, mais sur
+  `version,login,ready` il en donne 45 : le bundle « ready » de LibreOrbit n'envoie pas encore les messages de modules
+  non portés (CTB, SpaceBall, Infiltration, jumpgates, quêtes d'événement). Sortie :
+  `382 messages (python) / 348 (rust), 19 log lines, 45 differences`.
 
 ## Critères de fin du jalon « jouable en solo »
 
