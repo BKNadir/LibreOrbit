@@ -18,6 +18,22 @@ API HTTP ; on peut donc en ajouter une sans toucher au serveur.
   styles, traductions et images.
 * Elle n'utilise que l'API décrite dans [`docs/panel-api.md`](panel-api.md). Si une nouvelle
   interface a besoin d'un nouveau point d'accès, on l'ajoute à l'API, pas en contournant le panneau.
-* `openorbit/` n'est pas modifiée : elle sert de référence de compatibilité. Les améliorations (actions en
-  lot de l'éditeur, etc.) vont dans la nouvelle interface ou, pendant la transition, dans un correctif
+* `openorbit/` reste la copie d'OpenOrbit : elle sert de référence de compatibilité. Les améliorations (actions
+  en lot de l'éditeur, etc.) vont dans la nouvelle interface ou, pendant la transition, dans un correctif
   séparé et documenté.
+
+## Écarts de la copie locale `openorbit/` (adaptation pour LibreOrbit)
+
+Seuls deux fichiers diffèrent de `server/panel/ui` ; ils restent locaux, comme toute la copie :
+
+* `index.html` : titre et marque LibreOrbit, chargement de `libreorbit.js` avant `panel.js`.
+* `libreorbit.js` (ajouté) :
+  * **réservé à LibreOrbit** : la page reste masquée tant que `/api/ping` n'a pas répondu depuis LibreOrbit. Le
+    panneau Python d'OpenOrbit (en-tête `Server: DarkOrbitPanel/… Python/…`), un autre serveur ou une ouverture
+    du fichier en local affichent « Cette interface ne fonctionne qu'avec LibreOrbit ». Les ports ne changent pas ;
+    le panneau de LibreOrbit n'envoie pas d'en-tête `Server` ;
+  * couche de compatibilité : les points d'accès pas encore portés répondent une erreur claire et les pages qui
+    en dépendent sont masquées.
+
+Si la copie est refaite depuis OpenOrbit, ces deux fichiers sont à réappliquer (les autres restent identiques
+octet pour octet, ce que vérifie `tools/parity/gen.py`).
