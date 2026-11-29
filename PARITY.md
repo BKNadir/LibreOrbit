@@ -723,7 +723,7 @@ CORS `OPTIONS`, journal `http.log` / `unknown.log`.
 
 148 points d'accès. Le panneau Rust (`lo-panel`) sert le front local et `/api/ping` ;
 les autres points répondent 404 tant qu'ils ne sont pas portés. Les interfaces statiques sont dans
-`frontend/openorbit/` (copie locale non versionnée).
+`frontend/openorbit/` (versionné).
 
 - [x] `/api/about` — mêmes clés et mêmes version, discord, langue et `old_shortcut` que `panel.py` ; les chemins, le port et le champ python diffèrent par nature (installation Rust)
 - [ ] `/api/backups`
@@ -886,13 +886,13 @@ produit). Le serveur est porté dans `lo-chat` ; ses échanges sont comparés à
 
 ## 6. Front
 
-Copie locale dans `frontend/openorbit/` (ignorée par git, voir `.gitignore`). Chaque fichier ci-dessous
+Copie versionnée dans `frontend/openorbit/`. Chaque fichier ci-dessous
 doit être identique à `server/panel/ui/` d'OpenOrbit.
 
 ### 6.1 Interface du panneau (169 fichiers)
 
 Coché quand le fichier de `frontend/openorbit/` est identique à `server/panel/ui/` (comparaison octet par octet);
-cette copie n'est pas versionnée.
+cette copie est versionnée.
 
 - [x] `bots.css`
 - [x] `bots.js`
@@ -1114,7 +1114,7 @@ copiée dans le dépôt (4,6 Go).
 ## 8. Conditions de fin de la phase 1
 
 - [ ] Toutes les cases ci-dessus cochées ou marquées BLOQUÉ
-- [ ] Front copié en entier dans `frontend/openorbit/` et ignoré par git, sauf `index.html` et `libreorbit.js` adaptés (`git check-ignore -v`, `git ls-files`)
+- [ ] Front copié en entier dans `frontend/openorbit/` et versionné (`git ls-files frontend`)
 - [ ] `libreorbit` démarre seul : jeu, tchat et panneau, sans Python
 - [ ] `cargo build --release`, `cargo test`, `cargo clippy --all-targets`, `cargo fmt --all --check` verts
 - [ ] `git status` propre, `origin/main` à jour

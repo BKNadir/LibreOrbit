@@ -112,7 +112,7 @@ fn main() -> ExitCode {
             let layout = lo_core::Layout::from_env();
             let front = opt("frontend")
                 .map(std::path::PathBuf::from)
-                // the local, git-ignored copy of OpenOrbit's interface (docs/frontend.md)
+                // OpenOrbit's interface adapted for LibreOrbit (docs/frontend.md)
                 .unwrap_or_else(|| layout.root.join("frontend").join("openorbit"));
             if !front.join("index.html").is_file() {
                 eprintln!("panel front: {} has no index.html", front.display());
@@ -180,7 +180,7 @@ fn main() -> ExitCode {
             let root = lo_core::Layout::from_env().root;
             let front = opt("frontend")
                 .map(std::path::PathBuf::from)
-                // the local, git-ignored copy of OpenOrbit's interface (docs/frontend.md)
+                // OpenOrbit's interface adapted for LibreOrbit (docs/frontend.md)
                 .unwrap_or_else(|| root.join("frontend").join("openorbit"));
             if !front.join("index.html").is_file() {
                 eprintln!("panel front: {} has no index.html", front.display());

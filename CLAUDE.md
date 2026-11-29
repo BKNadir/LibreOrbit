@@ -55,7 +55,7 @@ crates/lo-core (layout, data + worlds, Python-style JSON, logs, Python local tim
 lo-web (web login, done), lo-game (game rules), lo-net (game server network layer: listener, sessions, routing),
 lo-probe (scripted test client), lo-testkit (the comparison examples), libreorbit (the executable).
 lo-data holds GameData and lo-store the SaveStore (JsonFileStore); lo-world holds the map skeleton; target crates still empty (see MIGRATION.md): lo-client, lo-bots, lo-server.
-frontend/ (ignored by git): local copy of OpenOrbit's panel interface in frontend/openorbit; only its adapted index.html and libreorbit.js (LibreOrbit-only guard) are committed, see docs/frontend.md. tools/openorbit_bridge: run LibreOrbit from OpenOrbit's panel.
+frontend/ (committed): OpenOrbit's panel interface in frontend/openorbit, adapted for LibreOrbit (index.html, libreorbit.js with the LibreOrbit-only guard), see docs/frontend.md. The game client is never committed. tools/openorbit_bridge: run LibreOrbit from OpenOrbit's panel.
 
 Checks before a commit: `cargo fmt --all`, `cargo clippy --all-targets` (no warnings), `cargo test`, and the comparison
 tools for what was touched.

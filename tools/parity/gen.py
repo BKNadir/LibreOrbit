@@ -631,7 +631,7 @@ def main():
     a('')
     a(f"{len(panel_endpoints())} points d'accès. Le panneau Rust (`lo-panel`) sert le front local et `/api/ping` ;")
     a("les autres points répondent 404 tant qu'ils ne sont pas portés. Les interfaces statiques sont dans")
-    a("`frontend/openorbit/` (copie locale non versionnée).")
+    a("`frontend/openorbit/` (versionné).")
     a('')
     done_panel = {
         '/api/ping': "`lo-panel` : même JSON que `panel.py` (panel/version/pid, pid masqué), le front local est servi",
@@ -655,7 +655,7 @@ def main():
     a('')
     a('## 6. Front')
     a('')
-    a('Copie locale dans `frontend/openorbit/` (ignorée par git, voir `.gitignore`). Chaque fichier ci-dessous')
+    a('Copie versionnée dans `frontend/openorbit/`. Chaque fichier ci-dessous')
     a('doit être identique à `server/panel/ui/` d\'OpenOrbit.')
     a('')
     local = os.path.join(ROOT, 'frontend', 'openorbit')
@@ -663,7 +663,7 @@ def main():
     a(f'### 6.1 Interface du panneau ({len(front_files())} fichiers)')
     a('')
     a('Coché quand le fichier de `frontend/openorbit/` est identique à `server/panel/ui/` (comparaison octet par octet);')
-    a("cette copie n'est pas versionnée.")
+    a("cette copie est versionnée.")
     a('')
     for f in front_files():
         ref = os.path.join(SERVER, 'panel', 'ui', f)
@@ -703,7 +703,7 @@ def main():
     a('')
     for item in [
         'Toutes les cases ci-dessus cochées ou marquées BLOQUÉ',
-        'Front copié en entier dans `frontend/openorbit/` et ignoré par git, sauf `index.html` et `libreorbit.js` adaptés (`git check-ignore -v`, `git ls-files`)',
+        'Front copié en entier dans `frontend/openorbit/` et versionné (`git ls-files frontend`)',
         '`libreorbit` démarre seul : jeu, tchat et panneau, sans Python',
         '`cargo build --release`, `cargo test`, `cargo clippy --all-targets`, `cargo fmt --all --check` verts',
         '`git status` propre, `origin/main` à jour',

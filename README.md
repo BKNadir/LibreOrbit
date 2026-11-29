@@ -37,7 +37,7 @@ crates/lo-store       persistance (SaveStore, JsonFileStore) et journal d'interv
 crates/lo-world       simulation d'une carte (MapState, tick, mouvement, visibilité)
 crates/lo-client, lo-bots, lo-server
                      crates de l'architecture cible, encore vides (voir MIGRATION.md)
-frontend/            interface du panneau : copie locale non versionnée, sauf index.html et libreorbit.js (voir docs/frontend.md)
+frontend/            interface du panneau (celle d'OpenOrbit adaptée pour LibreOrbit, voir docs/frontend.md)
 data/, cdn/          données et fichiers CDN repris d'OpenOrbit (voir NOTICE.md)
 docs/                architecture, décisions, API du panneau
 tools/               comparaisons avec OpenOrbit (protocole, serveur web, jeu, calendrier), lancement depuis son panneau
@@ -76,7 +76,7 @@ libres pour un usage personnel ou non commercial. Toute utilisation commerciale 
 payant) demande l'accord écrit de BKNadir.
 
 Les parties reprises d'OpenOrbit (Kaan UMAY) restent sous licence MIT
-([`LICENSES/MIT-OpenOrbit.txt`](LICENSES/MIT-OpenOrbit.txt)) : l'interface d'OpenOrbit (copie locale
-`frontend/openorbit/`, non versionnée), les données de `data/` et ce qui est porté de son code. DarkOrbit, son client, ses graphismes et ses textes
+([`LICENSES/MIT-OpenOrbit.txt`](LICENSES/MIT-OpenOrbit.txt)) : l'interface d'OpenOrbit
+(`frontend/openorbit/`, adaptée pour LibreOrbit), les données de `data/` et ce qui est porté de son code. DarkOrbit, son client, ses graphismes et ses textes
 appartiennent à Bigpoint GmbH ; LibreOrbit n'y est pas affilié et ne distribue pas le client. Détails dans
 [`NOTICE.md`](NOTICE.md).

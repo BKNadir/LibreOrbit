@@ -25,10 +25,10 @@ official CDN on first request are added to `cdn/` locally and are not part of th
 | --- | --- |
 | `protocol_read.json` | MIT (OpenOrbit). Copied unchanged from OpenOrbit (`server/data/`). OpenOrbit extracts it from the DarkOrbit Unity client 1.1.115 (unchanged in 1.1.116 and 1.1.117). SHA-256 `78336c818fa17aca4645c01d5a1bed9601044cd6fa56db92d04c08c11449384c`. |
 
-## OpenOrbit's panel interface (`frontend/openorbit/`, local copy, not in the repository)
+## OpenOrbit's panel interface (`frontend/openorbit/`)
 
-`frontend/openorbit/index.html` is OpenOrbit's (MIT) adapted for LibreOrbit and is committed; `frontend/openorbit/libreorbit.js` is
-LibreOrbit's own (PolyForm Noncommercial). The rest is OpenOrbit's admin panel interface (`server/panel/ui` at the commit above), kept as an unchanged local copy that is not committed: HTML,
+`frontend/openorbit/index.html` is OpenOrbit's (MIT) adapted for LibreOrbit; `frontend/openorbit/libreorbit.js` is
+LibreOrbit's own (PolyForm Noncommercial). The rest is OpenOrbit's admin panel interface (`server/panel/ui` of the BKNadir/OpenOrbit-patch fork, commit b376ca5), unchanged: HTML,
 JavaScript, CSS, translations and images, by Kaan UMAY (MIT license). Some images show DarkOrbit
 elements (company logos, ships): see below.
 

@@ -1,8 +1,8 @@
 # Interfaces du panneau
 
-Les interfaces ne sont **pas versionnées** : elles vivent dans `frontend/` à la racine du dépôt, une copie
-locale ignorée par git (`.gitignore`). Pour l'interface d'OpenOrbit, copier `server/panel/ui` d'OpenOrbit dans
-`frontend/openorbit/`.
+Les interfaces sont **versionnées** dans `frontend/` à la racine du dépôt : chaque modification est commitée et
+poussée comme le reste du code. `frontend/openorbit/` vient de `server/panel/ui` d'OpenOrbit (fork
+`BKNadir/OpenOrbit-patch`, commit `b376ca5`), adaptée pour LibreOrbit. Seul le client du jeu reste hors du dépôt.
 
 Le panneau d'administration (`lo-panel`, à venir) sert une interface web choisie parmi les dossiers
 de `frontend/`. Chaque interface est un dossier autonome de fichiers statiques qui parle au panneau par la même
@@ -24,8 +24,7 @@ API HTTP ; on peut donc en ajouter une sans toucher au serveur.
 
 ## Écarts de la copie locale `openorbit/` (adaptation pour LibreOrbit)
 
-Seuls deux fichiers diffèrent de `server/panel/ui`. **Ce sont les deux seuls fichiers du front versionnés** dans
-le dépôt (exceptions du `.gitignore`) ; le reste de la copie reste local :
+Seuls deux fichiers diffèrent de `server/panel/ui` :
 
 * `index.html` : titre et marque LibreOrbit, chargement de `libreorbit.js` avant `panel.js`.
 * `libreorbit.js` (ajouté) :
@@ -36,6 +35,6 @@ le dépôt (exceptions du `.gitignore`) ; le reste de la copie reste local :
   * couche de compatibilité : les points d'accès pas encore portés répondent une erreur claire et les pages qui
     en dépendent sont masquées.
 
-Pour refaire la copie : copier `server/panel/ui` d'OpenOrbit dans `frontend/openorbit/` **sans écraser** ces deux
-fichiers (ou les restaurer ensuite avec `git checkout -- frontend/openorbit`). Les autres restent identiques octet
-pour octet, ce que vérifie `tools/parity/gen.py`.
+Pour suivre une nouvelle version d'OpenOrbit : recopier `server/panel/ui` dans `frontend/openorbit/` **sans écraser**
+ces deux fichiers (ou les restaurer avec `git checkout -- frontend/openorbit/index.html frontend/openorbit/libreorbit.js`).
+Les autres restent identiques octet pour octet (fins de ligne LF), ce que vérifie `tools/parity/gen.py`.
