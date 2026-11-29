@@ -957,6 +957,15 @@ impl Session {
                 if self.world.is_none() {
                     self.start_world();
                 }
+                // game.py: ach_event('login') — the level completes the achievement counters.
+                {
+                    let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let log = |s: &str| self.game.log(s);
+                    self.game
+                        .achievement
+                        .sync(&mut p, lo_core::pytime::now(), &log);
+                    p.mark_dirty();
+                }
                 Ok(())
             }
             // game.py: `self.shop.handles(name, f)` -> `send(resp, 'shop/hangar: %s' % name)`

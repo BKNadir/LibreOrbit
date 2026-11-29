@@ -221,7 +221,8 @@ impl Achievement {
     }
 
     /// `event`: the counters and the completed levels -> the achievements advanced.
-    fn event(
+    /// `event`: the counters and the completed levels -> the achievements advanced.
+    pub fn event(
         &self,
         kind: &str,
         kw: &Kw,
