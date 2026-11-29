@@ -85,29 +85,12 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   `KillScreenPostCommand`, réparation (PV/bouclier restaurés) et retour en station, testés dans `map_sim` et en réseau.
 - [x] **7. Scénario en Rust** — `crates/lo-testkit/tests/network_scenario.rs` (serveur réel + `lo-probe`) : connexion,
   15 tirs, 1 alien tué, 1 objet ramassé, 400 crédits, cartes [5, 6, 5] ; `tools/scenario/run.py` supprimé.
-- [!] **8. Comparaison finale** — BLOQUÉ sur le `ready` : `game_diff` sur `version,keepalive,version` et sur
-  `version,login` (285/285 messages, 9 log lines) donne **0 différence** ; sur
-  `version,login,ready` il en donne 45 : le bundle « ready » de LibreOrbit n'envoie pas encore les messages de modules
-  non portés (CTB, SpaceBall, Infiltration, jumpgates, quêtes d'événement). Depuis, les paquets sont identiques
-  (382/382) et il reste 9 lignes de `gs.log` produites par `game.py` `ach_event`/`pass_event` (callbacks
-  `achievement.send`, `season.send`, `daily.send`), non portés.
-
-## Critères de fin du jalon « jouable en solo »
-
-Scénario de référence, rejoué par `lo-testkit::scenario` (simulation) et par `tools/scenario/run.py` (serveur réel :
-connexion, vol, alien tué, collecte, portail, changement de carte, retour). La comparaison automatique avec
-OpenOrbit reste à faire (voir « Reste à faire »).
-
-- [x] Connexion (réseau + simulation)
-- [x] Déplacement (réseau + simulation)
-- [x] Tuer un alien (réseau + simulation)
-- [x] Ramasser sa boîte (réseau + simulation)
-- [x] Miner (simulation ; même chemin `HarvestRequest` que la collecte)
-- [x] Sauter un portail (réseau + simulation)
-- [x] Changer de carte (réseau + simulation)
-- [x] Mourir (réseau, validé avec des dégâts de test, + simulation)
-- [x] Réparer (réseau, validé avec des dégâts de test, + simulation)
-- [x] Revenir en station (réseau + simulation)
+- [!] **8. Comparaison finale** — BLOQUÉ sur le `ready`, après trois tentatives : (1) porter les états d'événements et le tail
+  a fait passer le bundle de 45 à 8 différences de log (382/382 messages) ; (2) extraire le `LegacyModule ACG` du tail a
+  dégradé l'ordre (11 différences) ; (3) déplacer le tail avant/après `start_world` l'a dégradé aussi (13). L'ordre exact
+  d'OpenOrbit entre bundle, monde et tail n'est pas établi. `game_diff` sur `version,keepalive,version` et `version,login`
+  donne **0 différence** (285/285 messages, 9 log lines). Les 8 lignes manquantes viennent de `achievement.send`,
+  `season.event`, `daily_rewards.unity_event` et `hints.rs`, non portés.
 
 Ensuite, hors jalon, dans l'ordre de la note : P.E.T. en jeu, panneau, client, modules restants par famille, tchat
 complet, bots.
