@@ -325,6 +325,14 @@ impl Loot {
             .unwrap_or_default()
     }
 
+    /// The client's text when the box's key is missing (`boxes[kind].missing_message`).
+    pub fn missing_message(&self, kind: &str) -> Option<String> {
+        self.box_(kind)?
+            .get("missing_message")
+            .and_then(Value::as_str)
+            .map(str::to_string)
+    }
+
     /// The lootId of the key the box needs (`boxes[kind].key`).
     pub fn key(&self, kind: &str) -> Option<String> {
         self.box_(kind)?

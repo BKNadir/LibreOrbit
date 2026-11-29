@@ -3532,6 +3532,21 @@ impl Session {
                             <= self.game.combat.harvest_distance;
                         if near {
                             kind = item.tip.as_str().unwrap_or("").to_string();
+                            // A keyed box stays on the ground without its key (world.py: `missing_message`).
+                            let missing = self.game.loot.key(&kind).and_then(|key| {
+                                let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                                (p.resource(&key) < 1.0).then(|| {
+                                    self.game.loot.missing_message(&kind).unwrap_or_default()
+                                })
+                            });
+                            if let Some(message) = missing {
+                                drop(w);
+                                let _ = self.write(self.game.encode_msgs(vec![(
+                                    "LegacyModule".to_string(),
+                                    json!({"message": format!("0|A|STM|{message}")}),
+                                )]));
+                                return Ok(());
+                            }
                             w.items.shift_remove(&h);
                             taken = true;
                         }
@@ -3561,6 +3576,13 @@ impl Session {
                         "RemoveCollectableCommand".to_string(),
                         json!({"collected": true, "hash": h}),
                     )];
+                    if let Some(key) = self.game.loot.key(&kind) {
+                        let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                        p.add_resource(&key, -1);
+                        if let Some(line) = self.game.loot.key_line(&p, &kind) {
+                            msgs.push(("LegacyModule".to_string(), json!({"message": line})));
+                        }
+                    }
                     if !gained.is_empty() {
                         let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
                         for (loot, n) in &gained {
