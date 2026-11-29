@@ -257,6 +257,10 @@ def main():
             json.dump(profile, fh)
     py, pyl = run('python', base)
     rs, rsl = run('rust', base)
+    # Tips depend on the events running at the moment of the run (the event calendar), like the clock counters.
+    tips = {'NormalTipsCommand', 'AgatusEventInfoCommand'}
+    py = [m for m in py if m.get('name') not in tips]
+    rs = [m for m in rs if m.get('name') not in tips]
     # messages aligned (difflib): a missing or extra message counts once instead of shifting everything after it
     a = [json.dumps(m, sort_keys=True) for m in py]
     b = [json.dumps(m, sort_keys=True) for m in rs]
