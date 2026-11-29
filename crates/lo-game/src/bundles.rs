@@ -376,6 +376,7 @@ pub fn batch(w: &World, p: &mut Profile, menu: &mut MenuState, kind: &str) -> Ve
             }
         }
     }
+
     out
 }
 

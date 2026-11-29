@@ -61,6 +61,7 @@ pub mod quest;
 pub mod quest_tracker;
 pub mod rankings;
 pub mod ranks;
+pub mod ready_tail;
 pub mod resonator;
 pub mod return_pass;
 pub mod reward_renewal;

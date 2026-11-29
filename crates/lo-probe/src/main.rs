@@ -157,20 +157,28 @@ fn main() {
             "version" => {
                 p.send(Struct::new("VersionRequest").with("version", lo_protocol::CLIENT_HASH))
             }
-            "login" => p.send(
-                Struct::new("LoginRequest")
-                    .with("userID", 1)
-                    .with("factionID", 1)
-                    .with("sessionID", session.as_str())
-                    .with("version", lo_protocol::CLIENT_HASH)
-                    .with("instanceId", 0)
-                    .with("isMiniClient", false),
-            ),
-            "ready" => p.send(
-                Struct::new("ReadyRequest")
-                    .with("readyTypeStr", "MAP_LOADED")
-                    .with("readyType", 0),
-            ),
+            "login" => {
+                p.send(
+                    Struct::new("LoginRequest")
+                        .with("userID", 1)
+                        .with("factionID", 1)
+                        .with("sessionID", session.as_str())
+                        .with("version", lo_protocol::CLIENT_HASH)
+                        .with("instanceId", 0)
+                        .with("isMiniClient", false),
+                );
+                // Sent together with `ready`, as the client does: the server's answer is read afterwards, so
+                // both servers see the same request order.
+                continue;
+            }
+            "ready" => {
+                p.send(
+                    Struct::new("ReadyRequest")
+                        .with("readyTypeStr", "MAP_LOADED")
+                        .with("readyType", 0),
+                );
+                continue;
+            }
             "keepalive" => p.send(Struct::new("KeepAlive").with("MouseClick", false)),
             "move" => {
                 let (x, y) = p.pos;
@@ -1771,6 +1779,8 @@ fn main() {
         }
         // A bounded tail read: a map in view keeps sending MoveCommand, so the old quiet-based read
         // could wait forever.
-        p.read(Some(Duration::from_secs(2)));
+        p.read(Some(Duration::from_secs(6)));
     }
+    // `login` and `ready` are sent without reading in between: read their answers here.
+    p.read(Some(Duration::from_secs(6)));
 }

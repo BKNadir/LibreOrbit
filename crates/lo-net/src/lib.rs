@@ -857,7 +857,7 @@ impl Session {
             "ReadyRequest" if self.map_pending => {
                 self.map_pending = false;
                 self.ready_n += 1;
-                let msgs = {
+                let mut msgs = {
                     let game = self.game.clone();
                     let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
                     let seed = game
@@ -947,7 +947,9 @@ impl Session {
                     );
                     msgs
                 };
+                msgs.extend(Self::event_state_msgs());
                 self.send_bundle(msgs, "ready bundle").await?;
+                let _ = self.write(self.game.encode_msgs(lo_game::ready_tail::ready_tail()));
                 if self.world.is_none() {
                     self.start_world();
                 }
@@ -5561,6 +5563,48 @@ impl Session {
         let w = Arc::new(Mutex::new(w));
         self.world = Some(w.clone());
     }
+    /// The event systems' idle state, sent with the ready bundle (`extra.login_msgs` in OpenOrbit; the event
+    /// modules themselves are not ported, their idle state is the same).
+    fn event_state_msgs() -> Vec<Msg> {
+        let factions: Vec<Value> = [1, 2, 3]
+            .iter()
+            .map(|f| json!({"_": "EventSummaryScoreCommand", "score": 0, "factionModule": {"_": "FactionModule", "faction": f}}))
+            .collect();
+        let mut out: Vec<Msg> = vec![
+            (
+                "LotteryEventFlushCommand".to_string(),
+                json!({"spcId": 0, "state": false}),
+            ),
+            (
+                "InfiltrationStatusCommand".to_string(),
+                json!({"currentNpcs": 0, "maxNpcs": 0, "secondsRemaining": 0}),
+            ),
+            (
+                "UpdateEventSummaryScoreCommand".to_string(),
+                json!({"scoreCommandList": factions, "eventEnd": false, "eventType": "Infiltration"}),
+            ),
+            (
+                "LegacyModule".to_string(),
+                json!({"message": "0|A|BKAPO|0"}),
+            ),
+            (
+                "SpaceBallInitializeScoreCommand".to_string(),
+                json!({"scoreMars": 0, "scoreEarth": 0, "scoreVenus": 0, "ownerFactionId": 0, "speed": 0}),
+            ),
+            (
+                "CTBScoreUpdateCommand".to_string(),
+                json!({"score_MMO": 0, "score_EIC": 0, "score_VRU": 0}),
+            ),
+        ];
+        for beacon in [112, 113, 121, 123, 131, 132] {
+            out.push((
+                "CTBBeaconPositionCommand".to_string(),
+                json!({"beaconId": beacon, "mapId": 0}),
+            ));
+        }
+        out
+    }
+
     /// The map world: aliens, boxes and ores placed and the visible ones sent, then a loop every 0.1 s (`start_world`).
     fn start_world(&mut self) {
         let game = self.game.clone();
