@@ -102,7 +102,7 @@ impl From<std::io::Error> for SaveError {
     }
 }
 
-/// Whether a save is the server's own or was edited outside the game (phase 2's official/modified marker).
+/// Whether a save is the server's own or was edited outside the game (the official/modified marker).
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum Integrity {
     /// Written by the game itself.
@@ -119,7 +119,7 @@ pub struct Profile {
     pub d: Value,
     /// Whether the save is the server's own or was edited outside the game (never written to the JSON).
     pub integrity: Integrity,
-    /// The server that produced the save (phase 2 friend servers); `None` locally.
+    /// The server that produced the save (friend servers); `None` locally.
     pub server_id: Option<String>,
     dirty: bool,
     write_lock: Mutex<()>,

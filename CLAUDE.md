@@ -3,7 +3,7 @@
 Avant tout développement, relire Obsidian/LibreOrbit/LibreOrbit - Architecture Rust.md et la respecter (crates, une tâche par carte, Session seule propriétaire du profil, GameEvent/Progression, SaveStore).
 
 Rust rewrite of OpenOrbit (https://github.com/kaanumay/OpenOrbit, Python, MIT), a server for the original DarkOrbit Unity
-client. Phase 1: the same behaviour as OpenOrbit, then the owner's improvements (docs/conception.md).
+client. The goal: the same behaviour as OpenOrbit (strict parity with the fork, same panel interface).
 
 ## Rules
 

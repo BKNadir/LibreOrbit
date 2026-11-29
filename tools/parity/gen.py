@@ -544,7 +544,7 @@ def main():
     L = []
     a = L.append
 
-    a('# Parité LibreOrbit ↔ OpenOrbit — phase 1')
+    a('# Parité LibreOrbit ↔ OpenOrbit')
     a('')
     a('Inventaire de tout ce que fait OpenOrbit. Généré par `tools/parity/gen.py` (ne pas éditer à la main :')
     a('cocher dans la table `DONE` / `DONE_MODULES` du script puis régénérer).')
@@ -699,7 +699,7 @@ def main():
     ]:
         a(f'- {TODO} {item}')
     a('')
-    a('## 8. Conditions de fin de la phase 1')
+    a('## 8. Conditions de fin')
     a('')
     for item in [
         'Toutes les cases ci-dessus cochées ou marquées BLOQUÉ',

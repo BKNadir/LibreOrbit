@@ -194,7 +194,7 @@ pub struct Game {
     pub maps: lo_world::MapRegistry,
     /// The game events bus: quests, achievements and the other progression systems.
     pub progressions: Mutex<progression::Bus>,
-    /// The save store (phase 1: OpenOrbit's JSON files, byte for byte).
+    /// The save store (OpenOrbit's JSON files, byte for byte).
     pub store: lo_store::JsonFileStore,
     /// `items.json`'s lasers and their multipliers (`lasers.py`).
     pub lasers: lo_game::lasers::Lasers,

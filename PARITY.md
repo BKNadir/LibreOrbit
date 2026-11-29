@@ -1,4 +1,4 @@
-# Parité LibreOrbit ↔ OpenOrbit — phase 1
+# Parité LibreOrbit ↔ OpenOrbit
 
 Inventaire de tout ce que fait OpenOrbit. Généré par `tools/parity/gen.py` (ne pas éditer à la main :
 cocher dans la table `DONE` / `DONE_MODULES` du script puis régénérer).
@@ -1111,7 +1111,7 @@ copiée dans le dépôt (4,6 Go).
 - [ ] `pyproject.toml` — dépendances Python (aucune pour LibreOrbit)
 - [ ] `tools/` — scripts de comparaison (portés et étendus dans LibreOrbit)
 
-## 8. Conditions de fin de la phase 1
+## 8. Conditions de fin
 
 - [ ] Toutes les cases ci-dessus cochées ou marquées BLOQUÉ
 - [ ] Front copié en entier dans `frontend/openorbit/` et versionné (`git ls-files frontend`)

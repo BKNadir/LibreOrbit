@@ -1,6 +1,6 @@
 # Architecture et plan de portage
 
-## Principe de la phase 1 : « la même chose qu'OpenOrbit, en Rust »
+## Principe : « la même chose qu'OpenOrbit, en Rust »
 
 1. **Compatibilité totale des fichiers.** LibreOrbit lit et écrit les mêmes fichiers qu'OpenOrbit :
    sauvegardes (`profile.json` par emplacement), réglages, données du jeu (`data/*.json`), modèles de
@@ -9,9 +9,6 @@
    Le serveur Rust expose les mêmes ports et accepte les mêmes arguments que `web.py` et `game.py`.
 3. **Vérification par comparaison.** Chaque système porté est comparé au code Python d'OpenOrbit,
    qui sert de référence de comportement (le dépôt d'origine n'a pas de tests).
-
-Les améliorations (actions en lot de l'éditeur, serveur commun, sauvegardes officielles, transferts,
-mode créatif) viennent ensuite, sur une base dont le comportement est déjà vérifié.
 
 ## Composants d'OpenOrbit et leur équivalent
 

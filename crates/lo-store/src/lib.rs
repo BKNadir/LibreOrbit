@@ -1,7 +1,7 @@
 //! Persistence: one `SaveStore` for the profiles, so the rest of the code never knows whether a save is OpenOrbit's
 //! `profile.json` or a later SQLite database.
 //!
-//! Phase 1: [`JsonFileStore`] reads and writes `save/slots/<slot>/profile.json` exactly like OpenOrbit (the same
+//! [`JsonFileStore`] reads and writes `save/slots/<slot>/profile.json` exactly like OpenOrbit (the same
 //! bytes). The official/modified marker and the audit journal live next to the save (`audit.jsonl`), never inside
 //! `profile.json`, so the file keeps its byte-for-byte parity.
 
@@ -22,7 +22,7 @@ pub enum StoreError {
     Save(#[from] lo_save::SaveError),
 }
 
-/// An out-of-game change, kept in the audit journal (phase 2: the player reads it, never writes it).
+/// An out-of-game change, kept in the audit journal (the player reads it, never writes it).
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct AuditEntry {
     /// Seconds since the Unix epoch.

@@ -4,8 +4,7 @@ Décisions prises avec le porteur du projet (novembre 2026). « Proposé » sign
 
 ## Le projet
 
-* Serveur Rust complet, inspiré d'OpenOrbit. Phase 1 : la même chose qu'OpenOrbit, avec la même
-  interface ; les améliorations ensuite.
+* Serveur Rust complet, inspiré d'OpenOrbit : la même chose qu'OpenOrbit, avec la même interface.
 * Nom : LibreOrbit.
 * Rien n'est publié en ligne sans accord explicite. Tests en local d'abord.
 
