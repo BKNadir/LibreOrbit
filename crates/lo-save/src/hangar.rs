@@ -279,6 +279,22 @@ impl Profile {
             .unwrap_or(0.0)
     }
 
+    /// Adds to a resource in storage (`add_resource`).
+    pub fn add_resource(&mut self, loot: &str, n: i64) {
+        let d = self.d.as_object_mut().expect("profile");
+        let other = d
+            .entry("other_items")
+            .or_insert_with(|| serde_json::json!({}));
+        if !other.is_object() {
+            *other = serde_json::json!({});
+        }
+        if let Some(o) = other.as_object_mut() {
+            let cur = o.get(loot).and_then(num).unwrap_or(0.0) as i64;
+            o.insert(loot.to_string(), serde_json::json!(cur + n));
+        }
+        self.mark_dirty();
+    }
+
     /// The lootIds of every owned item instance (`d['items'].values()`).
     pub fn item_loots(&self) -> Vec<&str> {
         self.d["items"]

@@ -325,6 +325,14 @@ impl Loot {
             .unwrap_or_default()
     }
 
+    /// The lootId of the key the box needs (`boxes[kind].key`).
+    pub fn key(&self, kind: &str) -> Option<String> {
+        self.box_(kind)?
+            .get("key")
+            .and_then(Value::as_str)
+            .map(str::to_string)
+    }
+
     /// `key_line`: the HUD key counter (`0|A|<code>|<count>`), or None for a key with no counter.
     pub fn key_line(&self, p: &Profile, kind: &str) -> Option<String> {
         let b = self.box_(kind)?;

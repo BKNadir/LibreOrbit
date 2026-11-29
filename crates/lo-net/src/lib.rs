@@ -198,6 +198,8 @@ pub struct Game {
     pub lasers: lo_game::lasers::Lasers,
     /// `npc.json`'s combat block (ranges, cadences, damage roll).
     pub combat: lo_game::combat::CombatCfg,
+    /// The keyed loot boxes (`loot.py`).
+    pub loot: lo_game::loot::Loot,
     /// The player's profile (the server's own player).
     pub profile: Mutex<Profile>,
 }
@@ -298,6 +300,7 @@ impl Game {
         shop.nova.resume(&mut profile, lo_core::pytime::now());
         let lasers = lo_game::lasers::Lasers::load(&data)?;
         let combat = lo_game::combat::CombatCfg::load(&world_data.cfg, &items.e);
+        let loot = lo_game::loot::Loot::load(&data)?;
         let ach = Arc::new(achievement);
         Ok(Game {
             cfg,
@@ -360,6 +363,7 @@ impl Game {
             store: lo_store::JsonFileStore::new(layout.save.clone()),
             lasers,
             combat,
+            loot,
             profile: Mutex::new(profile),
         })
     }
@@ -3519,6 +3523,7 @@ impl Session {
                 let h = d.msg.str("itemHash").unwrap_or("").to_string();
                 let now = lo_core::pytime::now();
                 let mut taken = false;
+                let mut kind = String::new();
                 if let Some(w) = &self.world {
                     let mut w = w.lock().unwrap_or_else(|e| e.into_inner());
                     if let Some(item) = w.items.get(&h) {
@@ -3526,17 +3531,79 @@ impl Session {
                         let near = (item.x as f64 - hx).hypot(item.y as f64 - hy)
                             <= self.game.combat.harvest_distance;
                         if near {
+                            kind = item.tip.as_str().unwrap_or("").to_string();
                             w.items.shift_remove(&h);
                             taken = true;
                         }
                     }
                 }
                 if taken {
-                    self.write(self.game.encode_msgs(vec![(
+                    // The contents: `npc.json`'s bonus_boxes for a BONUS_BOX, `loot.py`'s draw for a keyed box.
+                    let mut gained: Vec<(String, i64)> = Vec::new();
+                    if kind == "BONUS_BOX" {
+                        if let Some(list) = self.game.world_data.cfg["bonus_boxes"]
+                            .as_array()
+                            .filter(|a| !a.is_empty())
+                        {
+                            let row = self.rng.choice(list).clone();
+                            if let Some(loot) = row[0].as_str() {
+                                gained.push((loot.to_string(), row[1].as_i64().unwrap_or(1)));
+                            }
+                        }
+                    } else if self.game.loot.key(&kind).is_some() {
+                        let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                        gained =
+                            self.game
+                                .loot
+                                .pick_all(&p, &kind, &self.game.cal, now, &mut self.rng);
+                    }
+                    let mut msgs: Vec<Msg> = vec![(
                         "RemoveCollectableCommand".to_string(),
                         json!({"collected": true, "hash": h}),
-                    )]))?;
-                    self.game.log(&format!("   collected box {h}"));
+                    )];
+                    if !gained.is_empty() {
+                        let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                        for (loot, n) in &gained {
+                            match loot.as_str() {
+                                "credits" | "currency_credits" => lo_game::ranks::gain_currency(
+                                    &mut p,
+                                    "credits",
+                                    *n,
+                                    Some("collect_bonusbox"),
+                                    "",
+                                ),
+                                "uridium" | "currency_uridium" => lo_game::ranks::gain_currency(
+                                    &mut p,
+                                    "uridium",
+                                    *n,
+                                    Some("collect_bonusbox"),
+                                    "",
+                                ),
+                                "currency_experience" => lo_game::ranks::gain_currency(
+                                    &mut p,
+                                    "ep",
+                                    *n,
+                                    Some("collect_bonusbox"),
+                                    "",
+                                ),
+                                "currency_honour" => lo_game::ranks::gain_currency(
+                                    &mut p,
+                                    "honourPoints",
+                                    *n,
+                                    Some("collect_bonusbox"),
+                                    "",
+                                ),
+                                _ => p.add_resource(loot, *n),
+                            }
+                            msgs.push((
+                                "LegacyModule".to_string(),
+                                json!({"message": format!("0|LM|ST|LOT|{loot}|{n}")}),
+                            ));
+                        }
+                        p.mark_dirty();
+                    }
+                    self.write(self.game.encode_msgs(msgs))?;
+                    self.game.log(&format!("   collected box {h} ({kind})"));
                 }
                 Ok(())
             }
