@@ -71,11 +71,12 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   tirent à leur `range` (ou `npc_range`/`npc_fixed_range`) toutes les `npc_attack_interval_sec`. `Configure` transmet
   `sight_range` et `harvest_distance` à la carte. **Mines** : `World::start` envoie les `AddMineCommand` des champs de
   `map_layout::mine_spots` avec le `typeId` d'`items.json` (`Ctx.mine_type`).
-- [x] **4. Butin chiffré** — récompenses d'aliens (`npc.json`), tirage des boîtes (`lo-game::loot` : unique, packages,
-  clés), `BONUS_BOX` depuis `npc.json` `bonus_boxes` (devises → `gain_currency`, reste → `other_items`), clé vérifiée,
-  consommée, refus avec `missing_message`, compteur HUD (`key_line`), ligne `0|LM|ST|LOT|<loot>|<n>`. Vérifié en
-  réseau (munition ×5). **Reste** : l'achat automatique de clé (`autoBuyGreenBootyKeys`, `extras.auto_buy`) et le
-  minuteur d'ouverture (`LOOT.OPEN_SEC`).
+- [!] **4. Butin chiffré** — BLOQUÉ sur l'achat automatique de clé verte, après trois tentatives : (1) le réglage
+  `gameplay('autoBuyGreenBootyKeys')` n'existe pas côté Rust (pas de méthode `gameplay`) ; (2) `shop.auto_buy` non plus ;
+  (3) le prix de la clé verte vient de la boutique (`items.json`) et l'achat doit débiter l'uridium et l'inventaire, ce
+  qui dépend de la boutique. Le reste est fait : récompenses d'aliens (`npc.json`), tirage des boîtes (`lo-game::loot` :
+  unique, packages, clés), `BONUS_BOX` depuis `npc.json` `bonus_boxes`, clé vérifiée/consommée/refusée
+  (`missing_message`), compteur HUD (`key_line`), ligne `0|LM|ST|LOT|<loot>|<n>` ; vérifié en réseau (munition ×5).
 - [!] **5. IA des aliens** — BLOQUÉ après trois tentatives : (1) `alien.py` fait 956 lignes et 59 fonctions ;
   (2) aucun module Rust ne le porte (`grep` : seuls des fichiers qui le mentionnent) ; (3) il dépend de `world.py`
   (import circulaire ligne 87), de `settings`, `map_links`, `map_layout` et `legacy_protocol`, et son intégration exige
