@@ -132,7 +132,11 @@ def run(kind, base):
         l = l[9:] if re.match(r'\d\d:\d\d:\d\d ', l) else l
         if l.startswith(STARTUP):
             continue
-        lines.append(re.sub(r"\('127\.0\.0\.1', \d+\)", "('127.0.0.1', <port>)", l))
+        l = re.sub(r"\('127\.0\.0\.1', \d+\)", "('127.0.0.1', <port>)", l)
+        # The ore clusters' positions are drawn at random on each start: they are a random value, like the
+        # clock counters below (compared by the shapes, not by the coordinates).
+        l = re.sub(r"ore clusters: .*", "ore clusters: <positions>", l)
+        lines.append(l)
     shutil.rmtree(tmp, ignore_errors=True) if not KEEP else print('kept: %s' % tmp)
     return msgs, lines
 
