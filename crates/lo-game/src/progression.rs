@@ -16,7 +16,13 @@ pub type Msg = (String, Value);
 
 /// One progression system subscribed to the bus.
 pub trait Progression: Send {
-    fn on_event(&mut self, ev: &GameEvent, p: &mut Profile, now: f64) -> Vec<Msg>;
+    fn on_event(
+        &mut self,
+        ev: &GameEvent,
+        p: &mut Profile,
+        now: f64,
+        log: &dyn Fn(&str),
+    ) -> Vec<Msg>;
 }
 
 /// The ordered subscribers.
@@ -49,10 +55,16 @@ impl Bus {
     }
 
     /// Runs every subscriber in order and returns the messages to send.
-    pub fn apply(&mut self, ev: &GameEvent, p: &mut Profile, now: f64) -> Vec<Msg> {
+    pub fn apply(
+        &mut self,
+        ev: &GameEvent,
+        p: &mut Profile,
+        now: f64,
+        log: &dyn Fn(&str),
+    ) -> Vec<Msg> {
         let mut out = Vec::new();
         for s in &mut self.subscribers {
-            out.extend(s.on_event(ev, p, now));
+            out.extend(s.on_event(ev, p, now, log));
         }
         out
     }
@@ -62,7 +74,13 @@ impl Bus {
 pub struct Counters;
 
 impl Progression for Counters {
-    fn on_event(&mut self, ev: &GameEvent, p: &mut Profile, _now: f64) -> Vec<Msg> {
+    fn on_event(
+        &mut self,
+        ev: &GameEvent,
+        p: &mut Profile,
+        _now: f64,
+        _log: &dyn Fn(&str),
+    ) -> Vec<Msg> {
         let mut kw = Map::new();
         match ev {
             GameEvent::Kill {
@@ -94,8 +112,14 @@ impl Progression for Counters {
 pub struct Achievements(Arc<Achievement>);
 
 impl Progression for Achievements {
-    fn on_event(&mut self, _ev: &GameEvent, p: &mut Profile, now: f64) -> Vec<Msg> {
-        self.0.sync(p, now, &|_| {});
+    fn on_event(
+        &mut self,
+        _ev: &GameEvent,
+        p: &mut Profile,
+        now: f64,
+        log: &dyn Fn(&str),
+    ) -> Vec<Msg> {
+        self.0.sync(p, now, log);
         Vec::new()
     }
 }
@@ -138,7 +162,13 @@ mod tests {
     fn subscribers_run_in_order() {
         struct Push(&'static str);
         impl Progression for Push {
-            fn on_event(&mut self, _e: &GameEvent, _p: &mut Profile, _n: f64) -> Vec<Msg> {
+            fn on_event(
+                &mut self,
+                _e: &GameEvent,
+                _p: &mut Profile,
+                _n: f64,
+                _l: &dyn Fn(&str),
+            ) -> Vec<Msg> {
                 vec![(self.0.to_string(), json!(null))]
             }
         }
