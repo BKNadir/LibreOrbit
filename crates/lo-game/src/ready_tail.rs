@@ -2,7 +2,7 @@
 //! portals, station assets, beacons, event quests). Generated from ; regenerate it when the
 //! fork changes.
 
-use serde_json::{Value, json};
+use serde_json::Value;
 
 /// The messages sent after the event systems' idle state, in OpenOrbit's order.
 pub fn ready_tail() -> Vec<(String, Value)> {
