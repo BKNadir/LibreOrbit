@@ -3551,7 +3551,7 @@ impl Session {
                             }
                         }
                     } else if self.game.loot.key(&kind).is_some() {
-                        let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                        let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
                         gained =
                             self.game
                                 .loot
