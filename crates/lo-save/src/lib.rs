@@ -221,6 +221,30 @@ impl Profile {
         self.d.get("pilot")?.get("userId")?.as_i64()
     }
 
+    /// `gameplay`: a Settings > Gameplay option (`settings.gameplaySettingsModule`), falling back to the
+    /// recording's defaults (`GAMEPLAY_DEFAULTS` in `player_profile.py`).
+    pub fn gameplay(&self, key: &str) -> bool {
+        const DEFAULTS: &[(&str, bool)] = &[
+            ("autoBoost", true),
+            ("autoRefinement", true),
+            ("quickslotStopAttack", true),
+            ("doubleclickAttack", true),
+            ("autoChangeAmmo", true),
+            ("autoStart", true),
+            ("autoBuyGreenBootyKeys", false),
+        ];
+        if let Some(v) = self.d["settings"]
+            .get("gameplaySettingsModule")
+            .and_then(|m| m.get(key))
+        {
+            return truthy(v);
+        }
+        DEFAULTS
+            .iter()
+            .find(|(k, _)| *k == key)
+            .is_some_and(|(_, v)| *v)
+    }
+
     /// A login marker of the template (`@…`) -> (message name, fields), for the markers ported so far (`Profile.generate`).
     pub fn generate(&self, marker: &str) -> Option<(&'static str, Value)> {
         let d = &self.d;
@@ -392,5 +416,20 @@ mod tests {
         assert_eq!(d["ship"]["typeId"], "ship_goliath");
         assert_eq!(d["position"], json!({"mapId": 1, "x": 2000, "y": 2000}));
         assert!(d["pilot"].get("x").is_none() && d["ship"].get("level").is_none());
+    }
+
+    #[test]
+    fn gameplay_option_and_defaults() {
+        let saved = Profile::from_value(
+            "test.json",
+            json!({"settings": {"gameplaySettingsModule": {"autoBuyGreenBootyKeys": true}}}),
+        );
+        assert!(saved.gameplay("autoBuyGreenBootyKeys"));
+        assert!(saved.gameplay("autoBoost")); // not saved: the recording's default
+        assert!(!saved.gameplay("notAnOption"));
+
+        let fresh = Profile::from_value("test.json", json!({}));
+        assert!(!fresh.gameplay("autoBuyGreenBootyKeys"));
+        assert!(fresh.gameplay("doubleclickAttack"));
     }
 }

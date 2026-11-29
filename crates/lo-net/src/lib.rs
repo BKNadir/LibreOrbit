@@ -3545,31 +3545,98 @@ impl Session {
                 // The box is taken when the ship is close enough; the loot itself still comes later.
                 let h = d.msg.str("itemHash").unwrap_or("").to_string();
                 let now = lo_core::pytime::now();
-                let mut taken = false;
                 let mut kind = String::new();
+                let mut near = false;
+                if let Some(w) = &self.world {
+                    let w = w.lock().unwrap_or_else(|e| e.into_inner());
+                    if let Some(item) = w.items.get(&h) {
+                        let (hx, hy) = w.hero.pos(now);
+                        near = (item.x as f64 - hx).hypot(item.y as f64 - hy)
+                            <= self.game.combat.harvest_distance;
+                        if near {
+                            kind = item.tip.as_str().unwrap_or("").to_string();
+                        }
+                    }
+                }
+                if !near {
+                    return Ok(());
+                }
+                // A keyed box stays on the ground without its key (`world.py`: `open_booty`). The green key may
+                // be bought silently when Settings > Gameplay has `autoBuyGreenBootyKeys` on.
+                if let Some(key) = self.game.loot.key(&kind) {
+                    let has_key = {
+                        let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                        p.resource(&key) >= 1.0
+                    };
+                    if !has_key {
+                        if key == "resource_booty-key" {
+                            let auto = {
+                                let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                                p.gameplay("autoBuyGreenBootyKeys")
+                            };
+                            if !auto {
+                                let _ = self.write(self.game.encode_msgs(vec![(
+                                    "LegacyModule".to_string(),
+                                    json!({"message": "0|A|STM|msg_booty-key-green_auto_buy_not_active"}),
+                                )]));
+                                return Ok(());
+                            }
+                            let docked = self.docked();
+                            let bought = {
+                                let game = self.game.clone();
+                                let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                                let f = json!({"lootId": &key, "amount": 1});
+                                let log = |s: &str| game.log(s);
+                                game.shop.buy(
+                                    &game.items,
+                                    &game.ship_modules,
+                                    &game.skill_tree,
+                                    &game.settings,
+                                    Some(&game.cal),
+                                    &mut p,
+                                    &self.menu.status_cache,
+                                    &mut self.rng,
+                                    &f,
+                                    true,
+                                    docked,
+                                    now,
+                                    &log,
+                                )
+                            };
+                            if let Some(msgs) = bought.filter(|m| !m.is_empty()) {
+                                self.send_bundle(msgs, "auto-buy green key").await?;
+                            }
+                            let has_key = {
+                                let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                                p.resource(&key) >= 1.0
+                            };
+                            if !has_key {
+                                let _ = self.write(self.game.encode_msgs(vec![(
+                                    "LegacyModule".to_string(),
+                                    json!({"message": "0|A|STM|msg_booty-key-green_no_uridium_for_auto_buy"}),
+                                )]));
+                                return Ok(());
+                            }
+                        } else {
+                            let message = self.game.loot.missing_message(&kind).unwrap_or_default();
+                            let _ = self.write(self.game.encode_msgs(vec![(
+                                "LegacyModule".to_string(),
+                                json!({"message": format!("0|A|STM|{message}")}),
+                            )]));
+                            return Ok(());
+                        }
+                    }
+                }
+                // Take the box (it may have been removed while the purchase ran).
+                let mut taken = false;
                 if let Some(w) = &self.world {
                     let mut w = w.lock().unwrap_or_else(|e| e.into_inner());
                     if let Some(item) = w.items.get(&h) {
                         let (hx, hy) = w.hero.pos(now);
-                        let near = (item.x as f64 - hx).hypot(item.y as f64 - hy)
-                            <= self.game.combat.harvest_distance;
-                        if near {
+                        if (item.x as f64 - hx).hypot(item.y as f64 - hy)
+                            <= self.game.combat.harvest_distance
+                        {
                             kind = item.tip.as_str().unwrap_or("").to_string();
-                            // A keyed box stays on the ground without its key (world.py: `missing_message`).
-                            let missing = self.game.loot.key(&kind).and_then(|key| {
-                                let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
-                                (p.resource(&key) < 1.0).then(|| {
-                                    self.game.loot.missing_message(&kind).unwrap_or_default()
-                                })
-                            });
-                            if let Some(message) = missing {
-                                drop(w);
-                                let _ = self.write(self.game.encode_msgs(vec![(
-                                    "LegacyModule".to_string(),
-                                    json!({"message": format!("0|A|STM|{message}")}),
-                                )]));
-                                return Ok(());
-                            }
                             w.items.shift_remove(&h);
                             taken = true;
                         }
