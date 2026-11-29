@@ -68,9 +68,11 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   tirent à leur `range` (ou `npc_range`/`npc_fixed_range`) toutes les `npc_attack_interval_sec`. `Configure` transmet
   `sight_range` et `harvest_distance` à la carte. **Mines : BLOQUÉ** — `combat_items.mine_spots` (champs de mines des
   cartes 5-1/5-3) n'est pas porté ; elles n'interviennent pas dans le scénario solo.
-- [!] **4. Butin chiffré** — BLOQUÉ : les récompenses d'aliens sont portées (`npc.json`), mais les tables de butin des
-  boîtes (`loot.py` : `grant_loot`, boîtes bonus/cargo) et l'achat auto de clé verte (`extras.auto_buy`,
-  `galaxy_gates.LOOT_IDS`) ne le sont pas ; la collecte retire l'objet sans le chiffrer. Module `loot.py` entier à porter.
+- [x] **4. Butin chiffré** — récompenses d'aliens (`npc.json`), tirage des boîtes (`lo-game::loot` : unique, packages,
+  clés), `BONUS_BOX` depuis `npc.json` `bonus_boxes` (devises → `gain_currency`, reste → `other_items`), clé vérifiée,
+  consommée, refus avec `missing_message`, compteur HUD (`key_line`), ligne `0|LM|ST|LOT|<loot>|<n>`. Vérifié en
+  réseau (munition ×5). **Reste** : l'achat automatique de clé (`autoBuyGreenBootyKeys`, `extras.auto_buy`) et le
+  minuteur d'ouverture (`LOOT.OPEN_SEC`).
 - [!] **5. IA des aliens** — BLOQUÉ : `alien.py` (≈ 950 lignes : poursuite, agressivité, vagues, respawn, boss,
   P.E.T.) n'est pas porté ; `lo-world` ne fait qu'errer et tirer à portée.
 - [x] **6. Mort et réparation** — les dégâts viennent de `npc.json` (plus de valeur de test) ; `ShipDestroyedCommand` +
