@@ -119,8 +119,7 @@ impl Progression for Achievements {
         now: f64,
         log: &dyn Fn(&str),
     ) -> Vec<Msg> {
-        self.0.sync(p, now, log);
-        Vec::new()
+        self.0.sync(p, now, log)
     }
 }
 

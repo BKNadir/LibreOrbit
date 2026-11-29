@@ -220,8 +220,8 @@ impl Achievement {
         }
     }
 
-    /// `event`: the counters and the completed levels -> the achievements advanced.
-    /// `event`: the counters and the completed levels -> the achievements advanced.
+    /// `event`: the counters and the completed levels -> the achievements advanced and their client notices
+    /// (`0|A|ACG|<achievement>_<grade>|<count>`).
     pub fn event(
         &self,
         kind: &str,
@@ -229,7 +229,7 @@ impl Achievement {
         p: &mut Profile,
         now: f64,
         log: &dyn Fn(&str),
-    ) -> Vec<(String, i64)> {
+    ) -> (Vec<(String, i64)>, Vec<Msg>) {
         let mut changed: Vec<String> = Vec::new();
         for (aid, a) in &self.ach {
             if !a.get("enabled").is_some_and(lo_core::settings::truthy) || !Self::in_season(a) {
@@ -284,15 +284,16 @@ impl Achievement {
     }
 
     /// `advance`: the levels whose condition holds and their titles (`legacy` notices are held while the map is not
-    /// loaded; the completion logs are written).
+    /// loaded; the completion logs are written). Returns the completed levels and their `0|A|ACG` notices.
     fn advance(
         &self,
         aids: &[String],
         p: &mut Profile,
         now: f64,
         log: &dyn Fn(&str),
-    ) -> Vec<(String, i64)> {
+    ) -> (Vec<(String, i64)>, Vec<Msg>) {
         let mut done = Vec::new();
+        let mut msgs = Vec::new();
         let mut todo: Vec<String> = aids.to_vec();
         while !todo.is_empty() {
             let aid = todo.remove(0);
@@ -325,10 +326,16 @@ impl Achievement {
                 log(&format!(
                     "   achievement: {aid} level {lv} (+{points} points{title})"
                 ));
+                // the client looks the text and icon up by the XML's grade (`advance` in achievement.py)
+                let grade = c.get("grade").map(int).unwrap_or(lv);
+                msgs.push((
+                    "LegacyModule".to_string(),
+                    json!({"message": format!("0|A|ACG|{aid}_{grade}|{}", Self::target(&c))}),
+                ));
                 done.push((aid.clone(), lv));
             }
         }
-        done
+        (done, msgs)
     }
 
     fn info(&self, p: &Profile, aid: &str, level: i64, score: i64) -> Value {
@@ -452,16 +459,17 @@ impl Achievement {
                 log(&format!("   title not selected: {t} is not owned"));
             }
         }
-        self.sync(p, now, log);
+        msgs.extend(self.sync(p, now, log));
         let mut out = vec![self.list_cmd(p)];
         out.append(&mut msgs);
         out
     }
 
-    /// `sync`: player and P.E.T. level, 3D view, equipped items (and the drones' designs).
-    pub fn sync(&self, p: &mut Profile, now: f64, log: &dyn Fn(&str)) {
+    /// `sync`: player and P.E.T. level, 3D view, equipped items (and the drones' designs) -> the client notices.
+    pub fn sync(&self, p: &mut Profile, now: f64, log: &dyn Fn(&str)) -> Vec<Msg> {
+        let mut msgs = Vec::new();
         let level = p.d["pilot"].get("level").map(int).unwrap_or(1);
-        self.event(
+        let (_, m) = self.event(
             "level",
             &Kw {
                 value: level,
@@ -471,9 +479,10 @@ impl Achievement {
             now,
             log,
         );
+        msgs.extend(m);
         if p.d.get("pet").is_some_and(lo_core::settings::truthy) {
             let lv = p.d["pet"].get("level").map(int).unwrap_or(0);
-            self.event(
+            let (_, m) = self.event(
                 "pet_level",
                 &Kw {
                     value: lv,
@@ -483,6 +492,7 @@ impl Achievement {
                 now,
                 log,
             );
+            msgs.extend(m);
         }
         let mut items: Vec<String> =
             p.d.get("equipment")
@@ -510,7 +520,7 @@ impl Achievement {
                 .and_then(|s| s.get("displaySettingsModule"))
                 .and_then(|d| d.get("displayUse2d"))
                 .and_then(Value::as_bool);
-        self.event(
+        let (_, m) = self.event(
             "display",
             &Kw {
                 use2d,
@@ -520,7 +530,8 @@ impl Achievement {
             now,
             log,
         );
-        self.event(
+        msgs.extend(m);
+        let (_, m) = self.event(
             "equip",
             &Kw {
                 items,
@@ -530,5 +541,7 @@ impl Achievement {
             now,
             log,
         );
+        msgs.extend(m);
+        msgs
     }
 }

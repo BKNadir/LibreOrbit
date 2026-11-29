@@ -28,6 +28,7 @@ pub mod ebl;
 pub mod event_appearances;
 pub mod event_calendar;
 pub mod event_end;
+pub mod event_maps;
 pub mod event_points;
 pub mod event_rankings;
 pub mod event_requests;

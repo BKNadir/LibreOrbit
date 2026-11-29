@@ -25,7 +25,8 @@
 
 Vérification : `tools/game_diff/compare.py` lance `game.py` puis LibreOrbit avec une copie de la même sauvegarde,
 fait jouer le même client scripté (`lo-probe`) et compare les messages reçus et `gs.log`. Aujourd'hui :
-`version,keepalive,version` → aucune différence.
+`version,keepalive,version`, `version,login` et `version,login,ready` → aucune différence (sur le `ready` :
+382/382 messages, 21 lignes de log, 7 valeurs d'horloge tolérées).
 
 ## Marqueurs `@gemi`, `@arayuz`, `@isaret`
 

@@ -4,6 +4,21 @@
 
 use serde_json::Value;
 
+/// The recorded tail split around the notices OpenOrbit now produces itself: the part before `achievement.sync`,
+/// `pass_event` and `event_tips`, and the part after them (the station's map assets). The middle of the recording
+/// (the `ACG` line, the Season/Unity quest conditions and the Unity reward list) is sent by those calls.
+#[allow(clippy::type_complexity)]
+pub fn ready_tail_parts() -> (Vec<(String, Value)>, Vec<(String, Value)>) {
+    let mut tail = ready_tail();
+    let after = tail.split_off(AFTER);
+    tail.truncate(BEFORE);
+    (tail, after)
+}
+
+/// Where the dynamic notices start and resume in the recording (`ready_tail`).
+const BEFORE: usize = 11;
+const AFTER: usize = 18;
+
 /// The messages sent after the event systems' idle state, in OpenOrbit's order.
 pub fn ready_tail() -> Vec<(String, Value)> {
     vec![
@@ -96,4 +111,31 @@ pub fn ready_tail() -> Vec<(String, Value)> {
             serde_json::from_str::<Value>(r#"{"mapAssetId": 151000114, "state": 1, "activatable": false, "toolTip": {"_": "MessageKeyListWildcardCommand", "commandList": []}, "additionalInformation": {"_": "AssetInformationModule"}}"#).expect("tail json"),
         ),
     ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_dynamic_notices_are_the_recorded_middle() {
+        let tail = ready_tail();
+        let (before, after) = ready_tail_parts();
+        assert_eq!(tail.len(), 22);
+        assert_eq!(before.len(), 11);
+        assert_eq!(after.len(), 4);
+        assert_eq!(before[..10], tail[..10]);
+        assert_eq!(before[10].0, "CTBScoreUpdateCommand");
+        assert_eq!(tail[11].0, "LegacyModule");
+        assert_eq!(
+            tail[11].1["message"],
+            serde_json::json!("0|A|ACG|achievement_misc_3d_1|0")
+        );
+        assert_eq!(after[..], tail[18..]);
+        assert!(
+            after
+                .iter()
+                .all(|(n, _)| n == "MapAssetActionAvailableCommand")
+        );
+    }
 }

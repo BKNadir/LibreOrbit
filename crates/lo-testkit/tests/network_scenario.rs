@@ -23,6 +23,30 @@ fn bin(name: &str) -> PathBuf {
     root().join("target").join("debug").join(name)
 }
 
+/// The server child killed when the test unwinds: a failed attempt used to leave it on port 8081, and the next
+/// run connected to that stale server instead of its own.
+struct KillOnDrop(Child);
+
+impl std::ops::Deref for KillOnDrop {
+    type Target = Child;
+    fn deref(&self) -> &Child {
+        &self.0
+    }
+}
+
+impl std::ops::DerefMut for KillOnDrop {
+    fn deref_mut(&mut self) -> &mut Child {
+        &mut self.0
+    }
+}
+
+impl Drop for KillOnDrop {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
 fn probe(steps: &str, out: &Path) {
     let status = Command::new(bin("lo-probe"))
         .arg("127.0.0.1:8081")
@@ -68,15 +92,21 @@ fn solo_scenario_over_the_network() {
     std::fs::create_dir_all(dir.join("logs")).expect("logs");
     std::fs::create_dir_all(dir.join("save")).expect("save");
     let profile = dir.join("save").join("profile.json");
-    let mut server = Command::new(bin("libreorbit"))
-        .arg("game")
-        .arg(dir.join("logs"))
-        .arg(format!("--profile={}", profile.display()))
-        .env("LO_ROOT", root())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .expect("libreorbit");
+    assert!(
+        TcpStream::connect(("127.0.0.1", 8081)).is_err(),
+        "port 8081 is already open: a previous LibreOrbit server is still running (pkill -x libreorbit)"
+    );
+    let mut server = KillOnDrop(
+        Command::new(bin("libreorbit"))
+            .arg("game")
+            .arg(dir.join("logs"))
+            .arg(format!("--profile={}", profile.display()))
+            .env("LO_ROOT", root())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("libreorbit"),
+    );
     wait_port(&mut server, 8081);
 
     // 1-4: connection, flight, alien killed, collection and reward.

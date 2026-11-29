@@ -9,7 +9,7 @@ use crate::reward_renewal::RewardRenewal;
 use lo_core::pytime;
 use lo_data::GameData;
 use lo_save::Profile;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 /// The shop item of the Monthly Deluxe and the recorded lists' year.
 const DELUXE_ITEM: &str = "resource_monthly-deluxe";
@@ -415,6 +415,83 @@ impl DailyRewards {
             json!({"nowQuests": self.unity_list(&st, now_q), "afterQuests": after,
                    "beforeQuests": before}),
         )
+    }
+
+    /// `unity_event`: advances the day's Unity reward quests with a game event (`daily_rewards.py: unity_event`).
+    pub fn unity_event(
+        &self,
+        kind: &str,
+        kw: &Map<String, Value>,
+        cal: &EventCalendar,
+        p: &mut Profile,
+        now: f64,
+        log: &dyn Fn(&str),
+    ) -> Vec<Msg> {
+        Self::unity_init(p, now);
+        let d = Self::unity_day(p, now);
+        let days = self.unity_days().to_vec();
+        if d < 0 || d as usize >= days.len() {
+            return Vec::new();
+        }
+        let quests = days[d as usize].as_array().cloned().unwrap_or_default();
+        let map_id = p.d["position"].get("mapId").and_then(Value::as_i64);
+        let done_before = ints(&p.d["unity_reward"]["done"]);
+        let mut msgs = Vec::new();
+        let mut done = Vec::new();
+        for q in &quests {
+            let id = q["id"].as_i64().unwrap_or(0);
+            if done_before.contains(&id) {
+                continue;
+            }
+            let mut root = q["rootCase"].clone();
+            let mut vals = p.d["unity_reward"]["value"]
+                .as_object()
+                .and_then(|m| m.get(&id.to_string()))
+                .and_then(Value::as_object)
+                .cloned()
+                .unwrap_or_default();
+            let (m, fin) = crate::quest_tracker::advance_with(
+                p,
+                &mut root,
+                &mut vals,
+                kind,
+                kw,
+                map_id,
+                true,
+                cal,
+                now,
+                None,
+                &crate::quest_tracker::measure,
+            );
+            if !p.d["unity_reward"]["value"].is_object() {
+                p.d["unity_reward"]["value"] = json!({});
+            }
+            if let Some(values) = p.d["unity_reward"]["value"].as_object_mut() {
+                values.insert(id.to_string(), json!(vals));
+            }
+            p.mark_dirty();
+            msgs.extend(m);
+            if fin {
+                done.push(id);
+            }
+        }
+        for id in &done {
+            if let Some(a) = p.d["unity_reward"]["done"].as_array_mut()
+                && !a.iter().any(|v| v.as_i64() == Some(*id))
+            {
+                a.push(json!(id));
+            }
+            p.mark_dirty();
+            msgs.push((
+                "EventQuestCompletedCommand".to_string(),
+                json!({"eventType": "UnityClientReward", "repeatableType": "DAILY"}),
+            ));
+            log(&format!("   Unity client reward quest finished: {id}"));
+        }
+        if !done.is_empty() {
+            msgs.push(self.unity_cmd(p, now));
+        }
+        msgs
     }
 
     fn unity_claim(

@@ -5,6 +5,7 @@
 
 use crate::bundles::Msg;
 use crate::event_appearances::Appearances;
+use crate::event_calendar::EventCalendar;
 use crate::items::ItemData;
 use crate::quest;
 use crate::ranks::gain_currency;
@@ -32,6 +33,7 @@ const TRACKS: [(&str, bool, bool); 3] = [
 ];
 const GOLD_ITEM: &str = "resource_gold-pass";
 const EXT_ITEM: &str = "resource_ext-gold-pass";
+const POINT_ITEM: &str = "resource_season-pass-point";
 /// Kept in the season state when the running season changes (`SHARED`).
 const SHARED: [&str; 4] = ["played", "saved", "results", "pending"];
 /// The window's title by the season's month (`NAME_BY_MONTH`).
@@ -803,6 +805,151 @@ impl Season {
                    "spcId": 0, "marketingImage": self.image(p),
                    "seasonName": self.name(p)}),
         )]
+    }
+
+    /// `event`: advances the season's missions with a game event (`season.py: event`) -> the messages (the caller
+    /// sends them). Not ported here yet: the achievement call (`p.ach('quest')` / `level_event`), the Armory Token
+    /// of a finished daily mission, and the "finish N Battle Pass quests" recursion.
+    pub fn event(
+        &self,
+        kind: &str,
+        kw: &Map<String, Value>,
+        cal: &EventCalendar,
+        p: &mut Profile,
+        now: f64,
+        log: &dyn Fn(&str),
+    ) -> Vec<Msg> {
+        if Self::state(p).is_none() {
+            return Vec::new();
+        }
+        let map_id = p.d["position"].get("mapId").and_then(Value::as_i64);
+        let mut msgs = Vec::new();
+        let mut done = Vec::new();
+        for q in Self::missions(p) {
+            if Self::done(p).contains(&q) {
+                continue;
+            }
+            let Some(def) = self.missions.get(&q).cloned() else {
+                continue;
+            };
+            let mut root = def["definition"]["rootCase"].clone();
+            let mut vals = Self::st(p)
+                .entry("value")
+                .or_insert_with(|| json!({}))
+                .as_object_mut()
+                .expect("season value")
+                .entry(q.to_string())
+                .or_insert_with(|| json!({}))
+                .as_object()
+                .cloned()
+                .unwrap_or_default();
+            let (m, fin) = crate::quest_tracker::advance_with(
+                p,
+                &mut root,
+                &mut vals,
+                kind,
+                kw,
+                map_id,
+                true,
+                cal,
+                now,
+                None,
+                &crate::quest_tracker::measure,
+            );
+            {
+                let st = Self::st(p);
+                if !st.get("value").is_some_and(Value::is_object) {
+                    st.insert("value".into(), json!({}));
+                }
+                st["value"][q.to_string()] = json!(vals);
+                p.mark_dirty();
+            }
+            msgs.extend(m);
+            if fin {
+                done.push(q);
+            }
+        }
+        for q in done {
+            msgs.extend(self.complete(q, p, now, log));
+        }
+        msgs
+    }
+
+    /// `complete`: one finished season mission -> its notice, the points and the completion log.
+    fn complete(&self, q: i64, p: &mut Profile, now: f64, log: &dyn Fn(&str)) -> Vec<Msg> {
+        let Some(def) = self.missions.get(&q) else {
+            return Vec::new();
+        };
+        let qt = def["type"].as_i64().unwrap_or(0);
+        {
+            let st = Self::st(p);
+            let done = st.entry("done").or_insert_with(|| json!([]));
+            if let Some(a) = done.as_array_mut()
+                && !a.iter().any(|v| v.as_i64() == Some(q))
+            {
+                a.push(json!(q));
+            }
+        }
+        p.mark_dirty();
+        let mut msgs = Vec::new();
+        if let Some(text) = match qt {
+            DAILY => Some("sp_daily-mission-completed"),
+            WEEKLY => Some("sp_weekly-mission-completed"),
+            SEASON => Some("sp_season-mission-completed"),
+            _ => None,
+        } {
+            msgs.push((
+                "LegacyModule".to_string(),
+                json!({"message": format!("0|A|STM|{text}")}),
+            ));
+        }
+        msgs.push((
+            "QuestCompletedCommand".to_string(),
+            json!({"id": q, "rating": 0}),
+        ));
+        let points: i64 = def["definition"]["rewards"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|r| r["lootId"].as_str() == Some(POINT_ITEM))
+            .map(|r| r["amount"].as_i64().unwrap_or(0))
+            .sum();
+        let locked = truthy(&def["gold"])
+            && !Self::state(p).is_some_and(|st| truthy(st.get("gold").unwrap_or(&Value::Null)));
+        if !locked {
+            msgs.extend(self.add_points(points, p, now, log));
+        }
+        let name = match qt {
+            DAILY => "daily",
+            WEEKLY => "weekly",
+            SEASON => "season",
+            _ => "?",
+        };
+        log(&format!(
+            "   Season Pass quest finished: {q} ({name}, {points} points{})",
+            if locked { ", Gold Pass waiting" } else { "" }
+        ));
+        msgs
+    }
+
+    /// `add_points`: the season's points and, on a level-up, the points and reward windows.
+    fn add_points(&self, n: i64, p: &mut Profile, now: f64, log: &dyn Fn(&str)) -> Vec<Msg> {
+        let old = self.level(p);
+        {
+            let total = Self::points(p) + n;
+            Self::st(p).insert("points".into(), json!(total));
+        }
+        p.mark_dirty();
+        if self.level(p) > old {
+            log(&format!(
+                "   Season Pass level {} ({} points)",
+                self.level(p),
+                Self::points(p)
+            ));
+            vec![self.points_cmd(p), self.reward_cmd(p, now)]
+        } else {
+            vec![self.points_cmd(p)]
+        }
     }
 
     /// `login_msgs`: the season renewal plus the four windows (the group `PASS_LOGIN` replaces).

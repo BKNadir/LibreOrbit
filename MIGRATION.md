@@ -89,12 +89,16 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   `KillScreenPostCommand`, réparation (PV/bouclier restaurés) et retour en station, testés dans `map_sim` et en réseau.
 - [x] **7. Scénario en Rust** — `crates/lo-testkit/tests/network_scenario.rs` (serveur réel + `lo-probe`) : connexion,
   15 tirs, 1 alien tué, 1 objet ramassé, 400 crédits, cartes [5, 6, 5] ; `tools/scenario/run.py` supprimé.
-- [!] **8. Comparaison finale** — BLOQUÉ sur le `ready`, après trois tentatives : (1) porter les états d'événements et le tail
-  a fait passer le bundle de 45 à 8 différences de log (382/382 messages) ; (2) extraire le `LegacyModule ACG` du tail a
-  dégradé l'ordre (11 différences) ; (3) déplacer le tail avant/après `start_world` l'a dégradé aussi (13). L'ordre exact
-  d'OpenOrbit entre bundle, monde et tail n'est pas établi. `game_diff` sur `version,keepalive,version` et `version,login`
-  donne **0 différence** (285/285 messages, 9 log lines). Les 8 lignes manquantes viennent de `achievement.send`,
-  `season.event`, `daily_rewards.unity_event` et `hints.rs`, non portés.
+- [x] **8. Comparaison finale** — `game_diff version,login,ready` : **382/382 messages, 21 lignes de log, 0 différence**
+  (7 messages ne diffèrent que par l'horloge). L'ordre a été établi en instrumentant OpenOrbit avec `--keep` : après le
+  bundle et les messages de `world.start`, la session envoie l'`ACG` d'`achievement.sync`, le `QuestCondition` de
+  `season.event('login')`, les quatre messages de `daily_rewards.unity_event('login')`, le `QuestCondition` de
+  `pass_event('level')`, puis l'`event notice` de `tips.event_tips`, et enfin les `MapAsset` de `check_gates` et les
+  valeurs du vaisseau (`apply_stats`, premier tick du monde). Le tail enregistré est scindé (`ready_tail_parts`) autour
+  de ces envois ; `Achievement::advance` produit les `0|A|ACG`, `Season::event`/`DailyRewards::unity_event` avancent les
+  quêtes avec `quest_tracker`, et `event_maps::specs` alimente `tips::event_tips`. Restent hors de ce chemin : l'appel
+  d'achievement et le jeton d'Armurerie à la fin d'une quête Season, et la récursion « N quêtes Battle Pass » (sans
+  effet sur le `ready`).
 
 Ensuite, hors jalon, dans l'ordre de la note : P.E.T. en jeu, panneau, client, modules restants par famille, tchat
 complet, bots.

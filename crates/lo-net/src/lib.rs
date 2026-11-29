@@ -571,6 +571,9 @@ struct Session {
     map: Option<MapLink>,
     /// The alien the lasers keep firing at (`laser_start` / the 1.1 s salvo).
     attack: Arc<Mutex<Option<AttackTarget>>>,
+    /// The ship's recalculated values (`shop.apply_stats`) held until the ready notices are sent, as OpenOrbit sends
+    /// them on the world's first tick, after `check_gates`.
+    deferred_stats: Option<Vec<u8>>,
 }
 
 /// The alien the lasers keep firing at, with the shot computed from the real data.
@@ -631,6 +634,7 @@ impl Session {
             rzone_queued: false,
             map: None,
             attack: Arc::new(Mutex::new(None)),
+            deferred_stats: None,
         }
     }
 
@@ -962,24 +966,51 @@ impl Session {
                 };
                 msgs.extend(Self::event_state_msgs());
                 self.send_bundle(msgs, "ready bundle").await?;
-                let _ = self.write(self.game.encode_msgs(lo_game::ready_tail::ready_tail()));
+                // OpenOrbit's recorded tail: the part before the notices (portals, beacons, event systems) and
+                // the station's map assets after them. The middle is produced below.
+                let (tail_before, tail_after) = lo_game::ready_tail::ready_tail_parts();
+                let _ = self.write(self.game.encode_msgs(tail_before));
                 if self.world.is_none() {
                     self.start_world();
                 }
-                // game.py: ach_event('login') — the level completes the achievement counters.
-                let title = {
+                let now = lo_core::pytime::now();
+                // game.py: ach_event('login') — the level completes the achievement counters. The notices come
+                // after the world started (the client drops ACG while its map is not loaded).
+                let ach = {
                     let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
                     let log = |s: &str| self.game.log(s);
-                    self.game
-                        .achievement
-                        .sync(&mut p, lo_core::pytime::now(), &log);
-                    let title = self.game.achievement.title_msgs(&p, &self.game.items);
+                    let mut msgs = self.game.achievement.sync(&mut p, now, &log);
+                    msgs.extend(self.game.achievement.title_msgs(&p, &self.game.items));
                     p.mark_dirty();
-                    title
+                    msgs
                 };
-                if !title.is_empty() {
-                    self.send_bundle(title, "achievement").await?;
+                if !ach.is_empty() {
+                    self.send_bundle(ach, "achievement").await?;
                 }
+                // game.py: pass_event('login'), then pass_event('level', value=level)
+                self.pass_event("login", None, now).await?;
+                let level = {
+                    let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    p.d["pilot"]
+                        .get("level")
+                        .and_then(Value::as_i64)
+                        .unwrap_or(1)
+                };
+                self.pass_event("level", Some(level), now).await?;
+                // game.py: event_tips — the running event's description once per period.
+                let tips = {
+                    let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let specs = lo_game::event_maps::specs(&self.game.cal, now);
+                    let period =
+                        |k: &str| self.game.cal.period(k, now).map_or(0.0, |(start, _)| start);
+                    let log = |s: &str| self.game.log(s);
+                    lo_game::tips::event_tips(&self.game.settings, &mut p, &specs, &period, &log)
+                };
+                if !tips.is_empty() {
+                    self.send_bundle(tips, "event notice").await?;
+                }
+                let _ = self.write(self.game.encode_msgs(tail_after));
+                self.flush_stats();
                 Ok(())
             }
             // game.py: `self.shop.handles(name, f)` -> `send(resp, 'shop/hangar: %s' % name)`
@@ -5482,7 +5513,7 @@ impl Session {
         game.save_profile();
         let _ = self.write(game.encode_msgs(vec![("JumpToServerCommand".to_string(), json!({}))]));
         self.map_pending = true;
-        self.enter_map(&game, dest, (x, y), now);
+        self.enter_map(&game, dest, (x, y), now, false);
         // game.py: login_batch('entry', first=False), the new map's bundle without the popups.
         {
             let seed = game
@@ -5502,8 +5533,24 @@ impl Session {
         }
     }
 
+    /// Sends the ship's recalculated values held by `enter_map` (`shop.apply_stats`).
+    fn flush_stats(&mut self) {
+        if let Some(stats) = self.deferred_stats.take() {
+            let _ = self.write(stats);
+        }
+    }
+
     /// Builds the map's world, joins its task and sends the entry packets (`game.py`'s login batch entry).
-    fn enter_map(&mut self, game: &Arc<Game>, map_id: i64, pos: (f64, f64), now: f64) {
+    /// `defer_stats`: hold the ship's recalculated values until the ready notices are sent (OpenOrbit sends them on
+    /// the world's first tick, after `check_gates`); the caller then calls [`Session::flush_stats`].
+    fn enter_map(
+        &mut self,
+        game: &Arc<Game>,
+        map_id: i64,
+        pos: (f64, f64),
+        now: f64,
+        defer_stats: bool,
+    ) {
         let (fac, speed) = {
             let p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
             (
@@ -5726,7 +5773,12 @@ impl Session {
                 Some(&game.cal),
             )
         };
-        let _ = self.write(game.encode_msgs(stats_msgs));
+        let stats = game.encode_msgs(stats_msgs);
+        if defer_stats {
+            self.deferred_stats = Some(stats);
+        } else {
+            let _ = self.write(stats);
+        }
         let msgs = w.take(now);
         if !msgs.is_empty() {
             let _ = self.write(game.encode_msgs(msgs));
@@ -5784,6 +5836,83 @@ impl Session {
         out
     }
 
+    /// `game.py: pass_event`: the Season Pass, the Battle Pass and the Unity reward quests; each module sends its
+    /// own bundle, under OpenOrbit's label.
+    async fn pass_event(
+        &mut self,
+        kind: &str,
+        value: Option<i64>,
+        now: f64,
+    ) -> std::io::Result<()> {
+        let game = self.game.clone();
+        let mut kw = serde_json::Map::new();
+        if let Some(v) = value {
+            kw.insert("value".into(), json!(v));
+        }
+        let season = {
+            let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+            let log = |s: &str| game.log(s);
+            game.season.event(kind, &kw, &game.cal, &mut p, now, &log)
+        };
+        if !season.is_empty() {
+            self.send_bundle(season, "Season Pass").await?;
+        }
+        let map_id = {
+            let p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+            p.d["position"]["mapId"].as_i64()
+        };
+        let battle = {
+            let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+            let log = |s: &str| game.log(s);
+            let rng = &mut self.rng;
+            let menu = &self.menu.status_cache;
+            let mut grant = |p: &mut Profile, loot: &str, n: i64| {
+                game.shop
+                    .reward(
+                        &game.items,
+                        &game.ship_modules,
+                        &game.skill_tree,
+                        &game.settings,
+                        Some(&game.cal),
+                        p,
+                        rng,
+                        menu,
+                        loot,
+                        n,
+                        1,
+                        now,
+                        &log,
+                    )
+                    .unwrap_or_default()
+            };
+            game.battle_pass.event(
+                kind,
+                &kw,
+                map_id,
+                &game.cal,
+                &game.settings,
+                &game.items,
+                &mut p,
+                now,
+                &mut grant,
+                &log,
+            )
+        };
+        if !battle.is_empty() {
+            self.send_bundle(battle, "Battle Pass").await?;
+        }
+        let daily = {
+            let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+            let log = |s: &str| game.log(s);
+            game.daily_rewards
+                .unity_event(kind, &kw, &game.cal, &mut p, now, &log)
+        };
+        if !daily.is_empty() {
+            self.send_bundle(daily, "daily reward").await?;
+        }
+        Ok(())
+    }
+
     /// The map world: aliens, boxes and ores placed and the visible ones sent, then a loop every 0.1 s (`start_world`).
     fn start_world(&mut self) {
         let game = self.game.clone();
@@ -5811,7 +5940,7 @@ impl Session {
                 (f(&p.d["position"]["x"]), f(&p.d["position"]["y"])),
             )
         };
-        self.enter_map(&game, map_id, pos, now);
+        self.enter_map(&game, map_id, pos, now, true);
         let w = self.world.clone().expect("world entered");
         // game.py's monthly rankings: an ended month's payout every minute
         let month_game = game.clone();
