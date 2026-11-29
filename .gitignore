@@ -4,8 +4,13 @@ target/
 /logs/
 /cdn/do_img/
 
-# The front is a local copy of OpenOrbit's (never committed)
-/frontend/
+# The front is a local copy of OpenOrbit's (never committed), except LibreOrbit's two adapted files
+# (docs/frontend.md): the index and libreorbit.js (LibreOrbit-only guard and compatibility layer).
+/frontend/*
+!/frontend/openorbit/
+/frontend/openorbit/*
+!/frontend/openorbit/index.html
+!/frontend/openorbit/libreorbit.js
 
 # The game client is proprietary (Bigpoint) and stays local; never committed or pushed.
 /DarkOrbit_Version1.1.119/

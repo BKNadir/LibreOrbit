@@ -703,7 +703,7 @@ def main():
     a('')
     for item in [
         'Toutes les cases ci-dessus cochées ou marquées BLOQUÉ',
-        'Front copié en entier dans `frontend/openorbit/` et ignoré par git (`git check-ignore -v`, `git ls-files`)',
+        'Front copié en entier dans `frontend/openorbit/` et ignoré par git, sauf `index.html` et `libreorbit.js` adaptés (`git check-ignore -v`, `git ls-files`)',
         '`libreorbit` démarre seul : jeu, tchat et panneau, sans Python',
         '`cargo build --release`, `cargo test`, `cargo clippy --all-targets`, `cargo fmt --all --check` verts',
         '`git status` propre, `origin/main` à jour',

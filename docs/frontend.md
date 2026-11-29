@@ -24,7 +24,8 @@ API HTTP ; on peut donc en ajouter une sans toucher au serveur.
 
 ## Écarts de la copie locale `openorbit/` (adaptation pour LibreOrbit)
 
-Seuls deux fichiers diffèrent de `server/panel/ui` ; ils restent locaux, comme toute la copie :
+Seuls deux fichiers diffèrent de `server/panel/ui`. **Ce sont les deux seuls fichiers du front versionnés** dans
+le dépôt (exceptions du `.gitignore`) ; le reste de la copie reste local :
 
 * `index.html` : titre et marque LibreOrbit, chargement de `libreorbit.js` avant `panel.js`.
 * `libreorbit.js` (ajouté) :
@@ -35,5 +36,6 @@ Seuls deux fichiers diffèrent de `server/panel/ui` ; ils restent locaux, comme 
   * couche de compatibilité : les points d'accès pas encore portés répondent une erreur claire et les pages qui
     en dépendent sont masquées.
 
-Si la copie est refaite depuis OpenOrbit, ces deux fichiers sont à réappliquer (les autres restent identiques
-octet pour octet, ce que vérifie `tools/parity/gen.py`).
+Pour refaire la copie : copier `server/panel/ui` d'OpenOrbit dans `frontend/openorbit/` **sans écraser** ces deux
+fichiers (ou les restaurer ensuite avec `git checkout -- frontend/openorbit`). Les autres restent identiques octet
+pour octet, ce que vérifie `tools/parity/gen.py`.

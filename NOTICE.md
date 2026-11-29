@@ -27,7 +27,8 @@ official CDN on first request are added to `cdn/` locally and are not part of th
 
 ## OpenOrbit's panel interface (`frontend/openorbit/`, local copy, not in the repository)
 
-MIT (OpenOrbit). OpenOrbit's admin panel interface (`server/panel/ui` at the commit above), kept as an unchanged local copy that is not committed: HTML,
+`frontend/openorbit/index.html` is OpenOrbit's (MIT) adapted for LibreOrbit and is committed; `frontend/openorbit/libreorbit.js` is
+LibreOrbit's own (PolyForm Noncommercial). The rest is OpenOrbit's admin panel interface (`server/panel/ui` at the commit above), kept as an unchanged local copy that is not committed: HTML,
 JavaScript, CSS, translations and images, by Kaan UMAY (MIT license). Some images show DarkOrbit
 elements (company logos, ships): see below.
 
