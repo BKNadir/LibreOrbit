@@ -30,6 +30,8 @@ fn join(
             .send(MapCmd::Configure {
                 sight: 1800.0,
                 harvest: 250.0,
+                box_sight: 1000.0,
+                box_drop: 1150.0,
             })
             .await;
         handle
@@ -70,7 +72,7 @@ fn packet_classes(rx: &mut tokio::sync::mpsc::UnboundedReceiver<SessionMsg>) -> 
 fn an_aggressive_alien_chases_and_fires() {
     use lo_world::{AlienKind, MapState};
     let mut state = MapState::new(1);
-    state.configure(1800.0, 250.0);
+    state.configure(1800.0, 250.0, 1000.0, 1150.0);
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
     state.join(ship(1, 0.0), tx);
     let alien = state.spawn_alien(
@@ -112,7 +114,7 @@ fn an_aggressive_alien_chases_and_fires() {
 fn a_non_aggressive_alien_only_answers_when_hit() {
     use lo_world::{AlienKind, AttackResult, MapState, Weapon};
     let mut state = MapState::new(1);
-    state.configure(1800.0, 250.0);
+    state.configure(1800.0, 250.0, 1000.0, 1150.0);
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
     state.join(ship(1, 0.0), tx);
     let alien = state.spawn_alien(
@@ -157,7 +159,7 @@ fn a_non_aggressive_alien_only_answers_when_hit() {
 fn a_wave_alien_chases_from_any_distance() {
     use lo_world::{AlienKind, MapState};
     let mut state = MapState::new(1);
-    state.configure(1800.0, 250.0);
+    state.configure(1800.0, 250.0, 1000.0, 1150.0);
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
     state.join(ship(1, 0.0), tx);
     let alien = state.spawn_alien(
@@ -194,7 +196,7 @@ fn a_wave_alien_chases_from_any_distance() {
 fn a_dead_alien_comes_back() {
     use lo_world::{AlienKind, AttackResult, MapState, Weapon};
     let mut state = MapState::new(1);
-    state.configure(1800.0, 250.0);
+    state.configure(1800.0, 250.0, 1000.0, 1150.0);
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
     state.join(ship(1, 0.0), tx);
     let alien = state.spawn_alien(
@@ -302,7 +304,7 @@ async fn killing_an_alien_rewards_the_killer() {
     assert!(a.try_recv().is_err());
 
     let mut state = lo_world::MapState::new(1);
-    state.configure(1800.0, 250.0);
+    state.configure(1800.0, 250.0, 1000.0, 1150.0);
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
     state.join(ship(1, 0.0), tx);
     let reward = RewardDelta {
@@ -387,7 +389,7 @@ fn collecting_a_box_and_an_ore() {
     use lo_world::{MapState, ShipSnapshot};
 
     let mut state = MapState::new(1);
-    state.configure(1800.0, 250.0);
+    state.configure(1800.0, 250.0, 1000.0, 1150.0);
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
     state.join(ship(1, 0.0), tx);
     let reward = lo_world::RewardDelta {
@@ -397,7 +399,15 @@ fn collecting_a_box_and_an_ore() {
     let b = state.spawn_box(Pos::new(50.0, 0.0), reward.clone());
     let got = state.collect_box(PlayerId(1), b, 0.0).unwrap();
     assert_eq!(got, reward);
-    assert!(matches!(rx.try_recv(), Ok(SessionMsg::Reward(_))));
+    // The box's `RemoveCollectableCommand`, then the skeleton's reward.
+    let mut rewarded = false;
+    while let Ok(msg) = rx.try_recv() {
+        if let SessionMsg::Reward(r) = msg {
+            assert_eq!(r, reward);
+            rewarded = true;
+        }
+    }
+    assert!(rewarded);
 
     let o = state.spawn_ore(Pos::new(20.0, 0.0), OreKind::Palladium, 50);
     assert_eq!(state.collect_ore(PlayerId(1), o, 0.0), Some(50));
@@ -409,7 +419,7 @@ async fn a_portal_asks_for_a_map_change_and_a_dead_ship_can_be_repaired() {
     use lo_world::SessionMsg;
 
     let mut state = lo_world::MapState::new(1);
-    state.configure(1800.0, 250.0);
+    state.configure(1800.0, 250.0, 1000.0, 1150.0);
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
     state.join(ship(1, 0.0), tx);
     let portal = state.spawn_portal(2, Pos::new(50.0, 0.0));

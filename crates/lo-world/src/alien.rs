@@ -22,6 +22,12 @@ pub struct AlienKind {
     pub reward: RewardDelta,
     /// The client's `ShipCreateCommand` fields, without `x`/`y` (filled in when it enters a view).
     pub create: Value,
+    /// The client's model (`ShipCreateCommand.typeId`), kept for the selection.
+    pub model: Value,
+    /// The alien type's data (`npc.json`'s `types[tip]`), kept for the selection.
+    pub data: Value,
+    /// A friendly ship (no chase, no reward) — `npc.json`'s `friendly`.
+    pub friendly: bool,
     /// Chases a ship on its own (`world.py: aggressive`).
     pub aggressive: bool,
     /// A wave alien (gate, mode): always after the nearest ship, whatever its aggression and the distance, and it

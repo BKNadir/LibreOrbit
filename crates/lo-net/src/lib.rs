@@ -20,8 +20,6 @@ use std::sync::{Arc, Mutex};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 
-mod world_actor;
-
 /// Requests never written to the log (`UNLOGGED`).
 const UNLOGGED: [&str; 4] = [
     "MoveRequest",
@@ -537,8 +535,6 @@ struct Session {
     /// Frames queued but not written yet: a client that falls too far behind is disconnected, as the
     /// architecture asks (`MAX_QUEUE`).
     pending: Arc<std::sync::atomic::AtomicUsize>,
-    /// The map world's actor, started after the first ready bundle (`start_world`); it owns the world alone.
-    world: Option<world_actor::WorldHandle>,
     alive: Arc<std::sync::atomic::AtomicBool>,
     addr: SocketAddr,
     secrets: Vec<String>,
@@ -615,7 +611,6 @@ impl Session {
             rd,
             tx,
             pending,
-            world: None,
             alive: Arc::new(std::sync::atomic::AtomicBool::new(true)),
             addr,
             secrets: Vec::new(),
@@ -775,15 +770,17 @@ impl Session {
     /// The connection ended: the world loop stops, the profile is saved (`close_session`).
     async fn close(&mut self) {
         self.alive.store(false, std::sync::atomic::Ordering::SeqCst);
-        if let Some(w) = self.world.take() {
-            let now = lo_core::pytime::now();
-            if let Some((x, y)) = w.position(now).await {
-                let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
-                p.d["position"]["x"] = Value::from(x as i64);
-                p.d["position"]["y"] = Value::from(y as i64);
-                p.mark_dirty();
-            }
-            w.stop();
+        let player = self.map.as_ref().map(|l| l.player);
+        if let Some(player) = player
+            && let Some(pos) = self
+                .map_ask(|reply| lo_world::MapCmd::PositionOf { player, reply })
+                .await
+                .flatten()
+        {
+            let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+            p.d["position"]["x"] = Value::from(pos.x as i64);
+            p.d["position"]["y"] = Value::from(pos.y as i64);
+            p.mark_dirty();
         }
         self.game.save_profile();
         self.game.log(&format!("disconnect {}", py_addr(self.addr)));
@@ -974,7 +971,7 @@ impl Session {
                 // the station's map assets after them. The middle is produced below.
                 let (tail_before, tail_after) = lo_game::ready_tail::ready_tail_parts();
                 let _ = self.write(self.game.encode_msgs(tail_before));
-                if self.world.is_none() {
+                if self.map.is_none() {
                     self.start_world();
                 }
                 let now = lo_core::pytime::now();
@@ -3480,17 +3477,16 @@ impl Session {
                 // the assistant's settings (info sends the JSON the client holds, save takes it back)
                 let msgs = {
                     let game = self.game.clone();
-                    let (map_id, alive) = if name == "AutopilotInfoRequest" {
-                        match &self.world {
-                            Some(w) => {
-                                let map_id = {
-                                    let p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
-                                    p.d["position"]["mapId"].as_i64().unwrap_or(0)
-                                };
-                                (Some(map_id), w.npc_names().await)
-                            }
-                            None => (None, Vec::new()),
-                        }
+                    let (map_id, alive) = if name == "AutopilotInfoRequest" && self.map.is_some() {
+                        let map_id = {
+                            let p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                            p.d["position"]["mapId"].as_i64().unwrap_or(0)
+                        };
+                        let names = self
+                            .map_ask(|reply| lo_world::MapCmd::NpcNames { reply })
+                            .await
+                            .unwrap_or_default();
+                        (Some(map_id), names)
                     } else {
                         (None, Vec::new())
                     };
@@ -3576,10 +3572,18 @@ impl Session {
                 // The box is taken when the ship is close enough; the loot itself still comes later.
                 let h = d.msg.str("itemHash").unwrap_or("").to_string();
                 let now = lo_core::pytime::now();
-                let Some(mut kind) = (match &self.world {
-                    Some(w) => w.collect_check(&h, now).await,
-                    None => None,
-                }) else {
+                let Some(player) = self.map.as_ref().map(|l| l.player) else {
+                    return Ok(());
+                };
+                let Some(mut kind) = self
+                    .map_ask(|reply| lo_world::MapCmd::BoxCheck {
+                        player,
+                        hash: h.clone(),
+                        reply,
+                    })
+                    .await
+                    .flatten()
+                else {
                     return Ok(());
                 };
                 // A keyed box stays on the ground without its key (`world.py`: `open_booty`). The green key may
@@ -3650,8 +3654,14 @@ impl Session {
                 }
                 // Take the box (it may have been removed while the purchase ran).
                 let mut taken = false;
-                if let Some(w) = &self.world
-                    && let Some(current) = w.take(&h, now).await
+                if let Some(current) = self
+                    .map_ask(|reply| lo_world::MapCmd::TakeBox {
+                        player,
+                        hash: h.clone(),
+                        reply,
+                    })
+                    .await
+                    .flatten()
                 {
                     kind = current;
                     taken = true;
@@ -3676,10 +3686,8 @@ impl Session {
                                 .loot
                                 .pick_all(&p, &kind, &self.game.cal, now, &mut self.rng);
                     }
-                    let mut msgs: Vec<Msg> = vec![(
-                        "RemoveCollectableCommand".to_string(),
-                        json!({"collected": true, "hash": h}),
-                    )];
+                    // The map sends the box's `RemoveCollectableCommand`; here come the key and the loot lines.
+                    let mut msgs: Vec<Msg> = Vec::new();
                     if let Some(key) = self.game.loot.key(&kind) {
                         let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
                         p.add_resource(&key, -1);
@@ -3736,16 +3744,19 @@ impl Session {
             "HarvestRequest" => {
                 // The ore is mined when the ship is close enough; the cargo and the timer come later.
                 let h = d.msg.str("itemHash").unwrap_or("").to_string();
-                let now = lo_core::pytime::now();
-                let mined = match &self.world {
-                    Some(w) => w.harvest(&h, now).await,
-                    None => false,
+                let Some(player) = self.map.as_ref().map(|l| l.player) else {
+                    return Ok(());
                 };
+                let mined = self
+                    .map_ask(|reply| lo_world::MapCmd::HarvestOre {
+                        player,
+                        hash: h.clone(),
+                        reply,
+                    })
+                    .await
+                    .flatten()
+                    .is_some();
                 if mined {
-                    self.write(self.game.encode_msgs(vec![(
-                        "RemoveCollectableCommand".to_string(),
-                        json!({"collected": true, "hash": h}),
-                    )]))?;
                     self.game.log(&format!("   mined ore {h}"));
                 }
                 Ok(())
@@ -3753,10 +3764,14 @@ impl Session {
             "AttackLaserRequest" => {
                 // an unknown or friendly target: the fork returns without a word
                 let tid = d.msg.int("targetId").unwrap_or(0);
-                let npc = match &self.world {
-                    Some(w) => w.npc(tid).await,
-                    None => None,
-                };
+                let npc = self
+                    .map_ask(|reply| lo_world::MapCmd::NpcInfo {
+                        id: tid,
+                        select: false,
+                        reply,
+                    })
+                    .await
+                    .flatten();
                 let hostile = npc.as_ref().is_some_and(|n| n.alive && !n.friendly);
                 if hostile {
                     let name = npc.map(|n| n.name).unwrap_or_default();
@@ -3787,10 +3802,15 @@ impl Session {
             "AttackRocketRequest" => {
                 // the same for rockets
                 let tid = d.msg.int("targetId").unwrap_or(0);
-                let hostile = match &self.world {
-                    Some(w) => w.npc(tid).await.is_some_and(|n| n.alive && !n.friendly),
-                    None => false,
-                };
+                let hostile = self
+                    .map_ask(|reply| lo_world::MapCmd::NpcInfo {
+                        id: tid,
+                        select: false,
+                        reply,
+                    })
+                    .await
+                    .flatten()
+                    .is_some_and(|n| n.alive && !n.friendly);
                 if hostile {
                     let weapon = {
                         let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
@@ -3983,7 +4003,7 @@ impl Session {
                         .and_then(|t| game.items.e["ores"]["prices"].get(t.to_string()))
                         .is_some_and(|v| v.is_array());
                     let have = t.map_or(0, |t| p.ore_count(t) as i64);
-                    let at_trade = self.world.is_some() && self.at_station(&p);
+                    let at_trade = self.map.is_some() && self.at_station(&p);
                     if !at_trade || !price || n <= 0 || n > have {
                         let shown = t.map_or_else(|| "None".to_string(), |t| t.to_string());
                         let at = if at_trade { "True" } else { "False" };
@@ -4003,7 +4023,7 @@ impl Session {
             "TradeRequest" => {
                 // the refinery window's prices
                 let msgs = {
-                    if self.world.is_none() {
+                    if self.map.is_none() {
                         return Ok(());
                     }
                     let game = self.game.clone();
@@ -4025,35 +4045,40 @@ impl Session {
             "ShipSelectRequest" => {
                 // selecting an alien: `ShipSelectionCommand` and the attack hint (once); assets, P.E.T. and other players are not ported
                 let tid = d.msg.int("targetId").unwrap_or(0);
-                let (sel, hint) = match &self.world {
-                    Some(w) => match w.select(tid).await {
-                        Some(n) => {
-                            let stype = match &n.model {
-                                Value::String(s) => s
-                                    .parse::<i64>()
-                                    .ok()
-                                    .or_else(|| n.data["npc_id"].as_i64())
-                                    .unwrap_or(0),
-                                v => v.as_i64().unwrap_or(0),
-                            };
-                            let shield = n.data["shield"].as_f64().unwrap_or(0.0) as i64;
-                            let hp = n.data["hp"].as_f64().unwrap_or(0.0) as i64;
-                            (
-                                Some((
-                                    "ShipSelectionCommand".to_string(),
-                                    json!({
-                                        "userId": tid, "shipType": stype, "shield": shield,
-                                        "shieldMax": if shield != 0 { shield + 1 } else { 0 },
-                                        "hitpoints": hp, "hitpointsMax": hp, "nanoHull": 0,
-                                        "maxNanoHull": 0, "shieldSkill": false,
-                                    }),
-                                )),
-                                !n.friendly,
-                            )
-                        }
-                        None => (None, false),
-                    },
-                    None => return Ok(()),
+                let (sel, hint) = match self
+                    .map_ask(|reply| lo_world::MapCmd::NpcInfo {
+                        id: tid,
+                        select: true,
+                        reply,
+                    })
+                    .await
+                    .flatten()
+                {
+                    Some(n) => {
+                        let stype = match &n.model {
+                            Value::String(s) => s
+                                .parse::<i64>()
+                                .ok()
+                                .or_else(|| n.data["npc_id"].as_i64())
+                                .unwrap_or(0),
+                            v => v.as_i64().unwrap_or(0),
+                        };
+                        let shield = n.data["shield"].as_f64().unwrap_or(0.0) as i64;
+                        let hp = n.data["hp"].as_f64().unwrap_or(0.0) as i64;
+                        (
+                            Some((
+                                "ShipSelectionCommand".to_string(),
+                                json!({
+                                    "userId": tid, "shipType": stype, "shield": shield,
+                                    "shieldMax": if shield != 0 { shield + 1 } else { 0 },
+                                    "hitpoints": hp, "hitpointsMax": hp, "nanoHull": 0,
+                                    "maxNanoHull": 0, "shieldSkill": false,
+                                }),
+                            )),
+                            !n.friendly,
+                        )
+                    }
+                    None => (None, false),
                 };
                 if let Some(sel) = sel {
                     let mut msgs = vec![sel];
@@ -4092,13 +4117,6 @@ impl Session {
                         to: lo_world::Pos::new(g("targetX"), g("targetY")),
                         from: Some(lo_world::Pos::new(g("positionX"), g("positionY"))),
                     });
-                }
-                if let Some(w) = &self.world {
-                    let f = serde_json::json!({
-                        "positionX": g("positionX"), "positionY": g("positionY"),
-                        "targetX": g("targetX"), "targetY": g("targetY"),
-                    });
-                    w.on_move(f, lo_core::pytime::now());
                 }
                 Ok(())
             }
@@ -5418,10 +5436,23 @@ impl Session {
         }
     }
 
+    /// Asks the map a question and waits for its answer; `None` when the session is not on a map.
+    async fn map_ask<T>(
+        &self,
+        make: impl FnOnce(tokio::sync::oneshot::Sender<T>) -> lo_world::MapCmd,
+    ) -> Option<T> {
+        let link = self.map.as_ref()?;
+        let (reply, rx) = tokio::sync::oneshot::channel();
+        if !link.handle.send(make(reply)).await {
+            return None;
+        }
+        rx.await.ok()
+    }
+
     /// At the map's station or in a safe zone, from the profile's position (`world.py`'s station check); with no
     /// map loaded the player counts as docked.
     fn at_station(&self, p: &Profile) -> bool {
-        if self.world.is_none() {
+        if self.map.is_none() {
             return true;
         }
         let x = p.d["position"]["x"].as_f64().unwrap_or(0.0);
@@ -5449,7 +5480,6 @@ impl Session {
     /// Portal jump (`game.change_map`): leaves the old map, `JumpToServerCommand`, then the new map's entry.
     fn change_map(&mut self, dest: i64, x: f64, y: f64, now: f64) {
         let game = self.game.clone();
-        self.world = None;
         *self.attack.lock().unwrap_or_else(|e| e.into_inner()) = None;
         if let Some(link) = self.map.take() {
             let _ = link.handle.try_send(lo_world::MapCmd::Leave {
@@ -5639,11 +5669,18 @@ impl Session {
                 shield: p_shield,
                 faction: p_faction,
             };
+            let box_sight = game.world_data.cfg["combat"]["box_sight"]
+                .as_f64()
+                .unwrap_or(1000.0);
+            let box_drop = game.world_data.cfg["combat"]["box_drop"]
+                .as_f64()
+                .unwrap_or(1150.0);
             let _ = handle.try_send(lo_world::MapCmd::Configure {
                 sight: game.combat.sight_range,
                 harvest: game.combat.harvest_distance,
+                box_sight,
+                box_drop,
             });
-            let _ = handle.try_send(lo_world::MapCmd::Join { ship, out: out_tx });
             // The world's aliens, with their own ids, so the client's targets and the map's agree.
             for n in w.npcs.values() {
                 if !n.alive {
@@ -5696,6 +5733,9 @@ impl Session {
                     },
                     // the packet the map task sends when the alien enters a view
                     create: w.npc_create(&c, n.id, now).unwrap_or(Value::Null),
+                    model: n.model.clone(),
+                    data: n.d.clone(),
+                    friendly: n.d.get("friendly").is_some_and(truthy),
                     aggressive: {
                         let lv = game.settings.level("npc_aggression");
                         if lv == 1 {
@@ -5731,6 +5771,33 @@ impl Session {
                     pos: lo_world::Pos::new(x, y),
                 });
             }
+            // The map's boxes, ores and mines: the client's hashes become the map's keys.
+            for (hash, item) in &w.items {
+                let pos = lo_world::Pos::new(item.x as f64, item.y as f64);
+                if item.ore {
+                    let _ = handle.try_send(lo_world::MapCmd::AddOre {
+                        hash: hash.clone(),
+                        type_id: item.tip.as_i64().unwrap_or(0),
+                        pos,
+                        amount: 1,
+                    });
+                } else {
+                    let _ = handle.try_send(lo_world::MapCmd::AddBox {
+                        hash: hash.clone(),
+                        tip: item.tip.as_str().unwrap_or("").to_string(),
+                        pos,
+                        end_time: item.end_time,
+                    });
+                }
+            }
+            for (hash, type_id, x, y) in &w.mines {
+                let _ = handle.try_send(lo_world::MapCmd::AddMine {
+                    hash: hash.clone(),
+                    type_id: *type_id,
+                    pos: lo_world::Pos::new(*x as f64, *y as f64),
+                });
+            }
+            let _ = handle.try_send(lo_world::MapCmd::Join { ship, out: out_tx });
             self.map = Some(MapLink { player, handle });
         }
         for line in std::mem::take(&mut w.log) {
@@ -5757,10 +5824,6 @@ impl Session {
         } else {
             let _ = self.write(stats);
         }
-        let msgs = w.take(now);
-        if !msgs.is_empty() {
-            let _ = self.write(game.encode_msgs(msgs));
-        }
         // refraction_zone.attach: a queued pilot sees the Queueing state again when the map opens
         if self.rzone_queued {
             let (n, m) = (
@@ -5769,8 +5832,7 @@ impl Session {
             );
             let _ = self.write(game.encode_msgs(vec![(n, m)]));
         }
-        // The world now belongs to its own task; the session only holds the command channel.
-        self.world = Some(world_actor::spawn(w, game.clone(), self.tx.clone()));
+        // `w` was only the map's data plan (aliens, boxes, ores, mines); the map task owns them from now on.
     }
     /// The event systems' idle state, sent with the ready bundle (`extra.login_msgs` in OpenOrbit; the event
     /// modules themselves are not ported, their idle state is the same).

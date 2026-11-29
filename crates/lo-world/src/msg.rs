@@ -55,8 +55,18 @@ pub struct ShipSnapshot {
     pub faction: i32,
 }
 
+/// The fields a session reads from an alien (selection, hostility, autopilot).
+#[derive(Clone, Debug, PartialEq)]
+pub struct NpcSnapshot {
+    pub alive: bool,
+    pub friendly: bool,
+    pub name: String,
+    pub model: Value,
+    /// The alien type's data (`npc.json`'s `types[tip]`).
+    pub data: Value,
+}
+
 /// A command from a session to a map.
-#[derive(Debug)]
 pub enum MapCmd {
     Join {
         ship: ShipSnapshot,
@@ -80,10 +90,13 @@ pub enum MapCmd {
         player: PlayerId,
         target: EntityId,
     },
-    /// The combat values from the game data (view distance, alien range), sent before `Join`.
+    /// The view distances and the harvest reach from the game data, sent before `Join`.
     Configure {
         sight: f64,
         harvest: f64,
+        /// `box_sight` / `box_drop` (`npc.json` combat): when a box or an ore appears and disappears.
+        box_sight: f64,
+        box_drop: f64,
     },
     SpawnAlien {
         kind: crate::alien::AlienKind,
@@ -94,6 +107,60 @@ pub enum MapCmd {
         id: EntityId,
         kind: crate::alien::AlienKind,
         pos: Pos,
+    },
+    /// A box with the client's hash and type (`AddBoxCommand.boxType`).
+    AddBox {
+        hash: String,
+        tip: String,
+        pos: Pos,
+        /// When it disappears (`box_life_sec`), if it does.
+        end_time: Option<f64>,
+    },
+    /// An ore field with the client's hash and `oreType.typeValue`.
+    AddOre {
+        hash: String,
+        type_id: i64,
+        pos: Pos,
+        amount: u32,
+    },
+    /// A mine field's mine (a client object, no simulation).
+    AddMine {
+        hash: String,
+        type_id: i64,
+        pos: Pos,
+    },
+    /// Is a box within the harvest reach? -> its type (the box stays).
+    BoxCheck {
+        player: PlayerId,
+        hash: String,
+        reply: tokio::sync::oneshot::Sender<Option<String>>,
+    },
+    /// Takes a box within the reach -> its type and its `RemoveCollectableCommand`.
+    TakeBox {
+        player: PlayerId,
+        hash: String,
+        reply: tokio::sync::oneshot::Sender<Option<String>>,
+    },
+    /// Mines an ore within the reach -> its type and its `RemoveCollectableCommand`.
+    HarvestOre {
+        player: PlayerId,
+        hash: String,
+        reply: tokio::sync::oneshot::Sender<Option<i64>>,
+    },
+    /// An alien's fields (hostility, selection); `select` also marks it as the client's target.
+    NpcInfo {
+        id: i64,
+        select: bool,
+        reply: tokio::sync::oneshot::Sender<Option<NpcSnapshot>>,
+    },
+    /// The names of the aliens alive on the map (the autopilot's list).
+    NpcNames {
+        reply: tokio::sync::oneshot::Sender<Vec<String>>,
+    },
+    /// A ship's position (`close_session` saves it).
+    PositionOf {
+        player: PlayerId,
+        reply: tokio::sync::oneshot::Sender<Option<Pos>>,
     },
     UsePortal {
         player: PlayerId,

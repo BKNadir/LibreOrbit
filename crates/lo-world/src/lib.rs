@@ -13,11 +13,11 @@ pub mod state;
 
 pub use alien::{AlienEntity, AlienKind};
 pub use combat::{AttackResult, Weapon};
-pub use loot::{BoxEntity, OreEntity};
-pub use msg::{MapCmd, OutPacket, RewardDelta, SessionMsg, ShipSnapshot};
+pub use loot::{BoxEntity, MineEntity, OreEntity};
+pub use msg::{MapCmd, NpcSnapshot, OutPacket, RewardDelta, SessionMsg, ShipSnapshot};
 pub use state::{MapState, Portal, ShipEntity};
 
-use lo_core::{Clock, MapId};
+use lo_core::{Clock, EntityId, MapId};
 use std::collections::HashMap;
 use std::sync::Mutex;
 use std::time::Duration;
@@ -149,7 +149,12 @@ pub async fn run_map(map_id: MapId, clock: Clock, mut rx: mpsc::Receiver<MapCmd>
     loop {
         tokio::select! {
             maybe = rx.recv() => match maybe {
-                Some(MapCmd::Configure { sight, harvest }) => state.configure(sight, harvest),
+                Some(MapCmd::Configure {
+                    sight,
+                    harvest,
+                    box_sight,
+                    box_drop,
+                }) => state.configure(sight, harvest, box_sight, box_drop),
                 Some(MapCmd::Join { ship, out }) => {
                     state.join(ship, out);
                 }
@@ -180,6 +185,64 @@ pub async fn run_map(map_id: MapId, clock: Clock, mut rx: mpsc::Receiver<MapCmd>
                     state.spawn_alien(kind, pos);
                 }
                 Some(MapCmd::AddAlien { id, kind, pos }) => state.add_alien(id, kind, pos),
+                Some(MapCmd::AddBox {
+                    hash,
+                    tip,
+                    pos,
+                    end_time,
+                }) => {
+                    state.add_box(hash, tip, pos, end_time);
+                }
+                Some(MapCmd::AddOre {
+                    hash,
+                    type_id,
+                    pos,
+                    amount,
+                }) => {
+                    state.add_ore(hash, type_id, pos, amount);
+                }
+                Some(MapCmd::AddMine {
+                    hash,
+                    type_id,
+                    pos,
+                }) => state.add_mine(hash, type_id, pos),
+                Some(MapCmd::BoxCheck {
+                    player,
+                    hash,
+                    reply,
+                }) => {
+                    let kind = state.box_check(player, &hash, clock.now());
+                    let _ = reply.send(kind);
+                }
+                Some(MapCmd::TakeBox {
+                    player,
+                    hash,
+                    reply,
+                }) => {
+                    let kind = state.take_box(player, &hash, clock.now());
+                    let _ = reply.send(kind);
+                }
+                Some(MapCmd::HarvestOre {
+                    player,
+                    hash,
+                    reply,
+                }) => {
+                    let kind = state.harvest_ore(player, &hash, clock.now());
+                    let _ = reply.send(kind);
+                }
+                Some(MapCmd::NpcInfo {
+                    id,
+                    select: _,
+                    reply,
+                }) => {
+                    let _ = reply.send(state.npc_snapshot(EntityId(id as u64)));
+                }
+                Some(MapCmd::NpcNames { reply }) => {
+                    let _ = reply.send(state.npc_names());
+                }
+                Some(MapCmd::PositionOf { player, reply }) => {
+                    let _ = reply.send(state.pos_of(player, clock.now()));
+                }
                 Some(MapCmd::UsePortal { player, portal }) => {
                     state.use_portal(player, portal, clock.now());
                 }

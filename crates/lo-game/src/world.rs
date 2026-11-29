@@ -227,6 +227,8 @@ pub struct World {
     pub npcs: BTreeMap<i64, Npc>,
     pub items: indexmap::IndexMap<String, Item>,
     pub ore_fields: Vec<(i64, i64)>,
+    /// The mine fields' mines: `(hash, typeId, x, y)`, sent by the map task when a ship joins.
+    pub mines: Vec<(String, i64, i64, i64)>,
     pub visible: HashSet<i64>,
     pub seen_items: HashSet<String>,
     pub hero: Mover,
@@ -359,6 +361,7 @@ impl World {
             npcs: BTreeMap::new(),
             items: indexmap::IndexMap::new(),
             ore_fields: Vec::new(),
+            mines: Vec::new(),
             visible: HashSet::new(),
             seen_items: HashSet::new(),
             hero: Mover::new(pos.0, pos.1),
@@ -797,20 +800,11 @@ impl World {
             (self.map_w, self.map_h),
             &mut self.rng,
         );
-        if !spots.is_empty() {
-            let msgs: Vec<Msg> = spots
-                .iter()
-                .enumerate()
-                .map(|(i, (x, y))| {
-                    (
-                        "AddMineCommand".to_string(),
-                        json!({"hash": format!("A{}", i + 1), "x": x, "y": y, "typeId": c.mine_type,
-                               "maxSkill1": false, "maxSkill5b": false}),
-                    )
-                })
-                .collect();
-            self.send(msgs);
-        }
+        self.mines = spots
+            .iter()
+            .enumerate()
+            .map(|(i, (x, y))| (format!("A{}", i + 1), c.mine_type, *x, *y))
+            .collect();
         let boxes = self.items.values().filter(|i| !i.ore).count();
         self.log.push(format!(
             "   world: map {}, {} NPCs, {} bonus boxes, {} ores",

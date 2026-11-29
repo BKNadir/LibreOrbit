@@ -2,7 +2,7 @@
 
 use crate::Pos;
 use crate::alien::{AlienEntity, AlienKind};
-use crate::loot::{BoxEntity, OreEntity};
+use crate::loot::{BoxEntity, MineEntity, OreEntity};
 use crate::mover::Mover;
 use crate::msg::{OutPacket, SessionMsg, ShipSnapshot};
 use lo_core::{EntityId, GameEvent, MapId, PlayerId};
@@ -61,6 +61,9 @@ pub struct MapState {
     /// The view distance and the harvest reach (`npc.json`'s sight_range/harvest_distance, sent by `Configure`).
     pub sight: f64,
     pub harvest: f64,
+    /// Where a box or an ore appears and disappears (`box_sight` / `box_drop`).
+    pub box_sight: f64,
+    pub box_drop: f64,
     ships: HashMap<EntityId, ShipEntity>,
     by_player: HashMap<PlayerId, EntityId>,
     /// The aliens on the map.
@@ -77,6 +80,11 @@ pub struct MapState {
     visible: HashSet<(EntityId, EntityId)>,
     /// `(player, alien)` pairs whose client already has the alien.
     alien_visible: HashSet<(PlayerId, EntityId)>,
+    /// `(player, hash)` pairs whose client already has the box / the ore.
+    box_visible: HashSet<(PlayerId, String)>,
+    ore_visible: HashSet<(PlayerId, String)>,
+    /// The mine fields' mines (client objects, sent when a ship joins).
+    pub(crate) mines: Vec<MineEntity>,
     /// Aliens waiting to come back: `(due, id, kind, place)`. The id is reused so the session's alien data still
     /// answers for it.
     respawns: Vec<(f64, EntityId, AlienKind, Pos)>,
@@ -92,6 +100,8 @@ impl MapState {
             rng: lo_core::Rng::seeded(0),
             sight: 0.0,
             harvest: 0.0,
+            box_sight: 0.0,
+            box_drop: 0.0,
             ships: HashMap::new(),
             by_player: HashMap::new(),
             aliens: HashMap::new(),
@@ -101,6 +111,9 @@ impl MapState {
             portals: Vec::new(),
             visible: HashSet::new(),
             alien_visible: HashSet::new(),
+            box_visible: HashSet::new(),
+            ore_visible: HashSet::new(),
+            mines: Vec::new(),
             respawns: Vec::new(),
             next_entity: 1,
         }
@@ -154,6 +167,21 @@ impl MapState {
             },
         );
         self.by_player.insert(ship.player, id);
+        // The mine fields' mines are static client objects, sent when a ship enters (`world.start`).
+        if !self.mines.is_empty()
+            && let Some(s) = self.ships.get(&id)
+        {
+            let packets = self
+                .mines
+                .iter()
+                .map(|m| OutPacket {
+                    class: "AddMineCommand",
+                    data: json!({"hash": m.hash, "x": m.pos.x as i64, "y": m.pos.y as i64,
+                                 "typeId": m.type_id, "maxSkill1": false, "maxSkill5b": false}),
+                })
+                .collect();
+            let _ = s.out.send(SessionMsg::Packets(packets));
+        }
         self.refresh_visibility(0.0);
         id
     }
@@ -229,10 +257,76 @@ impl MapState {
         Some(ms)
     }
 
-    /// Applies the game data's values (`Configure`): view distance and harvest reach.
-    pub fn configure(&mut self, sight: f64, harvest: f64) {
+    /// Applies the game data's values (`Configure`): view distances, harvest reach and the boxes' sight.
+    pub fn configure(&mut self, sight: f64, harvest: f64, box_sight: f64, box_drop: f64) {
         self.sight = sight.max(0.0);
         self.harvest = harvest.max(0.0);
+        self.box_sight = box_sight.max(0.0);
+        self.box_drop = box_drop.max(0.0);
+    }
+
+    /// Adds a box with the client's hash and type.
+    pub fn add_box(
+        &mut self,
+        hash: String,
+        tip: String,
+        pos: Pos,
+        end_time: Option<f64>,
+    ) -> EntityId {
+        let id = EntityId(self.next_entity);
+        self.next_entity += 1;
+        self.boxes.insert(
+            id,
+            BoxEntity {
+                id,
+                hash,
+                tip,
+                pos,
+                kind: lo_core::BoxKind::Normal,
+                reward: crate::msg::RewardDelta::default(),
+                end_time,
+            },
+        );
+        id
+    }
+
+    /// Adds an ore field with the client's hash and type.
+    pub fn add_ore(&mut self, hash: String, type_id: i64, pos: Pos, amount: u32) -> EntityId {
+        let id = EntityId(self.next_entity);
+        self.next_entity += 1;
+        self.ores.insert(
+            id,
+            OreEntity {
+                id,
+                hash,
+                type_id,
+                pos,
+                kind: lo_core::OreKind::Ore(type_id.to_string()),
+                amount,
+            },
+        );
+        id
+    }
+
+    /// Adds a mine of a mine field.
+    pub fn add_mine(&mut self, hash: String, type_id: i64, pos: Pos) {
+        self.mines.push(MineEntity { hash, type_id, pos });
+    }
+
+    /// An alien's fields for the session's questions; `select` is the client's target (no map state yet).
+    pub fn npc_snapshot(&self, id: EntityId) -> Option<crate::msg::NpcSnapshot> {
+        self.aliens.get(&id).map(|a| crate::msg::NpcSnapshot {
+            alive: true,
+            friendly: a.kind.friendly,
+            name: a.kind.name.clone(),
+            model: a.kind.model.clone(),
+            data: a.kind.data.clone(),
+        })
+    }
+
+    /// The names of the aliens alive on the map.
+    pub fn npc_names(&self) -> Vec<String> {
+        self.aliens.values().map(|a| a.kind.name.clone()).collect()
     }
 
     /// Adds an alien to the map.
@@ -281,9 +375,12 @@ impl MapState {
             id,
             BoxEntity {
                 id,
+                hash: format!("B{}", id.0),
+                tip: String::new(),
                 pos,
                 kind: lo_core::BoxKind::Normal,
                 reward,
+                end_time: None,
             },
         );
         id
@@ -297,6 +394,8 @@ impl MapState {
             id,
             OreEntity {
                 id,
+                hash: format!("O{}", id.0),
+                type_id: 0,
                 pos,
                 kind,
                 amount,
@@ -546,7 +645,110 @@ impl MapState {
             }
         }
         self.refresh_aliens(now, &moved);
+        self.refresh_items(now);
         self.refresh_visibility(now);
+    }
+
+    /// Sends the boxes and ores that entered or left a view, and the expired boxes (`item_filter`).
+    fn refresh_items(&mut self, now: f64) {
+        let expired: Vec<String> = self
+            .boxes
+            .values()
+            .filter(|b| b.end_time.is_some_and(|e| now > e))
+            .map(|b| b.hash.clone())
+            .collect();
+        for hash in expired {
+            if let Some(id) = self.boxes.values().find(|b| b.hash == hash).map(|b| b.id) {
+                self.boxes.remove(&id);
+            }
+            let observers: Vec<PlayerId> = self
+                .box_visible
+                .iter()
+                .filter(|(_, h)| *h == hash)
+                .map(|(p, _)| *p)
+                .collect();
+            for player in observers {
+                if let Some(ship) = self.ships.values().find(|s| s.player == player) {
+                    let _ = ship.out.send(SessionMsg::Packets(vec![OutPacket {
+                        class: "RemoveCollectableCommand",
+                        data: json!({"collected": false, "hash": hash}),
+                    }]));
+                }
+            }
+            self.box_visible.retain(|(_, h)| *h != hash);
+        }
+        let ships: Vec<(PlayerId, EntityId, Pos)> = self
+            .ships
+            .values()
+            .filter(|s| s.alive)
+            .map(|s| (s.player, s.id, s.pos(now)))
+            .collect();
+        let mut boxes_now = HashSet::new();
+        let mut ores_now = HashSet::new();
+        for (player, ship_id, ship_pos) in &ships {
+            let Some(ship) = self.ships.get(ship_id) else {
+                continue;
+            };
+            for b in self.boxes.values() {
+                let key = (*player, b.hash.clone());
+                let seen = self.box_visible.contains(&key);
+                let lim = if seen { self.box_drop } else { self.box_sight };
+                if b.pos.distance(*ship_pos) <= lim {
+                    boxes_now.insert(key);
+                    if !seen {
+                        let _ = ship.out.send(SessionMsg::Packets(vec![OutPacket {
+                            class: "AddBoxCommand",
+                            data: json!({"hash": b.hash, "boxType": b.tip,
+                                         "x": b.pos.x as i64, "y": b.pos.y as i64}),
+                        }]));
+                    }
+                } else if seen {
+                    let _ = ship.out.send(SessionMsg::Packets(vec![OutPacket {
+                        class: "RemoveCollectableCommand",
+                        data: json!({"collected": false, "hash": b.hash}),
+                    }]));
+                }
+            }
+            for o in self.ores.values() {
+                let key = (*player, o.hash.clone());
+                let seen = self.ore_visible.contains(&key);
+                let lim = if seen { self.box_drop } else { self.box_sight };
+                if o.pos.distance(*ship_pos) <= lim {
+                    ores_now.insert(key);
+                    if !seen {
+                        let _ = ship.out.send(SessionMsg::Packets(vec![OutPacket {
+                            class: "AddOreCommand",
+                            data: json!({"hash": o.hash,
+                                         "oreType": {"_": "OreTypeModule", "typeValue": o.type_id},
+                                         "x": o.pos.x as i64, "y": o.pos.y as i64}),
+                        }]));
+                    }
+                } else if seen {
+                    let _ = ship.out.send(SessionMsg::Packets(vec![OutPacket {
+                        class: "RemoveCollectableCommand",
+                        data: json!({"collected": false, "hash": o.hash}),
+                    }]));
+                }
+            }
+        }
+        for (player, hash) in self.box_visible.difference(&boxes_now) {
+            if let Some(ship) = self.ships.values().find(|s| s.player == *player) {
+                let _ = ship.out.send(SessionMsg::Packets(vec![OutPacket {
+                    class: "RemoveCollectableCommand",
+                    data: json!({"collected": false, "hash": hash}),
+                }]));
+            }
+        }
+        for (player, hash) in self.ore_visible.difference(&ores_now) {
+            if let Some(ship) = self.ships.values().find(|s| s.player == *player) {
+                let _ = ship.out.send(SessionMsg::Packets(vec![OutPacket {
+                    class: "RemoveCollectableCommand",
+                    data: json!({"collected": false, "hash": hash}),
+                }]));
+            }
+        }
+        self.box_visible = boxes_now;
+        self.ore_visible = ores_now;
     }
 
     /// Sends the aliens that entered or left a view, and the moves of `moved` (`visible_msgs`/`show`).
@@ -719,7 +921,7 @@ mod tests {
     #[test]
     fn view_pairs_are_symmetric() {
         let mut m = MapState::new(1);
-        m.configure(TEST_SIGHT, TEST_HARVEST);
+        m.configure(TEST_SIGHT, TEST_HARVEST, TEST_SIGHT, TEST_SIGHT);
         let (a_tx, _a_rx) = tokio::sync::mpsc::unbounded_channel();
         let (b_tx, _b_rx) = tokio::sync::mpsc::unbounded_channel();
         let mk = |p: PlayerId, x: f64| ShipSnapshot {

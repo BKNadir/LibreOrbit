@@ -286,7 +286,9 @@ fn main() {
                 // The target's name, to prefer the weak Streuners over a boss that cannot be killed in time.
                 let mut weak = false;
                 let speed = 294.0f64;
-                let mut angle = 0.0f64;
+                // No target: sweep the standard maps (21000 x 13100) on a 9 x 6 grid, 2200 apart, so every
+                // alien is within the 1800 sight distance of a visited point.
+                let mut sweep = 0i64;
                 let mut killed = false;
                 while Instant::now() < deadline && !killed {
                     for (name, f) in p.read(Some(Duration::from_millis(250))) {
@@ -352,11 +354,9 @@ fn main() {
                                 .with("targetY", y),
                         );
                     } else {
-                        // No alien in view: walk to the next corner (the map is a square).
-                        angle += std::f64::consts::FRAC_PI_2;
-                        let (dx, dy) =
-                            ((angle.cos() * 2500.0) as i64, (angle.sin() * 2500.0) as i64);
-                        let (tx, ty) = (px + dx, py + dy);
+                        // No alien in view: move to the next grid point (standard maps are 21000 x 13100).
+                        let (tx, ty) = (1500 + (sweep % 9) * 2200, 1500 + ((sweep / 9) % 6) * 2200);
+                        sweep += 1;
                         p.send(
                             Struct::new("MoveRequest")
                                 .with("positionX", px)

@@ -31,7 +31,7 @@ fn step(n: &mut usize, what: &str) {
 async fn solo_scenario() {
     let mut n = 1;
     let mut state = MapState::new(1);
-    state.configure(1800.0, 250.0);
+    state.configure(1800.0, 250.0, 1000.0, 1150.0);
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
 
     // 1. Connection: the ship enters map 1-1.

@@ -56,12 +56,15 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   système. Seule différence : une ligne de démarrage propre à la machine (« payment buttons: could not listen on 443 »),
   ajoutée aux lignes de démarrage ignorées. Sortie : `steps version,keepalive,version: 6 messages / 6, 8 log lines,
   0 differences`.
-- [x] **2. Conformité architecture** — `lo-net::world_actor` : le `World` de session est possédé par une seule tâche
-  (plus d'`Arc<Mutex<World>>`), la session ne garde qu'un canal de commandes (`Move`, `CollectCheck`/`Take`, `Harvest`,
-  `Npc`/`Select`, position, arrêt) et des réponses `oneshot`. Les vérifications de station et les prix de raffinage
-  sont devenus des fonctions pures sur la position du profil (`world::in_station`, `world::trade_info`), l'autopilote
-  reçoit l'identifiant de carte et les noms d'aliens vivants. Scénario réseau vert (15 tirs, 1 objet, 400 crédits,
-  cartes [5, 6, 5]), `game_diff` à 0. `lo-server` (assemblage) est différé hors jalon solo.
+- [x] **2. Conformité architecture** — un seul état du monde, possédé par la tâche de carte (`lo-world::MapState`) :
+  aliens (déjà), **boîtes, minerais et mines** (état, visibilité `AddBox`/`AddOre`/`RemoveCollectable`, collecte par
+  hash, expiration), et non plus le `World` de session. La session ne garde que le **plan de départ** (données
+  `npc.json`/`items.json`/`map_layout`, construit une fois à `enter_map`) et parle à la carte par `MapCmd`/`SessionMsg`
+  (`AddBox`/`AddOre`/`AddMine`, `BoxCheck`/`TakeBox`/`HarvestOre`, `NpcInfo`/`NpcNames`, `PositionOf`). Plus
+  d'`Arc<Mutex<World>>` ni de seconde simulation. Les vérifications de station et les prix de raffinage sont des
+  fonctions pures sur la position du profil (`world::in_station`, `world::trade_info`). Scénario réseau vert (11 tirs,
+  1 objet, 500 crédits, cartes [5, 6, 5]) ; `game_diff version,login,ready` inchangé (les seuls écarts sont ceux des
+  événements actifs, voir étapes 8 et suivantes). `lo-server` (assemblage) reste différé hors jalon solo.
 - [x] **3. Combat sans valeurs en dur** — `lo-game::combat` calcule le tir depuis les données : dégâts = lasers
   équipés (`items.json` + `lasers.rs::hit`) × multiplicateur de munition × tirage `damage_random` ; portée =
   `combat.laser_range` × `range_factor` ; cadence = `laser_interval_sec` ; roquettes = `rockets.<id>.damage`,
