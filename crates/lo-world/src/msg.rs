@@ -40,6 +40,10 @@ pub enum SessionMsg {
         hp: i64,
         shield: i64,
     },
+    /// An alien died; the Infiltration system counts its commandos (`infiltration.on_kill`).
+    AlienKilled {
+        id: EntityId,
+    },
 }
 
 /// The state of a ship as a session hands it to a map (entering or after an equipment change).
@@ -122,6 +126,10 @@ pub enum MapCmd {
         type_id: i64,
         pos: Pos,
         amount: u32,
+    },
+    /// Removes an alien from the map (Infiltration's escape).
+    RemoveAlien {
+        id: EntityId,
     },
     /// A mine field's mine (a client object, no simulation).
     AddMine {

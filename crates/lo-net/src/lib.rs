@@ -375,6 +375,57 @@ impl Game {
         })
     }
 
+    /// The kind of a dynamically spawned alien (Infiltration's commandos): passive, hidden, with its multiplier.
+    fn event_alien_kind(&self, tip: &str, id: i64, multiplier: f64) -> Option<lo_world::AlienKind> {
+        let d = self.world_data.cfg["types"].get(tip)?.clone();
+        let f = |k: &str| d.get(k).and_then(Value::as_f64).unwrap_or(0.0);
+        let speed = f("speed");
+        let reward = |k: &str| {
+            d.get("reward")
+                .and_then(|r| r.get(k))
+                .and_then(Value::as_i64)
+                .unwrap_or(0)
+        };
+        Some(lo_world::AlienKind {
+            name: d
+                .get("name")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string(),
+            hp: d.get("hp").and_then(Value::as_i64).unwrap_or(100),
+            speed,
+            damage: d.get("damage").and_then(Value::as_i64).unwrap_or(0),
+            range: d
+                .get("range")
+                .and_then(Value::as_f64)
+                .unwrap_or(if speed <= 0.0 {
+                    self.combat.npc_fixed_range
+                } else {
+                    self.combat.npc_range
+                }),
+            period: self.combat.npc_period,
+            reward: lo_world::RewardDelta {
+                credits: reward("credits"),
+                uridium: reward("uridium"),
+                experience: reward("ep"),
+                honor: reward("honor"),
+                items: Vec::new(),
+            },
+            create: lo_game::world::create_template(&self.world_ctx(), tip, id, true)?,
+            model: d.get("model").cloned().unwrap_or(json!(tip)),
+            data: d,
+            friendly: false,
+            aggressive: false,
+            hunt: false,
+            passive: true,
+            hidden: true,
+            reward_multiplier: multiplier,
+            notice_distance: 0.0,
+            keep: 0.0,
+            respawn: 0.0,
+        })
+    }
+
     fn world<'a>(&'a self, seed: &'a Value, now: f64) -> bundles::World<'a> {
         bundles::World {
             templates: &self.templates,
@@ -5595,6 +5646,7 @@ impl Session {
             let game2 = game.clone();
             let tx2 = self.tx.clone();
             let attack2 = self.attack.clone();
+            let inf2 = self.infiltration.clone();
             tokio::spawn(async move {
                 while let Some(m) = out_rx.recv().await {
                     match m {
@@ -5623,6 +5675,36 @@ impl Session {
                             p.d["ship"]["hitPoints"] = json!(hp);
                             p.d["ship"]["shield"] = json!(shield);
                             p.mark_dirty();
+                        }
+                        lo_world::SessionMsg::AlienKilled { id } => {
+                            let msgs = {
+                                let mut p = game2.profile.lock().unwrap_or_else(|e| e.into_inner());
+                                let faction = p.d["pilot"]
+                                    .get("factionId")
+                                    .and_then(Value::as_i64)
+                                    .unwrap_or(2);
+                                let mut rng = Random::default();
+                                let log = |s: &str| game2.log(s);
+                                let mut inf = inf2.lock().unwrap_or_else(|e| e.into_inner());
+                                inf.on_killed(
+                                    id.0 as i64,
+                                    &game2.cal,
+                                    &mut p,
+                                    faction,
+                                    &mut rng,
+                                    lo_core::pytime::now(),
+                                    &log,
+                                )
+                            };
+                            if !msgs.is_empty() {
+                                game2.log(&format!(
+                                    "-> event: time ({} messages, at end of step)",
+                                    msgs.len()
+                                ));
+                                if tx2.send(game2.encode_msgs(msgs)).is_err() {
+                                    break;
+                                }
+                            }
                         }
                         lo_world::SessionMsg::Died { .. } => {
                             // game.py's death screen: the free repair at the station is the option it shows.
@@ -5761,6 +5843,9 @@ impl Session {
                     },
                     // wave aliens come from the Galaxy Gates and modes, which are not ported in the solo goal
                     hunt: false,
+                    passive: false,
+                    hidden: false,
+                    reward_multiplier: 1.0,
                     notice_distance: n
                         .d
                         .get("notice_distance")
@@ -6259,6 +6344,10 @@ impl Session {
                 timer.tick().await;
                 let now = lo_core::pytime::now();
                 let log = |s: &str| inf_game.log(s);
+                let running = {
+                    let inf = inf.lock().unwrap_or_else(|e| e.into_inner());
+                    inf.round.as_ref().map(|r| (r.map, r.ids.clone()))
+                };
                 let msgs = {
                     let mut p = inf_game.profile.lock().unwrap_or_else(|e| e.into_inner());
                     let faction = p.d["pilot"]
@@ -6283,6 +6372,57 @@ impl Session {
                     ));
                     if inf_tx.send(inf_game.encode_msgs(msgs)).is_err() {
                         break;
+                    }
+                }
+                // The round ended (destroyed or escaped): remove the commandos still on its map.
+                let ended = {
+                    let inf = inf.lock().unwrap_or_else(|e| e.into_inner());
+                    inf.round.is_none()
+                };
+                if ended
+                    && let Some((map, ids)) = running
+                    && !ids.is_empty()
+                    && let Some(handle) = inf_game.maps.get(map as i32)
+                {
+                    for id in ids {
+                        let _ = handle.try_send(lo_world::MapCmd::RemoveAlien {
+                            id: lo_core::EntityId(id as u64),
+                        });
+                    }
+                }
+                // The player is on the team's map: place the remaining commandos.
+                let spawn = {
+                    let p = inf_game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let map_id = p.d["position"]["mapId"].as_i64().unwrap_or(0);
+                    let inf = inf.lock().unwrap_or_else(|e| e.into_inner());
+                    let mult = inf.reward_multiplier();
+                    inf.round
+                        .as_ref()
+                        .filter(|r| !r.spawned && r.map == map_id)
+                        .map(|r| (r.map, r.killed, r.kinds.clone(), mult))
+                };
+                if let Some((map_id, killed, kinds, mult)) = spawn
+                    && let Some(handle) = inf_game.maps.get(map_id as i32)
+                {
+                    let (mw, mh) = inf_game.links.map_size(map_id);
+                    let mut inf = inf.lock().unwrap_or_else(|e| e.into_inner());
+                    for tip in kinds.iter().skip(killed.max(0) as usize) {
+                        let id = inf.take_id();
+                        if let Some(kind) = inf_game.event_alien_kind(tip, id, mult) {
+                            let x = rng.randint(mw * 15 / 100, mw * 85 / 100);
+                            let y = rng.randint(mh * 15 / 100, mh * 85 / 100);
+                            let _ = handle.try_send(lo_world::MapCmd::AddAlien {
+                                id: lo_core::EntityId(id as u64),
+                                kind,
+                                pos: lo_world::Pos::new(x as f64, y as f64),
+                            });
+                            if let Some(r) = inf.round.as_mut() {
+                                r.ids.push(id);
+                            }
+                        }
+                    }
+                    if let Some(r) = inf.round.as_mut() {
+                        r.spawned = true;
                     }
                 }
             }

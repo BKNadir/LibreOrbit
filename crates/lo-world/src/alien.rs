@@ -33,6 +33,12 @@ pub struct AlienKind {
     /// A wave alien (gate, mode): always after the nearest ship, whatever its aggression and the distance, and it
     /// does not wander (`world.py: n.hunt`).
     pub hunt: bool,
+    /// A passive alien (`world.py: n.passive`): does not chase and does not fire (Infiltration's commandos).
+    pub passive: bool,
+    /// A hidden alien (`world.py: n.hidden`): the client gets `cloaked` and the hit reveals it (`0|n|INV`).
+    pub hidden: bool,
+    /// The reward multiplier (`n.reward_multiplier`, Infiltration: 2); 0 means 1.
+    pub reward_multiplier: f64,
     /// The distance at which it notices a ship (`npc_notice_distance` × `npc_notice`).
     pub notice_distance: f64,
     /// The distance it keeps from its target while firing (`n.keep`).
@@ -84,7 +90,9 @@ impl AlienEntity {
         let mut target = self
             .engaged
             .and_then(|p| ships.iter().find(|(q, _)| *q == p).map(|(_, pos)| *pos));
-        if self.kind.hunt {
+        if self.kind.passive {
+            // a passive commando only wanders; it never notices, chases or fires
+        } else if self.kind.hunt {
             // a wave alien goes after the nearest ship, wherever it is
             match nearest {
                 Some((player, pos)) => {
@@ -98,7 +106,8 @@ impl AlienEntity {
                 }
             }
         }
-        if target.is_none()
+        if !self.kind.passive
+            && target.is_none()
             && self.kind.aggressive
             && let Some((player, pos)) = nearest
             && pos.distance(here) <= self.kind.notice_distance

@@ -113,6 +113,21 @@ pub struct Ctx<'a> {
     pub mine_type: i64,
 }
 
+/// The `ShipCreateCommand` fields of a dynamically spawned alien (Infiltration's commandos), without its moving
+/// `x`/`y`; `cloaked` is the hidden commando's look.
+pub fn create_template(c: &Ctx, tip: &str, id: i64, cloaked: bool) -> Option<Value> {
+    let d = c.data.cfg["types"].get(tip)?;
+    let model = d.get("model").cloned().unwrap_or_else(|| json!(tip));
+    Some(json!({
+        "userId": id, "typeId": model, "expansionStage": d.get("spread").cloned().unwrap_or(json!(1)),
+        "clanTag": "", "userName": d["name"], "x": 0, "y": 0, "factionId": 0, "clanId": 0,
+        "dailyRank": 0, "warnBox": false, "clanDiplomacy": {"type": 0, "_": "ClanRelationModule"},
+        "galaxyGatesDone": 0, "useSystemFont": false, "npc": true, "cloaked": cloaked,
+        "motherShipId": 0, "positionIndex": 0, "designSet": "", "modifier": [],
+        "minimapStrategyModule": {"minimapStrategy": 0, "_": "MinimapStrategyModule"}, "specialNpcType": "",
+    }))
+}
+
 /// `docked`: at the map's station (or, with `portal_hangar`, the first station) or in a safe zone. A pure function:
 /// the session can answer it from the profile's position, without owning the world.
 pub fn in_station(

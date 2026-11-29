@@ -595,8 +595,8 @@ impl MapState {
             let Some(alien) = self.aliens.get(&id) else {
                 continue;
             };
-            // only an alien that noticed the player (or was hit) fires (`npc_think`)
-            if alien.engaged.is_none() || now < alien.next_shot {
+            // only an alien that noticed the player (or was hit) fires; a passive one never does (`npc_think`)
+            if alien.kind.passive || alien.engaged.is_none() || now < alien.next_shot {
                 continue;
             }
             let (apos, damage, range, period) = (
@@ -831,6 +831,55 @@ impl MapState {
             if player == except {
                 continue;
             }
+            if let Some(ship) = self.ships.values().find(|s| s.player == player) {
+                let _ = ship.out.send(SessionMsg::Packets(vec![OutPacket {
+                    class: "ShipRemoveCommand",
+                    data: json!({"userId": id.0}),
+                }]));
+            }
+        }
+        self.alien_visible.retain(|(_, a)| *a != id);
+    }
+
+    /// Sends a session message outside the packet flow (the kill notice).
+    pub(crate) fn send_msg(&self, player: PlayerId, msg: SessionMsg) {
+        if let Some(ship) = self
+            .by_player
+            .get(&player)
+            .and_then(|id| self.ships.get(id))
+        {
+            let _ = ship.out.send(msg);
+        }
+    }
+
+    /// Reveals a hidden alien to every client that sees it (`0|n|INV|<id>|0`).
+    pub(crate) fn reveal_alien(&mut self, id: EntityId) {
+        let observers: Vec<PlayerId> = self
+            .alien_visible
+            .iter()
+            .filter(|(_, a)| *a == id)
+            .map(|(p, _)| *p)
+            .collect();
+        for player in observers {
+            if let Some(ship) = self.ships.values().find(|s| s.player == player) {
+                let _ = ship.out.send(SessionMsg::Packets(vec![OutPacket {
+                    class: "LegacyModule",
+                    data: json!({"message": format!("0|n|INV|{}|0", id.0)}),
+                }]));
+            }
+        }
+    }
+
+    /// Removes an alien (the Infiltration team escaped) and tells every client that saw it.
+    pub(crate) fn remove_alien(&mut self, id: EntityId) {
+        self.aliens.remove(&id);
+        let observers: Vec<PlayerId> = self
+            .alien_visible
+            .iter()
+            .filter(|(_, a)| *a == id)
+            .map(|(p, _)| *p)
+            .collect();
+        for player in observers {
             if let Some(ship) = self.ships.values().find(|s| s.player == player) {
                 let _ = ship.out.send(SessionMsg::Packets(vec![OutPacket {
                     class: "ShipRemoveCommand",

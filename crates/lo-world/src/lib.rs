@@ -185,6 +185,7 @@ pub async fn run_map(map_id: MapId, clock: Clock, mut rx: mpsc::Receiver<MapCmd>
                     state.spawn_alien(kind, pos);
                 }
                 Some(MapCmd::AddAlien { id, kind, pos }) => state.add_alien(id, kind, pos),
+                Some(MapCmd::RemoveAlien { id }) => state.remove_alien(id),
                 Some(MapCmd::AddBox {
                     hash,
                     tip,

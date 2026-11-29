@@ -31,10 +31,12 @@ pub struct Round {
 /// One session's infiltration system (`extra_events.py` creates it per session).
 pub struct Infiltration {
     d: Value,
-    round: Option<Round>,
+    pub round: Option<Round>,
     pub next_round: f64,
     /// Commandos killed by another player (on a shared map); counted by the tick.
     pub outside: i64,
+    /// The next id given to a commando (`shared_maps.UID_BASE` above the world's own ids).
+    pub next_id: i64,
 }
 
 impl Infiltration {
@@ -44,6 +46,38 @@ impl Infiltration {
             round: None,
             next_round: 0.0,
             outside: 0,
+            next_id: 150_400_000,
+        }
+    }
+
+    /// `reward_multiplier`: what a commando gives compared with the normal alien (2 by default).
+    pub fn reward_multiplier(&self) -> f64 {
+        let k = self.d["reward_multiplier"].as_f64().unwrap_or(2.0);
+        if k > 0.0 { k } else { 1.0 }
+    }
+
+    /// The id to give the next commando.
+    pub fn take_id(&mut self) -> i64 {
+        self.next_id += 1;
+        self.next_id
+    }
+
+    /// `on_kill`: the map reports a dead alien; only the team's commandos count.
+    #[allow(clippy::too_many_arguments)]
+    pub fn on_killed(
+        &mut self,
+        id: i64,
+        cal: &EventCalendar,
+        p: &mut Profile,
+        faction: i64,
+        rng: &mut Random,
+        now: f64,
+        log: &dyn Fn(&str),
+    ) -> Vec<Msg> {
+        if self.round.as_ref().is_some_and(|r| r.ids.contains(&id)) {
+            self.killed(cal, p, faction, rng, now, log)
+        } else {
+            Vec::new()
         }
     }
 

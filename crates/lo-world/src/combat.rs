@@ -78,10 +78,19 @@ impl MapState {
             }),
         };
         if hp_left > 0 {
+            let mut reveal = false;
             if let Some(a) = self.aliens.get_mut(&target) {
                 a.hp = hp_left;
                 // it answers the one who hit it (`npc_retaliating`)
                 a.engaged = Some(player);
+                // a hidden commando becomes visible when hit (`world.hit_npc`)
+                if a.kind.hidden {
+                    a.kind.hidden = false;
+                    reveal = true;
+                }
+            }
+            if reveal {
+                self.reveal_alien(target);
             }
             self.send_packets(player, vec![hit(hp_left, 0)]);
             self.mark_fired(player, weapon, now);
@@ -117,7 +126,21 @@ impl MapState {
                 },
             ],
         );
-        self.reward(player, dead.kind.reward.clone());
+        let mut reward = dead.kind.reward.clone();
+        let k = if dead.kind.reward_multiplier > 0.0 {
+            dead.kind.reward_multiplier
+        } else {
+            1.0
+        };
+        if k != 1.0 {
+            reward.credits = (reward.credits as f64 * k).round() as i64;
+            reward.uridium = (reward.uridium as f64 * k).round() as i64;
+            reward.experience = (reward.experience as f64 * k).round() as i64;
+            reward.honor = (reward.honor as f64 * k).round() as i64;
+        }
+        self.reward(player, reward);
+        // the Infiltration system counts its commandos (`on_kill`)
+        self.send_msg(player, crate::msg::SessionMsg::AlienKilled { id: target });
         AttackResult::Killed { damage }
     }
 

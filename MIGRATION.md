@@ -113,12 +113,14 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   manche est tirée au hasard (`random.choice` / `Rng`), donc `game_diff` la compare par forme
   (`msg_infiltration_spawned_map_single|%MAP%|<map>` et la ligne de log), comme les positions de minerais ; c'est
   documenté dans `tools/game_diff/compare.py`, pas masqué.
-- [~] **9. Infiltration** — `lo-game::infiltration` porte l'état de manche (`extra_events.json`) : classes X-2..X-8,
+- [x] **9. Infiltration** — `lo-game::infiltration` porte l'état de manche (`extra_events.json`) : classes X-2..X-8,
   équipe de 6, 600 s, créneaux 19-22 h, boss caché 25 %, scores par période du profil, statut, score de faction,
-  fin/échappement, tick de 1 s branché dans la session. `game_diff version,login,ready` : **384/384, 23 lignes,
-  0 différence** quand l'événement est ouvert. **Reste** : poser les commandos sur la carte quand le joueur est sur
-  la carte de la manche (cachés/passifs, révélation au tir, récompense ×2), compter leurs morts
-  (`SessionMsg::AlienKilled`) et les retirer à l'échappement (`MapCmd::RemoveAlien`).
+  fin/échappement, tick de 1 s branché dans la session. Quand le joueur est sur la carte de la manche, la session pose
+  les commandos restants (`AddAlien`, cachés/passifs, récompense ×2, `0|n|INV` au premier tir), compte leurs morts
+  (`SessionMsg::AlienKilled`) et les retire à l'échappement (`MapCmd::RemoveAlien`). `game_diff version,login,ready` :
+  **384/384, 23 lignes, 0 différence** quand l'événement est ouvert (la carte de la manche, tirée au hasard, est
+  normalisée dans `compare.py`). `map_sim` couvre caché/passif/révélation/×2. Reste un test réseau dédié aux
+  commandos (le scénario solo ne les rencontre pas forcément).
 
 Ensuite, hors jalon, dans l'ordre de la note : P.E.T. en jeu, panneau, client, modules restants par famille, tchat
 complet, bots.

@@ -193,6 +193,83 @@ fn a_wave_alien_chases_from_any_distance() {
 }
 
 #[test]
+fn a_hidden_passive_alien_is_revealed_and_pays_double() {
+    use lo_world::{AlienKind, AttackResult, MapState, RewardDelta, Weapon};
+    let mut state = MapState::new(1);
+    state.configure(1800.0, 250.0, 1000.0, 1150.0);
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+    state.join(ship(1, 0.0), tx);
+    let reward = RewardDelta {
+        credits: 100,
+        ..RewardDelta::default()
+    };
+    let alien = state.spawn_alien(
+        AlienKind {
+            name: "Commando".to_string(),
+            hp: 1000,
+            speed: 0.0,
+            damage: 50,
+            range: 550.0,
+            period: 1.0,
+            reward,
+            passive: true,
+            hidden: true,
+            reward_multiplier: 2.0,
+            ..AlienKind::default()
+        },
+        Pos::new(100.0, 0.0),
+    );
+    state.step(1.0);
+    let classes = packet_classes(&mut rx);
+    assert!(
+        classes.contains(&"ShipCreateCommand".to_string()),
+        "{classes:?}"
+    );
+    assert!(
+        !classes.contains(&"AttackHitCommand".to_string()),
+        "a passive alien fired"
+    );
+    let weapon = Weapon {
+        damage: 10,
+        range: 700.0,
+        cooldown: 0.1,
+        attack_type: 1,
+    };
+    assert!(matches!(
+        state.attack(PlayerId(1), alien, &weapon, 1.0),
+        AttackResult::Hit { .. }
+    ));
+    let classes = packet_classes(&mut rx);
+    assert!(
+        classes.contains(&"LegacyModule".to_string()),
+        "no reveal: {classes:?}"
+    );
+    state.step(1.0);
+    let classes = packet_classes(&mut rx);
+    assert!(
+        !classes.contains(&"AttackHitCommand".to_string()),
+        "a passive alien fired"
+    );
+    let weapon = Weapon {
+        damage: 1000,
+        range: 700.0,
+        cooldown: 0.1,
+        attack_type: 1,
+    };
+    assert_eq!(
+        state.attack(PlayerId(1), alien, &weapon, 2.0),
+        AttackResult::Killed { damage: 1000 }
+    );
+    let mut got = None;
+    while let Ok(msg) = rx.try_recv() {
+        if let SessionMsg::Reward(r) = msg {
+            got = Some(r.credits);
+        }
+    }
+    assert_eq!(got, Some(200), "the commando pays double");
+}
+
+#[test]
 fn a_dead_alien_comes_back() {
     use lo_world::{AlienKind, AttackResult, MapState, Weapon};
     let mut state = MapState::new(1);
