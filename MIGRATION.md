@@ -82,7 +82,8 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   `KillScreenPostCommand`, réparation (PV/bouclier restaurés) et retour en station, testés dans `map_sim` et en réseau.
 - [x] **7. Scénario en Rust** — `crates/lo-testkit/tests/network_scenario.rs` (serveur réel + `lo-probe`) : connexion,
   15 tirs, 1 alien tué, 1 objet ramassé, 400 crédits, cartes [5, 6, 5] ; `tools/scenario/run.py` supprimé.
-- [!] **8. Comparaison finale** — BLOQUÉ : `game_diff` sur `version,keepalive,version` donne 0 différence, mais sur
+- [!] **8. Comparaison finale** — BLOQUÉ sur le `ready` : `game_diff` sur `version,keepalive,version` et sur
+  `version,login` (285/285 messages, 9 log lines) donne **0 différence** ; sur
   `version,login,ready` il en donne 45 : le bundle « ready » de LibreOrbit n'envoie pas encore les messages de modules
   non portés (CTB, SpaceBall, Infiltration, jumpgates, quêtes d'événement). Depuis, les paquets sont identiques
   (382/382) et il reste 9 lignes de `gs.log` produites par `game.py` `ach_event`/`pass_event` (callbacks
