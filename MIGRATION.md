@@ -101,6 +101,11 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   quêtes avec `quest_tracker`, et `event_maps::specs` alimente `tips::event_tips`. Restent hors de ce chemin : l'appel
   d'achievement et le jeton d'Armurerie à la fin d'une quête Season, et la récursion « N quêtes Battle Pass » (sans
   effet sur le `ready`).
+  **Ce 0 dépend du calendrier des événements** : quand l'événement Infiltration est ouvert, OpenOrbit envoie en plus
+  `InfiltrationStatusCommand` et le `LegacyModule` `msg_infiltration_spawned_map_single|%MAP%|1-5` (2 messages,
+  2 lignes de log). `infiltration.py` n'est pas porté : `game_diff` montre alors 5 différences (384/382), mesurées
+  après coup et non normalisées. Le 0 a été obtenu pendant une fenêtre inactive ; le 0 « à tout instant » exige de
+  porter les systèmes d'événements, pas seulement leur état au repos.
 
 Ensuite, hors jalon, dans l'ordre de la note : P.E.T. en jeu, panneau, client, modules restants par famille, tchat
 complet, bots.
