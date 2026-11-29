@@ -185,12 +185,12 @@ impl Autopilot {
         Self::merge(p, &json!({}), &old);
     }
 
-    /// `omega_maps`: the current map and every map's alien names.
+    /// `omega_maps`: the current map and every map's alien names; `alive` are the names of the aliens alive there.
     pub fn omega_maps(
         cfg: &Value,
-        world: &crate::world::World,
+        map_id: i64,
+        alive: &[String],
     ) -> (i64, BTreeMap<String, BTreeSet<String>>) {
-        let map_id = world.map_id;
         let types = &cfg["types"];
         let mut out: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
         for (k, v) in cfg["maps"].as_object().into_iter().flatten() {
@@ -209,13 +209,7 @@ impl Autopilot {
             out.insert(k.clone(), set);
         }
         let mut here: BTreeSet<String> = out.get(&map_id.to_string()).cloned().unwrap_or_default();
-        for n in world.npcs.values() {
-            if n.alive
-                && let Some(name) = n.d.get("name").and_then(Value::as_str)
-            {
-                here.insert(name.to_string());
-            }
-        }
+        here.extend(alive.iter().cloned());
         out.insert(map_id.to_string(), here);
         (map_id, out)
     }
@@ -324,8 +318,8 @@ impl Autopilot {
     }
 
     /// `info_cmd`: `AutopilotInfoCommand`.
-    pub fn info_cmd(&self, cfg: &Value, world: &crate::world::World, p: &mut Profile) -> Msg {
-        let (cur, names) = Self::omega_maps(cfg, world);
+    pub fn info_cmd(&self, cfg: &Value, map_id: i64, alive: &[String], p: &mut Profile) -> Msg {
+        let (cur, names) = Self::omega_maps(cfg, map_id, alive);
         let text = Self::info_json(p, Some(cur), &names);
         if text != Self::text(p) {
             p.d["autopilot"]["setting"] = json!(text);

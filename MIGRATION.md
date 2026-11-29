@@ -56,14 +56,12 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   système. Seule différence : une ligne de démarrage propre à la machine (« payment buttons: could not listen on 443 »),
   ajoutée aux lignes de démarrage ignorées. Sortie : `steps version,keepalive,version: 6 messages / 6, 8 log lines,
   0 differences`.
-- [!] **2. Conformité architecture** — BLOQUÉ après trois tentatives : (1) audit : 1 `Arc<Mutex<world::World>>` et
-  18 usages de `self.world` dans `lo-net` ; (2) leur migration exige que la carte produise les paquets de carte
-  (NPCs, boîtes), la collecte et la position, donc de déplacer `world.py` ; (3) cette migration est la même que celle
-  dont dépend l'étape 5 (`alien.py` importe `world.py`), non portée. Le reste est fait : écarts audités dans « LibreOrbit - Conformité architecture » (Obsidian) :
-  `SaveStore` utilisé par la session (`Game.store`, `save_now`, `is_dirty`/`mark_saved`), file d'envoi bornée
-  (`MAX_QUEUE` 1024, client lent déconnecté), `Progression` étendue (`Counters` + `Achievements`), `MapCmd`/`SessionMsg`
-  complétés. Le `Arc<Mutex<World>>` de session reste : il disparaît aux étapes 3–6, quand combat/butin/IA passent dans
-  la carte. `lo-server` (assemblage) est différé hors jalon solo.
+- [x] **2. Conformité architecture** — `lo-net::world_actor` : le `World` de session est possédé par une seule tâche
+  (plus d'`Arc<Mutex<World>>`), la session ne garde qu'un canal de commandes (`Move`, `CollectCheck`/`Take`, `Harvest`,
+  `Npc`/`Select`, position, arrêt) et des réponses `oneshot`. Les vérifications de station et les prix de raffinage
+  sont devenus des fonctions pures sur la position du profil (`world::in_station`, `world::trade_info`), l'autopilote
+  reçoit l'identifiant de carte et les noms d'aliens vivants. Scénario réseau vert (15 tirs, 1 objet, 400 crédits,
+  cartes [5, 6, 5]), `game_diff` à 0. `lo-server` (assemblage) est différé hors jalon solo.
 - [x] **3. Combat sans valeurs en dur** — `lo-game::combat` calcule le tir depuis les données : dégâts = lasers
   équipés (`items.json` + `lasers.rs::hit`) × multiplicateur de munition × tirage `damage_random` ; portée =
   `combat.laser_range` × `range_factor` ; cadence = `laser_interval_sec` ; roquettes = `rockets.<id>.damage`,

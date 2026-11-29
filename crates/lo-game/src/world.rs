@@ -153,6 +153,71 @@ pub struct Ctx<'a> {
     pub mine_type: i64,
 }
 
+/// `docked`: at the map's station (or, with `portal_hangar`, the first station) or in a safe zone. A pure function:
+/// the session can answer it from the profile's position, without owning the world.
+pub fn in_station(
+    station: Option<&Value>,
+    faction: Option<i64>,
+    map_id: i64,
+    layout: &crate::map_layout::MapLayout,
+    settings: &Settings,
+    x: f64,
+    y: f64,
+) -> bool {
+    let near = |s: &Value| {
+        let dx = x - s["posX"].as_f64().unwrap_or(0.0);
+        let dy = y - s["posY"].as_f64().unwrap_or(0.0);
+        dx.hypot(dy) <= s["peaceRadius"].as_f64().unwrap_or(0.0)
+    };
+    let home = station.filter(|s| s["type"].as_i64() == faction);
+    if settings.switch("portal_hangar") {
+        station.is_some_and(near) || layout.in_safe(map_id, x, y, 0.0)
+    } else {
+        home.is_some_and(near) || layout.in_safe(map_id, x, y, 0.0)
+    }
+}
+
+/// `trade_info`: the refinery's prices (`OreTradeInfoCommand`); `at_trade` is the station check.
+pub fn trade_info(
+    items: &crate::items::ItemData,
+    settings: &Settings,
+    at_trade: bool,
+    honor: i64,
+) -> Msg {
+    let k = settings.multiplier("ore_price", None);
+    let price = |t: &str| -> i64 {
+        let Some(row) = items.e["ores"]["prices"].get(t).and_then(Value::as_array) else {
+            return 0;
+        };
+        let base = row.first().and_then(Value::as_f64).unwrap_or(0.0);
+        let div = row.get(1).and_then(Value::as_f64).unwrap_or(0.0);
+        let cap = row.get(2).and_then(Value::as_f64).unwrap_or(0.0);
+        let v = (base
+            + if div != 0.0 {
+                (honor as f64 / div).floor()
+            } else {
+                0.0
+            })
+        .min(cap);
+        if k == 1.0 {
+            v as i64
+        } else {
+            let scaled = (v * k).round() as i64;
+            scaled.clamp(0, i32::MAX as i64)
+        }
+    };
+    let kind = if at_trade { 1 } else { 0 };
+    (
+        "OreTradeInfoCommand".to_string(),
+        json!({
+            "prometiumPrice": price("0"), "enduriumPrice": price("1"), "terbiumPrice": price("2"),
+            "prometidPrice": price("4"), "duraniumPrice": price("5"), "promeriumPrice": price("6"),
+            "sepromPrice": price("7"), "osmiumPrice": price("28"),
+            "palladiumExchangeRate": -1, "type": kind, "remainingCharges": 0,
+        }),
+    )
+}
+
 pub struct World {
     pub map_id: i64,
     pub map_w: i64,
@@ -189,20 +254,15 @@ impl World {
         x: f64,
         y: f64,
     ) -> bool {
-        let near = |s: &Value| {
-            let dx = x - s["posX"].as_f64().unwrap_or(0.0);
-            let dy = y - s["posY"].as_f64().unwrap_or(0.0);
-            dx.hypot(dy) <= s["peaceRadius"].as_f64().unwrap_or(0.0)
-        };
-        let home = self
-            .station
-            .as_ref()
-            .filter(|s| s["type"].as_i64() == self.faction);
-        if settings.switch("portal_hangar") {
-            self.station.as_ref().is_some_and(near) || layout.in_safe(self.map_id, x, y, 0.0)
-        } else {
-            home.is_some_and(near) || layout.in_safe(self.map_id, x, y, 0.0)
-        }
+        in_station(
+            self.station.as_ref(),
+            self.faction,
+            self.map_id,
+            layout,
+            settings,
+            x,
+            y,
+        )
     }
 
     /// `trade_info`: the refinery's prices (`OreTradeInfoCommand`); the standalone trader, the P.E.T. cargo trader and
@@ -221,38 +281,7 @@ impl World {
             .get("honourPoints")
             .and_then(lo_save::hangar::num)
             .unwrap_or(0.0) as i64;
-        let k = settings.multiplier("ore_price", None);
-        let price = |t: &str| -> i64 {
-            let Some(row) = items.e["ores"]["prices"].get(t).and_then(Value::as_array) else {
-                return 0;
-            };
-            let base = row.first().and_then(Value::as_f64).unwrap_or(0.0);
-            let div = row.get(1).and_then(Value::as_f64).unwrap_or(0.0);
-            let cap = row.get(2).and_then(Value::as_f64).unwrap_or(0.0);
-            let v = (base
-                + if div != 0.0 {
-                    (honor as f64 / div).floor()
-                } else {
-                    0.0
-                })
-            .min(cap);
-            if k == 1.0 {
-                v as i64
-            } else {
-                let scaled = (v * k).round() as i64;
-                scaled.clamp(0, i32::MAX as i64)
-            }
-        };
-        let kind = if at_trade { 1 } else { 0 };
-        (
-            "OreTradeInfoCommand".to_string(),
-            serde_json::json!({
-                "prometiumPrice": price("0"), "enduriumPrice": price("1"), "terbiumPrice": price("2"),
-                "prometidPrice": price("4"), "duraniumPrice": price("5"), "promeriumPrice": price("6"),
-                "sepromPrice": price("7"), "osmiumPrice": price("28"),
-                "palladiumExchangeRate": -1, "type": kind, "remainingCharges": 0,
-            }),
-        )
+        trade_info(items, settings, at_trade, honor)
     }
 
     /// `station`: the map's `SpaceStationCommand` (`TEMPLATE.station`); `entry`: the map's world messages (quest givers).

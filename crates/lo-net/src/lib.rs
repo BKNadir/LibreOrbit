@@ -20,6 +20,8 @@ use std::sync::{Arc, Mutex};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 
+mod world_actor;
+
 /// Requests never written to the log (`UNLOGGED`).
 const UNLOGGED: [&str; 4] = [
     "MoveRequest",
@@ -451,7 +453,7 @@ impl Game {
         }
     }
 
-    fn world_ctx(&self) -> world::Ctx<'_> {
+    pub(crate) fn world_ctx(&self) -> world::Ctx<'_> {
         world::Ctx {
             data: &self.world_data,
             links: &self.links,
@@ -535,8 +537,8 @@ struct Session {
     /// Frames queued but not written yet: a client that falls too far behind is disconnected, as the
     /// architecture asks (`MAX_QUEUE`).
     pending: Arc<std::sync::atomic::AtomicUsize>,
-    /// The map world, started after the first ready bundle (`start_world`).
-    world: Option<Arc<Mutex<world::World>>>,
+    /// The map world's actor, started after the first ready bundle (`start_world`); it owns the world alone.
+    world: Option<world_actor::WorldHandle>,
     alive: Arc<std::sync::atomic::AtomicBool>,
     addr: SocketAddr,
     secrets: Vec<String>,
@@ -762,24 +764,26 @@ impl Session {
             for p in packets {
                 if let Err(e) = self.on_packet(&p).await {
                     self.game.log(&format!("   connection closed: {e}"));
-                    self.close();
+                    self.close().await;
                     return;
                 }
             }
         }
-        self.close();
+        self.close().await;
     }
 
     /// The connection ended: the world loop stops, the profile is saved (`close_session`).
-    fn close(&mut self) {
+    async fn close(&mut self) {
         self.alive.store(false, std::sync::atomic::Ordering::SeqCst);
         if let Some(w) = self.world.take() {
             let now = lo_core::pytime::now();
-            let (x, y) = w.lock().unwrap_or_else(|e| e.into_inner()).hero.pos(now);
-            let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
-            p.d["position"]["x"] = Value::from(x as i64);
-            p.d["position"]["y"] = Value::from(y as i64);
-            p.mark_dirty();
+            if let Some((x, y)) = w.position(now).await {
+                let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                p.d["position"]["x"] = Value::from(x as i64);
+                p.d["position"]["y"] = Value::from(y as i64);
+                p.mark_dirty();
+            }
+            w.stop();
         }
         self.game.save_profile();
         self.game.log(&format!("disconnect {}", py_addr(self.addr)));
@@ -2302,17 +2306,7 @@ impl Session {
                     let f = d.msg.to_json(true);
                     let now = lo_core::pytime::now();
                     let log = |s: &str| game.log(s);
-                    let at_station = {
-                        let x = p.d["position"]["x"].as_f64().unwrap_or(0.0);
-                        let y = p.d["position"]["y"].as_f64().unwrap_or(0.0);
-                        match &self.world {
-                            Some(w) => {
-                                let w = w.lock().unwrap_or_else(|e| e.into_inner());
-                                w.in_station(&game.layout, &game.settings, x, y)
-                            }
-                            None => true,
-                        }
-                    };
+                    let at_station = self.at_station(&p);
                     let items = &game.items;
                     let modules = &game.ship_modules;
                     let skills = &game.skill_tree;
@@ -3486,24 +3480,30 @@ impl Session {
                 // the assistant's settings (info sends the JSON the client holds, save takes it back)
                 let msgs = {
                     let game = self.game.clone();
-                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
-                    let now = lo_core::pytime::now();
-                    let _ = now;
-                    if name == "AutopilotInfoRequest" {
-                        let (info, has_world) = match &self.world {
+                    let (map_id, alive) = if name == "AutopilotInfoRequest" {
+                        match &self.world {
                             Some(w) => {
-                                let w = w.lock().unwrap_or_else(|e| e.into_inner());
-                                (
-                                    Some(game.autopilot.info_cmd(&game.world_data.cfg, &w, &mut p)),
-                                    true,
-                                )
+                                let map_id = {
+                                    let p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                                    p.d["position"]["mapId"].as_i64().unwrap_or(0)
+                                };
+                                (Some(map_id), w.npc_names().await)
                             }
-                            None => (None, false),
-                        };
-                        match info {
-                            Some(m) => vec![m],
+                            None => (None, Vec::new()),
+                        }
+                    } else {
+                        (None, Vec::new())
+                    };
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    if name == "AutopilotInfoRequest" {
+                        match map_id {
+                            Some(map_id) => vec![game.autopilot.info_cmd(
+                                &game.world_data.cfg,
+                                map_id,
+                                &alive,
+                                &mut p,
+                            )],
                             None => {
-                                let _ = has_world;
                                 let text = autopilot::Autopilot::info_json(
                                     &mut p,
                                     None,
@@ -3576,22 +3576,12 @@ impl Session {
                 // The box is taken when the ship is close enough; the loot itself still comes later.
                 let h = d.msg.str("itemHash").unwrap_or("").to_string();
                 let now = lo_core::pytime::now();
-                let mut kind = String::new();
-                let mut near = false;
-                if let Some(w) = &self.world {
-                    let w = w.lock().unwrap_or_else(|e| e.into_inner());
-                    if let Some(item) = w.items.get(&h) {
-                        let (hx, hy) = w.hero.pos(now);
-                        near = (item.x as f64 - hx).hypot(item.y as f64 - hy)
-                            <= self.game.combat.harvest_distance;
-                        if near {
-                            kind = item.tip.as_str().unwrap_or("").to_string();
-                        }
-                    }
-                }
-                if !near {
+                let Some(mut kind) = (match &self.world {
+                    Some(w) => w.collect_check(&h, now).await,
+                    None => None,
+                }) else {
                     return Ok(());
-                }
+                };
                 // A keyed box stays on the ground without its key (`world.py`: `open_booty`). The green key may
                 // be bought silently when Settings > Gameplay has `autoBuyGreenBootyKeys` on.
                 if let Some(key) = self.game.loot.key(&kind) {
@@ -3660,18 +3650,11 @@ impl Session {
                 }
                 // Take the box (it may have been removed while the purchase ran).
                 let mut taken = false;
-                if let Some(w) = &self.world {
-                    let mut w = w.lock().unwrap_or_else(|e| e.into_inner());
-                    if let Some(item) = w.items.get(&h) {
-                        let (hx, hy) = w.hero.pos(now);
-                        if (item.x as f64 - hx).hypot(item.y as f64 - hy)
-                            <= self.game.combat.harvest_distance
-                        {
-                            kind = item.tip.as_str().unwrap_or("").to_string();
-                            w.items.shift_remove(&h);
-                            taken = true;
-                        }
-                    }
+                if let Some(w) = &self.world
+                    && let Some(current) = w.take(&h, now).await
+                {
+                    kind = current;
+                    taken = true;
                 }
                 if taken {
                     // The contents: `npc.json`'s bonus_boxes for a BONUS_BOX, `loot.py`'s draw for a keyed box.
@@ -3754,19 +3737,10 @@ impl Session {
                 // The ore is mined when the ship is close enough; the cargo and the timer come later.
                 let h = d.msg.str("itemHash").unwrap_or("").to_string();
                 let now = lo_core::pytime::now();
-                let mut mined = false;
-                if let Some(w) = &self.world {
-                    let mut w = w.lock().unwrap_or_else(|e| e.into_inner());
-                    if let Some(item) = w.items.get(&h) {
-                        let (hx, hy) = w.hero.pos(now);
-                        let near = (item.x as f64 - hx).hypot(item.y as f64 - hy)
-                            <= self.game.combat.harvest_distance;
-                        if item.ore && near {
-                            w.items.shift_remove(&h);
-                            mined = true;
-                        }
-                    }
-                }
+                let mined = match &self.world {
+                    Some(w) => w.harvest(&h, now).await,
+                    None => false,
+                };
                 if mined {
                     self.write(self.game.encode_msgs(vec![(
                         "RemoveCollectableCommand".to_string(),
@@ -3779,42 +3753,25 @@ impl Session {
             "AttackLaserRequest" => {
                 // an unknown or friendly target: the fork returns without a word
                 let tid = d.msg.int("targetId").unwrap_or(0);
-                let hostile = self.world.as_ref().is_some_and(|w| {
-                    let w = w.lock().unwrap_or_else(|e| e.into_inner());
-                    w.npcs.get(&tid).is_some_and(|n| {
-                        n.alive && !n.d.get("friendly").is_some_and(lo_core::settings::truthy)
-                    })
-                });
+                let npc = match &self.world {
+                    Some(w) => w.npc(tid).await,
+                    None => None,
+                };
+                let hostile = npc.as_ref().is_some_and(|n| n.alive && !n.friendly);
                 if hostile {
-                    let (target_name, weapon) = {
-                        let name = self
-                            .world
-                            .as_ref()
-                            .and_then(|w| {
-                                w.lock()
-                                    .unwrap_or_else(|e| e.into_inner())
-                                    .npcs
-                                    .get(&tid)
-                                    .map(|n| {
-                                        n.d.get("name")
-                                            .and_then(Value::as_str)
-                                            .unwrap_or("")
-                                            .to_string()
-                                    })
-                            })
-                            .unwrap_or_default();
+                    let name = npc.map(|n| n.name).unwrap_or_default();
+                    let weapon = {
                         let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
-                        let w = lo_game::combat::laser_weapon(
+                        lo_game::combat::laser_weapon(
                             &self.game.items,
                             &self.game.lasers,
                             &p,
                             Some(&name),
                             &mut self.rng,
                             &self.game.combat,
-                        );
-                        (name, w)
+                        )
                     };
-                    let _ = target_name;
+                    let _ = name;
                     *self.attack.lock().unwrap_or_else(|e| e.into_inner()) = Some(AttackTarget {
                         id: tid,
                         weapon: lo_world::Weapon {
@@ -3830,12 +3787,10 @@ impl Session {
             "AttackRocketRequest" => {
                 // the same for rockets
                 let tid = d.msg.int("targetId").unwrap_or(0);
-                let hostile = self.world.as_ref().is_some_and(|w| {
-                    let w = w.lock().unwrap_or_else(|e| e.into_inner());
-                    w.npcs.get(&tid).is_some_and(|n| {
-                        n.alive && !n.d.get("friendly").is_some_and(lo_core::settings::truthy)
-                    })
-                });
+                let hostile = match &self.world {
+                    Some(w) => w.npc(tid).await.is_some_and(|n| n.alive && !n.friendly),
+                    None => false,
+                };
                 if hostile {
                     let weapon = {
                         let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
@@ -4028,15 +3983,7 @@ impl Session {
                         .and_then(|t| game.items.e["ores"]["prices"].get(t.to_string()))
                         .is_some_and(|v| v.is_array());
                     let have = t.map_or(0, |t| p.ore_count(t) as i64);
-                    let at_trade = match (&self.world, t) {
-                        (Some(w), _) => {
-                            let now = lo_core::pytime::now();
-                            let w = w.lock().unwrap_or_else(|e| e.into_inner());
-                            let (x, y) = w.hero.pos(now);
-                            w.in_station(&game.layout, &game.settings, x, y)
-                        }
-                        (None, _) => false,
-                    };
+                    let at_trade = self.world.is_some() && self.at_station(&p);
                     if !at_trade || !price || n <= 0 || n > have {
                         let shown = t.map_or_else(|| "None".to_string(), |t| t.to_string());
                         let at = if at_trade { "True" } else { "False" };
@@ -4056,18 +4003,21 @@ impl Session {
             "TradeRequest" => {
                 // the refinery window's prices
                 let msgs = {
-                    let Some(world) = &self.world else {
+                    if self.world.is_none() {
                         return Ok(());
-                    };
+                    }
                     let game = self.game.clone();
                     let p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
-                    let w = world.lock().unwrap_or_else(|e| e.into_inner());
-                    vec![w.trade_info(
+                    let at_trade = self.at_station(&p);
+                    let honor = p.d["pilot"]
+                        .get("honourPoints")
+                        .and_then(lo_save::hangar::num)
+                        .unwrap_or(0.0) as i64;
+                    vec![lo_game::world::trade_info(
                         &game.items,
                         &game.settings,
-                        &game.layout,
-                        &p,
-                        lo_core::pytime::now(),
+                        at_trade,
+                        honor,
                     )]
                 };
                 self.send_bundle(msgs, "rafineri: fiyatlar").await
@@ -4075,26 +4025,19 @@ impl Session {
             "ShipSelectRequest" => {
                 // selecting an alien: `ShipSelectionCommand` and the attack hint (once); assets, P.E.T. and other players are not ported
                 let tid = d.msg.int("targetId").unwrap_or(0);
-                let (sel, hint) = {
-                    let Some(world) = &self.world else {
-                        return Ok(());
-                    };
-                    let mut w = world.lock().unwrap_or_else(|e| e.into_inner());
-                    match w.npcs.get(&tid).filter(|n| n.alive) {
+                let (sel, hint) = match &self.world {
+                    Some(w) => match w.select(tid).await {
                         Some(n) => {
                             let stype = match &n.model {
                                 Value::String(s) => s
                                     .parse::<i64>()
                                     .ok()
-                                    .or_else(|| n.d["npc_id"].as_i64())
+                                    .or_else(|| n.data["npc_id"].as_i64())
                                     .unwrap_or(0),
                                 v => v.as_i64().unwrap_or(0),
                             };
-                            let shield = n.d["shield"].as_f64().unwrap_or(0.0) as i64;
-                            let hp = n.d["hp"].as_f64().unwrap_or(0.0) as i64;
-                            let friendly =
-                                n.d.get("friendly").is_some_and(lo_core::settings::truthy);
-                            w.target = Some(tid);
+                            let shield = n.data["shield"].as_f64().unwrap_or(0.0) as i64;
+                            let hp = n.data["hp"].as_f64().unwrap_or(0.0) as i64;
                             (
                                 Some((
                                     "ShipSelectionCommand".to_string(),
@@ -4105,11 +4048,12 @@ impl Session {
                                         "maxNanoHull": 0, "shieldSkill": false,
                                     }),
                                 )),
-                                !friendly,
+                                !n.friendly,
                             )
                         }
                         None => (None, false),
-                    }
+                    },
+                    None => return Ok(()),
                 };
                 if let Some(sel) = sel {
                     let mut msgs = vec![sel];
@@ -4154,9 +4098,7 @@ impl Session {
                         "positionX": g("positionX"), "positionY": g("positionY"),
                         "targetX": g("targetX"), "targetY": g("targetY"),
                     });
-                    w.lock()
-                        .unwrap_or_else(|e| e.into_inner())
-                        .on_move(&f, lo_core::pytime::now());
+                    w.on_move(f, lo_core::pytime::now());
                 }
                 Ok(())
             }
@@ -5130,14 +5072,7 @@ impl Session {
                             )
                         } else {
                             let now = lo_core::pytime::now();
-                            let at_station = match &self.world {
-                                Some(w) => {
-                                    let w = w.lock().unwrap_or_else(|e| e.into_inner());
-                                    let (x, y) = w.hero.pos(now);
-                                    w.in_station(&game.layout, &game.settings, x, y)
-                                }
-                                None => true,
-                            };
+                            let at_station = self.at_station(&p);
                             if !at_station {
                                 game.log("   ship not changed: not at the station");
                                 (
@@ -5483,14 +5418,32 @@ impl Session {
         }
     }
 
+    /// At the map's station or in a safe zone, from the profile's position (`world.py`'s station check); with no
+    /// map loaded the player counts as docked.
+    fn at_station(&self, p: &Profile) -> bool {
+        if self.world.is_none() {
+            return true;
+        }
+        let x = p.d["position"]["x"].as_f64().unwrap_or(0.0);
+        let y = p.d["position"]["y"].as_f64().unwrap_or(0.0);
+        let fac = p.d["pilot"].get("factionId").and_then(Value::as_i64);
+        let map_id = p.d["position"]["mapId"].as_i64().unwrap_or(0);
+        let station = self.game.templates.station(&self.game.links, map_id, fac);
+        lo_game::world::in_station(
+            station.as_ref(),
+            fac,
+            map_id,
+            &self.game.layout,
+            &self.game.settings,
+            x,
+            y,
+        )
+    }
+
     /// `docked`: can the equipment change now — at a station or with no map loaded (`shop.docked`).
     fn docked(&self) -> bool {
-        let Some(w) = &self.world else {
-            return true;
-        };
-        let w = w.lock().unwrap_or_else(|e| e.into_inner());
-        let (x, y) = w.hero.pos(lo_core::pytime::now());
-        w.in_station(&self.game.layout, &self.game.settings, x, y)
+        let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+        self.at_station(&p)
     }
 
     /// Portal jump (`game.change_map`): leaves the old map, `JumpToServerCommand`, then the new map's entry.
@@ -5791,8 +5744,8 @@ impl Session {
             );
             let _ = self.write(game.encode_msgs(vec![(n, m)]));
         }
-        let w = Arc::new(Mutex::new(w));
-        self.world = Some(w.clone());
+        // The world now belongs to its own task; the session only holds the command channel.
+        self.world = Some(world_actor::spawn(w, game.clone(), self.tx.clone()));
     }
     /// The event systems' idle state, sent with the ready bundle (`extra.login_msgs` in OpenOrbit; the event
     /// modules themselves are not ported, their idle state is the same).
@@ -5941,7 +5894,6 @@ impl Session {
             )
         };
         self.enter_map(&game, map_id, pos, now, true);
-        let w = self.world.clone().expect("world entered");
         // game.py's monthly rankings: an ended month's payout every minute
         let month_game = game.clone();
         let month_tx = self.tx.clone();
@@ -6191,7 +6143,6 @@ impl Session {
                 }
             }
         });
-        let tx = self.tx.clone();
         let alive = self.alive.clone();
         let attack = self.attack.clone();
         let fire = self.map.as_ref().map(|l| (l.handle.clone(), l.player));
@@ -6208,18 +6159,6 @@ impl Session {
                         target: lo_core::EntityId(target.id as u64),
                         weapon: target.weapon,
                     });
-                }
-                let now = lo_core::pytime::now();
-                let msgs = {
-                    let mut w = w.lock().unwrap_or_else(|e| e.into_inner());
-                    w.step(&game.world_ctx(), now);
-                    for line in std::mem::take(&mut w.log) {
-                        game.log(&line);
-                    }
-                    w.take(now)
-                };
-                if !msgs.is_empty() && tx.send(game.encode_msgs(msgs)).is_err() {
-                    break;
                 }
             }
         });
