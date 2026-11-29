@@ -149,6 +149,8 @@ pub struct Ctx<'a> {
     pub links: &'a MapLinks,
     pub cal: &'a EventCalendar,
     pub settings: &'a Settings,
+    /// `items.json`'s tip of the mine field's mine (`MINE['type']`).
+    pub mine_type: i64,
 }
 
 pub struct World {
@@ -736,6 +738,39 @@ impl World {
             .collect();
         let msgs: Vec<Msg> = ores.iter().map(|h| self.item_msg(h, c.settings)).collect();
         self.send(msgs);
+        // The map's mine fields (`map_layout.mine_spots`, 5-1/5-3): endless, ownerless mines.
+        let gates: Vec<(f64, f64)> = c
+            .links
+            .gates(self.map_id, None)
+            .iter()
+            .filter_map(|g| {
+                Some((
+                    g.get("x").and_then(Value::as_f64)?,
+                    g.get("y").and_then(Value::as_f64)?,
+                ))
+            })
+            .collect();
+        let spots = c.links.layout.mine_spots(
+            self.map_id,
+            &gates,
+            None,
+            (self.map_w, self.map_h),
+            &mut self.rng,
+        );
+        if !spots.is_empty() {
+            let msgs: Vec<Msg> = spots
+                .iter()
+                .enumerate()
+                .map(|(i, (x, y))| {
+                    (
+                        "AddMineCommand".to_string(),
+                        json!({"hash": format!("A{}", i + 1), "x": x, "y": y, "typeId": c.mine_type,
+                               "maxSkill1": false, "maxSkill5b": false}),
+                    )
+                })
+                .collect();
+            self.send(msgs);
+        }
         let boxes = self.items.values().filter(|i| !i.ore).count();
         self.log.push(format!(
             "   world: map {}, {} NPCs, {} bonus boxes, {} ores",

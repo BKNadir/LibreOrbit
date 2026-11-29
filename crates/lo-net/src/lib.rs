@@ -457,6 +457,15 @@ impl Game {
             links: &self.links,
             cal: &self.cal,
             settings: &self.settings,
+            mine_type: self
+                .layout
+                .mine
+                .get("type")
+                .and_then(Value::as_str)
+                .and_then(|t| self.items.e.get("mines").and_then(|m| m.get(t)))
+                .and_then(|m| m.get("tip"))
+                .and_then(Value::as_i64)
+                .unwrap_or(0),
         }
     }
 }

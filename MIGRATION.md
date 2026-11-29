@@ -64,16 +64,13 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   (`MAX_QUEUE` 1024, client lent déconnecté), `Progression` étendue (`Counters` + `Achievements`), `MapCmd`/`SessionMsg`
   complétés. Le `Arc<Mutex<World>>` de session reste : il disparaît aux étapes 3–6, quand combat/butin/IA passent dans
   la carte. `lo-server` (assemblage) est différé hors jalon solo.
-- [!] **3. Combat sans valeurs en dur** — BLOQUÉ après trois tentatives sur les mines : (1) `map_layout::mine_spots`
-  existe déjà en Rust ; (2) il manque leur envoi (`combat_items.field_mine` → `AddMineCommand {hash, x, y, typeId,
-  maxSkill1, maxSkill5b}`) dans `World::start` ; (3) le `typeId` vient de `items.json` `mines`, que le `Ctx` du monde
-  ne porte pas encore (il faudrait le câbler). Le reste est fait : `lo-game::combat` calcule le tir depuis les données : dégâts = lasers
+- [x] **3. Combat sans valeurs en dur** — `lo-game::combat` calcule le tir depuis les données : dégâts = lasers
   équipés (`items.json` + `lasers.rs::hit`) × multiplicateur de munition × tirage `damage_random` ; portée =
   `combat.laser_range` × `range_factor` ; cadence = `laser_interval_sec` ; roquettes = `rockets.<id>.damage`,
   `rocket_ranges`, `rocket_cooldown_ms` (`AttackRocketRequest` branchée) ; bouclier absorbé avant les PV. Les aliens
   tirent à leur `range` (ou `npc_range`/`npc_fixed_range`) toutes les `npc_attack_interval_sec`. `Configure` transmet
-  `sight_range` et `harvest_distance` à la carte. **Mines : BLOQUÉ** — `combat_items.mine_spots` (champs de mines des
-  cartes 5-1/5-3) n'est pas porté ; elles n'interviennent pas dans le scénario solo.
+  `sight_range` et `harvest_distance` à la carte. **Mines** : `World::start` envoie les `AddMineCommand` des champs de
+  `map_layout::mine_spots` avec le `typeId` d'`items.json` (`Ctx.mine_type`).
 - [x] **4. Butin chiffré** — récompenses d'aliens (`npc.json`), tirage des boîtes (`lo-game::loot` : unique, packages,
   clés), `BONUS_BOX` depuis `npc.json` `bonus_boxes` (devises → `gain_currency`, reste → `other_items`), clé vérifiée,
   consommée, refus avec `missing_message`, compteur HUD (`key_line`), ligne `0|LM|ST|LOT|<loot>|<n>`. Vérifié en
