@@ -107,6 +107,8 @@ pub struct Ctx<'a> {
     pub links: &'a MapLinks,
     pub cal: &'a EventCalendar,
     pub settings: &'a Settings,
+    /// The keyed loot boxes (`loot.py`): which kinds spawn on the map today.
+    pub loot: &'a crate::loot::Loot,
     /// `items.json`'s tip of the mine field's mine (`MINE['type']`).
     pub mine_type: i64,
 }
@@ -578,6 +580,14 @@ impl MapPlan {
         );
         for _ in 0..boxes {
             self.spawn_bonus_box(c, now);
+        }
+        // The keyed loot boxes of the map (`LOOT.spawns`), if their event is open.
+        for (kind, n) in c.loot.spawns(&c.links.name(self.map_id), c.cal, now) {
+            let k = c.settings.count("box_abundance", n, Some("booty"));
+            for _ in 0..k {
+                let (x, y) = self.random_spot(c);
+                self.drop_box(&kind, x, y, None, now);
+            }
         }
         self.spawn_ores(c);
         // The map's mine fields (`map_layout.mine_spots`, 5-1/5-3): endless, ownerless mines.

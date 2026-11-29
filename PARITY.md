@@ -163,7 +163,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `AttackRocketRequest` — `tools/game_diff` attack_rocket_req (cible inconnue : silence identique) ; combat non porté
 - [x] `BalanceInfoListRequest` — `tools/game_diff` balance (après un achat ; même historique, horodatage près)
 - [x] `ChangeClanFirmaRequest` — `tools/game_diff` clan_firma (mêmes refus, note `company change`) ; changement réussi non porté
-- [x] `CollectBoxRequest` — `tools/game_diff` collect_box (hash inconnu : silence identique) ; collecte réelle non portée
+- [x] `CollectBoxRequest` — `crates/lo-testkit/tests/network_scenario.rs` (boîte ramassée : `RemoveCollectableCommand` + butin ; boîte à clé sur 2-2 avec clé verte achetée, uridium débité) ; `tools/game_diff` collect_box (hash inconnu : silence identique)
 - [x] `CommandCenterGetDontShowRequest` — `tools/game_diff` dontshow_get (réponse enregistrée, `inspected` forcé à vrai ; 6 octets)
 - [x] `CommandCenterNewsClickedRequest` — `tools/game_diff` news_click (`news_read` identique)
 - [x] `CommandCenterNewsInfoRequest` — `tools/game_diff` news_info (réponses identiques octet pour octet)
@@ -188,7 +188,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `HangarShipAutoBuyCpuAmmoRequest` — `tools/game_diff` auto_buy_ammo (CPU acheté puis munition choisie : succès et refus identiques octet pour octet)
 - [x] `HangarShipChangeShipModelRequest` — `tools/game_diff` model (refus vaisseau inconnu, refus design inconnu, apparence inchangée ; rechargement du vaisseau à faire)
 - [x] `HangarShipMoveItemsRequest` — `tools/game_diff` hangar_move (retirer, remettre, sur un drone)
-- [x] `HarvestRequest` — `tools/game_diff` harvest (hash inconnu : silence identique) ; récolte réelle non portée
+- [x] `HarvestRequest` — `crates/lo-testkit/tests/network_scenario.rs` (objet du scénario ramassé, minerai couvert par `map_sim`) ; `tools/game_diff` harvest (hash inconnu : silence identique)
 - [x] `HintWindowClosedRequest` — `tools/game_diff` hint (aucune réponse ; `hints_closed` identique dans les deux profils)
 - [x] `InstantRepairRequest` — `tools/game_diff` instant_repair (refus : station de réparation absente, journal identique) ; réparation réelle à faire avec les assets de carte
 - [x] `InternalPilotBioRequest` — `tools/game_diff` bio_card (carte enregistrée + champs du profil + rang, identique octet pour octet ; `play_sec` mis à jour)

@@ -457,6 +457,7 @@ impl Game {
             links: &self.links,
             cal: &self.cal,
             settings: &self.settings,
+            loot: &self.loot,
             mine_type: self
                 .layout
                 .mine

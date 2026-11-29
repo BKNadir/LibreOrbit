@@ -226,7 +226,10 @@ fn main() {
                             )
                         };
                         if item.is_none() && name == "AddBoxCommand" {
-                            if let Some(h) = hash.as_ref() {
+                            // A plain bonus box (the keyed loot boxes need a key; `loot_key` opens those).
+                            let bonus =
+                                f.get("boxType").and_then(|v| v.as_str()) == Some("BONUS_BOX");
+                            if bonus && let Some(h) = hash.as_ref() {
                                 let (x, y) = pos();
                                 item = Some((h.clone(), true, x, y));
                             }
@@ -274,6 +277,60 @@ fn main() {
                                 .with("targetY", ty),
                         );
                         p.pos = (tx, ty);
+                    }
+                }
+            }
+            "loot_key" => {
+                // loot_key:<seconds>: sweep the map until a keyed box appears, then fly to it and collect it.
+                let secs: f64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(30.0);
+                let deadline = Instant::now() + Duration::from_secs_f64(secs);
+                let mut item: Option<(String, i64, i64)> = None;
+                let mut done = false;
+                let mut sweep = 0i64;
+                while Instant::now() < deadline && !done {
+                    for (name, f) in p.read(Some(Duration::from_millis(250))) {
+                        let hash = f.get("hash").and_then(|v| v.as_str()).map(str::to_string);
+                        let (x, y) = (
+                            f.get("x").and_then(|v| v.as_i64()).unwrap_or(0),
+                            f.get("y").and_then(|v| v.as_i64()).unwrap_or(0),
+                        );
+                        if item.is_none() && name == "AddBoxCommand" {
+                            // The green key opens PIRATE_BOOTY / PIRATE_BOOTY_GOLD (`boxes.json`'s key).
+                            let tip = f.get("boxType").and_then(|v| v.as_str()).unwrap_or("");
+                            let green = matches!(tip, "PIRATE_BOOTY" | "PIRATE_BOOTY_GOLD");
+                            if green && let Some(h) = hash.as_ref() {
+                                item = Some((h.clone(), x, y));
+                            }
+                        }
+                        if name == "RemoveCollectableCommand"
+                            && f.get("collected").and_then(|v| v.as_bool()) == Some(true)
+                            && item.as_ref().map(|i| i.0.as_str()) == hash.as_deref()
+                        {
+                            done = true;
+                        }
+                    }
+                    if done {
+                        break;
+                    }
+                    let (tx, ty) = match &item {
+                        Some((_, x, y)) => (*x, *y),
+                        None => {
+                            // The same grid as the hunt, to reach a box anywhere on the standard map.
+                            let p = (1500 + (sweep % 9) * 2200, 1500 + ((sweep / 9) % 6) * 2200);
+                            sweep += 1;
+                            p
+                        }
+                    };
+                    p.send(
+                        Struct::new("MoveRequest")
+                            .with("positionX", p.pos.0)
+                            .with("positionY", p.pos.1)
+                            .with("targetX", tx)
+                            .with("targetY", ty),
+                    );
+                    p.pos = (tx, ty);
+                    if let Some((hash, _, _)) = &item {
+                        p.send(Struct::new("CollectBoxRequest").with("itemHash", hash.as_str()));
                     }
                 }
             }

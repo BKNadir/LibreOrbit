@@ -72,8 +72,9 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   `combat.laser_range` × `range_factor` ; cadence = `laser_interval_sec` ; roquettes = `rockets.<id>.damage`,
   `rocket_ranges`, `rocket_cooldown_ms` (`AttackRocketRequest` branchée) ; bouclier absorbé avant les PV. Les aliens
   tirent à leur `range` (ou `npc_range`/`npc_fixed_range`) toutes les `npc_attack_interval_sec`. `Configure` transmet
-  `sight_range` et `harvest_distance` à la carte. **Mines** : `World::start` envoie les `AddMineCommand` des champs de
-  `map_layout::mine_spots` avec le `typeId` d'`items.json` (`Ctx.mine_type`).
+  `sight_range`, `harvest_distance` et `box_sight`/`box_drop` à la carte. **Mines** : le plan de départ retient les
+  mines des champs de `map_layout::mine_spots` avec le `typeId` d'`items.json` (`Ctx.mine_type`) ; la carte envoie
+  les `AddMineCommand` à chaque vaisseau qui entre.
 - [x] **4. Butin chiffré** — récompenses d'aliens (`npc.json`), tirage des boîtes (`lo-game::loot` : unique, packages,
   clés), `BONUS_BOX` depuis `npc.json` `bonus_boxes`, clé vérifiée/consommée/refusée (`missing_message`), compteur HUD
   (`key_line`), ligne `0|LM|ST|LOT|<loot>|<n>` ; vérifié en réseau (munition ×5). **Achat automatique de la clé verte** :
@@ -81,9 +82,11 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   `CollectBoxRequest` envoie `msg_booty-key-green_auto_buy_not_active` ou achète la clé à la boutique
   (`shop.buy(quick=true)`, `resource_booty-key`) puis envoie `msg_booty-key-green_no_uridium_for_auto_buy` si le
   compte ne suffit pas ; la boîte reste au sol dans les deux cas. Tests : `lo-game/tests/auto_buy_key.rs` (prix
-  débité, clé stockée, achat silencieux sans uridium) et `Profile::gameplay`. Le `World` de session ne fait encore
-  apparaître que des `BONUS_BOX` (`LOOT.spawns` n'est pas branché) : la branche à clé n'est donc pas atteignable par
-  le scénario réseau, seulement par les tests de la boutique.
+  débité, clé stockée, achat silencieux sans uridium) et `Profile::gameplay`. **Boîtes à clé en jeu** : le plan de
+  départ appelle `LOOT.spawns` (motifs de carte de `boxes.json` × calendrier × `box_abundance`) et la carte les
+  fait apparaître comme les `BONUS_BOX`. Test réseau
+  `green_key_is_bought_and_a_keyed_box_collected` : sur 2-2 (carte 6, après le portail), une boîte `PIRATE_BOOTY` est
+  collectée et la clé débitée (100 000 → 98 575 uridium, remise Premium 5 %).
 - [x] **5. IA des aliens (noyau solo)** — `lo-world::alien` porte le cœur de `world.py`'s `npc_think` : un alien
   agressif repère un vaisseau à `npc_notice_distance` × `npc_notice`, le poursuit jusqu'à sa distance de garde
   (`keep`), et seul un alien engagé tire ; être touché engage un alien non agressif (`npc_retaliating`). La tâche de

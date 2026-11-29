@@ -183,3 +183,71 @@ fn solo_scenario_over_the_network() {
     let _ = server.wait();
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// The keyed boxes (`LOOT.spawns`) and the green key's automatic purchase: a profile with uridium and
+/// `autoBuyGreenBootyKeys` on collects a green-key box, the shop is charged, and the loot is granted.
+#[test]
+#[ignore = "real server, ~2 min; run with --ignored"]
+fn green_key_is_bought_and_a_keyed_box_collected() {
+    let dir = std::env::temp_dir().join(format!("lo_green_key_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("logs")).expect("logs");
+    std::fs::create_dir_all(dir.join("save")).expect("save");
+    let profile = dir.join("save").join("profile.json");
+    let template: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(root().join("data/defaults/login.json")).expect("login template"),
+    )
+    .expect("template json");
+    let mut d = lo_save::from_seed(template.get("seed").unwrap_or(&serde_json::Value::Null));
+    if let Some(pilot) = d["pilot"].as_object_mut() {
+        pilot.insert("uridium".into(), serde_json::json!(100_000));
+    }
+    std::fs::write(&profile, serde_json::to_string(&d).expect("profile json")).expect("profile");
+    assert!(
+        TcpStream::connect(("127.0.0.1", 8081)).is_err(),
+        "port 8081 is already open: pkill -x libreorbit"
+    );
+    let mut server = KillOnDrop(
+        Command::new(bin("libreorbit"))
+            .arg("game")
+            .arg(dir.join("logs"))
+            .arg(format!("--profile={}", profile.display()))
+            .env("LO_ROOT", root())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("libreorbit"),
+    );
+    wait_port(&mut server, 8081);
+    let out = dir.join("key.jsonl");
+    // Map 5 (2-1) has no keyed box; its portal leads to map 6 (2-2), which does.
+    probe(
+        "version,login,ready,jump,wait:3,settings:Gameplay,loot_key:90",
+        &out,
+    );
+    let got = messages(&out);
+    let collected = got
+        .iter()
+        .any(|m| m["name"] == "RemoveCollectableCommand" && m["fields"]["collected"] == true);
+    assert!(collected, "no keyed box collected");
+    let loot_line = got.iter().any(|m| {
+        m["name"] == "LegacyModule"
+            && m["fields"]["message"]
+                .as_str()
+                .is_some_and(|s| s.contains("0|LM|ST|LOT|"))
+    });
+    assert!(loot_line, "no loot line");
+    std::thread::sleep(Duration::from_millis(1500));
+    let saved: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&profile).expect("profile saved"))
+            .expect("profile json");
+    let uridium = saved["pilot"]["uridium"].as_i64().unwrap_or(0);
+    assert!(
+        uridium < 100_000,
+        "the key was not charged: {uridium} uridium"
+    );
+    println!("clé verte : boîte collectée, uridium restant {uridium}");
+    let _ = server.kill();
+    let _ = server.wait();
+    let _ = std::fs::remove_dir_all(&dir);
+}
