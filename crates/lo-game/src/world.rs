@@ -83,6 +83,7 @@ impl Mover {
 }
 
 /// An alien (`NPC`).
+#[derive(Clone)]
 pub struct Npc {
     pub id: i64,
     pub tip: String,
@@ -94,6 +95,7 @@ pub struct Npc {
     ghost: Option<bool>,
 }
 
+#[allow(dead_code)]
 impl Npc {
     fn speed(&self, settings: &Settings) -> f64 {
         let v = self.d["speed"].as_f64().unwrap_or(0.0);
@@ -282,6 +284,13 @@ impl World {
             .and_then(lo_save::hangar::num)
             .unwrap_or(0.0) as i64;
         trade_info(items, settings, at_trade, honor)
+    }
+
+    /// The `ShipCreateCommand` fields of one of the map's aliens, without its moving `x`/`y`: the map task sends it
+    /// when the alien enters a view.
+    pub fn npc_create(&self, c: &Ctx, id: i64, now: f64) -> Option<Value> {
+        let mut n = self.npcs.get(&id)?.clone();
+        Some(Self::ship_create(c, &mut n, now).1)
     }
 
     /// `station`: the map's `SpaceStationCommand` (`TEMPLATE.station`); `entry`: the map's world messages (quest givers).
@@ -561,6 +570,7 @@ impl World {
         )
     }
 
+    #[allow(dead_code)]
     fn in_view(&self, c: &Ctx, n: &Npc, now: f64, hx: f64, hy: f64) -> bool {
         let (nx, ny) = n.mover.pos(now);
         let lim = c.data.combat(if self.visible.contains(&n.id) {
@@ -583,6 +593,7 @@ impl World {
         (it.x as f64 - hx).hypot(it.y as f64 - hy) <= lim
     }
 
+    #[allow(dead_code)]
     fn show(c: &Ctx, n: &mut Npc, now: f64) -> Vec<Msg> {
         let mut msgs = vec![Self::ship_create(c, n, now)];
         let m = &n.mover;
@@ -748,8 +759,8 @@ impl World {
                 self.spawn_npc(c, &tip, now);
             }
         }
-        let vis = self.visible_msgs(c, now);
-        self.send(vis);
+        // The aliens' `ShipCreateCommand`/moves/removes come from the map task (`lo-world`) now; this world keeps
+        // their data for the session's questions and for the map's ids.
         let boxes = c.settings.count(
             "box_abundance",
             rules["bonus_boxes"].as_i64().unwrap_or(0),
@@ -810,6 +821,7 @@ impl World {
         ));
     }
 
+    #[allow(dead_code)]
     fn visible_msgs(&mut self, c: &Ctx, now: f64) -> Vec<Msg> {
         self.visible.clear();
         let (hx, hy) = self.hero.pos(now);
@@ -832,19 +844,6 @@ impl World {
     fn view_tick(&mut self, c: &Ctx, now: f64) {
         let (hx, hy) = self.hero.pos(now);
         let mut msgs = Vec::new();
-        let ids: Vec<i64> = self.npcs.keys().copied().collect();
-        for id in ids {
-            let seen = self.visible.contains(&id);
-            let inside = self.in_view(c, &self.npcs[&id], now, hx, hy);
-            if inside && !seen {
-                self.visible.insert(id);
-                let n = self.npcs.get_mut(&id).expect("npc");
-                msgs.extend(Self::show(c, n, now));
-            } else if !inside && seen {
-                self.visible.remove(&id);
-                msgs.push(("ShipRemoveCommand".into(), json!({"userId": id})));
-            }
-        }
         let hashes: Vec<String> = self.items.keys().cloned().collect();
         for h in hashes {
             let seen = self.seen_items.contains(&h);
@@ -863,6 +862,7 @@ impl World {
         self.send(msgs);
     }
 
+    #[allow(dead_code)]
     fn spot_away(&mut self, c: &Ctx, hx: f64, hy: f64) -> (i64, i64) {
         let mut best = None;
         for _ in 0..20 {
@@ -875,6 +875,7 @@ impl World {
         best.expect("spot")
     }
 
+    #[allow(dead_code)]
     fn path_near_zone(&self, x: f64, y: f64, tx: f64, ty: f64) -> bool {
         let (dx, dy) = (tx - x, ty - y);
         let l2 = dx * dx + dy * dy;
@@ -891,6 +892,7 @@ impl World {
     }
 
     /// An alien's wandering (`think`, the wander branch; chasing and firing come with combat).
+    #[allow(dead_code)]
     fn think(&mut self, c: &Ctx, id: i64, now: f64) {
         let n = &self.npcs[&id];
         if now < n.next_think || n.d.get("friendly").is_some_and(lo_core::settings::truthy) {
@@ -961,10 +963,6 @@ impl World {
     /// One step of the loop (0.1 s) (`step`).
     pub fn step(&mut self, c: &Ctx, now: f64) {
         self.view_tick(c, now);
-        let ids: Vec<i64> = self.npcs.keys().copied().collect();
-        for id in ids {
-            self.think(c, id, now);
-        }
         let expired: Vec<String> = self
             .items
             .iter()

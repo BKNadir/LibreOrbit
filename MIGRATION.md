@@ -79,10 +79,14 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   débité, clé stockée, achat silencieux sans uridium) et `Profile::gameplay`. Le `World` de session ne fait encore
   apparaître que des `BONUS_BOX` (`LOOT.spawns` n'est pas branché) : la branche à clé n'est donc pas atteignable par
   le scénario réseau, seulement par les tests de la boutique.
-- [!] **5. IA des aliens** — BLOQUÉ après trois tentatives : (1) `alien.py` fait 956 lignes et 59 fonctions ;
-  (2) aucun module Rust ne le porte (`grep` : seuls des fichiers qui le mentionnent) ; (3) il dépend de `world.py`
-  (import circulaire ligne 87), de `settings`, `map_links`, `map_layout` et `legacy_protocol`, et son intégration exige
-  d'abord la migration de `world.py` dans `lo-world`. `lo-world` ne fait qu'errer et tirer à portée.
+- [x] **5. IA des aliens (noyau solo)** — `lo-world::alien` porte le cœur de `world.py`'s `npc_think` : un alien
+  agressif repère un vaisseau à `npc_notice_distance` × `npc_notice`, le poursuit jusqu'à sa distance de garde
+  (`keep`), et seul un alien engagé tire ; être touché engage un alien non agressif (`npc_retaliating`). La tâche de
+  carte émet elle-même les `ShipCreateCommand`/`MoveCommand`/`ShipRemoveCommand` des aliens, et un alien tué revient
+  après `respawn_sec` × `npc_respawn` avec le même id. Le `World` de session ne simule plus et n'envoie plus ses NPCs
+  (il garde leurs données pour les questions de la session). Tests `map_sim` : poursuite et tir, riposte, respawn.
+  **Reste hors périmètre solo** : le reste d'`alien.py` (invocations, kamikaze, capsules, fuite à bas PV, bots) et les
+  vagues de portes (`n.hunt`, qui demandent `gates.rs`/`arena.py`).
 - [x] **6. Mort et réparation** — les dégâts viennent de `npc.json` (plus de valeur de test) ; `ShipDestroyedCommand` +
   `KillScreenPostCommand`, réparation (PV/bouclier restaurés) et retour en station, testés dans `map_sim` et en réseau.
 - [x] **7. Scénario en Rust** — `crates/lo-testkit/tests/network_scenario.rs` (serveur réel + `lo-probe`) : connexion,

@@ -75,6 +75,11 @@ pub struct MapState {
     pub portals: Vec<Portal>,
     /// Ordered pairs `(a, b)`: `a` sees `b`. Kept so only the changes are sent.
     visible: HashSet<(EntityId, EntityId)>,
+    /// `(player, alien)` pairs whose client already has the alien.
+    alien_visible: HashSet<(PlayerId, EntityId)>,
+    /// Aliens waiting to come back: `(due, id, kind, place)`. The id is reused so the session's alien data still
+    /// answers for it.
+    respawns: Vec<(f64, EntityId, AlienKind, Pos)>,
     next_entity: u64,
 }
 
@@ -95,6 +100,8 @@ impl MapState {
             fired: HashMap::new(),
             portals: Vec::new(),
             visible: HashSet::new(),
+            alien_visible: HashSet::new(),
+            respawns: Vec::new(),
             next_entity: 1,
         }
     }
@@ -241,6 +248,8 @@ impl MapState {
                 mover: Mover::new(pos.x, pos.y),
                 next_think: 0.0,
                 next_shot: 0.0,
+                engaged: None,
+                goal: None,
             },
         );
         id
@@ -258,6 +267,8 @@ impl MapState {
                 mover: Mover::new(pos.x, pos.y),
                 next_think: 0.0,
                 next_shot: 0.0,
+                engaged: None,
+                goal: None,
             },
         );
     }
@@ -454,23 +465,39 @@ impl MapState {
     /// One tick: the aliens move and fire at the ships in range, then who sees whom is updated.
     pub fn step(&mut self, now: f64) {
         self.tick += 1;
-        let ids: Vec<EntityId> = self.aliens.keys().copied().collect();
-        for id in &ids {
-            if let Some(a) = self.aliens.get_mut(id) {
-                a.think(now, &mut self.rng, 20000.0, 20000.0);
-            }
-        }
         let ships: Vec<(PlayerId, EntityId, Pos)> = self
             .ships
             .values()
             .filter(|s| s.alive)
             .map(|s| (s.player, s.id, s.pos(now)))
             .collect();
+        let ship_pos: Vec<(PlayerId, Pos)> = ships.iter().map(|(p, _, pos)| (*p, *pos)).collect();
+        // The aliens whose respawn is due (`respawn_tick`).
+        let due: Vec<(EntityId, AlienKind, Pos)> = self
+            .respawns
+            .iter()
+            .filter(|(t, _, _, _)| *t <= now)
+            .map(|(_, id, kind, pos)| (*id, kind.clone(), *pos))
+            .collect();
+        self.respawns.retain(|(t, _, _, _)| *t > now);
+        for (id, kind, pos) in due {
+            self.respawn_alien(id, kind, pos);
+        }
+        let ids: Vec<EntityId> = self.aliens.keys().copied().collect();
+        let mut moved = HashSet::new();
+        for id in &ids {
+            if let Some(a) = self.aliens.get_mut(id)
+                && a.think(now, &mut self.rng, 20000.0, 20000.0, &ship_pos)
+            {
+                moved.insert(*id);
+            }
+        }
         for id in ids {
             let Some(alien) = self.aliens.get(&id) else {
                 continue;
             };
-            if now < alien.next_shot {
+            // only an alien that noticed the player (or was hit) fires (`npc_think`)
+            if alien.engaged.is_none() || now < alien.next_shot {
                 continue;
             }
             let (apos, damage, range, period) = (
@@ -479,8 +506,10 @@ impl MapState {
                 alien.kind.range.max(1.0),
                 alien.kind.period.max(0.1),
             );
-            let Some((player, ship_id, _)) = ships.iter().find(|(_, id, p)| {
-                self.ships.get(id).is_some_and(|s| s.alive) && p.distance(apos) <= range
+            let Some((player, ship_id, _)) = ships.iter().find(|(p, id, pos)| {
+                Some(*p) == alien.engaged
+                    && self.ships.get(id).is_some_and(|s| s.alive)
+                    && pos.distance(apos) <= range
             }) else {
                 continue;
             };
@@ -516,7 +545,124 @@ impl MapState {
                 );
             }
         }
+        self.refresh_aliens(now, &moved);
         self.refresh_visibility(now);
+    }
+
+    /// Sends the aliens that entered or left a view, and the moves of `moved` (`visible_msgs`/`show`).
+    fn refresh_aliens(&mut self, now: f64, moved: &HashSet<EntityId>) {
+        let ships: Vec<(PlayerId, EntityId, Pos)> = self
+            .ships
+            .values()
+            .filter(|s| s.alive)
+            .map(|s| (s.player, s.id, s.pos(now)))
+            .collect();
+        let mut current = HashSet::new();
+        for (player, ship_id, ship_pos) in &ships {
+            let Some(ship) = self.ships.get(ship_id) else {
+                continue;
+            };
+            for (id, alien) in &self.aliens {
+                let pos = alien.pos(now);
+                if pos.distance(*ship_pos) > self.sight {
+                    continue;
+                }
+                let seen = self.alien_visible.contains(&(*player, *id));
+                current.insert((*player, *id));
+                let mut packets = Vec::new();
+                if !seen {
+                    let mut data = alien.kind.create.clone();
+                    if !data.is_object() {
+                        data = json!({"userId": id.0, "userName": alien.kind.name, "npc": true});
+                    }
+                    data["userId"] = json!(id.0);
+                    data["x"] = json!(pos.x as i64);
+                    data["y"] = json!(pos.y as i64);
+                    packets.push(OutPacket {
+                        class: "ShipCreateCommand",
+                        data,
+                    });
+                    if alien.mover.t1 > now
+                        && let Some((tx, ty, _)) = alien.goal
+                    {
+                        packets.push(OutPacket {
+                            class: "MoveCommand",
+                            data: json!({"userId": id.0, "x": tx as i64, "y": ty as i64,
+                                         "timeToTarget": alien.mover.ms_left(now)}),
+                        });
+                    }
+                } else if moved.contains(id)
+                    && let Some((tx, ty, ms)) = alien.goal
+                {
+                    packets.push(OutPacket {
+                        class: "MoveCommand",
+                        data: json!({"userId": id.0, "x": tx as i64, "y": ty as i64, "timeToTarget": ms}),
+                    });
+                }
+                if !packets.is_empty() {
+                    let _ = ship.out.send(SessionMsg::Packets(packets));
+                }
+            }
+        }
+        let gone: Vec<(PlayerId, EntityId)> =
+            self.alien_visible.difference(&current).copied().collect();
+        for (player, id) in gone {
+            if let Some(ship) = self.ships.values().find(|s| s.player == player) {
+                let _ = ship.out.send(SessionMsg::Packets(vec![OutPacket {
+                    class: "ShipRemoveCommand",
+                    data: json!({"userId": id.0}),
+                }]));
+            }
+        }
+        self.alien_visible = current;
+    }
+
+    /// Removes a dead alien from the other clients that saw it (`kill`: the killer already got `ShipDestroyed`).
+    pub(crate) fn forget_alien(&mut self, id: EntityId, except: PlayerId) {
+        let observers: Vec<PlayerId> = self
+            .alien_visible
+            .iter()
+            .filter(|(_, a)| *a == id)
+            .map(|(p, _)| *p)
+            .collect();
+        for player in observers {
+            if player == except {
+                continue;
+            }
+            if let Some(ship) = self.ships.values().find(|s| s.player == player) {
+                let _ = ship.out.send(SessionMsg::Packets(vec![OutPacket {
+                    class: "ShipRemoveCommand",
+                    data: json!({"userId": id.0}),
+                }]));
+            }
+        }
+        self.alien_visible.retain(|(_, a)| *a != id);
+    }
+
+    /// Queues an alien's return after its death (`respawn_sec`; 0: it does not come back), with the same id.
+    pub(crate) fn schedule_respawn(&mut self, id: EntityId, kind: &AlienKind, pos: Pos, now: f64) {
+        if kind.respawn > 0.0 {
+            self.respawns
+                .push((now + kind.respawn, id, kind.clone(), pos));
+        }
+    }
+
+    /// Puts a dead alien back on the map with its own id.
+    fn respawn_alien(&mut self, id: EntityId, kind: AlienKind, pos: Pos) {
+        self.next_entity = self.next_entity.max(id.0 + 1);
+        self.aliens.insert(
+            id,
+            AlienEntity {
+                id,
+                hp: kind.hp,
+                kind,
+                mover: Mover::new(pos.x, pos.y),
+                next_think: 0.0,
+                next_shot: 0.0,
+                engaged: None,
+                goal: None,
+            },
+        );
     }
 
     /// Sends only the visibility changes since the last call.

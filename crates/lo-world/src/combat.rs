@@ -80,6 +80,8 @@ impl MapState {
         if hp_left > 0 {
             if let Some(a) = self.aliens.get_mut(&target) {
                 a.hp = hp_left;
+                // it answers the one who hit it (`npc_retaliating`)
+                a.engaged = Some(player);
             }
             self.send_packets(player, vec![hit(hp_left, 0)]);
             self.mark_fired(player, weapon, now);
@@ -88,7 +90,10 @@ impl MapState {
         let Some(dead) = self.aliens.remove(&target) else {
             return AttackResult::NoTarget;
         };
+        let dead_pos = dead.pos(now);
         self.mark_fired(player, weapon, now);
+        self.forget_alien(target, player);
+        self.schedule_respawn(target, &dead.kind, dead_pos, now);
         self.events.push(lo_core::GameEvent::Kill {
             by: player,
             victim: lo_core::VictimKind::Alien(dead.kind.name.clone()),

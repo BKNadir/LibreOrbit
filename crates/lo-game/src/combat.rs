@@ -29,6 +29,10 @@ pub struct CombatCfg {
     pub npc_fixed_range: f64,
     /// Seconds between two alien shots (`npc_attack_interval_sec`).
     pub npc_period: f64,
+    /// The distance at which an aggressive alien notices a ship (`npc_notice_distance`).
+    pub npc_notice_distance: f64,
+    /// The seconds before an ordinary alien comes back after death (`respawn_sec`).
+    pub respawn_sec: (f64, f64),
     pub sight_range: f64,
     /// `harvest_distance`: how close the ship must be to take a box or mine an ore.
     pub harvest_distance: f64,
@@ -57,6 +61,16 @@ impl CombatCfg {
             npc_range: f(c, "npc_range", 450.0),
             npc_fixed_range: f(c, "npc_fixed_range", 1000.0),
             npc_period: f(c, "npc_attack_interval_sec", 1.1),
+            npc_notice_distance: f(c, "npc_notice_distance", 1000.0),
+            respawn_sec: c["respawn_sec"]
+                .as_array()
+                .map(|a| {
+                    (
+                        a.first().and_then(Value::as_f64).unwrap_or(12.0),
+                        a.get(1).and_then(Value::as_f64).unwrap_or(25.0),
+                    )
+                })
+                .unwrap_or((12.0, 25.0)),
             sight_range: f(c, "sight_range", 1800.0),
             harvest_distance: f(c, "harvest_distance", 250.0),
             damage_random: dr,

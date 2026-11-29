@@ -5694,6 +5694,31 @@ impl Session {
                             .unwrap_or(0),
                         items: Vec::new(),
                     },
+                    // the packet the map task sends when the alien enters a view
+                    create: w.npc_create(&c, n.id, now).unwrap_or(Value::Null),
+                    aggressive: {
+                        let lv = game.settings.level("npc_aggression");
+                        if lv == 1 {
+                            true
+                        } else if lv == 2 {
+                            false
+                        } else {
+                            n.d.get("aggressive").is_some_and(truthy)
+                        }
+                    },
+                    // wave aliens come from the Galaxy Gates and modes, which are not ported in the solo goal
+                    hunt: false,
+                    notice_distance: n
+                        .d
+                        .get("notice_distance")
+                        .and_then(Value::as_f64)
+                        .unwrap_or(game.combat.npc_notice_distance)
+                        * game.settings.multiplier("npc_notice", None),
+                    keep: self.rng.uniform(90.0, 310.0),
+                    respawn: self
+                        .rng
+                        .uniform(game.combat.respawn_sec.0, game.combat.respawn_sec.1)
+                        * game.settings.multiplier("npc_respawn", None),
                 };
                 let (x, y) = n.mover.pos(now);
                 // Test hook: the scenario script reads the aliens' positions from gs.log.

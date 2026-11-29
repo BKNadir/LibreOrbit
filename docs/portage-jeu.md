@@ -21,7 +21,7 @@
 | Modules de vaisseau (`ship_module.py` → `lo_game::ship_module` : données, modules instables tirés au hasard comme OpenOrbit, liste et choix de connexion, effets lus par l'équipement) | ✅ identique (`tools/ship_module_diff`) ; les requêtes du module viendront avec la boutique, les canons instables (`particle.py`) avec l'étape 9b |
 | P.E.T. à la connexion (`pet.py` → `lo_game::pet` : bouton de réparation, jauge HEAT et son refroidissement) | ✅ identique (`tools/pet_diff`) ; lancer, gears, escorte et hangar viendront avec la boutique et le monde |
 | Connexion (`LoginRequest`) et chargement de la carte (`ReadyRequest`) : paquets de connexion (`lo_game::bundles`) avec les systèmes déjà portés | ✅ branché ; il reste les systèmes non portés (ci-dessous) |
-| Simulation de la carte, combat, systèmes du jeu | à faire |
+| Simulation de la carte (`lo-world`) : aliens (poursuite, agressivité, riposte, vagues, respawn) et leurs paquets, combat, butin, portails ; la session ne possède plus son monde (`lo-net::world_actor`) | ✅ noyau solo ; le reste des systèmes et d'`alien.py` à faire |
 
 Vérification : `tools/game_diff/compare.py` lance `game.py` puis LibreOrbit avec une copie de la même sauvegarde,
 fait jouer le même client scripté (`lo-probe`) et compare les messages reçus et `gs.log`. Aujourd'hui :

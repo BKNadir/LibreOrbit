@@ -65,6 +65,7 @@ async fn solo_scenario() {
             range: 550.0,
             period: 1.0,
             reward: reward.clone(),
+            ..AlienKind::default()
         },
         Pos::new(1550.0, 1000.0),
     );

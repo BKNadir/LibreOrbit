@@ -52,6 +52,185 @@ async fn next_packet(rx: &mut tokio::sync::mpsc::UnboundedReceiver<SessionMsg>) 
     }
 }
 
+fn packet_classes(rx: &mut tokio::sync::mpsc::UnboundedReceiver<SessionMsg>) -> Vec<String> {
+    let mut out = Vec::new();
+    loop {
+        match rx.try_recv() {
+            Ok(SessionMsg::Packets(packets)) => {
+                out.extend(packets.into_iter().map(|p| p.class.to_string()));
+            }
+            Ok(_) => {}
+            Err(_) => break,
+        }
+    }
+    out
+}
+
+#[test]
+fn an_aggressive_alien_chases_and_fires() {
+    use lo_world::{AlienKind, MapState};
+    let mut state = MapState::new(1);
+    state.configure(1800.0, 250.0);
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+    state.join(ship(1, 0.0), tx);
+    let alien = state.spawn_alien(
+        AlienKind {
+            name: "Raider".to_string(),
+            hp: 1000,
+            speed: 100.0,
+            damage: 10,
+            range: 550.0,
+            period: 1.0,
+            aggressive: true,
+            notice_distance: 1000.0,
+            keep: 200.0,
+            ..AlienKind::default()
+        },
+        Pos::new(500.0, 0.0),
+    );
+    state.step(1.0);
+    let classes = packet_classes(&mut rx);
+    assert!(
+        classes.contains(&"ShipCreateCommand".to_string()),
+        "{classes:?}"
+    );
+    assert!(classes.contains(&"MoveCommand".to_string()), "{classes:?}");
+    assert!(
+        classes.contains(&"AttackHitCommand".to_string()),
+        "{classes:?}"
+    );
+    // It closed in towards its firing distance.
+    let pos = state
+        .aliens_in_view(PlayerId(1), 2.0)
+        .into_iter()
+        .find(|(id, _, _)| *id == alien)
+        .map(|(_, p, _)| p);
+    assert!(pos.is_some_and(|p| p.x < 500.0), "{pos:?}");
+}
+
+#[test]
+fn a_non_aggressive_alien_only_answers_when_hit() {
+    use lo_world::{AlienKind, AttackResult, MapState, Weapon};
+    let mut state = MapState::new(1);
+    state.configure(1800.0, 250.0);
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+    state.join(ship(1, 0.0), tx);
+    let alien = state.spawn_alien(
+        AlienKind {
+            name: "Streuner".to_string(),
+            hp: 100,
+            speed: 100.0,
+            damage: 10,
+            range: 550.0,
+            period: 1.0,
+            ..AlienKind::default()
+        },
+        Pos::new(500.0, 0.0),
+    );
+    state.step(1.0);
+    let classes = packet_classes(&mut rx);
+    assert!(classes.contains(&"ShipCreateCommand".to_string()));
+    assert!(
+        !classes.contains(&"AttackHitCommand".to_string()),
+        "{classes:?}"
+    );
+    let weapon = Weapon {
+        damage: 10,
+        range: 700.0,
+        cooldown: 0.1,
+        attack_type: 1,
+    };
+    assert!(matches!(
+        state.attack(PlayerId(1), alien, &weapon, 1.0),
+        AttackResult::Hit { .. }
+    ));
+    packet_classes(&mut rx);
+    state.step(1.0);
+    let classes = packet_classes(&mut rx);
+    assert!(
+        classes.contains(&"AttackHitCommand".to_string()),
+        "{classes:?}"
+    );
+}
+
+#[test]
+fn a_wave_alien_chases_from_any_distance() {
+    use lo_world::{AlienKind, MapState};
+    let mut state = MapState::new(1);
+    state.configure(1800.0, 250.0);
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+    state.join(ship(1, 0.0), tx);
+    let alien = state.spawn_alien(
+        AlienKind {
+            name: "Wave".to_string(),
+            hp: 1000,
+            speed: 100.0,
+            damage: 10,
+            range: 550.0,
+            period: 1.0,
+            hunt: true,
+            keep: 200.0,
+            ..AlienKind::default()
+        },
+        Pos::new(3000.0, 0.0),
+    );
+    state.step(1.0);
+    packet_classes(&mut rx);
+    state.step(20.0);
+    let classes = packet_classes(&mut rx);
+    assert!(
+        classes.contains(&"ShipCreateCommand".to_string()),
+        "{classes:?}"
+    );
+    let pos = state
+        .aliens_in_view(PlayerId(1), 20.0)
+        .into_iter()
+        .find(|(id, _, _)| *id == alien)
+        .map(|(_, p, _)| p);
+    assert!(pos.is_some_and(|p| p.x < 3000.0), "{pos:?}");
+}
+
+#[test]
+fn a_dead_alien_comes_back() {
+    use lo_world::{AlienKind, AttackResult, MapState, Weapon};
+    let mut state = MapState::new(1);
+    state.configure(1800.0, 250.0);
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+    state.join(ship(1, 0.0), tx);
+    let alien = state.spawn_alien(
+        AlienKind {
+            name: "Streuner".to_string(),
+            hp: 10,
+            range: 0.0,
+            period: 1.0,
+            respawn: 5.0,
+            ..AlienKind::default()
+        },
+        Pos::new(100.0, 0.0),
+    );
+    state.step(0.0);
+    packet_classes(&mut rx);
+    let weapon = Weapon {
+        damage: 100,
+        range: 700.0,
+        cooldown: 0.1,
+        attack_type: 1,
+    };
+    assert_eq!(
+        state.attack(PlayerId(1), alien, &weapon, 0.0),
+        AttackResult::Killed { damage: 100 }
+    );
+    packet_classes(&mut rx);
+    assert!(state.aliens_in_view(PlayerId(1), 0.0).is_empty());
+    state.step(5.0);
+    let classes = packet_classes(&mut rx);
+    assert!(
+        classes.contains(&"ShipCreateCommand".to_string()),
+        "{classes:?}"
+    );
+    assert_eq!(state.aliens_in_view(PlayerId(1), 5.0).len(), 1);
+}
+
 #[tokio::test]
 async fn two_players_see_each_other_and_moves_are_relayed() {
     let registry = MapRegistry::new();
@@ -139,6 +318,7 @@ async fn killing_an_alien_rewards_the_killer() {
             range: 550.0,
             period: 1.0,
             reward: reward.clone(),
+            ..AlienKind::default()
         },
         Pos::new(100.0, 0.0),
     );

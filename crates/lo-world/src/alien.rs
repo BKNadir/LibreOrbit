@@ -1,12 +1,14 @@
-//! Aliens: their kinds, their state on a map and their wandering.
+//! Aliens: their kinds, their state on a map, their pursuit and their wandering (`world.py`'s `npc_think`, the
+//! aggressive/notice/keep part; `alien.py`'s abilities come later).
 
 use crate::Pos;
 use crate::mover::Mover;
 use crate::msg::RewardDelta;
-use lo_core::EntityId;
+use lo_core::{EntityId, PlayerId};
+use serde_json::Value;
 
 /// An alien's kind, as the map data describes it.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct AlienKind {
     pub name: String,
     pub hp: i64,
@@ -18,6 +20,19 @@ pub struct AlienKind {
     pub period: f64,
     /// What killing one gives the player.
     pub reward: RewardDelta,
+    /// The client's `ShipCreateCommand` fields, without `x`/`y` (filled in when it enters a view).
+    pub create: Value,
+    /// Chases a ship on its own (`world.py: aggressive`).
+    pub aggressive: bool,
+    /// A wave alien (gate, mode): always after the nearest ship, whatever its aggression and the distance, and it
+    /// does not wander (`world.py: n.hunt`).
+    pub hunt: bool,
+    /// The distance at which it notices a ship (`npc_notice_distance` × `npc_notice`).
+    pub notice_distance: f64,
+    /// The distance it keeps from its target while firing (`n.keep`).
+    pub keep: f64,
+    /// Seconds before it comes back after death (0: it does not respawn).
+    pub respawn: f64,
 }
 
 /// An alien on the map.
@@ -30,6 +45,10 @@ pub struct AlienEntity {
     pub next_think: f64,
     /// When the alien may fire again.
     pub next_shot: f64,
+    /// The ship it is chasing (`world.py: engaged`); set by aggression or by being hit.
+    pub engaged: Option<PlayerId>,
+    /// The destination of its last move and its duration (`MoveCommand.timeToTarget`), 0 when it stands still.
+    pub goal: Option<(f64, f64, i64)>,
 }
 
 impl AlienEntity {
@@ -38,15 +57,101 @@ impl AlienEntity {
         Pos::new(x, y)
     }
 
-    /// `alien.think`: wander to a nearby point every few seconds.
-    pub fn think(&mut self, now: f64, rng: &mut lo_core::Rng, w: f64, h: f64) {
+    /// `alien.think`: chase the ship it noticed (or the one that hit it), else wander to a nearby point every few
+    /// seconds. Returns `true` when it chose a new destination (the map then sends the `MoveCommand`).
+    pub fn think(
+        &mut self,
+        now: f64,
+        rng: &mut lo_core::Rng,
+        w: f64,
+        h: f64,
+        ships: &[(PlayerId, Pos)],
+    ) -> bool {
         if now < self.next_think {
-            return;
+            return false;
         }
-        let (x, y) = self.mover.pos(now);
-        let tx = (x + rng.uniform(-400.0, 400.0)).clamp(0.0, w);
-        let ty = (y + rng.uniform(-400.0, 400.0)).clamp(0.0, h);
-        self.mover.go(tx, ty, self.kind.speed, now, Some((x, y)));
+        let here = self.pos(now);
+        let nearest = ships
+            .iter()
+            .min_by(|a, b| a.1.distance(here).total_cmp(&b.1.distance(here)));
+        // The target: the ship it chases, or an aggressive alien's nearest ship within its notice distance.
+        let mut target = self
+            .engaged
+            .and_then(|p| ships.iter().find(|(q, _)| *q == p).map(|(_, pos)| *pos));
+        if self.kind.hunt {
+            // a wave alien goes after the nearest ship, wherever it is
+            match nearest {
+                Some((player, pos)) => {
+                    self.engaged = Some(*player);
+                    target = Some(*pos);
+                }
+                None => {
+                    self.next_think = now + 1.0;
+                    self.goal = None;
+                    return false;
+                }
+            }
+        }
+        if target.is_none()
+            && self.kind.aggressive
+            && let Some((player, pos)) = nearest
+            && pos.distance(here) <= self.kind.notice_distance
+        {
+            self.engaged = Some(*player);
+            target = Some(*pos);
+        }
+        if let Some(ship) = target {
+            let d = ship.distance(here);
+            if d > 2500.0 && !self.kind.hunt {
+                // the player fled: let go of the chase (`disengage`); a wave alien never does
+                self.engaged = None;
+            } else {
+                let keep = self.kind.keep.max(1.0);
+                let near = keep + 150.0;
+                if d > near && d > 0.0 {
+                    if self.kind.speed <= 0.0 {
+                        // immobile (Cubikon, Behemoth): it fires from where it stands
+                        self.next_think = now + 1.0;
+                        self.goal = None;
+                        return false;
+                    }
+                    let (ux, uy) = ((here.x - ship.x) / d, (here.y - ship.y) / d);
+                    let tx = (ship.x + ux * keep).clamp(300.0, w - 300.0);
+                    let ty = (ship.y + uy * keep).clamp(300.0, h - 300.0);
+                    let ms = self.mover.go(
+                        tx,
+                        ty,
+                        self.kind.speed.max(1.0),
+                        now,
+                        Some((here.x, here.y)),
+                    );
+                    self.next_think = now + 1.0;
+                    self.goal = Some((tx, ty, ms));
+                    return true;
+                }
+                // in position: fire (the map's shot loop), do not wander away
+                self.next_think = now + 1.0;
+                self.goal = None;
+                return false;
+            }
+        }
+        // Wander: a nearby point every few seconds (`think`, the wander branch).
+        if self.kind.speed <= 0.0 {
+            self.next_think = now + 3600.0;
+            self.goal = None;
+            return false;
+        }
+        let tx = (here.x + rng.uniform(-400.0, 400.0)).clamp(300.0, w - 300.0);
+        let ty = (here.y + rng.uniform(-400.0, 400.0)).clamp(300.0, h - 300.0);
+        let ms = self.mover.go(
+            tx,
+            ty,
+            self.kind.speed.max(1.0),
+            now,
+            Some((here.x, here.y)),
+        );
         self.next_think = now + rng.uniform(2.0, 6.0);
+        self.goal = Some((tx, ty, ms));
+        true
     }
 }
