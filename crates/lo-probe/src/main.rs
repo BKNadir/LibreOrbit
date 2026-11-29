@@ -214,8 +214,8 @@ fn main() {
                 let deadline = Instant::now() + Duration::from_secs_f64(secs);
                 let mut item: Option<(String, bool, i64, i64)> = None;
                 let mut done = false;
-                let mut last_move = Instant::now() - Duration::from_secs(10);
-                let mut angle = 0.0f64;
+                // No collectable in view: sweep the standard map on a grid (the same as the hunt).
+                let mut sweep = 0i64;
                 while Instant::now() < deadline && !done {
                     for (name, f) in p.read(Some(Duration::from_millis(250))) {
                         let hash = f.get("hash").and_then(|v| v.as_str()).map(str::to_string);
@@ -263,12 +263,9 @@ fn main() {
                         } else {
                             p.send(Struct::new("HarvestRequest").with("itemHash", hash.as_str()));
                         }
-                    } else if last_move.elapsed() > Duration::from_secs(3) {
-                        last_move = Instant::now();
-                        angle += std::f64::consts::FRAC_PI_2;
-                        let (dx, dy) =
-                            ((angle.cos() * 3000.0) as i64, (angle.sin() * 3000.0) as i64);
-                        let (tx, ty) = (p.pos.0 + dx, p.pos.1 + dy);
+                    } else {
+                        let (tx, ty) = (1500 + (sweep % 9) * 2200, 1500 + ((sweep / 9) % 6) * 2200);
+                        sweep += 1;
                         p.send(
                             Struct::new("MoveRequest")
                                 .with("positionX", p.pos.0)

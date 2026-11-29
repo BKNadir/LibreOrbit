@@ -141,9 +141,12 @@ Source : vault Obsidian, notes « Données du client … » (client extrait ; `m
   3 cartes home 1-1/2-1/3-1). 182 entrées PNJ client ; le fork en ajoute pour les événements et les modes.
 - **Types de PNJ** : les 70 types des règles de carte sont des ids `lib_ships` valides ; `ShipCreateCommand.typeId =
   tip` est correct, y compris `152`/`153` (modèles « streuner soldier » / « streuner specialist » ; `84` est le
-  Streuner de base). Les deux espaces (spacemap `<npc id>` et `lib_ships`) ne sont pas confondus.
-- **Textes** : les 12 clés émises par le serveur sont dans les 5 515 clés `flashres` du client, donc restent
-  `0|A|STM|…` (jamais `0|A|CSTM|…`). Formats confirmés : `jumplevelfalse|%!|N`,
+  Streuner de base). Les deux espaces (spacemap `<npc id>` et `lib_ships`) ne sont pas confondus. La liste des **344
+  ids `lib_ships`** du client (340 uniques + les assets à ids multiples 149/150/152/153) est dans
+  `crates/lo-game/tests/fixtures/lib_ships_ids.json` ; le test refuse tout tip de carte qui n'en ferait pas partie.
+- **Textes** : les **22** clés de la note client (les 12 émises par le serveur + les 10 conditionnelles ou côté
+  client) sont dans les 5 515 clés `flashres`, donc restent `0|A|STM|…` (jamais `0|A|CSTM|…`). Formats confirmés :
+  `jumplevelfalse|%!|N`,
   `msg_infiltration_spawned_map_single|%MAP%|<map>`, `msg_equip_ready/not_ready` via `0|n|MSG|3|2|<clé>|`.
   `jumpgate_failed_pvp_map` n'est pas déclenchable en solo (aucun autre pilote ; le verrou PvP des 4-X viendra avec le
   PvP). Les textes `msg_booty-key-green_auto_purchased`, `_received_p/_s` et `msg_infiltration_spawned_map_multi` ne
