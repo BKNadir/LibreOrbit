@@ -5645,7 +5645,7 @@ impl Session {
                 Some(&game.cal),
             )
         };
-        self.send_plain(stats_msgs);
+        let _ = self.write(game.encode_msgs(stats_msgs));
         let msgs = w.take(now);
         if !msgs.is_empty() {
             let _ = self.write(game.encode_msgs(msgs));
