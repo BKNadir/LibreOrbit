@@ -109,11 +109,16 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   quêtes avec `quest_tracker`, et `event_maps::specs` alimente `tips::event_tips`. Restent hors de ce chemin : l'appel
   d'achievement et le jeton d'Armurerie à la fin d'une quête Season, et la récursion « N quêtes Battle Pass » (sans
   effet sur le `ready`).
-  **Ce 0 dépend du calendrier des événements** : quand l'événement Infiltration est ouvert, OpenOrbit envoie en plus
-  `InfiltrationStatusCommand` et le `LegacyModule` `msg_infiltration_spawned_map_single|%MAP%|1-5` (2 messages,
-  2 lignes de log). `infiltration.py` n'est pas porté : `game_diff` montre alors 5 différences (384/382), mesurées
-  après coup et non normalisées. Le 0 a été obtenu pendant une fenêtre inactive ; le 0 « à tout instant » exige de
-  porter les systèmes d'événements, pas seulement leur état au repos.
+  **Ce 0 tient aussi avec Infiltration ouvert** depuis le port de `infiltration.py` (voir l'item 9) ; la carte de la
+  manche est tirée au hasard (`random.choice` / `Rng`), donc `game_diff` la compare par forme
+  (`msg_infiltration_spawned_map_single|%MAP%|<map>` et la ligne de log), comme les positions de minerais ; c'est
+  documenté dans `tools/game_diff/compare.py`, pas masqué.
+- [~] **9. Infiltration** — `lo-game::infiltration` porte l'état de manche (`extra_events.json`) : classes X-2..X-8,
+  équipe de 6, 600 s, créneaux 19-22 h, boss caché 25 %, scores par période du profil, statut, score de faction,
+  fin/échappement, tick de 1 s branché dans la session. `game_diff version,login,ready` : **384/384, 23 lignes,
+  0 différence** quand l'événement est ouvert. **Reste** : poser les commandos sur la carte quand le joueur est sur
+  la carte de la manche (cachés/passifs, révélation au tir, récompense ×2), compter leurs morts
+  (`SessionMsg::AlienKilled`) et les retirer à l'échappement (`MapCmd::RemoveAlien`).
 
 Ensuite, hors jalon, dans l'ordre de la note : P.E.T. en jeu, panneau, client, modules restants par famille, tchat
 complet, bots.

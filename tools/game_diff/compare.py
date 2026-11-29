@@ -127,6 +127,13 @@ def run(kind, base):
         except subprocess.TimeoutExpired:
             p.kill()
     msgs = [json.loads(l) for l in open(out, encoding='utf8')]
+    # The Infiltration team's map is drawn at random (`infiltration.py`'s `random.choice`; LibreOrbit's seeded
+    # `Rng`): like the ore clusters' positions it is a random value, so the map name is compared by shape only.
+    for m in msgs:
+        f = m.get('fields')
+        if isinstance(f, dict) and isinstance(f.get('message'), str):
+            f['message'] = re.sub(
+                r"(msg_infiltration_spawned_map_single\|%MAP%\|)\S+", r"\1<map>", f['message'])
     lines = []
     for l in open(os.path.join(logs, 'gs.log'), encoding='utf8').read().splitlines():
         l = l[9:] if re.match(r'\d\d:\d\d:\d\d ', l) else l
@@ -136,6 +143,7 @@ def run(kind, base):
         # The ore clusters' positions are drawn at random on each start: they are a random value, like the
         # clock counters below (compared by the shapes, not by the coordinates).
         l = re.sub(r"ore clusters: .*", "ore clusters: <positions>", l)
+        l = re.sub(r"(Infiltration: commando team )\S+( \()", r"\1<map>\2", l)
         lines.append(l)
     shutil.rmtree(tmp, ignore_errors=True) if not KEEP else print('kept: %s' % tmp)
     return msgs, lines

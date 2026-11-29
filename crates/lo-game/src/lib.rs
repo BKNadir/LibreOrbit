@@ -41,6 +41,7 @@ pub mod fiesta;
 pub mod gates;
 pub mod gm_console;
 pub mod group;
+pub mod infiltration;
 pub mod inventory;
 pub mod items;
 pub mod lasers;

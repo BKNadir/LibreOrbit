@@ -174,6 +174,8 @@ pub struct Game {
     pub achievement: Arc<achievement::Achievement>,
     /// Event systems outside their events (`galaxy_trek.py`, `urgent_quests.py`, `ship_warp.py`, `nova.py`, `qfc.py`).
     pub event_systems: event_systems::EventSystems,
+    /// `extra_events.json`'s `infiltration` block; each session owns its round state.
+    pub infiltration: Value,
     /// Event points and their end-of-event rewards (`event_points.py`).
     pub event_points: std::sync::Mutex<event_points::EventPoints>,
     /// The currencies and CPUs cleaned up when an event ends (`event_end.py`).
@@ -249,6 +251,10 @@ impl Game {
         let battle_pass = battle_pass::BattlePass::load(&data)?;
         let achievement = achievement::Achievement::load(&data)?;
         let event_systems = event_systems::EventSystems::load(&data)?;
+        let infiltration = data
+            .raw("extra_events.json")
+            .map(|v| v["infiltration"].clone())
+            .unwrap_or(Value::Null);
         let event_points = std::sync::Mutex::new(event_points::EventPoints::load(&data)?);
         let event_end = event_end::EventEnd::load(&data)?;
         let monthly = std::sync::Mutex::new(monthly_rankings::MonthlyRankings::new());
@@ -329,6 +335,7 @@ impl Game {
             event_systems,
             event_points,
             event_end,
+            infiltration,
             monthly,
             return_pass,
             gm_console,
@@ -570,6 +577,8 @@ struct Session {
     map: Option<MapLink>,
     /// The alien the lasers keep firing at (`laser_start` / the 1.1 s salvo).
     attack: Arc<Mutex<Option<AttackTarget>>>,
+    /// The session's Infiltration round and scores (`infiltration.py`).
+    infiltration: Arc<Mutex<infiltration::Infiltration>>,
     /// The ship's recalculated values (`shop.apply_stats`) held until the ready notices are sent, as OpenOrbit sends
     /// them on the world's first tick, after `check_gates`.
     deferred_stats: Option<Vec<u8>>,
@@ -607,6 +616,9 @@ impl Session {
                 }
             }
         });
+        let infiltration = Arc::new(Mutex::new(infiltration::Infiltration::new(
+            game.infiltration.clone(),
+        )));
         Session {
             game,
             rd,
@@ -632,6 +644,7 @@ impl Session {
             rzone_queued: false,
             map: None,
             attack: Arc::new(Mutex::new(None)),
+            infiltration,
             deferred_stats: None,
         }
     }
@@ -6227,6 +6240,50 @@ impl Session {
                 };
                 if !msgs.is_empty() && auction_tx.send(auction_game.encode_msgs(msgs)).is_err() {
                     break;
+                }
+            }
+        });
+        // game.py's tick: the extra events every second (Infiltration's evening rounds).
+        let inf = self.infiltration.clone();
+        let inf_game = game.clone();
+        let inf_tx = self.tx.clone();
+        let inf_alive = self.alive.clone();
+        tokio::spawn(async move {
+            let mut timer = tokio::time::interval_at(
+                tokio::time::Instant::now() + std::time::Duration::from_millis(250),
+                std::time::Duration::from_secs(1),
+            );
+            timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+            let mut rng = Random::default();
+            while inf_alive.load(std::sync::atomic::Ordering::SeqCst) {
+                timer.tick().await;
+                let now = lo_core::pytime::now();
+                let log = |s: &str| inf_game.log(s);
+                let msgs = {
+                    let mut p = inf_game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let faction = p.d["pilot"]
+                        .get("factionId")
+                        .and_then(Value::as_i64)
+                        .unwrap_or(2);
+                    let mut inf = inf.lock().unwrap_or_else(|e| e.into_inner());
+                    inf.tick(
+                        now,
+                        &inf_game.cal,
+                        &inf_game.links,
+                        faction,
+                        &mut p,
+                        &mut rng,
+                        &log,
+                    )
+                };
+                if !msgs.is_empty() {
+                    inf_game.log(&format!(
+                        "-> event: time ({} messages, at end of step)",
+                        msgs.len()
+                    ));
+                    if inf_tx.send(inf_game.encode_msgs(msgs)).is_err() {
+                        break;
+                    }
                 }
             }
         });
