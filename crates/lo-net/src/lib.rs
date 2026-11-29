@@ -6116,24 +6116,6 @@ impl Session {
         Ok(())
     }
 
-    /// Sends messages logged one by one, as `send(msgs)` does in `game.py`.
-    fn send_plain(&mut self, msgs: Vec<Msg>) {
-        if msgs.is_empty() {
-            return;
-        }
-        let data = self.game.encode_msgs(msgs.clone());
-        let _ = self.write(data);
-        for (name, f) in &msgs {
-            let mut s = match Struct::from_json(f, Some(name)) {
-                Ok(s) => s,
-                Err(_) => continue,
-            };
-            s.class = name.clone();
-            self.game
-                .log(&format!("-> {} {}", name, fmt(&s, true, 160)));
-        }
-    }
-
     /// Sends without a log line (`send(msgs, quiet=True)`).
     fn send_quiet(&mut self, msgs: Vec<Msg>) -> std::io::Result<()> {
         if msgs.is_empty() {
