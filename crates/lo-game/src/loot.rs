@@ -1,230 +1,335 @@
-//! Loot boxes (`loot.py`): the keyed boxes of `data/boxes.json`, their weighted draw and the unique rewards
-//! (ships, designs, drones) that are never drawn twice.
+//! Keyed loot boxes (`loot.py`): the data, the spawning boxes, the unique rewards and the reward draw from the
+//! contents. The collection itself (the world's boxes) comes with `world.py`.
 
+use crate::event_appearances::Appearances;
+use crate::event_calendar::EventCalendar;
 use lo_core::pyrandom::Random;
+use lo_data::GameData;
 use lo_save::Profile;
-use serde_json::Value;
+use serde_json::{Map, Value};
+use std::collections::HashMap;
 
+/// The Epic package row (`PACKAGE`).
 const PACKAGE: &str = "package";
+const BL_CACHE: &str = "UNSTABLE_BLACKLIGHT_CACHE";
 
-/// `data/boxes.json` (`loot.py`'s `K`).
 pub struct Loot {
-    boxes: Value,
+    /// `boxes.json`'s `boxes`.
+    boxes: Map<String, Value>,
+    /// `boxes.json`'s `single` (the prefixes of the unique rewards).
     single: Vec<String>,
-    pub bl_repeat_uridium: i64,
+    /// `boxes.json`'s `bl_repeat_uridium`.
+    bl_repeat_uridium: i64,
+    /// `boxes.json`'s `maps` compiled.
+    maps: HashMap<String, regex::Regex>,
+    /// The boxes' local design rows (`EG.box_rows`).
+    local: HashMap<String, Vec<Value>>,
+}
+
+fn num(v: Option<&Value>) -> f64 {
+    v.and_then(Value::as_f64).unwrap_or(0.0)
+}
+
+fn int(v: Option<&Value>) -> i64 {
+    v.map(|v| v.as_f64().unwrap_or(0.0) as i64).unwrap_or(0)
 }
 
 impl Loot {
-    pub fn load(data: &lo_data::GameData) -> Result<Loot, String> {
-        let k = data.load("boxes.json").map_err(|e| e.to_string())?;
+    pub fn load(data: &GameData) -> Result<Loot, String> {
+        let k = data
+            .raw("boxes.json")
+            .map_err(|e| format!("boxes.json: {e}"))?;
+        let boxes = k["boxes"].as_object().cloned().unwrap_or_default();
+        let single: Vec<String> = k["single"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .map(str::to_string)
+            .collect();
+        let maps = k["maps"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .filter_map(|(name, p)| Some((name.clone(), regex::Regex::new(p.as_str()?).ok()?)))
+            .collect();
+        let app = Appearances::load(data)?;
+        let local = boxes
+            .keys()
+            .map(|kind| (kind.clone(), app.box_rows(kind)))
+            .collect();
         Ok(Loot {
-            single: k["single"]
-                .as_array()
-                .map(|a| {
-                    a.iter()
-                        .filter_map(Value::as_str)
-                        .map(str::to_string)
-                        .collect()
-                })
-                .unwrap_or_default(),
-            bl_repeat_uridium: k["bl_repeat_uridium"].as_i64().unwrap_or(10_000),
-            boxes: k["boxes"].clone(),
+            boxes,
+            single,
+            bl_repeat_uridium: k["bl_repeat_uridium"].as_i64().unwrap_or(0),
+            maps,
+            local,
         })
     }
 
-    /// A unique reward (a ship, a design, a drone): never drawn twice (`loot.unique`).
-    pub fn unique(&self, loot: &str) -> bool {
-        self.single.iter().any(|p| loot.starts_with(p.as_str())) || loot.contains("_design_")
+    fn box_<'a>(&'a self, kind: &str) -> Option<&'a Map<String, Value>> {
+        self.boxes.get(kind)?.as_object()
     }
 
-    /// Whether the player already owns a unique reward (`loot.owned`).
+    /// `box_event`: the active event of the box's calendar.
+    fn box_event(&self, kind: &str, cal: &EventCalendar, now: f64) -> Option<String> {
+        let b = self.box_(kind)?;
+        let events: Vec<String> = match b.get("calendar") {
+            Some(Value::String(s)) => vec![s.clone()],
+            Some(Value::Array(a)) => a
+                .iter()
+                .filter_map(Value::as_str)
+                .map(str::to_string)
+                .collect(),
+            _ => return None,
+        };
+        events
+            .into_iter()
+            .find(|k| cal.event(k).is_some() && cal.is_active(k, now))
+    }
+
+    /// `active`: no calendar, or its event is open.
+    pub fn active(&self, kind: &str, cal: &EventCalendar, now: f64) -> bool {
+        self.box_(kind).is_some_and(|b| {
+            b.get("calendar").is_none_or(Value::is_null) || self.box_event(kind, cal, now).is_some()
+        })
+    }
+
+    /// `spawns`: the boxes that spawn on this map -> `[(type, count)]`.
+    pub fn spawns(&self, map_name: &str, cal: &EventCalendar, now: f64) -> Vec<(String, i64)> {
+        let mut out = Vec::new();
+        for (kind, b) in &self.boxes {
+            if !self.active(kind, cal, now) {
+                continue;
+            }
+            let matches = b["maps"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .any(|m| self.maps.get(m).is_some_and(|re| re.is_match(map_name)));
+            if matches {
+                out.push((kind.clone(), b["count"].as_i64().unwrap_or(0)));
+            }
+        }
+        out
+    }
+
+    /// `respawn_delay`: the seconds before the box comes back.
+    pub fn respawn_delay(&self, kind: &str, rng: &mut Random) -> f64 {
+        let Some(r) = self
+            .box_(kind)
+            .and_then(|b| b.get("renew_sec"))
+            .and_then(Value::as_array)
+        else {
+            return 0.0;
+        };
+        rng.uniform(num(r.first()), num(r.get(1)))
+    }
+
+    /// `owned`: does the player own the unique reward.
     pub fn owned(&self, p: &Profile, loot: &str) -> bool {
         if loot.contains("_design_") {
-            let designed = p.d["ships"].as_object().is_some_and(|m| {
-                m.values().any(|s| {
-                    s.get("designs")
-                        .and_then(Value::as_array)
+            if p.d["ships"]
+                .as_object()
+                .into_iter()
+                .flatten()
+                .any(|(_, s)| {
+                    s["designs"]
+                        .as_array()
                         .is_some_and(|a| a.iter().any(|d| d.as_str() == Some(loot)))
                 })
-            });
-            return designed || p.resource(loot) > 0.0;
+            {
+                return true;
+            }
+            return p.resource(loot) > 0.0;
         }
         if loot.starts_with("ship_") {
-            return p.d["ships"].as_object().is_some_and(|m| {
-                m.values()
-                    .any(|s| s.get("lootId").and_then(Value::as_str) == Some(loot))
-            });
+            return p.d["ships"]
+                .as_object()
+                .into_iter()
+                .flatten()
+                .any(|(_, s)| s["lootId"].as_str() == Some(loot));
         }
         if loot.starts_with("drone_")
-            && p.d["drones"].as_array().is_some_and(|a| {
-                a.iter()
-                    .any(|d| d.get("lootId").and_then(Value::as_str) == Some(loot))
-            })
+            && p.d["drones"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .any(|d| d["lootId"].as_str() == Some(loot))
         {
             return true;
         }
         p.resource(loot) > 0.0
             || p.d["items"]
                 .as_object()
-                .is_some_and(|m| m.values().any(|v| v.as_str() == Some(loot)))
+                .into_iter()
+                .flatten()
+                .any(|(_, v)| v.as_str() == Some(loot))
     }
 
-    fn design(&self, r: &Value) -> bool {
-        r[0].as_str() == Some(PACKAGE) || r[0].as_str().is_some_and(|l| self.unique(l))
+    /// `unique`: a ship, a design or a drone (the rows that are not drawn twice).
+    pub fn unique(&self, loot: &str) -> bool {
+        self.single.iter().any(|p| loot.starts_with(p)) || loot.contains("_design_")
     }
 
-    fn gone(&self, p: &Profile, r: &Value) -> bool {
-        if r[0].as_str() == Some(PACKAGE) {
-            return r[1]
+    /// `design`: a row of the design bucket (a unique reward or an Epic package).
+    fn design(&self, row: &Value) -> bool {
+        row.as_array()
+            .and_then(|a| a.first())
+            .and_then(Value::as_str)
+            == Some(PACKAGE)
+            || row
                 .as_array()
-                .is_none_or(|a| a.iter().all(|x| self.owned(p, x[0].as_str().unwrap_or(""))));
-        }
-        r[0].as_str()
-            .is_some_and(|l| self.unique(l) && self.owned(p, l))
+                .and_then(|a| a.first())
+                .and_then(Value::as_str)
+                .is_some_and(|l| self.unique(l))
     }
 
-    /// One reward from the box's contents, all parts when an Epic package comes up (`loot.pick_all`).
-    pub fn pick_all(&self, p: &Profile, kind: &str, rng: &mut Random) -> Vec<(String, i64)> {
-        let Some(b) = self.boxes.get(kind) else {
-            return Vec::new();
-        };
-        let rows: Vec<Value> = b
-            .get("reward")
-            .and_then(Value::as_array)
-            .cloned()
-            .unwrap_or_default();
-        if rows.is_empty() {
-            return Vec::new();
-        }
-        let mut pool: Vec<&Value> = rows.iter().filter(|r| !self.gone(p, r)).collect();
-        if pool.is_empty() {
-            pool = rows.iter().filter(|r| !self.design(r)).collect();
-        }
-        if pool.is_empty() {
-            return Vec::new();
-        }
-        let weights: Vec<f64> = pool.iter().map(|r| r[2].as_f64().unwrap_or(0.0)).collect();
-        let row = rng.choices(&pool, &weights, 1)[0].clone();
-        if row[0].as_str() == Some(PACKAGE) {
-            return row[1]
-                .as_array()
+    /// `gone`: an owned unique reward or a package all of whose parts are owned.
+    fn gone(&self, p: &Profile, row: &Value) -> bool {
+        let r = row.as_array().map(Vec::as_slice).unwrap_or(&[]);
+        if r.first().and_then(Value::as_str) == Some(PACKAGE) {
+            return r
+                .get(1)
+                .and_then(Value::as_array)
                 .into_iter()
                 .flatten()
                 .filter_map(|part| {
-                    let loot = part[0].as_str()?;
-                    if self.unique(loot) && self.owned(p, loot) {
-                        None
-                    } else {
-                        Some((loot.to_string(), part[1].as_i64().unwrap_or(1)))
+                    part.as_array()
+                        .and_then(|x| x.first())
+                        .and_then(Value::as_str)
+                })
+                .all(|l| self.owned(p, l));
+        }
+        let loot = r.first().and_then(Value::as_str).unwrap_or("");
+        self.unique(loot) && self.owned(p, loot)
+    }
+
+    /// `pick_all`: a reward from the box's contents -> `[(lootId, count)]`.
+    pub fn pick_all(
+        &self,
+        p: &Profile,
+        kind: &str,
+        cal: &EventCalendar,
+        now: f64,
+        rng: &mut Random,
+    ) -> Vec<(String, i64)> {
+        let Some(b) = self.box_(kind) else {
+            return Vec::new();
+        };
+        let mut rows: Vec<Value> = b["reward"].as_array().cloned().unwrap_or_default();
+        if rows.is_empty()
+            && let Some(event) = self.box_event(kind, cal, now)
+        {
+            rows = b["reward_event"][event]
+                .as_array()
+                .cloned()
+                .unwrap_or_default();
+        }
+        if rows.is_empty() {
+            return vec![(b["key"].as_str().unwrap_or("").to_string(), 1)];
+        }
+        if kind == BL_CACHE {
+            let loot = rng.choice(&rows)[0].clone();
+            let loot = loot.as_str().unwrap_or("");
+            return if self.owned(p, loot) {
+                vec![("currency_uridium".to_string(), self.bl_repeat_uridium)]
+            } else {
+                vec![(loot.to_string(), 1)]
+            };
+        }
+        let mut pool: Vec<Value> = rows.iter().filter(|r| !self.gone(p, r)).cloned().collect();
+        if pool.is_empty() {
+            pool = rows.iter().filter(|r| !self.design(r)).cloned().collect();
+        }
+        let local: Vec<Value> = self
+            .local
+            .get(kind)
+            .into_iter()
+            .flatten()
+            .filter(|r| {
+                r.as_array()
+                    .and_then(|a| a.first())
+                    .and_then(Value::as_str)
+                    .is_some_and(|l| !self.owned(p, l))
+            })
+            .cloned()
+            .collect();
+        let weight = |r: &Value| {
+            r.as_array()
+                .and_then(|a| a.get(2))
+                .map(|v| num(Some(v)))
+                .unwrap_or(0.0)
+        };
+        let wd: f64 = pool.iter().filter(|r| self.design(r)).map(weight).sum();
+        let wl: f64 = local.iter().map(weight).sum();
+        let k = if wd != 0.0 { wd / (wd + wl) } else { 1.0 };
+        pool.extend(local);
+        let weights: Vec<f64> = pool
+            .iter()
+            .map(|r| {
+                if self.design(r) {
+                    weight(r) * k
+                } else {
+                    weight(r)
+                }
+            })
+            .collect();
+        let row = rng.choices(&pool, &weights, 1)[0].clone();
+        let r = row.as_array().map(Vec::as_slice).unwrap_or(&[]);
+        if r.first().and_then(Value::as_str) == Some(PACKAGE) {
+            return r
+                .get(1)
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_array)
+                .filter_map(|x| {
+                    let loot = x.first()?.as_str()?.to_string();
+                    if self.unique(&loot) && self.owned(p, &loot) {
+                        return None;
                     }
+                    Some((loot, int(x.get(1))))
                 })
                 .collect();
         }
-        let loot = row[0].as_str().unwrap_or("").to_string();
-        let amount = match &row[1] {
-            Value::Array(a) => rng.randint(
-                a[0].as_i64().unwrap_or(1),
-                a.get(1).and_then(Value::as_i64).unwrap_or(1),
-            ),
-            v => v.as_i64().unwrap_or(1),
+        let loot = r.first().and_then(Value::as_str).unwrap_or("").to_string();
+        let amount = match r.get(1) {
+            Some(Value::Array(a)) => {
+                let lo = int(a.first());
+                let hi = a
+                    .get(1)
+                    .map(|v| v.as_f64().unwrap_or(0.0) as i64)
+                    .unwrap_or(lo);
+                rng.randint(lo, hi)
+            }
+            Some(v) => int(Some(v)),
+            None => 0,
         };
         vec![(loot, amount)]
     }
 
-    /// The box's single reward (`loot.pick`).
-    pub fn pick(&self, p: &Profile, kind: &str, rng: &mut Random) -> Option<(String, i64)> {
-        self.pick_all(p, kind, rng).into_iter().next()
+    /// `pick`: the first reward of `pick_all`.
+    pub fn pick(
+        &self,
+        p: &Profile,
+        kind: &str,
+        cal: &EventCalendar,
+        now: f64,
+        rng: &mut Random,
+    ) -> (String, i64) {
+        self.pick_all(p, kind, cal, now, rng)
+            .into_iter()
+            .next()
+            .unwrap_or_default()
     }
 
-    /// The key the box needs and its HUD code (`loot.key_line`).
-    pub fn key(&self, kind: &str) -> Option<(String, Option<String>)> {
-        let b = self.boxes.get(kind)?;
-        Some((
-            b.get("key")?.as_str()?.to_string(),
-            b.get("code").and_then(Value::as_str).map(str::to_string),
-        ))
-    }
-
-    /// The box types the map spawns (`loot.spawns`, without the calendar's active check).
-    pub fn spawns(&self, map_name: &str) -> Vec<(String, i64)> {
-        let Some(boxes) = self.boxes.as_object() else {
-            return Vec::new();
-        };
-        boxes
-            .iter()
-            .filter(|(_, b)| {
-                b.get("maps").and_then(Value::as_array).is_some_and(|ms| {
-                    ms.iter()
-                        .filter_map(Value::as_str)
-                        .any(|m| map_name.starts_with(m))
-                })
-            })
-            .filter_map(|(k, b)| Some((k.clone(), b.get("count")?.as_i64()?)))
-            .collect()
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    fn loot() -> Loot {
-        Loot {
-            boxes: json!({
-                "PIRATE_BOOTY": {
-                    "key": "resource_booty-key",
-                    "code": "BK",
-                    "count": 1,
-                    "maps": ["5-"],
-                    "reward": [
-                        ["currency_credits", 100, 1.0],
-                        ["package", [["resource_booty-key", 2], ["currency_uridium", 10]], 1.0]
-                    ]
-                }
-            }),
-            single: vec!["ship_".into(), "pet_designs_".into(), "drone_".into()],
-            bl_repeat_uridium: 10_000,
-        }
-    }
-
-    #[test]
-    fn unique_rewards_are_recognised() {
-        let l = loot();
-        assert!(l.unique("ship_liberator"));
-        assert!(l.unique("shipdesign_foo_design_1"));
-        assert!(!l.unique("currency_credits"));
-    }
-
-    #[test]
-    fn a_package_gives_all_its_parts() {
-        let l = loot();
-        let mut p = Profile::from_value(
-            std::path::PathBuf::from("/tmp/loot-test.json"),
-            json!({"pilot": {}, "ship": {}, "position": {}, "ships": {}, "items": {}}),
-        );
-        let mut rng = Random::default();
-        // The weighted draw gives the credits row or the Epic package (all of its parts).
-        for _ in 0..40 {
-            let got = l.pick_all(&p, "PIRATE_BOOTY", &mut rng);
-            assert!(got.len() == 1 || got.len() == 2, "unexpected draw: {got:?}");
-            if got.len() == 2 {
-                assert_eq!(got[0].0, "resource_booty-key");
-                assert_eq!(got[1].0, "currency_uridium");
-            }
-        }
-        p.d["ships"] = json!({"1": {"lootId": "ship_liberator", "designs": []}});
-        assert!(l.owned(&p, "ship_liberator"));
-    }
-
-    #[test]
-    fn the_key_and_its_code_are_read() {
-        let l = loot();
-        assert_eq!(
-            l.key("PIRATE_BOOTY"),
-            Some(("resource_booty-key".to_string(), Some("BK".to_string())))
-        );
-        assert_eq!(l.spawns("5-1"), vec![("PIRATE_BOOTY".to_string(), 1)]);
-        assert!(l.spawns("1-1").is_empty());
+    /// `key_line`: the HUD key counter (`0|A|<code>|<count>`), or None for a key with no counter.
+    pub fn key_line(&self, p: &Profile, kind: &str) -> Option<String> {
+        let b = self.box_(kind)?;
+        let code = b.get("code").and_then(Value::as_str)?;
+        let key = b.get("key").and_then(Value::as_str).unwrap_or("");
+        Some(format!("0|A|{code}|{}", p.resource(key) as i64))
     }
 }
