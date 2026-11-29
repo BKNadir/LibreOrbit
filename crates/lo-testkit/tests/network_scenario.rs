@@ -159,7 +159,7 @@ fn solo_scenario_over_the_network() {
 
     // 5-10: portal, map change and back to the station.
     let out = dir.join("jump.jsonl");
-    probe("version,login,ready,jump,wait:3,exp_back,wait:3", &out);
+    probe("version,login,ready,jump,wait:4,exp_back,wait:3", &out);
     let maps: Vec<i64> = messages(&out)
         .iter()
         .filter(|m| m["name"] == "ShipInitializationCommand")
@@ -222,7 +222,7 @@ fn green_key_is_bought_and_a_keyed_box_collected() {
     let out = dir.join("key.jsonl");
     // Map 5 (2-1) has no keyed box; its portal leads to map 6 (2-2), which does.
     probe(
-        "version,login,ready,jump,wait:3,settings:Gameplay,loot_key:90",
+        "version,login,ready,jump,wait:4,settings:Gameplay,loot_key:90",
         &out,
     );
     let got = messages(&out);

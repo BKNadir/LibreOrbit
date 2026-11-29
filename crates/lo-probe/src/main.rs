@@ -1137,7 +1137,36 @@ fn main() {
                     Struct::new("KillScreenOptionTypeModule").with("repairTypeValue", kind),
                 ));
             }
-            "jump" => p.send(Struct::new("JumpRequest")),
+            "jump" => {
+                // The client jumps from a portal: find the map's portal, fly to it, then send `JumpRequest`.
+                let deadline = Instant::now() + Duration::from_secs(3);
+                let mut gate: Option<(i64, i64)> = None;
+                while Instant::now() < deadline && gate.is_none() {
+                    for (name, f) in p.read(Some(Duration::from_millis(250))) {
+                        if name == "JumpgateCreateCommand" {
+                            let x = f.get("x").and_then(|v| v.as_i64()).unwrap_or(0);
+                            let y = f.get("y").and_then(|v| v.as_i64()).unwrap_or(0);
+                            if x != 0 || y != 0 {
+                                gate = Some((x, y));
+                                break;
+                            }
+                        }
+                    }
+                }
+                if let Some((x, y)) = gate {
+                    p.send(
+                        Struct::new("MoveRequest")
+                            .with("positionX", p.pos.0)
+                            .with("positionY", p.pos.1)
+                            .with("targetX", x)
+                            .with("targetY", y),
+                    );
+                    p.pos = (x, y);
+                    // Let the server record the position before the jump request.
+                    p.read(Some(Duration::from_millis(300)));
+                }
+                p.send(Struct::new("JumpRequest"));
+            }
             "attack_abort" => p.send(Struct::new("AttackAbortLaserRequest")),
             "instant_repair" => {
                 let id: i64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);

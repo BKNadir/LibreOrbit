@@ -195,7 +195,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `InternalPilotBioUpdateRequest` — `tools/game_diff` bio_update (`pilot_bio` identique, le texte de statut conservé)
 - [x] `InternalPilotBioUpdateStatusRequest` — `tools/game_diff` bio_status (réponse identique, texte limité à 200)
 - [x] `InternalPilotBioUpdateUserNameRequest` — `tools/game_diff` rename (nom court, nom interdit, succès, délai de 48 h : quatre réponses identiques octet pour octet)
-- [x] `JumpRequest` — `crates/lo-testkit/tests/network_scenario.rs` (saut réel par un portail : cartes [5, 6, 5]) ; `tools/game_diff` jump (aucun portail à proximité : texte `jumpgate_failed_no_gate` et ligne identiques)
+- [x] `JumpRequest` — `crates/lo-testkit/tests/network_scenario.rs` (saut réel : portail le plus proche à 600, `JumpInitiatedCommand`, 3,05 s puis changement de carte, cartes [5, 6, 5]) ; `tools/game_diff` jump (aucun portail à proximité : texte `jumpgate_failed_no_gate` et ligne identiques)
 - [x] `KillScreenRepairRequest` — `tools/game_diff` kill_repair (vaisseau vivant : silence identique) ; écran de mort et réparations non portés
 - [x] `LogbookDataListRequest` — `tools/game_diff` logbook (page 0 identique)
 - [x] `LoginRequest` — `tools/game_diff` login

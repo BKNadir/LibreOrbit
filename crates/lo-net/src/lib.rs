@@ -630,6 +630,8 @@ struct Session {
     attack: Arc<Mutex<Option<AttackTarget>>>,
     /// The session's Infiltration round and scores (`infiltration.py`).
     infiltration: Arc<Mutex<infiltration::Infiltration>>,
+    /// The portal jump's countdown (`world.jump` -> `jump_done`).
+    jump: Option<JumpState>,
     /// The ship's recalculated values (`shop.apply_stats`) held until the ready notices are sent, as OpenOrbit sends
     /// them on the world's first tick, after `check_gates`.
     deferred_stats: Option<Vec<u8>>,
@@ -646,6 +648,13 @@ struct AttackTarget {
 struct MapLink {
     player: lo_core::PlayerId,
     handle: lo_world::MapHandle,
+}
+
+/// A portal jump's 3.05 s countdown (`world.jump`: `JumpInitiatedCommand`, then `jump_done`).
+struct JumpState {
+    at: f64,
+    dest: i64,
+    arrive: (f64, f64),
 }
 
 impl Session {
@@ -696,6 +705,7 @@ impl Session {
             map: None,
             attack: Arc::new(Mutex::new(None)),
             infiltration,
+            jump: None,
             deferred_stats: None,
         }
     }
@@ -802,6 +812,7 @@ impl Session {
         let mut framer = Framer::new(true);
         let mut buf = vec![0u8; 65536];
         loop {
+            let jump_at = self.jump.as_ref().map(|j| j.at);
             let n = tokio::select! {
                 r = self.rd.read(&mut buf) => match r {
                     Ok(0) => break,
@@ -813,6 +824,19 @@ impl Session {
                 },
                 // `logout_done`: the connection closes after `0|l`
                 () = self.logged_out.notified() => break,
+                // The portal jump's countdown (`world.jump_done`).
+                () = async {
+                    match jump_at {
+                        Some(at) => {
+                            let secs = (at - lo_core::pytime::now()).max(0.0);
+                            tokio::time::sleep(std::time::Duration::from_secs_f64(secs)).await;
+                        }
+                        None => std::future::pending::<()>().await,
+                    }
+                } => {
+                    self.finish_jump();
+                    continue;
+                }
             };
             let packets = match framer.feed(&buf[..n]) {
                 Ok(p) => p,
@@ -830,6 +854,15 @@ impl Session {
             }
         }
         self.close().await;
+    }
+
+    /// `world.jump_done`: the countdown is over, the session changes map.
+    fn finish_jump(&mut self) {
+        let Some(j) = self.jump.take() else {
+            return;
+        };
+        let now = lo_core::pytime::now();
+        self.change_map(j.dest, j.arrive.0, j.arrive.1, now);
     }
 
     /// The connection ended: the world loop stops, the profile is saved (`close_session`).
@@ -1034,10 +1067,34 @@ impl Session {
                 self.send_bundle(msgs, "ready bundle").await?;
                 // OpenOrbit's recorded tail: the part before the notices (portals, beacons, event systems) and
                 // the station's map assets after them. The middle is produced below.
-                let (tail_before, tail_after) = lo_game::ready_tail::ready_tail_parts();
+                let map_id = {
+                    let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    p.d["position"]["mapId"].as_i64().unwrap_or(1)
+                };
+                let (tail_before, tail_after) = lo_game::ready_tail::ready_tail_parts(map_id);
                 let _ = self.write(self.game.encode_msgs(tail_before));
                 if self.map.is_none() {
                     self.start_world();
+                }
+                // `world.check_gates` on entering: the equipment-ready state. The recorded 1-1 tail already has it;
+                // other maps get it from the real station/position until `check_gates` is ported.
+                if map_id != 1 {
+                    let ready = {
+                        let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                        self.at_station(&p)
+                    };
+                    let (n, m) = self.game.items.legacy(&format!(
+                        "0|n|MSG|3|2|{}|",
+                        if ready {
+                            "msg_equip_ready"
+                        } else {
+                            "msg_equip_not_ready"
+                        }
+                    ));
+                    let _ = self.write(self.game.encode_msgs(vec![
+                        ("EquipReadyCommand".to_string(), json!({"ready": ready})),
+                        (n.to_string(), m),
+                    ]));
                 }
                 let now = lo_core::pytime::now();
                 // game.py: ach_event('login') — the level completes the achievement counters. The notices come
@@ -3999,36 +4056,117 @@ impl Session {
                 Ok(())
             }
             "JumpRequest" => {
-                // The client only jumps from a portal; the first gate of the map is the destination for now.
+                // `world.jump`: the nearest portal within `JUMP_RADIUS`, the level/key checks, `JumpInitiatedCommand`,
+                // then the map change 3.05 s later (`jump_done`).
                 let now = lo_core::pytime::now();
-                let (map_id, fac) = {
+                if self.jump.is_some() {
+                    return Ok(());
+                }
+                let (map_id, fac, level, x, y) = {
                     let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
                     (
                         p.d["position"]["mapId"].as_i64().unwrap_or(1),
                         p.d["pilot"].get("factionId").and_then(Value::as_i64),
+                        p.d["pilot"]
+                            .get("level")
+                            .and_then(Value::as_i64)
+                            .unwrap_or(1),
+                        p.d["position"]["x"].as_f64().unwrap_or(0.0),
+                        p.d["position"]["y"].as_f64().unwrap_or(0.0),
                     )
                 };
                 let gates = self.game.links.gates(map_id, fac);
-                let dest = gates
-                    .first()
-                    .and_then(|g| g.get("target"))
-                    .and_then(Value::as_i64);
-                match dest {
-                    Some(dest) => {
-                        let (x, y) = self.game.links.arrival(map_id, dest, fac);
-                        self.change_map(
-                            dest,
-                            x.as_f64().unwrap_or(0.0),
-                            y.as_f64().unwrap_or(0.0),
-                            now,
-                        );
-                    }
-                    None => {
-                        let (n, m) = self.game.items.legacy("0|A|STM|jumpgate_failed_no_gate");
-                        self.write(self.game.encode_msgs(vec![(n.to_string(), m)]))?;
-                        self.game.log("   no jump: not near a portal");
-                    }
+                let near = gates
+                    .iter()
+                    .filter_map(|g| {
+                        let gx = g.get("x")?.as_f64()?;
+                        let gy = g.get("y")?.as_f64()?;
+                        let d = (gx - x).hypot(gy - y);
+                        (d <= lo_game::map_links::JUMP_RADIUS).then_some((d, *g))
+                    })
+                    .min_by(|a, b| a.0.total_cmp(&b.0));
+                let Some((_, gate)) = near else {
+                    let (n, m) = self.game.items.legacy("0|A|STM|jumpgate_failed_no_gate");
+                    self.write(self.game.encode_msgs(vec![(n.to_string(), m)]))?;
+                    self.game.log("   no jump: not near a portal");
+                    return Ok(());
+                };
+                let gate_id = gate.get("gateId").and_then(Value::as_i64).unwrap_or(0);
+                let target = gate.get("target").and_then(Value::as_i64).unwrap_or(0);
+                // a gate-run portal (`gate`) has no level requirement
+                let prepared = gate.get("gate").is_some_and(lo_core::settings::truthy);
+                let need = if prepared {
+                    0
+                } else {
+                    self.game
+                        .links
+                        .level_required(target, fac, &self.game.settings)
+                };
+                if level < need {
+                    let (n, m) = self
+                        .game
+                        .items
+                        .legacy(&format!("0|A|STM|jumplevelfalse|%!|{need}"));
+                    self.write(self.game.encode_msgs(vec![(n.to_string(), m)]))?;
+                    self.game.log(&format!(
+                        "   portal {gate_id}: {} requires level {need}",
+                        self.game.links.name(target)
+                    ));
+                    return Ok(());
                 }
+                if gate.get("fee").and_then(Value::as_str) == Some("silver_key") {
+                    let key = "resource_booty-key-silver";
+                    let has = {
+                        let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                        p.resource(key) >= 1.0
+                    };
+                    if !has {
+                        let (n, m) = self
+                            .game
+                            .items
+                            .legacy("0|A|STM|msg_hidden_pirate_map_no_silverkey");
+                        self.write(self.game.encode_msgs(vec![(n.to_string(), m)]))?;
+                        self.game
+                            .log(&format!("   portal {gate_id}: no Silver Booty Key for 5-4"));
+                        return Ok(());
+                    }
+                    let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    p.add_resource(key, -1);
+                    p.mark_dirty();
+                }
+                if gate.get("windowed").is_some_and(lo_core::settings::truthy)
+                    || gate.get("paid").is_some_and(lo_core::settings::truthy)
+                {
+                    // the mode's window / the gate fee are not ported yet: no wrong jump
+                    self.game.log(&format!(
+                        "   portal {gate_id}: windowed/paid portal not ported"
+                    ));
+                    return Ok(());
+                }
+                let (ax, ay) = match gate.get("arrival").and_then(Value::as_array) {
+                    Some(a) if a.len() >= 2 => {
+                        (a[0].as_f64().unwrap_or(0.0), a[1].as_f64().unwrap_or(0.0))
+                    }
+                    _ => {
+                        let (ax, ay) = self.game.links.arrival(map_id, target, fac);
+                        (ax.as_f64().unwrap_or(0.0), ay.as_f64().unwrap_or(0.0))
+                    }
+                };
+                self.write(self.game.encode_msgs(vec![(
+                    "JumpInitiatedCommand".to_string(),
+                    json!({"mapId": target, "gateId": gate_id}),
+                )]))?;
+                self.game.log(&format!(
+                    "   portal {gate_id}: {} -> {} jump started",
+                    self.game.links.name(map_id),
+                    self.game.links.name(target)
+                ));
+                *self.attack.lock().unwrap_or_else(|e| e.into_inner()) = None;
+                self.jump = Some(JumpState {
+                    at: now + lo_game::map_links::JUMP_DELAY_SEC,
+                    dest: target,
+                    arrive: (ax, ay),
+                });
                 Ok(())
             }
             "AttackAbortLaserRequest" => {

@@ -266,7 +266,7 @@ DONE = {
     'AuctionBidRequest': "`tools/game_diff` auction_bid (lot inconnu, offre trop basse, offre acceptée avec `--money` ; `myBidList` identique) ; règlement, remboursement d'offre et rivaux couverts par la fixture `auction_settle`",
     'AuctionQuickBuyRequest': "`tools/game_diff` auction_quick (achat à l'uridium, remboursement de l'offre en cours, lot invalide : messages identiques octet pour octet)",
     'InstantRepairRequest': "`tools/game_diff` instant_repair (refus : station de réparation absente, journal identique) ; réparation réelle à faire avec les assets de carte",
-    'JumpRequest': "`crates/lo-testkit/tests/network_scenario.rs` (saut réel par un portail : cartes [5, 6, 5]) ; `tools/game_diff` jump (aucun portail à proximité : texte `jumpgate_failed_no_gate` et ligne identiques)",
+    'JumpRequest': "`crates/lo-testkit/tests/network_scenario.rs` (saut réel : portail le plus proche à 600, `JumpInitiatedCommand`, 3,05 s puis changement de carte, cartes [5, 6, 5]) ; `tools/game_diff` jump (aucun portail à proximité : texte `jumpgate_failed_no_gate` et ligne identiques)",
     'AttackAbortLaserRequest': "`tools/game_diff` attack_abort (`AttackAbortLaserCommand` identique) ; attaque elle-même non portée",
     'KillScreenRepairRequest': "`tools/game_diff` kill_repair (vaisseau vivant : silence identique) ; écran de mort et réparations non portés",
     'CommandCenterNewsInfoRequest': "`tools/game_diff` news_info (réponses identiques octet pour octet)",

@@ -7,13 +7,23 @@ use serde_json::Value;
 /// The recorded tail split around the notices OpenOrbit now produces itself: the part before `achievement.sync`,
 /// `pass_event` and `event_tips`, and the part after them (the station's map assets). The middle of the recording
 /// (the `ACG` line, the Season/Unity quest conditions and the Unity reward list) is sent by those calls.
+///
+/// The recording is from 1-1: its extra portals (arena, event, Echoes), station assets and beacons must not appear on
+/// another map. Other maps get their real portals from the template's `@harita_hazir`; `check_gates` and the extra
+/// portals (arena/event/echoes) still have to be ported for them.
 #[allow(clippy::type_complexity)]
-pub fn ready_tail_parts() -> (Vec<(String, Value)>, Vec<(String, Value)>) {
+pub fn ready_tail_parts(map_id: i64) -> (Vec<(String, Value)>, Vec<(String, Value)>) {
+    if map_id != RECORDED_MAP {
+        return (Vec::new(), Vec::new());
+    }
     let mut tail = ready_tail();
     let after = tail.split_off(AFTER);
     tail.truncate(BEFORE);
     (tail, after)
 }
+
+/// The map of the recording (1-1).
+const RECORDED_MAP: i64 = 1;
 
 /// Where the dynamic notices start and resume in the recording (`ready_tail`).
 const BEFORE: usize = 11;
@@ -120,7 +130,9 @@ mod tests {
     #[test]
     fn the_dynamic_notices_are_the_recorded_middle() {
         let tail = ready_tail();
-        let (before, after) = ready_tail_parts();
+        let (before, after) = ready_tail_parts(1);
+        assert!(ready_tail_parts(6).0.is_empty());
+        assert!(ready_tail_parts(6).1.is_empty());
         assert_eq!(tail.len(), 22);
         assert_eq!(before.len(), 11);
         assert_eq!(after.len(), 4);

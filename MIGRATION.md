@@ -38,8 +38,14 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   actuelle jusqu'à sa réécriture (parité) ; la carte est la référence pour le scénario (étape 8).
 - [x] **6. Portails et `change_map`** — `Portal`, `MapCmd::UsePortal`, `GameEvent::PortalUsed` +
   `SessionMsg::ChangeMap`, dégâts/mort/réparation et `MapRegistry::transfer`. La session a `enter_map` (extrait de
-  `start_world`) et `change_map` : arrêt du monde, `JumpToServerCommand`, `login_batch('entry', first=False)` ;
-  `JumpRequest` saute par le premier portail de la carte (vérifié 5 → 6 → 5). `ExpeditionBackRequest` est débloquée.
+  `start_world`) et `change_map` : arrêt du monde, `JumpToServerCommand`, `login_batch('entry', first=False)`.
+  **`JumpRequest` suit `world.jump`** : portail le plus proche à `JUMP_RADIUS` (600), vérification de niveau et de la
+  clé d'argent (5-4), `JumpInitiatedCommand`, puis le changement de carte 3,05 s après (`JumpDone`) avec la position
+  d'arrivée du portail (retour/centre). Le tail enregistré (portails arène/événement/Echoes, balise, assets de la
+  station) n'est envoyé que sur la carte enregistrée, **1-1** ; les autres cartes reçoivent leurs portails réels du
+  template et l'état « équipement prêt » calculé sur place. **Reste** : `world.check_gates` (balise/portail proche),
+  les portails extras par carte (arène, événements, Echoes) et les portails à fenêtre/payants. Vérifié : saut réel
+  2-1 (portail 150000183) → 2-2 → retour, cartes [5, 6, 5]. `ExpeditionBackRequest` est débloquée.
   `ApotheosisProgressRequest` et `PublicWorldBossRequest` restent BLOQUÉES (événements non portés, voir PARITY.md).
 - [x] **7. Bus d'événements** (socle) — `lo_game::progression` : trait `Progression`, `Bus` ordonné, adaptateur
   `Counters` (compteurs de rangs via `ranks::event`) ; les événements de la carte sont publiés à la session
