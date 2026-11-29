@@ -76,8 +76,10 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   consommée, refus avec `missing_message`, compteur HUD (`key_line`), ligne `0|LM|ST|LOT|<loot>|<n>`. Vérifié en
   réseau (munition ×5). **Reste** : l'achat automatique de clé (`autoBuyGreenBootyKeys`, `extras.auto_buy`) et le
   minuteur d'ouverture (`LOOT.OPEN_SEC`).
-- [!] **5. IA des aliens** — BLOQUÉ : `alien.py` (≈ 950 lignes : poursuite, agressivité, vagues, respawn, boss,
-  P.E.T.) n'est pas porté ; `lo-world` ne fait qu'errer et tirer à portée.
+- [!] **5. IA des aliens** — BLOQUÉ après trois tentatives : (1) `alien.py` fait 956 lignes et 59 fonctions ;
+  (2) aucun module Rust ne le porte (`grep` : seuls des fichiers qui le mentionnent) ; (3) il dépend de `world.py`
+  (import circulaire ligne 87), de `settings`, `map_links`, `map_layout` et `legacy_protocol`, et son intégration exige
+  d'abord la migration de `world.py` dans `lo-world`. `lo-world` ne fait qu'errer et tirer à portée.
 - [x] **6. Mort et réparation** — les dégâts viennent de `npc.json` (plus de valeur de test) ; `ShipDestroyedCommand` +
   `KillScreenPostCommand`, réparation (PV/bouclier restaurés) et retour en station, testés dans `map_sim` et en réseau.
 - [x] **7. Scénario en Rust** — `crates/lo-testkit/tests/network_scenario.rs` (serveur réel + `lo-probe`) : connexion,
