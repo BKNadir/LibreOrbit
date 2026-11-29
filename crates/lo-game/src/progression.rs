@@ -145,6 +145,7 @@ mod tests {
             },
             &mut p,
             0.0,
+            &|_| {},
         );
         bus.apply(
             &GameEvent::Kill {
@@ -154,6 +155,7 @@ mod tests {
             },
             &mut p,
             0.0,
+            &|_| {},
         );
         assert_eq!(p.d["counters"]["npc"]["Streuner"], json!(2));
     }
@@ -186,6 +188,7 @@ mod tests {
             },
             &mut p,
             0.0,
+            &|_| {},
         );
         assert_eq!(
             out.iter().map(|m| m.0.as_str()).collect::<Vec<_>>(),
