@@ -31,11 +31,14 @@ struct Probe {
 }
 
 impl Probe {
-    fn record(&mut self, dir: &str, msg: &Struct, error: Option<&str>) {
+    fn record(&mut self, dir: &str, msg: &Struct, error: Option<&str>, size: Option<usize>) {
         let mut line =
             serde_json::json!({"dir": dir, "name": msg.class, "fields": msg.to_json(true)});
         if let Some(e) = error {
             line["error"] = serde_json::json!(e);
+        }
+        if let Some(n) = size {
+            line["bytes"] = serde_json::json!(n);
         }
         writeln!(self.out, "{line}").expect("write");
         // Flush often enough that a crash keeps the trace, without a syscall per frame.
@@ -56,7 +59,7 @@ impl Probe {
             frame(&payload).expect("frame")
         };
         self.first = false;
-        self.record("->", &msg, None);
+        self.record("->", &msg, None, Some(payload.len()));
         self.sock.write_all(&bytes).expect("send");
     }
 
@@ -100,7 +103,7 @@ impl Probe {
                         if m.class.is_empty() {
                             m.class = d.name.clone();
                         }
-                        self.record("<-", &m, d.error.as_deref());
+                        self.record("<-", &m, d.error.as_deref(), Some(p.len()));
                         seen.push((d.name.clone(), m.to_json(true)));
                     }
                 }
