@@ -43,7 +43,7 @@ crates/
   lo-probe/      client de test scripté (outil de développement)        ✅
   lo-panel/      panneau : API HTTP + service d'une interface          à venir
   libreorbit/    l'exécutable qui assemble le tout (`web`, `game`)     ✅
-frontend/        copie locale non versionnée (.gitignore), voir docs/frontend.md
+frontend/        copie versionnée, voir docs/frontend.md
   openorbit/     interface d'OpenOrbit (server/panel/ui), inchangée
   <nouvelle>/    seconde interface, plus tard
 data/            données du jeu reprises d'OpenOrbit
@@ -82,7 +82,7 @@ Pour garder l'interface identique dès le début, deux étapes :
    service ([`tools/openorbit_bridge`](../tools/openorbit_bridge/README.md) : un petit correctif de
    `panel/processes.py` et la variable `LIBREORBIT_EXE`). Cela permet de tester le serveur Rust dans les vraies
    conditions sans attendre le portage du panneau.
-2. Le panneau est porté en Rust (carte 14) : il sert `frontend/openorbit/` (copie locale) et la même API HTTP,
+2. Le panneau est porté en Rust (carte 14) : il sert `frontend/openorbit/` (copie versionnée) et la même API HTTP,
    et le Python n'est plus nécessaire. Une seconde interface pourra ensuite être ajoutée dans `frontend/`.
 
 ## Serveur web (`lo-web`)
