@@ -11,7 +11,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 ## Avancement
 
-- Requêtes du protocole : **305 / 308** cases cochées, 3 BLOQUÉES, soit **292 / 295** requêtes distinctes (une requête traitée par deux modules a deux cases).
+- Requêtes du protocole : **306 / 308** cases cochées, 2 BLOQUÉES, soit **293 / 295** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
 - Modules Python : **40 complets**, 27 partiels,
   48 à faire.
@@ -195,7 +195,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `InternalPilotBioUpdateRequest` — `tools/game_diff` bio_update (`pilot_bio` identique, le texte de statut conservé)
 - [x] `InternalPilotBioUpdateStatusRequest` — `tools/game_diff` bio_status (réponse identique, texte limité à 200)
 - [x] `InternalPilotBioUpdateUserNameRequest` — `tools/game_diff` rename (nom court, nom interdit, succès, délai de 48 h : quatre réponses identiques octet pour octet)
-- [x] `JumpRequest` — `tools/game_diff` jump (aucun portail à proximité : texte `jumpgate_failed_no_gate` et ligne identiques) ; saut réel à faire avec les portails
+- [x] `JumpRequest` — `crates/lo-testkit/tests/network_scenario.rs` (saut réel par un portail : cartes [5, 6, 5]) ; `tools/game_diff` jump (aucun portail à proximité : texte `jumpgate_failed_no_gate` et ligne identiques)
 - [x] `KillScreenRepairRequest` — `tools/game_diff` kill_repair (vaisseau vivant : silence identique) ; écran de mort et réparations non portés
 - [x] `LogbookDataListRequest` — `tools/game_diff` logbook (page 0 identique)
 - [x] `LoginRequest` — `tools/game_diff` login
@@ -297,7 +297,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 
 - [x] `EternalBlacklightChooseOptionRequest` — `tools/game_diff` ebl_choose (sans run : `EternalBlacklightBoosterInfoCommand` à trois options vides, aucun point, identique) ; choix réel et run à porter
 - [x] `ExpeditionActivateShipRequest` — `tools/game_diff` exp_activate:0 (vaisseau hors roster : écran « This ship cannot be used. », identique) ; départ réel, permis et carte à porter
-- [x] `ExpeditionBackRequest` — porté : `change_map` (arrêt du monde, `JumpToServerCommand`, paquet d'entrée de la carte, position enregistrée) vers la carte d'origine de la faction (1/5/9) ; vérifié en TCP (6 → 5) ; comparaison `game_diff` à refaire
+- [x] `ExpeditionBackRequest` — `crates/lo-testkit/tests/network_scenario.rs` (retour par `change_map` vers la carte d'origine : `JumpToServerCommand`, paquet d'entrée, cartes [5, 6, 5], aucune erreur d'encodage)
 - [x] `ExpeditionBuyTicketRequest` — `tools/game_diff` exp_ticket (refus sans uridium ; achat avec `--money` : permis, argent et information identiques)
 - [x] `ExpeditionInfoRequest` — `tools/game_diff` exp_info (`ExpeditionInfoCommand` identique octet pour octet : niveau, permis, classement, récompenses, première fois, fin du mois)
 - [x] `ExpeditionJumpTargetLevelRequest` — `tools/game_diff` exp_jump:6 (saut impossible : `ExpeditionJumpTargetLevelCommand`, texte et information identiques) ; saut réel à comparer avec des niveaux atteints

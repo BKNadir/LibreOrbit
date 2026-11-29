@@ -178,6 +178,7 @@ DONE = {
     'ExpeditionResetRequest': "`tools/game_diff` exp_reset (état remis à zéro, journal `Echoes reset` et information identiques)",
     'ExpeditionBuyTicketRequest': "`tools/game_diff` exp_ticket (refus sans uridium ; achat avec `--money` : permis, argent et information identiques)",
     'ExpeditionJumpTargetLevelRequest': "`tools/game_diff` exp_jump:6 (saut impossible : `ExpeditionJumpTargetLevelCommand`, texte et information identiques) ; saut réel à comparer avec des niveaux atteints",
+    'ExpeditionBackRequest': "`crates/lo-testkit/tests/network_scenario.rs` (retour par `change_map` vers la carte d'origine : `JumpToServerCommand`, paquet d'entrée, cartes [5, 6, 5], aucune erreur d'encodage)",
     'TeamDeathMatchDetailRequest': "`tools/game_diff` tdm_detail:999 (match inconnu : `TeamDeathMatchErrorCommand` NO_MATCH, identique) ; matchs réels à porter",
     'TeamDeathMatchJoinRequest': "`tools/game_diff` tdm_join:1 (niveau hors bracket : `TeamDeathMatchErrorCommand` ERR_LEVEL, identique) ; file et matchs à porter",
     'team_deathmatch.py|TeamDeathMatchOverviewInitRequest': "`tools/game_diff` tdm_overview (lobby sans bots : `TeamDeathMatchOverviewInitCommand` + `TeamDeathMatchOverviewCommand`, deux matchs de la compagnie, identiques octet pour octet) ; les lignes des bots (`bot/`) restent à porter",
@@ -265,7 +266,7 @@ DONE = {
     'AuctionBidRequest': "`tools/game_diff` auction_bid (lot inconnu, offre trop basse, offre acceptée avec `--money` ; `myBidList` identique) ; règlement, remboursement d'offre et rivaux couverts par la fixture `auction_settle`",
     'AuctionQuickBuyRequest': "`tools/game_diff` auction_quick (achat à l'uridium, remboursement de l'offre en cours, lot invalide : messages identiques octet pour octet)",
     'InstantRepairRequest': "`tools/game_diff` instant_repair (refus : station de réparation absente, journal identique) ; réparation réelle à faire avec les assets de carte",
-    'JumpRequest': "`tools/game_diff` jump (aucun portail à proximité : texte `jumpgate_failed_no_gate` et ligne identiques) ; saut réel à faire avec les portails",
+    'JumpRequest': "`crates/lo-testkit/tests/network_scenario.rs` (saut réel par un portail : cartes [5, 6, 5]) ; `tools/game_diff` jump (aucun portail à proximité : texte `jumpgate_failed_no_gate` et ligne identiques)",
     'AttackAbortLaserRequest': "`tools/game_diff` attack_abort (`AttackAbortLaserCommand` identique) ; attaque elle-même non portée",
     'KillScreenRepairRequest': "`tools/game_diff` kill_repair (vaisseau vivant : silence identique) ; écran de mort et réparations non portés",
     'CommandCenterNewsInfoRequest': "`tools/game_diff` news_info (réponses identiques octet pour octet)",
@@ -332,7 +333,6 @@ DONE = {
 BLOCKED = {
     'apotheosis.py|ApotheosisProgressRequest': "la fenêtre dépend du déroulement de l'événement Kristallon Apotheosis (aliens de collecte, boss, run de porte d'événement, monde) ; `event_gate.py`/`world.py` ne sont pas portés",
     'world_boss.py|PublicWorldBossRequest': "la fenêtre dépend du raid de la Forteresse (PV, dégâts, run du monde) et renvoie `raid`/`rank` 0,5 s après par un minuteur ; `world.py` n'est pas porté",
-    'pve_modes.py|ExpeditionBackRequest': "le fork ne renvoie rien lui-même : la session change de carte (`game.change_map` : arrêt du monde, `JumpToServerCommand`, paquet d'entrée de la carte de la station, position enregistrée), et le changement de carte de `world.py` n'est pas porté",
 }
 
 # Modules whose behaviour is ported in full (comparison tool in parentheses).
