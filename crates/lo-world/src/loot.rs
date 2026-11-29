@@ -32,7 +32,7 @@ impl MapState {
     ) -> Option<RewardDelta> {
         let p = self.pos_of(player, now)?;
         let b = self.boxes.get(&target)?;
-        if b.pos.distance(p) > crate::VIEW_RADIUS.min(600.0) {
+        if b.pos.distance(p) > self.harvest.max(0.0) {
             return None;
         }
         let b = self.boxes.remove(&target)?;
@@ -48,7 +48,7 @@ impl MapState {
     pub fn collect_ore(&mut self, player: PlayerId, target: EntityId, now: f64) -> Option<u32> {
         let p = self.pos_of(player, now)?;
         let o = self.ores.get(&target)?;
-        if o.pos.distance(p) > crate::VIEW_RADIUS.min(600.0) {
+        if o.pos.distance(p) > self.harvest.max(0.0) {
             return None;
         }
         let o = self.ores.remove(&target)?;

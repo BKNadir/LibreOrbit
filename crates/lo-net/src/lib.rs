@@ -194,6 +194,10 @@ pub struct Game {
     pub progressions: Mutex<progression::Bus>,
     /// The save store (phase 1: OpenOrbit's JSON files, byte for byte).
     pub store: lo_store::JsonFileStore,
+    /// `items.json`'s lasers and their multipliers (`lasers.py`).
+    pub lasers: lo_game::lasers::Lasers,
+    /// `npc.json`'s combat block (ranges, cadences, damage roll).
+    pub combat: lo_game::combat::CombatCfg,
     /// The player's profile (the server's own player).
     pub profile: Mutex<Profile>,
 }
@@ -292,6 +296,8 @@ impl Game {
         }
         // nova.resume: the equipped captain does not spend during the server's downtime
         shop.nova.resume(&mut profile, lo_core::pytime::now());
+        let lasers = lo_game::lasers::Lasers::load(&data)?;
+        let combat = lo_game::combat::CombatCfg::load(&world_data.cfg, &items.e);
         let ach = Arc::new(achievement);
         Ok(Game {
             cfg,
@@ -352,6 +358,8 @@ impl Game {
             maps: lo_world::MapRegistry::new(),
             progressions: Mutex::new(progression::Bus::with_systems(Some(ach))),
             store: lo_store::JsonFileStore::new(layout.save.clone()),
+            lasers,
+            combat,
             profile: Mutex::new(profile),
         })
     }
@@ -415,13 +423,25 @@ impl Game {
         if !p.is_dirty() {
             return;
         }
-        let slot = p
-            .path
-            .parent()
+        // The store handles OpenOrbit's `save/slots/<slot>/profile.json`; a profile given by `--profile`
+        // (tests, a single save) is written where it is, exactly as `Profile.save` does.
+        let parent = p.path.parent();
+        let in_slots = parent
+            .and_then(|d| d.parent())
             .and_then(|d| d.file_name())
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_else(|| "main".to_string());
-        match self.store.save_now(&lo_core::SaveId(slot), &p) {
+            .is_some_and(|n| n == "slots");
+        let saved = if in_slots {
+            let slot = parent
+                .and_then(|d| d.file_name())
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_else(|| "main".to_string());
+            self.store
+                .save_now(&lo_core::SaveId(slot), &p)
+                .map_err(|e| e.to_string())
+        } else {
+            p.save(false).map_err(|e| e.to_string())
+        };
+        match saved {
             Ok(()) => p.mark_saved(),
             Err(e) => self.log(&format!("   could not save the profile: {e}")),
         }
@@ -537,7 +557,14 @@ struct Session {
     /// The map task this session is on (migration step 4).
     map: Option<MapLink>,
     /// The alien the lasers keep firing at (`laser_start` / the 1.1 s salvo).
-    attack: Arc<Mutex<Option<i64>>>,
+    attack: Arc<Mutex<Option<AttackTarget>>>,
+}
+
+/// The alien the lasers keep firing at, with the shot computed from the real data.
+#[derive(Clone, Copy)]
+struct AttackTarget {
+    id: i64,
+    weapon: lo_world::Weapon,
 }
 
 /// The session's link to its map task.
@@ -558,7 +585,11 @@ impl Session {
                 if wr.write_all(&data).await.is_err() {
                     break;
                 }
-                pending_w.fetch_sub(1, std::sync::atomic::Ordering::Relaxed);
+                // Only `write` increments, and this writer is the only decrementer; the tick tasks send
+                // through `tx` without counting, so the counter must not go below zero.
+                if pending_w.load(std::sync::atomic::Ordering::Relaxed) > 0 {
+                    pending_w.fetch_sub(1, std::sync::atomic::Ordering::Relaxed);
+                }
             }
         });
         Session {
@@ -3490,7 +3521,8 @@ impl Session {
                     let mut w = w.lock().unwrap_or_else(|e| e.into_inner());
                     if let Some(item) = w.items.get(&h) {
                         let (hx, hy) = w.hero.pos(now);
-                        let near = (item.x as f64 - hx).hypot(item.y as f64 - hy) <= 600.0;
+                        let near = (item.x as f64 - hx).hypot(item.y as f64 - hy)
+                            <= self.game.combat.harvest_distance;
                         if near {
                             w.items.shift_remove(&h);
                             taken = true;
@@ -3515,7 +3547,8 @@ impl Session {
                     let mut w = w.lock().unwrap_or_else(|e| e.into_inner());
                     if let Some(item) = w.items.get(&h) {
                         let (hx, hy) = w.hero.pos(now);
-                        let near = (item.x as f64 - hx).hypot(item.y as f64 - hy) <= 600.0;
+                        let near = (item.x as f64 - hx).hypot(item.y as f64 - hy)
+                            <= self.game.combat.harvest_distance;
                         if item.ore && near {
                             w.items.shift_remove(&h);
                             mined = true;
@@ -3541,7 +3574,44 @@ impl Session {
                     })
                 });
                 if hostile {
-                    *self.attack.lock().unwrap_or_else(|e| e.into_inner()) = Some(tid);
+                    let (target_name, weapon) = {
+                        let name = self
+                            .world
+                            .as_ref()
+                            .and_then(|w| {
+                                w.lock()
+                                    .unwrap_or_else(|e| e.into_inner())
+                                    .npcs
+                                    .get(&tid)
+                                    .map(|n| {
+                                        n.d.get("name")
+                                            .and_then(Value::as_str)
+                                            .unwrap_or("")
+                                            .to_string()
+                                    })
+                            })
+                            .unwrap_or_default();
+                        let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                        let w = lo_game::combat::laser_weapon(
+                            &self.game.items,
+                            &self.game.lasers,
+                            &p,
+                            Some(&name),
+                            &mut self.rng,
+                            &self.game.combat,
+                        );
+                        (name, w)
+                    };
+                    let _ = target_name;
+                    *self.attack.lock().unwrap_or_else(|e| e.into_inner()) = Some(AttackTarget {
+                        id: tid,
+                        weapon: lo_world::Weapon {
+                            damage: weapon.damage,
+                            range: weapon.range,
+                            cooldown: weapon.cooldown,
+                            attack_type: weapon.attack_type,
+                        },
+                    });
                 }
                 Ok(())
             }
@@ -3555,8 +3625,28 @@ impl Session {
                     })
                 });
                 if hostile {
-                    self.game
-                        .log("   LibreOrbit: rocket attack not ported yet (combat), no reply");
+                    let weapon = {
+                        let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                        lo_game::combat::rocket_weapon(
+                            &self.game.items,
+                            &p,
+                            &self.game.world_data.cfg,
+                            &mut self.rng,
+                            &self.game.combat,
+                        )
+                    };
+                    if let (Some(w), Some(link)) = (weapon, &self.map) {
+                        let _ = link.handle.try_send(lo_world::MapCmd::Attack {
+                            player: link.player,
+                            target: lo_core::EntityId(tid as u64),
+                            weapon: lo_world::Weapon {
+                                damage: w.damage,
+                                range: w.range,
+                                cooldown: w.cooldown,
+                                attack_type: w.attack_type,
+                            },
+                        });
+                    }
                 }
                 Ok(())
             }
@@ -5288,7 +5378,10 @@ impl Session {
                             for p in &packets {
                                 if p.class == "ShipDestroyedCommand"
                                     && p.data.get("destroyedUserId").and_then(Value::as_i64)
-                                        == *attack2.lock().unwrap_or_else(|e| e.into_inner())
+                                        == attack2
+                                            .lock()
+                                            .unwrap_or_else(|e| e.into_inner())
+                                            .map(|t| t.id)
                                 {
                                     *attack2.lock().unwrap_or_else(|e| e.into_inner()) = None;
                                 }
@@ -5365,6 +5458,10 @@ impl Session {
                 shield: p_shield,
                 faction: p_faction,
             };
+            let _ = handle.try_send(lo_world::MapCmd::Configure {
+                sight: game.combat.sight_range,
+                harvest: game.combat.harvest_distance,
+            });
             let _ = handle.try_send(lo_world::MapCmd::Join { ship, out: out_tx });
             // The world's aliens, with their own ids, so the client's targets and the map's agree.
             for n in w.npcs.values() {
@@ -5381,6 +5478,14 @@ impl Session {
                     hp: n.d.get("hp").and_then(Value::as_i64).unwrap_or(100),
                     speed: n.d.get("speed").and_then(Value::as_f64).unwrap_or(0.0),
                     damage: n.d.get("damage").and_then(Value::as_i64).unwrap_or(0),
+                    range: n.d.get("range").and_then(Value::as_f64).unwrap_or_else(|| {
+                        if n.d.get("speed").and_then(Value::as_f64).unwrap_or(0.0) <= 0.0 {
+                            game.combat.npc_fixed_range
+                        } else {
+                            game.combat.npc_range
+                        }
+                    }),
+                    period: game.combat.npc_period,
                     reward: lo_world::RewardDelta {
                         credits: n
                             .d
@@ -5745,15 +5850,11 @@ impl Session {
                 if let (Some((handle, player)), Some(target)) =
                     (&fire, *attack.lock().unwrap_or_else(|e| e.into_inner()))
                 {
-                    // The map enforces the 1.1 s salvo's cooldown; a repeat is ignored meanwhile.
+                    // The map enforces the weapon's cooldown; a repeat is ignored meanwhile.
                     let _ = handle.try_send(lo_world::MapCmd::Attack {
                         player: *player,
-                        target: lo_core::EntityId(target as u64),
-                        weapon: lo_world::Weapon {
-                            damage: 100,
-                            range: 700.0,
-                            cooldown: 1.1,
-                        },
+                        target: lo_core::EntityId(target.id as u64),
+                        weapon: target.weapon,
                     });
                 }
                 let now = lo_core::pytime::now();
@@ -5855,8 +5956,10 @@ impl Session {
     }
 
     fn write(&self, data: Vec<u8>) -> std::io::Result<()> {
-        const MAX_QUEUE: usize = 1024;
-        if self.pending.load(std::sync::atomic::Ordering::Relaxed) >= MAX_QUEUE {
+        const MAX_QUEUE: usize = 65536;
+        let queued = self.pending.load(std::sync::atomic::Ordering::Relaxed);
+        if queued >= MAX_QUEUE {
+            self.game.log(&format!("   queue full: {queued} frames"));
             self.alive.store(false, std::sync::atomic::Ordering::SeqCst);
             return Err(std::io::Error::new(
                 std::io::ErrorKind::WouldBlock,

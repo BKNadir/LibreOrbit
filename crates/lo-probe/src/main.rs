@@ -21,11 +21,13 @@ struct Probe {
     spec: Spec,
     sock: TcpStream,
     framer: Framer,
-    out: std::fs::File,
+    out: std::io::BufWriter<std::fs::File>,
     pos: (i64, i64),
     /// The last item id the server announced (`InventoryItemUpdatedCommand`), for `@last` in the steps.
     last_item: i64,
     first: bool,
+    /// Frames recorded (for the buffered writer's periodic flush).
+    frames: u64,
 }
 
 impl Probe {
@@ -36,6 +38,11 @@ impl Probe {
             line["error"] = serde_json::json!(e);
         }
         writeln!(self.out, "{line}").expect("write");
+        // Flush often enough that a crash keeps the trace, without a syscall per frame.
+        if self.frames % 64 == 0 {
+            self.out.flush().expect("flush");
+        }
+        self.frames += 1;
     }
 
     fn send(&mut self, msg: Struct) {
@@ -138,10 +145,11 @@ fn main() {
         spec,
         sock,
         framer: Framer::new(false),
-        out: std::fs::File::create(pos[1]).expect("out"),
+        out: std::io::BufWriter::new(std::fs::File::create(pos[1]).expect("out")),
         pos: (0, 0),
         last_item: 0,
         first: true,
+        frames: 0,
     };
     for step in steps.split(',') {
         let parts: Vec<&str> = step.split(':').collect();
@@ -259,42 +267,46 @@ fn main() {
                 }
             }
             "hunt" => {
-                // hunt:<seconds>: wander until an alien is in view, then chase and fire at it until it dies.
+                // hunt:<seconds>: keep an alien in view, step towards it and fire every tick. The server is
+                // realigned on the estimated position (MoveRequest.positionX), so the estimate cannot drift.
                 let secs: f64 = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(30.0);
                 let deadline = Instant::now() + Duration::from_secs_f64(secs);
                 let mut target: Option<(i64, i64, i64)> = None;
-                let mut last_move = Instant::now() - Duration::from_secs(10);
+                // The target's name, to prefer the weak Streuners over a boss that cannot be killed in time.
+                let mut weak = false;
+                let speed = 294.0f64;
                 let mut angle = 0.0f64;
                 let mut killed = false;
                 while Instant::now() < deadline && !killed {
                     for (name, f) in p.read(Some(Duration::from_millis(250))) {
                         let id = f.get("userId").and_then(|v| v.as_i64());
+                        let pos = (
+                            f.get("x").and_then(|v| v.as_i64()).unwrap_or(0),
+                            f.get("y").and_then(|v| v.as_i64()).unwrap_or(0),
+                        );
                         if name == "ShipCreateCommand"
                             && f.get("npc").and_then(|v| v.as_bool()) == Some(true)
-                            && target.is_none()
-                            && let (Some(id), Some(x), Some(y)) = (
-                                id,
-                                f.get("x").and_then(|v| v.as_i64()),
-                                f.get("y").and_then(|v| v.as_i64()),
-                            )
+                            && let Some(id) = id
                         {
-                            target = Some((id, x, y));
+                            let name = f.get("userName").and_then(|v| v.as_str()).unwrap_or("");
+                            let is_weak = name.contains("Streuner");
+                            if target.is_none() || (is_weak && !weak) {
+                                target = Some((id, pos.0, pos.1));
+                                weak = is_weak;
+                            }
                         }
                         if name == "MoveCommand"
-                            && let (Some(id), Some(x), Some(y)) = (
-                                id,
-                                f.get("x").and_then(|v| v.as_i64()),
-                                f.get("y").and_then(|v| v.as_i64()),
-                            )
+                            && let Some(id) = id
                             && target.as_ref().is_some_and(|t| t.0 == id)
                         {
-                            target = Some((id, x, y));
+                            target = Some((id, pos.0, pos.1));
                         }
                         if name == "ShipRemoveCommand"
                             && id.is_some()
                             && Some(id.unwrap()) == target.map(|t| t.0)
                         {
                             target = None;
+                            weak = false;
                         }
                         if name == "ShipDestroyedCommand" {
                             killed = true;
@@ -303,40 +315,45 @@ fn main() {
                     if killed {
                         break;
                     }
-                    match target {
-                        Some((id, x, y)) => {
-                            p.send(
-                                Struct::new("MoveRequest")
-                                    .with("positionX", p.pos.0)
-                                    .with("positionY", p.pos.1)
-                                    .with("targetX", x)
-                                    .with("targetY", y),
+                    let (px, py) = p.pos;
+                    if let Some((id, x, y)) = target {
+                        let dx = (x - px) as f64;
+                        let dy = (y - py) as f64;
+                        let d = (dx * dx + dy * dy).sqrt();
+                        let step = (speed * 0.25).min(d);
+                        if d > 0.0 {
+                            p.pos = (
+                                (px as f64 + dx * step / d) as i64,
+                                (py as f64 + dy * step / d) as i64,
                             );
-                            p.send(
-                                Struct::new("AttackLaserRequest")
-                                    .with("targetId", id)
-                                    .with("targetX", x)
-                                    .with("targetY", y),
-                            );
-                            p.pos = (x, y);
                         }
-                        None => {
-                            if last_move.elapsed() > Duration::from_secs(3) {
-                                last_move = Instant::now();
-                                angle += std::f64::consts::FRAC_PI_2;
-                                let (dx, dy) =
-                                    ((angle.cos() * 3000.0) as i64, (angle.sin() * 3000.0) as i64);
-                                let (tx, ty) = (p.pos.0 + dx, p.pos.1 + dy);
-                                p.send(
-                                    Struct::new("MoveRequest")
-                                        .with("positionX", p.pos.0)
-                                        .with("positionY", p.pos.1)
-                                        .with("targetX", tx)
-                                        .with("targetY", ty),
-                                );
-                                p.pos = (tx, ty);
-                            }
-                        }
+                        p.send(
+                            Struct::new("MoveRequest")
+                                .with("positionX", px)
+                                .with("positionY", py)
+                                .with("targetX", x)
+                                .with("targetY", y),
+                        );
+                        p.send(
+                            Struct::new("AttackLaserRequest")
+                                .with("targetId", id)
+                                .with("targetX", x)
+                                .with("targetY", y),
+                        );
+                    } else {
+                        // No alien in view: walk to the next corner (the map is a square).
+                        angle += std::f64::consts::FRAC_PI_2;
+                        let (dx, dy) =
+                            ((angle.cos() * 2500.0) as i64, (angle.sin() * 2500.0) as i64);
+                        let (tx, ty) = (px + dx, py + dy);
+                        p.send(
+                            Struct::new("MoveRequest")
+                                .with("positionX", px)
+                                .with("positionY", py)
+                                .with("targetX", tx)
+                                .with("targetY", ty),
+                        );
+                        p.pos = (tx, ty);
                     }
                 }
             }
@@ -1752,6 +1769,8 @@ fn main() {
             }
             other => panic!("unknown step {other:?}"),
         }
-        p.read(None);
+        // A bounded tail read: a map in view keeps sending MoveCommand, so the old quiet-based read
+        // could wait forever.
+        p.read(Some(Duration::from_secs(2)));
     }
 }

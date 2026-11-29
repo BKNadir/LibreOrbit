@@ -10,13 +10,6 @@ use serde_json::json;
 use std::collections::{HashMap, HashSet};
 use tokio::sync::mpsc::UnboundedSender;
 
-/// How far a ship sees another one (the client's view distance, in map units).
-pub const VIEW_RADIUS: f64 = 1500.0;
-
-/// The aliens' firing range and cadence (the real values come from `npc.json` / the combat settings).
-pub const ALIEN_RANGE: f64 = 700.0;
-pub const ALIEN_PERIOD: f64 = 2.0;
-
 /// A ship on the map.
 pub struct ShipEntity {
     pub id: EntityId,
@@ -65,6 +58,9 @@ pub struct MapState {
     pub events: Vec<GameEvent>,
     /// The map's random source (aliens, loot).
     pub rng: lo_core::Rng,
+    /// The view distance and the harvest reach (`npc.json`'s sight_range/harvest_distance, sent by `Configure`).
+    pub sight: f64,
+    pub harvest: f64,
     ships: HashMap<EntityId, ShipEntity>,
     by_player: HashMap<PlayerId, EntityId>,
     /// The aliens on the map.
@@ -89,6 +85,8 @@ impl MapState {
             tick: 0,
             events: Vec::new(),
             rng: lo_core::Rng::seeded(0),
+            sight: 0.0,
+            harvest: 0.0,
             ships: HashMap::new(),
             by_player: HashMap::new(),
             aliens: HashMap::new(),
@@ -222,6 +220,12 @@ impl MapState {
             }
         }
         Some(ms)
+    }
+
+    /// Applies the game data's values (`Configure`): view distance and harvest reach.
+    pub fn configure(&mut self, sight: f64, harvest: f64) {
+        self.sight = sight.max(0.0);
+        self.harvest = harvest.max(0.0);
     }
 
     /// Adds an alien to the map.
@@ -469,15 +473,19 @@ impl MapState {
             if now < alien.next_shot {
                 continue;
             }
-            let apos = alien.pos(now);
+            let (apos, damage, range, period) = (
+                alien.pos(now),
+                alien.kind.damage.max(0),
+                alien.kind.range.max(1.0),
+                alien.kind.period.max(0.1),
+            );
             let Some((player, ship_id, _)) = ships.iter().find(|(_, id, p)| {
-                self.ships.get(id).is_some_and(|s| s.alive) && p.distance(apos) <= ALIEN_RANGE
+                self.ships.get(id).is_some_and(|s| s.alive) && p.distance(apos) <= range
             }) else {
                 continue;
             };
-            let damage = alien.kind.damage.max(0);
             if let Some(a) = self.aliens.get_mut(&id) {
-                a.next_shot = now + ALIEN_PERIOD;
+                a.next_shot = now + period;
             }
             let (died, hp, shield) = self.hit(*player, damage);
             self.send_packets(
@@ -517,7 +525,7 @@ impl MapState {
         let mut current = HashSet::new();
         for (i, (a, pa)) in ships.iter().enumerate() {
             for (b, pb) in ships.iter().skip(i + 1) {
-                if pa.distance(*pb) <= VIEW_RADIUS {
+                if pa.distance(*pb) <= self.sight {
                     current.insert((*a, *b));
                     current.insert((*b, *a));
                 }
@@ -561,6 +569,7 @@ mod tests {
     #[test]
     fn view_pairs_are_symmetric() {
         let mut m = MapState::new(1);
+        m.configure(1800.0, 250.0);
         let (a_tx, _a_rx) = tokio::sync::mpsc::unbounded_channel();
         let (b_tx, _b_rx) = tokio::sync::mpsc::unbounded_channel();
         let mk = |p: PlayerId, x: f64| ShipSnapshot {

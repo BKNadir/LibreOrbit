@@ -59,10 +59,26 @@ def main():
     steps_done = []
     try:
         time.sleep(3)
-        # 1-4. Connection, flight, alien killed, reward.
-        first = tmp / "first.jsonl"
-        probe(probe_bin, spec, a.port, str(first), ["version", "login", "ready", "hunt:150", "loot:60"])
-        got = packets(first)
+        # 1-4. Connection, flight, alien killed, reward. Each session draws a new world, so a hunt with no
+        # alien in reach is retried on a fresh one.
+        got = []
+        for attempt in range(3):
+            first = tmp / ("first%d.jsonl" % attempt)
+            probe(
+                probe_bin,
+                spec,
+                a.port,
+                str(first),
+                ["version", "login", "ready", "hunt:120", "loot:40"],
+            )
+            got = packets(first)
+            killed = [
+                p for p in got
+                if p.get("name") == "ShipDestroyedCommand"
+                and p["fields"].get("destroyedUserId") != 1
+            ]
+            if killed:
+                break
         init = next(
             (p["fields"] for p in got if p.get("name") == "ShipInitializationCommand"), None
         )

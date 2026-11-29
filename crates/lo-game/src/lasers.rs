@@ -86,6 +86,11 @@ impl Lasers {
     }
 
     /// `hit`: a laser's hit damage on an alien (before the ammo and formation multipliers).
+    /// Whether `items.json` knows this laser.
+    pub fn has(&self, loot: &str) -> bool {
+        self.ls.contains_key(loot)
+    }
+
     pub fn hit(&self, loot: &str, target: Option<&str>, pvp: bool, rng: &mut Random) -> f64 {
         let Some(d) = self.laser(loot) else {
             return 0.0;

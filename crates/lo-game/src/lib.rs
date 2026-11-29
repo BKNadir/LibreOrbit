@@ -19,6 +19,7 @@ pub mod bundles;
 pub mod cbs;
 pub mod chromin;
 pub mod clan;
+pub mod combat;
 pub mod combat_items;
 pub mod contacts;
 pub mod daily_rewards;

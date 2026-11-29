@@ -12,21 +12,12 @@ pub struct AlienKind {
     pub hp: i64,
     pub speed: f64,
     pub damage: i64,
+    /// Firing range (`npc.json`: the type's own, else the combat block's).
+    pub range: f64,
+    /// Seconds between two shots.
+    pub period: f64,
     /// What killing one gives the player.
     pub reward: RewardDelta,
-}
-
-impl AlienKind {
-    /// A simple alien for tests and the skeleton.
-    pub fn simple(name: &str, hp: i64, reward: RewardDelta) -> AlienKind {
-        AlienKind {
-            name: name.to_string(),
-            hp,
-            speed: 100.0,
-            damage: 50,
-            reward,
-        }
-    }
 }
 
 /// An alien on the map.

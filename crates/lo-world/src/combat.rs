@@ -11,16 +11,8 @@ pub struct Weapon {
     pub range: f64,
     /// Seconds before the same weapon can fire again.
     pub cooldown: f64,
-}
-
-impl Default for Weapon {
-    fn default() -> Self {
-        Weapon {
-            damage: 100,
-            range: 700.0,
-            cooldown: 0.5,
-        }
-    }
+    /// The protocol's attack type (`AttackTypeModule`: 0 rocket, 1 laser).
+    pub attack_type: i32,
 }
 
 /// The outcome of an attack.
@@ -73,7 +65,7 @@ impl MapState {
         let hit = |victim_hp: i64, shield: i64| crate::msg::OutPacket {
             class: "AttackHitCommand",
             data: serde_json::json!({
-                "attackType": {"_": "AttackTypeModule", "attackTypeValue": 1},
+                "attackType": {"_": "AttackTypeModule", "attackTypeValue": weapon.attack_type},
                 "attackerId": ship_id.0,
                 "victimId": target.0,
                 "victimHitpoints": victim_hp,
@@ -132,7 +124,7 @@ impl MapState {
         self.aliens
             .values()
             .map(|a| (a.id, a.pos(now), a.hp))
-            .filter(|(_, pos, _)| pos.distance(p) <= crate::VIEW_RADIUS)
+            .filter(|(_, pos, _)| pos.distance(p) <= self.sight)
             .collect()
     }
 }

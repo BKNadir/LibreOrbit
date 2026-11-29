@@ -27,6 +27,12 @@ fn join(
     let tx2: UnboundedSender<SessionMsg> = tx.clone();
     tokio::spawn(async move {
         handle
+            .send(MapCmd::Configure {
+                sight: 1800.0,
+                harvest: 250.0,
+            })
+            .await;
+        handle
             .send(MapCmd::Join {
                 ship: ship(player, x),
                 out: tx2,
@@ -117,6 +123,7 @@ async fn killing_an_alien_rewards_the_killer() {
     assert!(a.try_recv().is_err());
 
     let mut state = lo_world::MapState::new(1);
+    state.configure(1800.0, 250.0);
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
     state.join(ship(1, 0.0), tx);
     let reward = RewardDelta {
@@ -124,13 +131,22 @@ async fn killing_an_alien_rewards_the_killer() {
         ..RewardDelta::default()
     };
     let alien = state.spawn_alien(
-        AlienKind::simple("Streuner", 100, reward.clone()),
+        AlienKind {
+            name: "Streuner".to_string(),
+            hp: 100,
+            speed: 100.0,
+            damage: 50,
+            range: 550.0,
+            period: 1.0,
+            reward: reward.clone(),
+        },
         Pos::new(100.0, 0.0),
     );
     let weapon = Weapon {
         damage: 60,
         range: 700.0,
         cooldown: 0.5,
+        attack_type: 1,
     };
 
     assert_eq!(
@@ -191,6 +207,7 @@ fn collecting_a_box_and_an_ore() {
     use lo_world::{MapState, ShipSnapshot};
 
     let mut state = MapState::new(1);
+    state.configure(1800.0, 250.0);
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
     state.join(ship(1, 0.0), tx);
     let reward = lo_world::RewardDelta {
@@ -212,6 +229,7 @@ async fn a_portal_asks_for_a_map_change_and_a_dead_ship_can_be_repaired() {
     use lo_world::SessionMsg;
 
     let mut state = lo_world::MapState::new(1);
+    state.configure(1800.0, 250.0);
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
     state.join(ship(1, 0.0), tx);
     let portal = state.spawn_portal(2, Pos::new(50.0, 0.0));

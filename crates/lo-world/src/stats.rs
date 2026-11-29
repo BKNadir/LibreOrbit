@@ -11,8 +11,6 @@ pub struct ShipStats {
     pub speed: f64,
     /// The laser's damage before the target's bonuses.
     pub damage: i64,
-    /// The laser's range, in map units.
-    pub range: f64,
 }
 
 /// The raw values the session reads from the profile and the data, before the common multipliers.
@@ -72,7 +70,6 @@ impl ShipStats {
             shield: shield.clamp(0, i.max_shield),
             speed: speed.min(i.max_speed),
             damage: damage.max(1),
-            range: 700.0,
         }
     }
 }

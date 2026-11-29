@@ -31,6 +31,7 @@ fn step(n: &mut usize, what: &str) {
 async fn solo_scenario() {
     let mut n = 1;
     let mut state = MapState::new(1);
+    state.configure(1800.0, 250.0);
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
 
     // 1. Connection: the ship enters map 1-1.
@@ -56,13 +57,22 @@ async fn solo_scenario() {
         ..RewardDelta::default()
     };
     let alien = state.spawn_alien(
-        AlienKind::simple("Streuner", 100, reward.clone()),
+        AlienKind {
+            name: "Streuner".to_string(),
+            hp: 100,
+            speed: 100.0,
+            damage: 50,
+            range: 550.0,
+            period: 1.0,
+            reward: reward.clone(),
+        },
         Pos::new(1550.0, 1000.0),
     );
     let weapon = Weapon {
         damage: 60,
         range: 700.0,
         cooldown: 0.5,
+        attack_type: 1,
     };
     let first = state.attack(PlayerId(1), alien, &weapon, 1_000.0);
     let second = state.attack(PlayerId(1), alien, &weapon, 1_001.0);
@@ -91,13 +101,13 @@ async fn solo_scenario() {
         uridium: 10,
         ..RewardDelta::default()
     };
-    let b = state.spawn_box(Pos::new(1560.0, 1000.0), boxed.clone());
+    let b = state.spawn_box(Pos::new(1200.0, 1000.0), boxed.clone());
     let got = state.collect_box(PlayerId(1), b, 1_000.0).unwrap();
     step(&mut n, &format!("butin : boîte ramassée ({got:?})"));
     assert_eq!(got, boxed);
 
     // 5. Mine an ore field.
-    let ore = state.spawn_ore(Pos::new(1520.0, 1000.0), OreKind::Palladium, 50);
+    let ore = state.spawn_ore(Pos::new(1150.0, 1000.0), OreKind::Palladium, 50);
     let mined = state.collect_ore(PlayerId(1), ore, 1_000.0).unwrap();
     step(&mut n, &format!("minerai : {mined} unités récoltées"));
     assert_eq!(mined, 50);

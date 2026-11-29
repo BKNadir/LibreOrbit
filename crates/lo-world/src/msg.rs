@@ -80,6 +80,11 @@ pub enum MapCmd {
         player: PlayerId,
         target: EntityId,
     },
+    /// The combat values from the game data (view distance, alien range), sent before `Join`.
+    Configure {
+        sight: f64,
+        harvest: f64,
+    },
     SpawnAlien {
         kind: crate::alien::AlienKind,
         pos: Pos,

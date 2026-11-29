@@ -16,7 +16,7 @@ pub use alien::{AlienEntity, AlienKind};
 pub use combat::{AttackResult, Weapon};
 pub use loot::{BoxEntity, OreEntity};
 pub use msg::{MapCmd, OutPacket, RewardDelta, SessionMsg, ShipSnapshot};
-pub use state::{MapState, Portal, ShipEntity, VIEW_RADIUS};
+pub use state::{MapState, Portal, ShipEntity};
 pub use stats::{ShipStats, ShipStatsInput};
 
 use lo_core::{Clock, MapId};
@@ -151,12 +151,20 @@ pub async fn run_map(map_id: MapId, clock: Clock, mut rx: mpsc::Receiver<MapCmd>
     loop {
         tokio::select! {
             maybe = rx.recv() => match maybe {
+                Some(MapCmd::Configure { sight, harvest }) => state.configure(sight, harvest),
                 Some(MapCmd::Join { ship, out }) => {
                     state.join(ship, out);
                 }
                 Some(MapCmd::Leave { player }) => state.leave(player),
                 Some(MapCmd::Move { player, to, from }) => {
-                    state.move_ship(player, to, from, clock.now());
+                    let now = clock.now();
+                    state.move_ship(player, to, from, now);
+                    if std::env::var_os("LO_DEBUG_NPCS").is_some() {
+                        eprintln!(
+                            "map {map_id}: move {player:?} from {from:?} to {to:?} -> {:?}",
+                            state.pos_of(player, now)
+                        );
+                    }
                 }
                 Some(MapCmd::Attack { player, target, weapon }) => {
                     let r = state.attack(player, target, &weapon, clock.now());

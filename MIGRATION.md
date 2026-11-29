@@ -61,7 +61,13 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   (`MAX_QUEUE` 1024, client lent déconnecté), `Progression` étendue (`Counters` + `Achievements`), `MapCmd`/`SessionMsg`
   complétés. Le `Arc<Mutex<World>>` de session reste : il disparaît aux étapes 3–6, quand combat/butin/IA passent dans
   la carte. `lo-server` (assemblage) est différé hors jalon solo.
-- [ ] **3. Combat sans valeurs en dur** — dégâts, portée, cadence depuis `lasers.rs`/`GameData`, roquettes, bouclier, mines.
+- [x] **3. Combat sans valeurs en dur** — `lo-game::combat` calcule le tir depuis les données : dégâts = lasers
+  équipés (`items.json` + `lasers.rs::hit`) × multiplicateur de munition × tirage `damage_random` ; portée =
+  `combat.laser_range` × `range_factor` ; cadence = `laser_interval_sec` ; roquettes = `rockets.<id>.damage`,
+  `rocket_ranges`, `rocket_cooldown_ms` (`AttackRocketRequest` branchée) ; bouclier absorbé avant les PV. Les aliens
+  tirent à leur `range` (ou `npc_range`/`npc_fixed_range`) toutes les `npc_attack_interval_sec`. `Configure` transmet
+  `sight_range` et `harvest_distance` à la carte. **Mines : BLOQUÉ** — `combat_items.mine_spots` (champs de mines des
+  cartes 5-1/5-3) n'est pas porté ; elles n'interviennent pas dans le scénario solo.
 - [ ] **4. Butin chiffré** — tables des boîtes, minerais, récompenses d'aliens, achat auto de clé verte.
 - [ ] **5. IA des aliens** — parité `alien.py` : poursuite, agressivité, vagues, respawn.
 - [ ] **6. Mort et réparation** — avec de vrais dégâts, plus aucune valeur de test.
