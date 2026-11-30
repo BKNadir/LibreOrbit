@@ -4,3 +4,6 @@
 
 # The game data files are signed byte for byte (world share codes): keep their bytes as the fork has them.
 data/** -text
+
+# The CDN files are served byte for byte: keep their bytes as the fork has them.
+cdn/** -text
