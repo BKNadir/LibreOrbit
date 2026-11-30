@@ -231,6 +231,11 @@ pub enum MapCmd {
         id: EntityId,
         reply: tokio::sync::oneshot::Sender<Option<(bool, i32, String)>>,
     },
+    /// Another player's ship for the selection (`world.player_selection`): its live HP and shield and their maxima.
+    ShipSelection {
+        id: EntityId,
+        reply: tokio::sync::oneshot::Sender<Option<(i64, i64, i64, i64)>>,
+    },
     /// A P.E.T. in space (`pet.py`): it follows its owner's ship from `(x, y)`.
     PetActivate {
         player: PlayerId,

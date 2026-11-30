@@ -420,6 +420,13 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   scénarios réseau verts en série, fmt/clippy/workspace/release verts. **Reste** : récompenses PvP, roquettes
   spéciales, clans/groupes/zones de paix, `XCP`.
 
+- [x] **32. PvP — sélection d'un joueur** — `MapCmd::ShipSelection` renvoie les PV/bouclier vivants du vaisseau
+  et leurs maxima ; `ShipSelectRequest` sur une cible qui n'est pas un alien envoie `ShipSelectionCommand`
+  (`shipType` 0, valeurs vivantes, sans indication d'attaque) comme `world.player_selection`. Test `lo-world`
+  (valeurs vivantes après un coup) ; `game_diff login/ready` **382/382, 0 différence**, scénarios réseau verts en
+  série, fmt/clippy/workspace/release verts. **Reste** : récompenses PvP, roquettes spéciales, clans/groupes/zones
+  de paix, `XCP`.
+
 ## Vérification contre le client DarkOrbit 1.1.119 (2026-11-29)
 
 Source : vault Obsidian, notes « Données du client … » (client extrait ; `maps-config.xml` et `spacemap-config.xml` de

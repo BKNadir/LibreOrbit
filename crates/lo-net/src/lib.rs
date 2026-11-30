@@ -5770,7 +5770,28 @@ impl Session {
                             !n.friendly,
                         )
                     }
-                    None => (None, false),
+                    None => match self
+                        .map_ask(|reply| lo_world::MapCmd::ShipSelection {
+                            id: lo_core::EntityId(tid.max(0) as u64),
+                            reply,
+                        })
+                        .await
+                        .flatten()
+                    {
+                        Some((hp, hp_max, shield, shield_max)) => (
+                            Some((
+                                "ShipSelectionCommand".to_string(),
+                                json!({
+                                    "userId": tid, "shipType": 0, "shield": shield,
+                                    "shieldMax": shield_max, "hitpoints": hp,
+                                    "hitpointsMax": hp_max, "nanoHull": 0,
+                                    "maxNanoHull": 0, "shieldSkill": false,
+                                }),
+                            )),
+                            false,
+                        ),
+                        None => (None, false),
+                    },
                 };
                 if let Some(sel) = sel {
                     *self.selected.lock().unwrap_or_else(|e| e.into_inner()) = Some(tid);

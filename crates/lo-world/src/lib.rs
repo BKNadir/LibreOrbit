@@ -169,6 +169,9 @@ pub async fn run_map(map_id: MapId, clock: Clock, mut rx: mpsc::Receiver<MapCmd>
                 Some(MapCmd::ShipInfo { id, reply }) => {
                     let _ = reply.send(state.ship_info(id));
                 }
+                Some(MapCmd::ShipSelection { id, reply }) => {
+                    let _ = reply.send(state.ship_selection(id));
+                }
                 Some(MapCmd::PetActivate {
                     player,
                     id,

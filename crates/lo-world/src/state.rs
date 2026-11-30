@@ -242,6 +242,13 @@ impl MapState {
             .map(|s| (s.alive, s.faction, s.name.clone()))
     }
 
+    /// A ship's live HP/shield and their maxima for another player's selection (`world.player_selection`).
+    pub fn ship_selection(&self, id: EntityId) -> Option<(i64, i64, i64, i64)> {
+        self.ships
+            .get(&id)
+            .map(|s| (s.hp, s.max_hp, s.shield, s.max_shield))
+    }
+
     /// A player enters the map (or comes back with a new snapshot).
     pub fn join(&mut self, ship: ShipSnapshot, out: UnboundedSender<SessionMsg>) -> EntityId {
         self.leave(ship.player);
@@ -2643,6 +2650,29 @@ mod tests {
             .move_ship(PlayerId(7), Pos::new(100.0, 0.0), None, 0.0)
             .unwrap();
         assert_eq!(ms, 1000);
+    }
+
+    #[test]
+    fn another_players_selection_reads_its_live_values() {
+        let mut s = MapState::new(1);
+        let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
+        s.join(
+            ShipSnapshot {
+                player: PlayerId(7),
+                name: "p".into(),
+                map: 1,
+                pos: Pos::new(0.0, 0.0),
+                speed: 300.0,
+                hp: 100,
+                shield: 50,
+                faction: 0,
+            },
+            tx,
+        );
+        assert_eq!(s.ship_selection(EntityId(7)), Some((100, 100, 50, 50)));
+        let (died, hp, shield) = s.hit(PlayerId(7), 30, 1.0, None, 4);
+        assert!(!died);
+        assert_eq!(s.ship_selection(EntityId(7)), Some((hp, 100, shield, 50)));
     }
 
     #[test]
