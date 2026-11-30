@@ -141,7 +141,7 @@ fn level_bounds(table: &[(i64, f64)], level: i64) -> (f64, Option<f64>) {
 }
 
 /// The map's name (`map_links.name`): the id/name lines of `spacemap-config.xml`.
-fn map_names(layout: &Layout) -> std::collections::HashMap<i64, String> {
+pub(crate) fn map_names(layout: &Layout) -> std::collections::HashMap<i64, String> {
     static CACHE: OnceLock<
         std::sync::Mutex<
             std::collections::HashMap<PathBuf, std::collections::HashMap<i64, String>>,
@@ -167,7 +167,7 @@ fn map_names(layout: &Layout) -> std::collections::HashMap<i64, String> {
     names
 }
 
-fn map_name(names: &std::collections::HashMap<i64, String>, id: i64) -> String {
+pub(crate) fn map_name(names: &std::collections::HashMap<i64, String>, id: i64) -> String {
     names.get(&id).cloned().unwrap_or_else(|| id.to_string())
 }
 

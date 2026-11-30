@@ -236,7 +236,7 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   compagnie, niveau et seuils `levels.json`, vaisseau, carte (`spacemap-config.xml`), EP/honneur/crédits/uridium,
   clan, drones, P.E.T., taille, sauvegarde active, corbeille, compagnies), `/api/saves/active`, `/rename`, `/note`,
   `/copy` (identifiant `slugify`, profil/réglages/web settings), `/delete` (corbeille datée, active suivante),
-  `/undo` et `/empty_trash`. `tools/panel_diff` couvre maintenant **51 étapes, 0 différence** (horodatages
+  `/undo` et `/empty_trash`. `tools/panel_diff` couvre maintenant **54 étapes, 0 différence** (horodatages
   normalisés). **`/api/saves/new`** aussi : profil neuf par `Profile::load` (`_migrate` compris), valeurs de départ,
   station d'accueil, meta et réglages source ; le profil écrit est identique octet pour octet à `profile_tool.py new`
   (taille comprise). Corrigé au passage : la fenêtre `xeno_resonator` manquait à `Profile::migrate` et les nouvelles
@@ -253,7 +253,8 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   aussi (écoute `/proc/net/tcp`, propriétaire par inode, `ps`), comparé sans serveur ; le cas occupé dépend de la machine.
   **`/api/worlds` et `/api/world`** aussi : liste (standard + mondes personnalisés), couvertures, sauvegardes et leur
   monde, utilisateurs, résumé d'un monde avec les changements par section, liste d'objets de l'éditeur et monde par
-  défaut d'une sauvegarde (`/api/saves/world`). **Reste** :
+  défaut d'une sauvegarde (`/api/saves/world`). **`/api/world/section?section=maps`** aussi (données standard + patches
+  du monde via `GameData`, changements par carte ; les autres sections répondent encore `Unknown section.`). **Reste** :
   `export`/`import` (zip et dialogues),
   l'éditeur de personnage, les sauvegardes (backups), les autres points d'accès.
 

@@ -239,6 +239,128 @@ pub fn set_save_world(layout: &Layout, body: &Value) -> Result<Value, String> {
     Ok(worlds(layout))
 }
 
+fn escape(part: &str) -> String {
+    part.replace('~', "~0").replace('/', "~1")
+}
+
+fn build_path(parts: &[&str]) -> String {
+    parts
+        .iter()
+        .map(|p| format!("/{}", escape(p)))
+        .collect::<String>()
+}
+
+fn company(name: &str) -> &'static str {
+    let c: Vec<char> = name.chars().collect();
+    if c.len() == 3 && "123".contains(c[0]) && c[1] == '-' && c[2].is_ascii_digit() {
+        match c[0] {
+            '1' => "mmo",
+            '2' => "eic",
+            _ => "vru",
+        }
+    } else if name.starts_with("BL") {
+        "bl"
+    } else if name.starts_with("5-") {
+        "pirate"
+    } else if name.starts_with("4-") {
+        "combat"
+    } else {
+        "other"
+    }
+}
+
+/// The world's file (the standard world's draft, or the custom world), for `GameData`.
+fn world_file(layout: &Layout, did: &str) -> Option<std::path::PathBuf> {
+    let p = if did == STANDARD {
+        folder(layout).join("_draft.json")
+    } else {
+        folder(layout).join(format!("{did}.json"))
+    };
+    p.is_file().then_some(p)
+}
+
+/// `/api/world/section?section=maps`: the maps of a world (`worlds.maps`).
+pub fn section(layout: &Layout, query: &str) -> Result<Value, String> {
+    let q = |k: &str| {
+        query
+            .split('&')
+            .find_map(|p| p.strip_prefix(&format!("{k}=")))
+            .map(str::to_string)
+    };
+    let did = q("world")
+        .filter(|w| !w.is_empty())
+        .unwrap_or_else(|| STANDARD.to_string());
+    if did != STANDARD && !(valid(&did) && folder(layout).join(format!("{did}.json")).is_file()) {
+        return Err("World not found.".into());
+    }
+    let section = q("section").unwrap_or_default();
+    if section != "maps" {
+        return Err("Unknown section.".into());
+    }
+    let file = world_file(layout, &did);
+    let data = lo_data::GameData::new(layout.data.clone(), file.clone());
+    let npc = data.load("npc.json").map_err(|e| e.to_string())?;
+    let patches = patches(layout, &did);
+    let npc_patch: std::collections::HashSet<String> = patches
+        .get("npc.json")
+        .and_then(Value::as_object)
+        .map(|m| m.keys().cloned().collect())
+        .unwrap_or_default();
+    let layout_patch: std::collections::HashSet<String> = patches
+        .get("map_layout.json")
+        .and_then(Value::as_object)
+        .map(|m| m.keys().cloned().collect())
+        .unwrap_or_default();
+    let ores: std::collections::HashSet<String> = patches
+        .get("items.json")
+        .and_then(Value::as_object)
+        .map(|m| m.keys().cloned().collect())
+        .unwrap_or_default();
+    let names = crate::saves_api::map_names(layout);
+    let mut out = Vec::new();
+    for (mid, m) in npc["maps"].as_object().into_iter().flatten() {
+        let name = crate::saves_api::map_name(&names, mid.parse().unwrap_or(0));
+        let base_npc = build_path(&["maps", mid, "npc"]);
+        let base_bonus = build_path(&["maps", mid, "bonus_boxes"]);
+        let base_layout = format!("~{}", build_path(&["maps", mid]));
+        let base_ores = build_path(&["ores", "maps", &name]);
+        let changed = npc_patch.contains(&base_npc)
+            || npc_patch.contains(&base_bonus)
+            || layout_patch.contains(&base_layout)
+            || ores.contains(&base_ores);
+        let list = m
+            .get("npc")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        let alien: i64 = list
+            .iter()
+            .map(|g| g.get("count").and_then(Value::as_i64).unwrap_or(0))
+            .sum();
+        out.push(json!({
+            "id": mid, "name": name, "company": company(&name),
+            "alien": alien, "type": list.len(),
+            "bonus_boxes": m.get("bonus_boxes").and_then(Value::as_i64).unwrap_or(0),
+            "changed": changed,
+        }));
+    }
+    let order = |x: &Value| -> (i32, String) {
+        let c = x["company"].as_str().unwrap_or("other");
+        let r = match c {
+            "mmo" => 0,
+            "eic" => 1,
+            "vru" => 2,
+            "combat" => 3,
+            "pirate" => 4,
+            "bl" => 5,
+            _ => 6,
+        };
+        (r, x["name"].as_str().unwrap_or("").to_string())
+    };
+    out.sort_by_key(order);
+    Ok(json!({"maps": out}))
+}
+
 /// `/api/world/items`: the item picker's list (the client's items plus the currencies).
 pub fn items(layout: &Layout) -> Value {
     let mut set: std::collections::BTreeSet<String> =
