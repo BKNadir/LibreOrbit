@@ -14,6 +14,7 @@ use std::sync::Arc;
 mod calendar_api;
 mod client_api;
 mod editor_api;
+mod editor_view;
 mod events_api;
 mod friend_api;
 mod item_info;
@@ -600,6 +601,29 @@ impl Panel {
                     ),
                 };
             }
+            if path == "/api/editor" {
+                let layout = self.layout();
+                let id = query(req.uri().query().unwrap_or(""), "id").unwrap_or_default();
+                let id = if id.is_empty() {
+                    saves_api::active(&layout).unwrap_or_default()
+                } else {
+                    id
+                };
+                return match editor_view::view(&layout, &id) {
+                    Ok(v) => reply(
+                        StatusCode::OK,
+                        "application/json; charset=utf-8",
+                        serde_json::to_vec(&editor_response(v)).unwrap_or_default(),
+                    ),
+                    Err(e) => reply(
+                        StatusCode::BAD_REQUEST,
+                        "application/json; charset=utf-8",
+                        serde_json::json!({"ok": false, "error": e})
+                            .to_string()
+                            .into_bytes(),
+                    ),
+                };
+            }
             if path == "/api/item_info" {
                 let layout = self.layout();
                 return reply(
@@ -1057,6 +1081,14 @@ fn clean(key: &str, v: &serde_json::Value) -> serde_json::Value {
         }),
         _ => v.clone(),
     }
+}
+
+fn editor_response(v: serde_json::Value) -> serde_json::Value {
+    let mut m = v.as_object().cloned().unwrap_or_default();
+    m.insert("ok".into(), serde_json::json!(true));
+    m.insert("read_only".into(), serde_json::json!(false));
+    m.insert("discarded".into(), serde_json::json!(false));
+    serde_json::Value::Object(m)
 }
 
 /// The panel settings of a save folder (used by the status API too).

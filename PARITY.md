@@ -767,7 +767,7 @@ répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 - [x] `/api/discord` — répond `{}` sans ouvrir de navigateur (écart volontaire)
 - [!] `/api/discord_rp` — BLOQUÉ : Discord Rich Presence (IPC Discord) non porté
 - [x] `/api/donate` — répond `{}` sans ouvrir de navigateur (écart volontaire : le panneau Rust n'ouvre pas d'application externe)
-- [!] `/api/editor` — BLOQUÉ : module `save_editor.py` (1 543 lignes : profil complet, vaisseaux, objets, drones, P.E.T., compétences, rangs) non porté ; le catalogue et l'abandon du brouillon sont faits, la vue, l'application et l'enregistrement restent un module dédié
+- [x] `/api/editor` — vue de l'éditeur de personnage (`save_editor.appearance`) : pilote et état, vaisseaux (slots, configs, drones, P.E.T., designs, valeur), inventaire (emplacements, cibles, maximums), drones, P.E.T., munitions, minerais, ressources, boosters, quêtes, droits, pools d'attributs, vaisseaux et onglets statistiques/points pilote ; le profil est lu (le brouillon arrive avec `save`) ; `tools/panel_diff` (166 étapes, 0 différence)
 - [!] `/api/editor/apply` — BLOQUÉ : module `save_editor.py` (1 543 lignes : profil complet, vaisseaux, objets, drones, P.E.T., compétences, rangs) non porté ; le catalogue et l'abandon du brouillon sont faits, la vue, l'application et l'enregistrement restent un module dédié
 - [x] `/api/editor/catalog` — catalogue de l'éditeur de personnage : chaque lootId connu avec sa catégorie (14 catégories du client), son emplacement de vaisseau et de P.E.T., son aptitude aux drones (extras exclus : CPU de slot, MERCHANT_DRONE) et son emplacement de design ; `tools/panel_diff` (164 étapes, 0 différence)
 - [x] `/api/editor/discard` — abandon du brouillon de l'éditeur de personnage (`edit_base.json`) et de sa marque `edit_base` dans `slot.json` ; `tools/panel_diff` (147 étapes, 0 différence)
@@ -876,7 +876,7 @@ répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 - [x] `/api/world/update` — nom, description et couverture d'un monde (le monde standard est refusé) ; `tools/panel_diff`
 - [x] `/api/worlds` — liste des mondes (standard en tête, mondes personnalisés par date), couvertures, sauvegardes et leur monde, sessions utilisatrices ; `tools/panel_diff` (49 étapes, 0 différence)
 
-71 points d’accès du jeu sont BLOQUÉS faute de serveur de jeu assemblé (`lo-server`) ; le panneau
+70 points d’accès du jeu sont BLOQUÉS faute de serveur de jeu assemblé (`lo-server`) ; le panneau
 seul répond comme le fork quand le jeu ne tourne pas.
 
 ## 5. Tchat (`chat.py`)

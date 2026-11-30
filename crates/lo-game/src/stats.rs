@@ -364,11 +364,20 @@ pub fn capacity(
         slot,
         "QuantumFluidCore" | "cannon" | "cannonShield" | "drive" | "lens"
     ) {
-        // the QFC's and particle's slot counts come with those modules
-        return ship_row(items, p, sid)
-            .get(slot)
-            .and_then(Value::as_i64)
-            .unwrap_or_else(|| default(slot));
+        // the QFC's and particle's slot counts are the client's ship data (`qfc.slots`, `particle.slots`)
+        let key = match slot {
+            "QuantumFluidCore" => "QuantumFluidCore",
+            "cannon" => "cannons",
+            "cannonShield" => "cannon_shields",
+            "drive" => "drives",
+            _ => "lenses",
+        };
+        let client = items.client_items["items"]
+            .get(p.ship(sid)["lootId"].as_str().unwrap_or(""))
+            .and_then(|v| v.get("slots"))
+            .and_then(|s| s.get(key))
+            .and_then(Value::as_i64);
+        return client.unwrap_or_else(|| if slot == "QuantumFluidCore" { 2 } else { 0 });
     }
     let row = ship_row(items, p, sid);
     let mut bonus = 0;

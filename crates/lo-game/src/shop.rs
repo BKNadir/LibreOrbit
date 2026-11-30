@@ -5686,14 +5686,14 @@ pub fn design_base(loot: &str) -> Option<String> {
         .then(|| loot.split("_design_").next().unwrap_or("").to_string())
 }
 
-fn slot_of(loot: &str) -> Option<&'static str> {
+pub fn slot_of(loot: &str) -> Option<&'static str> {
     SLOT_PREFIXES
         .iter()
         .find(|(p, _)| loot.starts_with(p))
         .map(|(_, s)| *s)
 }
 
-fn pet_slot_for(loot: &str) -> Option<&'static str> {
+pub fn pet_slot_for(loot: &str) -> Option<&'static str> {
     PET_SLOT_PREFIXES
         .iter()
         .find(|(p, _)| loot.starts_with(p))
