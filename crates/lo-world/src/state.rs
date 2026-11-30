@@ -53,6 +53,17 @@ impl ShipEntity {
 }
 
 /// The state of one map. Only its task touches it.
+/// An alien's mine (ACM-01 defaults: 5 s arming, 120 s lifetime, 125 trigger, 20 % shield and hull).
+#[derive(Debug, Clone)]
+struct DroppedMine {
+    hash: String,
+    x: f64,
+    y: f64,
+    owner: EntityId,
+    armed_at: f64,
+    end_time: f64,
+}
+
 pub struct MapState {
     pub map_id: MapId,
     pub tick: u64,
@@ -95,6 +106,9 @@ pub struct MapState {
     /// answers for it.
     respawns: Vec<(f64, EntityId, AlienKind, Pos)>,
     next_entity: u64,
+    /// The aliens' dropped mines (`combat_items.alien_mine`): hash, position, owner and arming/expiry times.
+    dropped_mines: Vec<DroppedMine>,
+    mine_seq: u64,
     /// The singularity's golden vortex visual is on (`alien.singularity_visual`), and for whom.
     sing_visual: bool,
     sing_player: Option<PlayerId>,
@@ -128,6 +142,8 @@ impl MapState {
             mines: Vec::new(),
             respawns: Vec::new(),
             next_entity: 1,
+            dropped_mines: Vec::new(),
+            mine_seq: 0,
             sing_visual: false,
             sing_player: None,
         }
@@ -1016,6 +1032,147 @@ impl MapState {
                     }],
                 );
             }
+        }
+        // `drop_mine`: below hp_ratio, while fighting, every cooldown_sec, at most max_count mines alive
+        // (`alien.drop_mines`; ACM-01 defaults for the mine itself).
+        let ids: Vec<EntityId> = self.aliens.keys().copied().collect();
+        for id in ids {
+            let Some((engaged, frozen, hp, max_hp, apos, abilities, mine_at)) =
+                self.aliens.get(&id).map(|a| {
+                    (
+                        a.engaged,
+                        a.effects.frozen(now),
+                        a.hp,
+                        a.max_hp,
+                        a.pos(now),
+                        a.kind.abilities.clone(),
+                        a.ab.get("mine").copied().unwrap_or(0.0),
+                    )
+                })
+            else {
+                continue;
+            };
+            let Some(m) = abilities.get("drop_mine") else {
+                continue;
+            };
+            if engaged.is_none() || frozen || now < mine_at {
+                continue;
+            }
+            let ratio = m.get("hp_ratio").and_then(Value::as_f64).unwrap_or(0.5);
+            if (hp as f64) > (max_hp as f64) * ratio {
+                continue;
+            }
+            let cooldown = m
+                .get("cooldown_sec")
+                .and_then(Value::as_f64)
+                .unwrap_or(15.0);
+            if let Some(a) = self.aliens.get_mut(&id) {
+                a.ab.insert("mine".into(), now + cooldown);
+            }
+            let max_count = m.get("max_count").and_then(Value::as_i64).unwrap_or(4);
+            let live = self.dropped_mines.iter().filter(|d| d.owner == id).count() as i64;
+            if live >= max_count {
+                continue;
+            }
+            let Some((player, _, ppos)) = ships.iter().find(|(p, ship, _)| {
+                Some(*p) == engaged && self.ships.get(ship).is_some_and(|s| s.alive)
+            }) else {
+                continue;
+            };
+            let (mut x, mut y) = (apos.x, apos.y);
+            if m.get("target").and_then(Value::as_bool) == Some(true) {
+                let angle = self.rng.uniform(0.0, std::f64::consts::TAU);
+                let radius = m["radius"].as_array().cloned().unwrap_or_default();
+                let lo = radius.first().and_then(Value::as_f64).unwrap_or(250.0);
+                let hi = radius.get(1).and_then(Value::as_f64).unwrap_or(500.0);
+                let r = self.rng.uniform(lo, hi.max(lo));
+                x = ppos.x + angle.cos() * r;
+                y = ppos.y + angle.sin() * r;
+            }
+            let (w, h) = self.map_size;
+            x = x.clamp(0.0, w.max(0.0));
+            y = y.clamp(0.0, h.max(0.0));
+            self.mine_seq += 1;
+            let hash = format!("U{}_{}", id.0, self.mine_seq);
+            self.dropped_mines.push(DroppedMine {
+                hash: hash.clone(),
+                x,
+                y,
+                owner: id,
+                armed_at: now + 5.0,
+                end_time: now + 120.0,
+            });
+            if let Some(ship) = self.ships.values().find(|s| s.player == *player) {
+                let _ = ship.out.send(SessionMsg::Packets(vec![OutPacket {
+                    class: "AddMineCommand",
+                    data: json!({"hash": hash, "x": x as i64, "y": y as i64, "typeId": 1,
+                                 "maxSkill1": false, "maxSkill5b": false}),
+                }]));
+            }
+        }
+        // The dropped mines: expire, then explode when the player is within 125 (`combat_items.mine_tick`).
+        let mut exploded: Vec<DroppedMine> = Vec::new();
+        self.dropped_mines.retain(|d| {
+            if now >= d.end_time {
+                return false;
+            }
+            let near = ships
+                .iter()
+                .any(|(_, _, pos)| pos.distance(Pos::new(d.x, d.y)) <= 125.0);
+            if near && now >= d.armed_at {
+                exploded.push(d.clone());
+                return false;
+            }
+            true
+        });
+        for d in exploded {
+            let Some((player, _, _)) = ships.iter().find(|(p, _, _)| {
+                self.aliens
+                    .get(&d.owner)
+                    .is_some_and(|a| Some(*p) == a.engaged)
+            }) else {
+                continue;
+            };
+            let (died, _hp, _shield) = {
+                let Some(ship_id) = self.by_player.get(player).copied() else {
+                    continue;
+                };
+                let Some(ship) = self.ships.get_mut(&ship_id) else {
+                    continue;
+                };
+                let hit_max = ship.max_hp;
+                let sh = ((hit_max as f64) * 0.2 * 0.8) as i64;
+                let sh = sh.min(ship.shield);
+                let hull = ((hit_max as f64) * 0.2) as i64 - sh;
+                let hull = hull.min((ship.hp - 1).max(0));
+                ship.shield -= sh;
+                ship.hp -= hull;
+                let _ = ship.out.send(SessionMsg::Damaged {
+                    hp: ship.hp,
+                    shield: ship.shield,
+                });
+                (ship.hp <= 0, ship.hp, ship.shield)
+            };
+            let Some(ship) = self.ships.values().find(|s| s.player == *player) else {
+                continue;
+            };
+            let mut packets = vec![
+                OutPacket {
+                    class: "LegacyModule",
+                    data: json!({"message": format!("0|n|MIN|{}", d.hash)}),
+                },
+                OutPacket {
+                    class: "RemoveMineCommand",
+                    data: json!({"hash": d.hash}),
+                },
+            ];
+            if died {
+                packets.push(OutPacket {
+                    class: "ShipDestroyedCommand",
+                    data: json!({"destroyedUserId": ship.id.0, "explosionTypeId": 0}),
+                });
+            }
+            let _ = ship.out.send(SessionMsg::Packets(packets));
         }
         // `explode_on_contact`: within its radius the alien explodes on the player and leaves without a reward
         // (`alien.kamikaze`); inverse_absorb is not modelled.
@@ -2003,6 +2160,50 @@ mod tests {
             .move_ship(PlayerId(7), Pos::new(100.0, 0.0), None, 0.0)
             .unwrap();
         assert_eq!(ms, 1000);
+    }
+
+    #[test]
+    fn a_dropped_mine_explodes_once_armed() {
+        let mut s = MapState::new(1);
+        s.set_kinds(
+            std::collections::HashMap::new(),
+            json!({"ratio": 0.2, "return_ratio": 0.8,
+                   "regeneration": {"hp_ratio_per_sec": 0.01, "cooldown_sec": 5}}),
+            (20000.0, 20000.0),
+        );
+        let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
+        s.join(
+            ShipSnapshot {
+                player: PlayerId(7),
+                name: "p".into(),
+                map: 1,
+                pos: Pos::new(0.0, 0.0),
+                speed: 100.0,
+                hp: 10_000,
+                shield: 0,
+                faction: 0,
+            },
+            tx,
+        );
+        let id = EntityId(1);
+        let kind = AlienKind {
+            hp: 100,
+            range: 10.0,
+            abilities: json!({"drop_mine": {"mine": "ammunition_mine_acm-01", "hp_ratio": 0.5,
+                "cooldown_sec": 15, "max_count": 4}}),
+            ..AlienKind::default()
+        };
+        s.add_alien(id, kind, Pos::new(100.0, 0.0));
+        s.aliens.get_mut(&id).unwrap().hp = 40;
+        s.aliens.get_mut(&id).unwrap().engaged = Some(PlayerId(7));
+        s.step(0.0);
+        assert_eq!(s.dropped_mines.len(), 1, "dropped");
+        assert_eq!(s.ships.values().next().unwrap().hp, 10_000, "not armed yet");
+        s.step(4.9);
+        assert_eq!(s.ships.values().next().unwrap().hp, 10_000);
+        s.step(5.0);
+        assert!(s.dropped_mines.is_empty(), "exploded");
+        assert_eq!(s.ships.values().next().unwrap().hp, 8_000);
     }
 
     #[test]
