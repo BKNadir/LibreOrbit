@@ -84,7 +84,7 @@ pub mod skylab;
 pub mod social;
 pub mod spaceball;
 pub mod stats;
-pub mod status_effects;
+pub use lo_core::status_effects;
 pub mod stores;
 pub mod synthesis;
 pub mod technology;

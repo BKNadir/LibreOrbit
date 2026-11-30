@@ -6,7 +6,7 @@ use crate::loot::{BoxEntity, MineEntity, OreEntity};
 use crate::mover::Mover;
 use crate::msg::{OutPacket, SessionMsg, ShipSnapshot};
 use lo_core::{EntityId, GameEvent, MapId, PlayerId};
-use serde_json::json;
+use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
 use tokio::sync::mpsc::UnboundedSender;
 
@@ -23,6 +23,8 @@ pub struct ShipEntity {
     pub max_shield: i64,
     pub alive: bool,
     pub mover: Mover,
+    /// The player's timed effects (`world.hero_effects`).
+    pub effects: lo_core::status_effects::Effects,
     out: UnboundedSender<SessionMsg>,
 }
 
@@ -170,6 +172,7 @@ impl MapState {
                 max_shield: ship.shield.max(0),
                 alive: true,
                 mover,
+                effects: lo_core::status_effects::Effects::new(),
                 out,
             },
         );
@@ -447,13 +450,81 @@ impl MapState {
         Some((portal.to, portal.at))
     }
 
+    /// `world.info_request`: the client asks about an entity it does not know (`i|<id>`). In view: the alien's
+    /// create (and its move) to that player; already seen: the create alone, as the recording does.
+    pub fn show_alien(&mut self, player: PlayerId, id: EntityId, now: f64) {
+        let Some(alien) = self.aliens.get(&id) else {
+            return;
+        };
+        let Some(ship) = self.ships.values().find(|s| s.player == player && s.alive) else {
+            return;
+        };
+        let seen = self.alien_visible.contains(&(player, id));
+        let pos = alien.pos(now);
+        if !seen && pos.distance(ship.pos(now)) > self.sight {
+            return;
+        }
+        let mut data = alien.kind.create.clone();
+        if !data.is_object() {
+            data = json!({"userId": id.0, "userName": alien.kind.name, "npc": true});
+        }
+        data["userId"] = json!(id.0);
+        data["x"] = json!(pos.x as i64);
+        data["y"] = json!(pos.y as i64);
+        let mut packets = vec![OutPacket {
+            class: "ShipCreateCommand",
+            data,
+        }];
+        if !seen
+            && alien.mover.t1 > now
+            && let Some((tx, ty, _)) = alien.goal
+        {
+            packets.push(OutPacket {
+                class: "MoveCommand",
+                data: json!({"userId": id.0, "x": tx as i64, "y": ty as i64,
+                             "timeToTarget": alien.mover.ms_left(now)}),
+            });
+        }
+        let _ = ship.out.send(SessionMsg::Packets(packets));
+        if !seen {
+            self.alien_visible.insert((player, id));
+        }
+    }
+
+    /// `status_effects.Effects.add`: a timed effect on a player's ship or an alien.
+    #[allow(clippy::too_many_arguments)]
+    pub fn apply_effect(
+        &mut self,
+        player: Option<PlayerId>,
+        alien: Option<EntityId>,
+        kind: &str,
+        sec: f64,
+        value: Value,
+        source: Option<&str>,
+        now: f64,
+    ) {
+        if let Some(a) = alien
+            && let Some(e) = self.aliens.get_mut(&a)
+        {
+            e.effects
+                .add(kind, sec, value.clone(), source, now, Default::default());
+        }
+        if let Some(p) = player
+            && let Some(id) = self.by_player.get(&p).copied()
+            && let Some(s) = self.ships.get_mut(&id)
+        {
+            s.effects
+                .add(kind, sec, value, source, now, Default::default());
+        }
+    }
+
     /// Applies damage (shield first); at zero HP the player dies and `Died` is emitted.
     pub fn damage(&mut self, player: PlayerId, amount: i64) -> bool {
-        self.hit(player, amount).0
+        self.hit(player, amount, lo_core::pytime::now()).0
     }
 
     /// Applies damage and returns `(died, hp left, shield left)`; the session keeps the profile in step.
-    pub(crate) fn hit(&mut self, player: PlayerId, amount: i64) -> (bool, i64, i64) {
+    pub(crate) fn hit(&mut self, player: PlayerId, amount: i64, now: f64) -> (bool, i64, i64) {
         let Some(id) = self.by_player.get(&player).copied() else {
             return (false, 0, 0);
         };
@@ -463,6 +534,11 @@ impl MapState {
         if !ship.alive {
             return (true, ship.hp, ship.shield);
         }
+        let amount = if ship.effects.invulnerable(now) {
+            0
+        } else {
+            amount
+        };
         let mut left = amount.max(0);
         let absorbed = ship.shield.min(left);
         ship.shield -= absorbed;
@@ -703,7 +779,8 @@ impl MapState {
             }
             let (apos, damage, range, period) = (
                 alien.pos(now),
-                alien.kind.damage.max(0),
+                ((alien.kind.damage.max(0) as f64) * (1.0 + alien.effects.damage_bonus(now)))
+                    .round() as i64,
                 alien.kind.range.max(1.0),
                 alien.kind.period.max(0.1),
             );
@@ -717,7 +794,7 @@ impl MapState {
             if let Some(a) = self.aliens.get_mut(&id) {
                 a.next_shot = now + period;
             }
-            let (died, hp, shield) = self.hit(*player, damage);
+            let (died, hp, shield) = self.hit(*player, damage, now);
             self.send_packets(
                 *player,
                 vec![OutPacket {
@@ -745,6 +822,22 @@ impl MapState {
                     }],
                 );
             }
+        }
+        // Poison and expired effects (`world.step`: `n.effect.poison_due` / `expired`).
+        let mut poisoned: Vec<(EntityId, AlienKind, Pos)> = Vec::new();
+        for (id, a) in self.aliens.iter_mut() {
+            for dmg in a.effects.poison_due(now) {
+                a.hp = (a.hp - dmg as i64).max(0);
+            }
+            a.effects.expired(now);
+            if a.hp <= 0 {
+                poisoned.push((*id, a.kind.clone(), a.pos(now)));
+            }
+        }
+        for (id, kind, pos) in poisoned {
+            self.aliens.remove(&id);
+            self.forget_alien(id, PlayerId(u64::MAX));
+            self.schedule_respawn(id, &kind, pos, now);
         }
         self.abilities_step(now);
         self.refresh_aliens(now, &moved);
@@ -1130,5 +1223,64 @@ mod tests {
             .move_ship(PlayerId(7), Pos::new(100.0, 0.0), None, 0.0)
             .unwrap();
         assert_eq!(ms, 1000);
+    }
+
+    #[test]
+    fn the_info_request_shows_an_alien_in_view() {
+        let mut s = MapState::new(1);
+        s.sight = 1000.0;
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        s.join(
+            ShipSnapshot {
+                player: PlayerId(7),
+                name: "p".into(),
+                map: 1,
+                pos: Pos::new(0.0, 0.0),
+                speed: 100.0,
+                hp: 1,
+                shield: 1,
+                faction: 0,
+            },
+            tx,
+        );
+        let id = EntityId(150_000_001);
+        let kind = AlienKind {
+            create: json!({"npc": true, "userName": "X"}),
+            ..AlienKind::default()
+        };
+        s.add_alien(id, kind, Pos::new(100.0, 0.0));
+        s.show_alien(PlayerId(7), id, 0.0);
+        let msg = rx.try_recv().expect("a reply");
+        match msg {
+            SessionMsg::Packets(p) => {
+                assert_eq!(p[0].class, "ShipCreateCommand");
+                assert_eq!(p[0].data["userId"], json!(id.0));
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_poison_effect_damages_an_alien() {
+        let mut s = MapState::new(1);
+        let kind = AlienKind {
+            hp: 100,
+            ..AlienKind::default()
+        };
+        let id = EntityId(1);
+        s.add_alien(id, kind, Pos::new(1000.0, 1000.0));
+        let extra: serde_json::Map<String, Value> = [
+            ("next".to_string(), json!(0.5)),
+            ("remaining".to_string(), json!(5)),
+        ]
+        .into_iter()
+        .collect();
+        s.aliens
+            .get_mut(&id)
+            .unwrap()
+            .effects
+            .add("poison", 100.0, json!(5), None, 0.0, extra);
+        s.step(1.0);
+        assert_eq!(s.aliens[&id].hp, 95);
     }
 }

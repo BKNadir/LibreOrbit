@@ -57,8 +57,8 @@ les fonctions pures reçoivent une fixture `tools/<module>_diff/gen_fixture.py` 
 | `Progression` — succès et titres | `achievement.py` 434 | partiel | test `achievement` + étape `game_diff achievements` | événements du monde |
 | `Progression` — passes | `battle_pass.py` 309, `season.py` 721, `mode_passes.py` | partiel | étapes `game_diff battle_pass_*`, `season_*`, `voyagers_*` | `GameEvent`, boutique |
 | `Progression` — quotidiennes et astuces | `daily_rewards.py` 266, `tips.py` | partiel | étapes `daily_*`, test `tips` | `quest_tracker`, niveau |
-| `status_effects` appliqués | `lo-game::status_effects` | noyau fait, non appliqué | tests `lo-world` (dégâts, vitesse, poison) | combat, `player_combat` |
-| PvP, mort, respawn, `i`/`XCP` | `player_combat.py` 228 | à porter | étape `game_diff pvp` + scénario réseau | `clan.py`, `world.py`, `legacy_protocol` |
+| `status_effects` appliqués | `lo-core::status_effects` | **appliqué** (gel/lenteur, bonus de dégâts, invulnérabilité, poison, expiration, `MapCmd::Effect`) ; sources d'`alien.py` et perte de précision à faire | tests `lo-world` (gel, lenteur, poison) | combat, `player_combat` |
+| PvP, mort, respawn, `i`/`XCP` | `player_combat.py` 228 | `i` porté (comparaison à faire) ; PvP et `XCP` à porter | étape `game_diff pvp` + scénario réseau | `clan.py`, `world.py`, `legacy_protocol` |
 | Reste d'`alien.py` | 956 | partiel | test `abilities` étendu | `world.py` |
 | Capsules, rocket, singularité, disparition, mines, EMP, rayon, vitesse, soins | `alien.py` | à porter | fixture `alien` + étape `game_diff ability` | `world.py` |
 | Reste de `world.py` : radiation, portails galaxy/astral/EBL/apothéose/labyrinthe, `event_maps` | `world.py` 4806, `event_maps.py` 449 | partiel | `game_diff ready`/`jump`/`--map` | `galaxy_gates.py`, `event_gate.py` |

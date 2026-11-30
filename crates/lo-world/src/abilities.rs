@@ -337,7 +337,7 @@ impl MapState {
         };
         let pos = dead.pos(now);
         let ship = self.ship_id_of(player);
-        let (died, hp, shield) = self.hit(player, damage);
+        let (died, hp, shield) = self.hit(player, damage, now);
         if let Some(ship) = ship {
             self.send_packets(
                 player,

@@ -21,6 +21,7 @@ pub mod pyrepr;
 pub mod pytime;
 mod rng;
 pub mod settings;
+pub mod status_effects;
 pub mod xml;
 
 pub use clock::Clock;

@@ -196,6 +196,20 @@ pub enum MapCmd {
     Resync {
         player: PlayerId,
     },
+    /// The old text protocol's `i|<id>`: the client asks about an entity it does not know (`world.info_request`).
+    ShowAlien {
+        player: PlayerId,
+        id: EntityId,
+    },
+    /// A timed status effect on a player's ship or an alien (`status_effects.Effects.add`).
+    Effect {
+        player: Option<PlayerId>,
+        alien: Option<EntityId>,
+        kind: String,
+        sec: f64,
+        value: Value,
+        source: Option<String>,
+    },
     /// An alien's position (the Spaceball).
     AlienPos {
         id: EntityId,

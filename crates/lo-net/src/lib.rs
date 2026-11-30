@@ -6342,6 +6342,17 @@ impl Session {
                     if let Some(msgs) = msgs {
                         self.send_bundle(msgs, "advanced jump list").await?;
                     }
+                } else if key == "i" && parts.len() > 1 {
+                    // the client asks about an entity it does not know; the map answers when it is in view
+                    if let (Some(link), Ok(id)) = (self.map.as_ref(), parts[1].parse::<i64>()) {
+                        let _ = link
+                            .handle
+                            .send(lo_world::MapCmd::ShowAlien {
+                                player: link.player,
+                                id: lo_core::EntityId(id.max(0) as u64),
+                            })
+                            .await;
+                    }
                 } else if key == "S|CFG" && parts.len() > 2 {
                     let Some(n) = parts[2].parse::<i64>().ok() else {
                         return Ok(());

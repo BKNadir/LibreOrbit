@@ -608,9 +608,13 @@ aucune réponse, et `hints_closed` vaut `[4]` des deux côtés (le 7 de l'archiv
 * `JCPU|GET` avec un AJP-01 équipé : `combat_items::jcpu_list` (liste `0|A|JCPU|I|prix|cartes;…;`, prix par source
   et destination ou forfait, verrou de niveau ou de X-1 ennemie, uridium insuffisant) et `vouchers_msg`
   (`0|A|JV|n`), note « advanced jump list » ; sans AJP, aucune réponse ni journal, comme le fork ;
+* `i|<id>` : `world.info_request`, porté par `MapCmd::ShowAlien` ; si l'alien est en vue et jamais montré, la
+  carte renvoie son `ShipCreateCommand` et son `MoveCommand` et le marque visible pour ce joueur ; s'il était
+  déjà visible, le seul `ShipCreateCommand`. Comparaison `game_diff` encore à faire (il faut capturer l'id d'un
+  alien dans la sonde) ;
 * toute autre clé : la ligne `unanswered: LegacyModule <clé>` du fork.
 
-Restent `i|<id>` (`world.info_request`) et `XCP|<n>` (`world.trade_palladium`), qui relèvent du monde.
+Reste `XCP|<n>` (`world.trade_palladium`), qui demande l'asset du trader pirate de 5-2 et l'énergie de portail.
 
 ## Changement de configuration (`S|CFG|n`)
 

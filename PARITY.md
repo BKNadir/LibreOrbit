@@ -12,7 +12,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 ## Avancement
 
 - Requêtes du protocole : **306 / 308** cases cochées, 2 BLOQUÉES, soit **293 / 295** requêtes distinctes (une requête traitée par deux modules a deux cases).
-- Protocole texte (`LegacyModule`) : **4 / 6** clés faites, 2 BLOQUÉES.
+- Protocole texte (`LegacyModule`) : **4 / 6** clés faites, 1 BLOQUÉE.
 - Modules Python : **40 complets**, 38 partiels,
   37 à faire.
 
@@ -460,7 +460,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `AEQ` — auto-équipement du profil, aucune réponse (comme le fork)
 - [x] `LF` — aucune réponse, comme le fork
 - [x] `JCPU` — `tools/game_diff` jcpu_get avec `--ajp` : `JCPU|I` (prix, verrous, cartes) et `JV` identiques octet pour octet ; sans AJP, aucune réponse ni journal comme le fork
-- [!] `i` — BLOQUÉ : renvoi d'une entité inconnue (`world.info_request`) — la visibilité des aliens et l'envoi des vaisseaux demandent le monde (map/world non portés)
+- [ ] `i` — porté (`MapCmd::ShowAlien` : create et move si l'alien est en vue, create seul s'il est déjà visible) ; comparaison `game_diff` à faire
 - [!] `XCP` — BLOQUÉ : palladium -> énergie de portail au trader pirate de 5-2 (`world.trade_palladium`) — le monde n'est pas porté
 
 ## 2. Modules du serveur
@@ -1087,7 +1087,7 @@ copiée dans le dépôt (4,6 Go).
 
 ## 8. Conditions de fin
 
-- [ ] Toutes les cases ci-dessus cochées ou marquées BLOQUÉ — **156 restent à faire** (306 requêtes cochées, 2 BLOQUÉES, 40 modules complets sur 115)
+- [ ] Toutes les cases ci-dessus cochées ou marquées BLOQUÉ — **157 restent à faire** (306 requêtes cochées, 2 BLOQUÉES, 40 modules complets sur 115)
 - [x] Front copié en entier dans `frontend/openorbit/` et versionné (`git ls-files`, 170 fichiers : 169 d'OpenOrbit + `libreorbit.js`)
 - [x] `libreorbit` démarre seul : jeu, tchat et panneau, sans Python (`libreorbit serve` vérifié le 30-11 : 8077/8081/7771/8090 ouverts)
 - [x] `cargo build --release`, `cargo test`, `cargo clippy --all-targets`, `cargo fmt --all --check` verts

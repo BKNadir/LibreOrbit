@@ -192,6 +192,25 @@ pub async fn run_map(map_id: MapId, clock: Clock, mut rx: mpsc::Receiver<MapCmd>
                 }
                 Some(MapCmd::AddAlien { id, kind, pos }) => state.add_alien(id, kind, pos),
                 Some(MapCmd::RemoveAlien { id }) => state.remove_alien(id),
+                Some(MapCmd::ShowAlien { player, id }) => {
+                    state.show_alien(player, id, clock.now())
+                }
+                Some(MapCmd::Effect {
+                    player,
+                    alien,
+                    kind,
+                    sec,
+                    value,
+                    source,
+                }) => state.apply_effect(
+                    player,
+                    alien,
+                    &kind,
+                    sec,
+                    value,
+                    source.as_deref(),
+                    clock.now(),
+                ),
                 Some(MapCmd::AddBox {
                     hash,
                     tip,

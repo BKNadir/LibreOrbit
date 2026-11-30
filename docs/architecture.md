@@ -110,6 +110,15 @@ Pour garder l'interface identique dès le début, deux étapes :
 
 ## Serveur de jeu (`lo-game`)
 
+* Les effets de statut (`status_effects.py`) vivent dans `lo-core` et non dans `lo-world` comme le prévoyait la
+  note d'architecture : la carte (`lo-world`) et les bonus de profil (`lo-game`) partagent ainsi le même type
+  `Effects` sans dépendance croisée entre les deux crates. `lo-game` le réexporte
+  (`lo_game::status_effects::Effects`), donc les appelants existants ne changent pas.
+* Les effets sont appliqués par la carte : gel et lenteur sur le déplacement des aliens, bonus de dégâts sur
+  leurs tirs, invulnérabilité et poison (dégâts à la coque, mort sans tueur et respawn), expiration à chaque
+  tick ; `MapCmd::Effect` porte les effets qu'un système voudra poser. Restent les sources d'`alien.py`
+  (roquettes, mines, EMP, rayon de mort, vitesse, soins) et la perte de précision, qui suppose de modéliser le
+  tirage de touche des aliens.
 * Écart volontaire, en attendant le reste du monde : un alien hors du champ de vue ne fait pas partir de
   `MoveCommand` vers le client (OpenOrbit les envoie quand même, et le client demande alors qui est cet alien par
   l'ancien protocole texte `i|<id>`). Sans combat ni autres joueurs, cela ne change rien à ce que montre le client.

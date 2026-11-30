@@ -94,6 +94,8 @@ pub struct AlienEntity {
     pub engaged: Option<PlayerId>,
     /// The destination of its last move and its duration (`MoveCommand.timeToTarget`), 0 when it stands still.
     pub goal: Option<(f64, f64, i64)>,
+    /// Its timed effects (`status_effects.py`: slow, frozen, poison, damage bonus …).
+    pub effects: lo_core::status_effects::Effects,
 }
 
 impl AlienEntity {
@@ -118,6 +120,7 @@ impl AlienEntity {
             flee: None,
             last_hit: 0.0,
             summoned: false,
+            effects: lo_core::status_effects::Effects::new(),
         }
     }
 
@@ -137,6 +140,12 @@ impl AlienEntity {
         ships: &[(PlayerId, Pos)],
     ) -> bool {
         if self.kind.managed || self.flee.as_ref().is_some_and(|f| f.park) {
+            return false;
+        }
+        if self.effects.frozen(now) {
+            // frozen: it neither moves nor chooses a new destination
+            self.next_think = now + 0.5;
+            self.goal = None;
             return false;
         }
         if now < self.next_think {
@@ -193,13 +202,10 @@ impl AlienEntity {
                     let (ux, uy) = ((here.x - ship.x) / d, (here.y - ship.y) / d);
                     let tx = (ship.x + ux * keep).clamp(300.0, w - 300.0);
                     let ty = (ship.y + uy * keep).clamp(300.0, h - 300.0);
-                    let ms = self.mover.go(
-                        tx,
-                        ty,
-                        self.kind.speed.max(1.0),
-                        now,
-                        Some((here.x, here.y)),
-                    );
+                    let speed = self.kind.speed.max(1.0) * self.effects.speed_factor(now);
+                    let ms = self
+                        .mover
+                        .go(tx, ty, speed.max(1.0), now, Some((here.x, here.y)));
                     self.next_think = now + 1.0;
                     self.goal = Some((tx, ty, ms));
                     return true;
@@ -218,15 +224,57 @@ impl AlienEntity {
         }
         let tx = (here.x + rng.uniform(-400.0, 400.0)).clamp(300.0, w - 300.0);
         let ty = (here.y + rng.uniform(-400.0, 400.0)).clamp(300.0, h - 300.0);
-        let ms = self.mover.go(
-            tx,
-            ty,
-            self.kind.speed.max(1.0),
-            now,
-            Some((here.x, here.y)),
-        );
+        let speed = self.kind.speed.max(1.0) * self.effects.speed_factor(now);
+        let ms = self
+            .mover
+            .go(tx, ty, speed.max(1.0), now, Some((here.x, here.y)));
         self.next_think = now + rng.uniform(2.0, 6.0);
         self.goal = Some((tx, ty, ms));
         true
+    }
+}
+
+#[cfg(test)]
+mod effect_tests {
+    use super::*;
+    use lo_core::EntityId;
+    use serde_json::Map;
+
+    fn kind() -> AlienKind {
+        AlienKind {
+            speed: 100.0,
+            ..AlienKind::default()
+        }
+    }
+
+    #[test]
+    fn a_frozen_alien_does_not_move() {
+        let mut a = AlienEntity::new(EntityId(1), kind(), Pos::new(1000.0, 1000.0));
+        a.effects.add(
+            "frozen",
+            10.0,
+            serde_json::json!(1.0),
+            None,
+            0.0,
+            Map::new(),
+        );
+        let mut rng = lo_core::Rng::seeded(1);
+        assert!(!a.think(1.0, &mut rng, 20000.0, 20000.0, &[]));
+        assert!(a.goal.is_none());
+    }
+
+    #[test]
+    fn a_slowed_alien_moves_later() {
+        let mut fast = AlienEntity::new(EntityId(1), kind(), Pos::new(1000.0, 1000.0));
+        let mut slow = AlienEntity::new(EntityId(1), kind(), Pos::new(1000.0, 1000.0));
+        slow.effects
+            .add("slow", 10.0, serde_json::json!(0.5), None, 0.0, Map::new());
+        let mut r1 = lo_core::Rng::seeded(7);
+        let mut r2 = lo_core::Rng::seeded(7);
+        assert!(fast.think(1.0, &mut r1, 20000.0, 20000.0, &[]));
+        assert!(slow.think(1.0, &mut r2, 20000.0, 20000.0, &[]));
+        let f = fast.goal.expect("fast goal").2;
+        let s = slow.goal.expect("slow goal").2;
+        assert!(s > f, "slow move {s} ms should exceed {f} ms");
     }
 }

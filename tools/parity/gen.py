@@ -430,7 +430,7 @@ LEGACY = {
     'AEQ': (True, "auto-équipement du profil, aucune réponse (comme le fork)"),
     'LF': (True, "aucune réponse, comme le fork"),
     'JCPU': (True, "`tools/game_diff` jcpu_get avec `--ajp` : `JCPU|I` (prix, verrous, cartes) et `JV` identiques octet pour octet ; sans AJP, aucune réponse ni journal comme le fork"),
-    'i': (False, "BLOQUÉ : renvoi d'une entité inconnue (`world.info_request`) — la visibilité des aliens et l'envoi des vaisseaux demandent le monde (map/world non portés)"),
+    'i': (False, "porté (`MapCmd::ShowAlien` : create et move si l'alien est en vue, create seul s'il est déjà visible) ; comparaison `game_diff` à faire"),
     'XCP': (False, "BLOQUÉ : palladium -> énergie de portail au trader pirate de 5-2 (`world.trade_palladium`) — le monde n'est pas porté"),
 }
 TICK, TODO, PART, BLOCK = '[x]', '[ ]', '[~]', '[!]'
@@ -583,7 +583,7 @@ def main():
     )
     legacy_done = sum(1 for d, _ in LEGACY.values() if d)
     legacy_blocked = sum(1 for d, n in LEGACY.values() if not d and n.startswith('BLOQUÉ'))
-    a(f'- Protocole texte (`LegacyModule`) : **{legacy_done} / {len(LEGACY)}** clés faites, {legacy_blocked} BLOQUÉES.')
+    a(f'- Protocole texte (`LegacyModule`) : **{legacy_done} / {len(LEGACY)}** clés faites, {legacy_blocked} BLOQUÉE{"S" if legacy_blocked != 1 else ""}.')
     a(f'- Modules Python : **{len(DONE_MODULES)} complets**, {len(PARTIAL_MODULES)} partiels,')
     a(f'  {len([f for f in os.listdir(SERVER) if f.endswith(".py") and f not in DONE_MODULES and f not in PARTIAL_MODULES])} à faire.')
     a('')

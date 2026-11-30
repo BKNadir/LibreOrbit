@@ -25,6 +25,8 @@ struct Probe {
     pos: (i64, i64),
     /// The last item id the server announced (`InventoryItemUpdatedCommand`), for `@last` in the steps.
     last_item: i64,
+    /// The last alien id the server announced (`ShipCreateCommand` with `npc`), for `@npc` in the steps.
+    last_npc: i64,
     first: bool,
     /// Frames recorded (for the buffered writer's periodic flush).
     frames: u64,
@@ -99,6 +101,15 @@ impl Probe {
                                 self.pos = (x, y);
                             }
                         }
+                        if d.name == "ShipCreateCommand" {
+                            let f = d.msg.to_json(true);
+                            if f.get("npc").and_then(serde_json::Value::as_bool) == Some(true)
+                                && let Some(id) =
+                                    f.get("userId").and_then(serde_json::Value::as_i64)
+                            {
+                                self.last_npc = id;
+                            }
+                        }
                         let mut m = d.msg.clone();
                         if m.class.is_empty() {
                             m.class = d.name.clone();
@@ -151,6 +162,7 @@ fn main() {
         out: std::io::BufWriter::new(std::fs::File::create(pos[1]).expect("out")),
         pos: (0, 0),
         last_item: 0,
+        last_npc: 0,
         first: true,
         frames: 0,
     };
@@ -1196,8 +1208,10 @@ fn main() {
                 p.send(Struct::new("ShopItemListRequest").with("category", cat));
             }
             "legacy" => {
-                // legacy:<text> (the old text protocol: "AEQ|1", "LF|c", ...)
-                let text = parts[1..].join(":");
+                // legacy:<text> (the old text protocol: "AEQ|1", "i|@npc", ...)
+                let text = parts[1..]
+                    .join(":")
+                    .replace("@npc", &p.last_npc.to_string());
                 p.send(Struct::new("LegacyModule").with("message", text.as_str()));
             }
             "cfg" => {
