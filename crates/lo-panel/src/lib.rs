@@ -17,6 +17,7 @@ mod events_api;
 mod ports_api;
 mod saves_api;
 mod settings_api;
+mod shop_api;
 mod status_api;
 mod supporters_api;
 mod worlds_api;

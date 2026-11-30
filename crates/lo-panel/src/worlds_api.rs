@@ -702,6 +702,28 @@ pub fn section(layout: &Layout, query: &str) -> Result<Value, String> {
     let section = q("section").unwrap_or_default();
     let file = world_file(layout, &did);
     let data = lo_data::GameData::new(layout.data.clone(), file.clone());
+    if section == "shop" {
+        let products = data
+            .load("shop")
+            .map_err(|e| e.to_string())?
+            .get("products")
+            .and_then(Value::as_object)
+            .cloned()
+            .unwrap_or_default();
+        let mut cats = crate::shop_api::catalog(layout);
+        if let Some(m) = cats.as_object_mut() {
+            for (_, rows) in m.iter_mut() {
+                for it in rows.as_array_mut().into_iter().flatten() {
+                    let loot = it.get("lootId").and_then(Value::as_str).unwrap_or("");
+                    let world = products.get(loot).cloned().unwrap_or(Value::Null);
+                    if let Some(o) = it.as_object_mut() {
+                        o.insert("world".into(), world);
+                    }
+                }
+            }
+        }
+        return Ok(json!({"categories": cats, "visual": false}));
+    }
     if section == "gates" {
         let g = data.load("gates.json").map_err(|e| e.to_string())?;
         let base = data.raw("gates.json").map_err(|e| e.to_string())?;

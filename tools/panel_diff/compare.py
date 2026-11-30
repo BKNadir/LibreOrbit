@@ -127,6 +127,8 @@ STEPS = [
     ("GET", "/api/world/quest?id=missing", None),
     ("GET", "/api/world/section?section=gates", None),
     ("GET", "/api/world/section?world=standard&section=gates", None),
+    ("GET", "/api/world/section?section=shop", None),
+    ("GET", "/api/world/section?world=standard&section=shop", None),
     ("GET", "/api/world/section?section=unknown", None),
     ("GET", "/api/world/map?id=1", None),
     ("GET", "/api/world/map?id=16", None),
