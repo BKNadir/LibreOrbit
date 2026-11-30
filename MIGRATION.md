@@ -440,6 +440,15 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   récompense existant ne la fait pas non plus), facteur Spaceball (4-4) et points de drones non portés, roquettes
   spéciales, clans/groupes/DMZ, `XCP`.
 
+- [x] **34. P.E.T. — réparation d'un P.E.T. détruit** — `PetRequest` REPAIR_DESTROYED : `pet.repair` vérifie
+  `repair_cost` (gratuit avec Premium/gratuit aux niveaux 0-2, sinon uridium × `service_price`), refuse avec
+  `not_enough_uridium` et le bouton de réparation s'il manque de l'uridium, sinon débite (`repair_pet`), remet le
+  P.E.T. vivant avec `repair_hp` (5 %) de ses PV et son bouclier plein, et renvoie `PetRepairCompleteCommand`,
+  l'initialisation, le bouton et `money_msgs`. Test `lo-game` (2 500 PV sur 50 000, coût 0) ; `pet_diff` **675
+  requêtes, 4 375 valeurs, 0 différence** ; `game_diff login/ready` **382/382, 0 différence** ; scénarios réseau
+  verts en série ; fmt/clippy/workspace/release verts. **Reste** : achat de carburant au raccourci, effets des
+  gears, collecte, combat, hangar.
+
 ## Vérification contre le client DarkOrbit 1.1.119 (2026-11-29)
 
 Source : vault Obsidian, notes « Données du client … » (client extrait ; `maps-config.xml` et `spacemap-config.xml` de

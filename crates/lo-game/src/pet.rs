@@ -352,6 +352,17 @@ pub fn heat_msg_for(items: &ItemData, p: &mut Profile, now: f64, active: bool) -
 }
 
 /// `repair_cost()`: free with Premium (every player).
+pub fn repair_cost_now(items: &ItemData, p: &Profile, settings: &Settings) -> i64 {
+    repair_cost(items, p, settings)
+}
+
+/// `repair()`: the HP and shield a repaired P.E.T. returns with (`repair_hp` of its maximum).
+pub fn repair_values(items: &ItemData, p: &mut Profile, now: f64) -> (i64, i64) {
+    let ratio = pet(items)["repair_hp"].as_f64().unwrap_or(1.0);
+    let hp = ((hp_max(items, p, now) as f64 * ratio) as i64).max(1);
+    (hp, shield_max_now(items, p, now))
+}
+
 fn repair_cost(items: &ItemData, p: &Profile, settings: &Settings) -> i64 {
     if !owned(p) || premium() {
         return 0;
@@ -1121,6 +1132,25 @@ mod tests {
         assert_eq!(name, "PetFuelUpdateCommand");
         assert_eq!(fuel["petFuelNow"], 100000);
         assert_eq!(fuel["petFuelMax"], 100000);
+    }
+
+    #[test]
+    fn a_repaired_pet_returns_with_a_share_of_its_hp() {
+        let items = items();
+        let mut p = Profile::from_value(
+            "x.json",
+            json!({
+                "pet": {"uid": 7001, "level": 0, "hp": 0, "shield": 0, "destroyed": true,
+                        "slot": {}, "heat": 0.0, "heat_time": 1000.0},
+                "active_ship": "1",
+                "ships": {"1": {"lootId": "ship_goliath", "active_config": "1",
+                                "pet_config": {"1": {}}}},
+            }),
+        );
+        let (hp, shield) = repair_values(&items, &mut p, 1000.0);
+        assert_eq!(hp, 2500);
+        assert_eq!(shield, 0);
+        assert_eq!(repair_cost_now(&items, &p, &Settings::unbound()), 0);
     }
 
     #[test]

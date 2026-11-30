@@ -1700,6 +1700,67 @@ impl Session {
         Ok(true)
     }
 
+    /// `pet.repair`: a destroyed P.E.T. comes back with `repair_hp` of its HP and its shield, paid in uridium
+    /// (`repair_pet`); without enough uridium the repair button and the text come back.
+    fn pet_repair(&mut self) -> std::io::Result<()> {
+        let now = lo_core::pytime::now();
+        let (owned, destroyed, cost, uridium) = {
+            let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+            (
+                lo_game::pet::owned(&p),
+                lo_game::pet::destroyed(&p),
+                lo_game::pet::repair_cost_now(&self.game.items, &p, &self.game.settings),
+                p.d["pilot"]
+                    .get("uridium")
+                    .and_then(Value::as_i64)
+                    .unwrap_or(0),
+            )
+        };
+        if !owned || !destroyed {
+            return Ok(());
+        }
+        if uridium < cost {
+            let button = {
+                let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                lo_game::pet::repair_button(&self.game.items, &p, &self.game.settings)
+            };
+            let msgs = vec![
+                (
+                    "LegacyModule".to_string(),
+                    json!({"message": "0|A|STM|not_enough_uridium"}),
+                ),
+                button,
+            ];
+            self.write(self.game.encode_msgs(msgs))?;
+            return Ok(());
+        }
+        let (msgs, log) = {
+            let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+            if cost > 0 {
+                lo_game::ranks::gain_currency(&mut p, "uridium", -cost, Some("repair_pet"), "");
+            }
+            let (hp, shield) = lo_game::pet::repair_values(&self.game.items, &mut p, now);
+            p.d["pet"]["destroyed"] = json!(false);
+            p.d["pet"]["hp"] = json!(hp);
+            p.d["pet"]["shield"] = json!(shield);
+            p.mark_dirty();
+            let button = lo_game::pet::repair_button(&self.game.items, &p, &self.game.settings);
+            let init = lo_game::pet::init_msg(&p);
+            let mut msgs: Vec<Msg> = vec![
+                ("PetRepairCompleteCommand".to_string(), json!({})),
+                init,
+                button,
+            ];
+            if cost > 0 {
+                msgs.extend(self.game.shop.money_msgs(&self.game.items, &p));
+            }
+            (msgs, format!("   P.E.T. repaired ({cost} U)"))
+        };
+        self.write(self.game.encode_msgs(msgs))?;
+        self.game.log(&log);
+        Ok(())
+    }
+
     /// `pet.deactivate`: the unit leaves, the window refreshes, the map drops it and a message explains why.
     fn pet_stop(&mut self, msg: &str) -> std::io::Result<()> {
         let (init, pid) = {
@@ -4419,7 +4480,9 @@ impl Session {
                     return Ok(());
                 }
                 let active = self.pet_active.load(std::sync::atomic::Ordering::SeqCst);
-                if kind == 0 || (kind == 2 && !active) {
+                if kind == 4 {
+                    self.pet_repair()?;
+                } else if kind == 0 || (kind == 2 && !active) {
                     if self.pet_launch().await? {
                         let msgs = vec![(
                             "LegacyModule".to_string(),
