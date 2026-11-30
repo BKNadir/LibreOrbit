@@ -298,6 +298,18 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   messages de statistiques du joueur quand un effet s'ajoute (jauge de vitesse), qui demandent le modèle des
   effets de joueur ; `cloak_breaker`, `anger`, contrôles inversés et tirs ralentissants.
 
+- [x] **21. Aliens — contrôles inversés, tirs ralentissants, dispersion** — `lo-world` porte les derniers
+  comportements de joueur d'`alien.py` observables sans le modèle des statistiques : `reverse_controls` (sous
+  `hp_ratio` ou `shield_ratio`, visuel 27 `MIRRORED_CONTROLS` activé puis fermé à la fin du dernier allongement,
+  journal `<nom> reversed the controls (<sec> s)`), `reverse_shot` (au tir laser qui touche, `cooldown_sec`),
+  `slowing_shots` (à portée, `speed_limit` ou `slow` sur le vaisseau, source `slow_<tip>` renouvelée, visuel texte
+  optionnel) et `summons_scatter_on_death` (les invocations du mort cessent de poursuivre et disparaissent après un
+  `lifetime_sec` tiré au hasard, sur les chemins de mort par combat et par poison). Tests `lo-world` (inversion et
+  fermeture du visuel, inversion/ralentissement au tir, dispersion puis disparition) ; `game_diff login/ready`
+  **380/380, 0 différence**, scénarios réseau verts en série, fmt/clippy/workspace/release verts. **Reste** :
+  `cloak_breaker` (camouflage du joueur), `anger` (2ᵉ attaquant), messages de statistiques du joueur, effets
+  visuels et invulnérabilité pendant les invocations.
+
 ## Vérification contre le client DarkOrbit 1.1.119 (2026-11-29)
 
 Source : vault Obsidian, notes « Données du client … » (client extrait ; `maps-config.xml` et `spacemap-config.xml` de

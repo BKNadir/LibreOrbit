@@ -304,6 +304,54 @@ fn a_weak_player_deals_less_damage() {
 }
 
 #[test]
+fn a_summoner_is_invulnerable_while_its_helpers_live() {
+    let abilities = json!({
+        "summon_on_hit": {"type": "interceptor", "count": 1, "max_count": 2, "cooldown_sec": 10},
+        "invulnerable_while_summons_live": true,
+    });
+    let interceptor = kind("interceptor", 10, json!({}));
+    let mut m = state(
+        vec![
+            ("interceptor", interceptor),
+            ("battleray", kind("battleray", 100, abilities.clone())),
+        ],
+        json!({}),
+    );
+    let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
+    m.join(ship(PlayerId(1), 0.0), tx);
+    let id = m.spawn_alien(kind("battleray", 100, abilities), Pos::new(500.0, 0.0));
+    // The first hit lands (no helper yet) and summons one.
+    let first = m.attack(PlayerId(1), id, &weapon(50), 1.0);
+    m.step(1.1);
+    assert_eq!(m.alien_count(), 2);
+    assert_eq!(m.alien_hp(id), Some(50));
+    assert!(matches!(
+        first,
+        lo_world::AttackResult::Hit { damage: 50, .. }
+    ));
+    // While the helper lives, the hits do nothing.
+    let second = m.attack(PlayerId(1), id, &weapon(50), 2.0);
+    assert!(matches!(
+        second,
+        lo_world::AttackResult::Hit { damage: 0, .. }
+    ));
+    assert_eq!(m.alien_hp(id), Some(50));
+    // Once the helper is gone, the hits land again.
+    let helper = m
+        .aliens_in_view(PlayerId(1), 2.0)
+        .iter()
+        .map(|(id, _, _)| *id)
+        .find(|a| *a != id)
+        .expect("the helper");
+    let _ = m.attack(PlayerId(1), helper, &weapon(50), 2.0);
+    let third = m.attack(PlayerId(1), id, &weapon(30), 3.0);
+    assert!(matches!(
+        third,
+        lo_world::AttackResult::Hit { damage: 30, .. }
+    ));
+}
+
+#[test]
 fn reverse_controls_below_the_ratio() {
     let kind_ = kind(
         "boss",

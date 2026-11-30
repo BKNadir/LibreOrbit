@@ -62,7 +62,21 @@ impl MapState {
         }
         // The player's weakness (Emperor Sibelon's damage capsules) lowers the laser and the rocket damage.
         let weak = self.ship(player).map_or(0.0, |s| s.effects.weakness(now));
-        let damage = ((weapon.damage.max(0) as f64) * (1.0 - weak).max(0.0)) as i64;
+        // `invulnerable_while_summons_live` (`world.guarded`): no damage while a helper it summoned lives.
+        let guarded = self.aliens[&target]
+            .kind
+            .abilities
+            .get("invulnerable_while_summons_live")
+            .is_some_and(|v| v.as_bool().unwrap_or(true))
+            && self.aliens[&target]
+                .children
+                .iter()
+                .any(|c| self.aliens.get(c).is_some_and(|x| x.hp > 0));
+        let damage = if guarded {
+            0
+        } else {
+            ((weapon.damage.max(0) as f64) * (1.0 - weak).max(0.0)) as i64
+        };
         let (target_hp, target_shield, absorb) = {
             let a = &self.aliens[&target];
             (a.hp, a.shield, a.kind.shield_absorb.clamp(0.0, 1.0))
