@@ -722,7 +722,7 @@ CORS `OPTIONS`, journal `http.log` / `unknown.log`.
 ## 4. Panneau — API HTTP (`server/panel/panel.py`)
 
 148 points d'accès. Le panneau Rust (`lo-panel`) sert le front local, `/api/ping` et les
-réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, `/api/calendar`, `/api/events`, `/api/status`, `/api/backups*`, `/api/ports`, `/api/worlds*` (dont sections `maps`/`alien_spawns`/`auction`/`boxes`/`economy`/`events`/`gates`/`quests`/`shop`, quête, carte, écritures et code de partage de l'éditeur), comparés par `tools/panel_diff` : 144 étapes,
+réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, `/api/calendar`, `/api/events`, `/api/status`, `/api/backups*`, `/api/ports`, `/api/worlds*` (dont sections `maps`/`alien_spawns`/`auction`/`boxes`/`economy`/`events`/`gates`/`quests`/`shop`, quête, carte, écritures et code de partage de l'éditeur), comparés par `tools/panel_diff` : 145 étapes,
 0 différence) ; le reste
 répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 `frontend/openorbit/` (versionné).
@@ -837,8 +837,8 @@ répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 - [x] `/api/saves/world` — monde par défaut de la sauvegarde (standard : clé `world` à null) et liste des mondes ; `tools/panel_diff`
 - [!] `/api/season_banners` — BLOQUÉ : téléchargement des bannières de saison depuis le CDN officiel non porté : sans liste de saisons chargée la réponse (`{banners: {}, loading: false}`) est identique et comparée
 - [x] `/api/seasons` — saisons du profil actif (`season.catalog`) : état running/paused/finished/new, niveau, or, secondes restantes, vaisseau ; POST `season` : saison inconnue/déjà en cours/terminée refusée, copie `before` puis pause de la saison courante et démarrage/reprise (profil écrit comme `profile_tool.py`) ; bannières et chargement CDN non comparés ; `tools/panel_diff` (102 étapes, 0 différence)
-- [ ] `/api/server/restart`
-- [ ] `/api/server/stop`
+- [!] `/api/server/restart` — BLOQUÉ : gestionnaire de processus non porté : redémarrer les serveurs demande de les lancer avec la sauvegarde active, le mode multi-client/ami et le monde
+- [x] `/api/server/stop` — arrêt des serveurs (aucun dans le panneau seul) et état des processus, comme `MANAGER.status()` ; `tools/panel_diff` (145 étapes, 0 différence)
 - [x] `/api/settings` — schéma, groupes, valeurs, défauts, presets, modèles et sauvegardes du profil actif, et écriture nettoyée (`lo-core::settings`) ; `tools/panel_diff` (12 étapes, 0 différence)
 - [x] `/api/settings/copy` — copie les réglages d'une autre sauvegarde, réglages admin du profil actif conservés ; `tools/panel_diff`
 - [x] `/api/settings/delete_template` — supprime un modèle utilisateur ; `tools/panel_diff`
@@ -876,7 +876,7 @@ répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 - [x] `/api/world/update` — nom, description et couverture d'un monde (le monde standard est refusé) ; `tools/panel_diff`
 - [x] `/api/worlds` — liste des mondes (standard en tête, mondes personnalisés par date), couvertures, sauvegardes et leur monde, sessions utilisatrices ; `tools/panel_diff` (49 étapes, 0 différence)
 
-21 points d’accès du jeu sont BLOQUÉS faute de serveur de jeu assemblé (`lo-server`) ; le panneau
+22 points d’accès du jeu sont BLOQUÉS faute de serveur de jeu assemblé (`lo-server`) ; le panneau
 seul répond comme le fork quand le jeu ne tourne pas.
 
 ## 5. Tchat (`chat.py`)

@@ -318,6 +318,8 @@ impl Panel {
                     "/api/client/close" => Ok(client_api::close_client()),
                     // No extra client can be open in the standalone panel (`multi_client.MultiClient`).
                     // `/api/close`: the page closes the panel (the server stops after the answer is written).
+                    // No server or client runs in the standalone panel: stopping them answers the status.
+                    "/api/server/stop" => Ok(status_api::processes()),
                     "/api/close" => {
                         std::thread::spawn(|| {
                             std::thread::sleep(std::time::Duration::from_millis(400));
