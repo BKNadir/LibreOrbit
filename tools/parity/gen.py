@@ -641,7 +641,7 @@ def main():
     a('## 4. Panneau — API HTTP (`server/panel/panel.py`)')
     a('')
     a(f"{len(panel_endpoints())} points d'accès. Le panneau Rust (`lo-panel`) sert le front local, `/api/ping` et les")
-    a("réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, `/api/calendar`, `/api/events`, `/api/status`, `/api/backups*`, `/api/ports`, `/api/worlds*` (dont sections `maps`/`alien_spawns`/`auction`/`boxes`/`economy`/`events`/`gates`/`quests`/`shop`, quête, carte, écritures et code de partage de l'éditeur), comparés par `tools/panel_diff` : 146 étapes,")
+    a("réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, `/api/calendar`, `/api/events`, `/api/status`, `/api/backups*`, `/api/ports`, `/api/worlds*` (dont sections `maps`/`alien_spawns`/`auction`/`boxes`/`economy`/`events`/`gates`/`quests`/`shop`, quête, carte, écritures et code de partage de l'éditeur), comparés par `tools/panel_diff` : 147 étapes,")
     a("0 différence) ; le reste")
     a("répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans")
     a("`frontend/openorbit/` (versionné).")
@@ -703,6 +703,7 @@ def main():
         '/api/donate': "répond `{}` sans ouvrir de navigateur (écart volontaire : le panneau Rust n'ouvre pas d'application externe)",
         '/api/discord': "répond `{}` sans ouvrir de navigateur (écart volontaire)",
         '/api/world/section': "sections de l'éditeur : `maps`, `alien_spawns`, `auction`, `boxes`, `economy`, `events`, `gates`, `quests`, `shop` (données standard + patches du monde, changements, listes et détails) ; `tools/panel_diff` (sections comparées une à une)",
+        '/api/editor/discard': "abandon du brouillon de l'éditeur de personnage (`edit_base.json`) et de sa marque `edit_base` dans `slot.json` ; `tools/panel_diff` (147 étapes, 0 différence)",
         '/api/goster': "route absente du fork (appel d'un ancien panneau) : même refus « Unknown request: /api/goster » ; `tools/panel_diff` (146 étapes, 0 différence)",
         '/api/server/stop': "arrêt des serveurs (aucun dans le panneau seul) et état des processus, comme `MANAGER.status()` ; `tools/panel_diff` (145 étapes, 0 différence)",
         '/api/close': "ferme le panneau : réponse `{}` puis arrêt du serveur (comme `panel.py`), dernière étape de `panel_diff` ; `tools/panel_diff` (144 étapes, 0 différence)",
@@ -747,6 +748,9 @@ def main():
             blocked_panel[e] = "lancement du jeu et des serveurs : gestionnaire de processus et client non portés"
         elif e == '/api/discord_rp':
             blocked_panel[e] = "Discord Rich Presence (IPC Discord) non porté"
+    for e in ('/api/protocol/apply', '/api/protocol/generate'):
+        blocked_panel[e] = ("adaptation du protocole au client (`protocol_builds.py`) non portée : elle lit l'assembly du client "
+                            "DarkOrbit et active une version générée, ce qui demande le client et son analyse")
     blocked_panel['/api/world/server_restart'] = ("redémarrage du serveur depuis l'éditeur : gestionnaire de processus non porté "
                                                   "(même blocage que `/api/server/restart`)")
     blocked_panel['/api/server/restart'] = ("gestionnaire de processus non porté : redémarrer les serveurs demande de les lancer avec la "

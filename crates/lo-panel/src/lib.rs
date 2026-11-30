@@ -319,6 +319,35 @@ impl Panel {
                     // No extra client can be open in the standalone panel (`multi_client.MultiClient`).
                     // `/api/close`: the page closes the panel (the server stops after the answer is written).
                     // No server or client runs in the standalone panel: stopping them answers the status.
+                    "/api/editor/discard" => {
+                        let id = b.get("id").and_then(|v| v.as_str()).unwrap_or("");
+                        let id = if id.is_empty() {
+                            crate::saves_api::active(&layout).unwrap_or_default()
+                        } else {
+                            id.to_string()
+                        };
+                        if !crate::saves_api::slots(&layout).contains(&id) {
+                            Err("Save not found.".into())
+                        } else {
+                            let dir = layout.slot_dir(&id);
+                            let _ = std::fs::remove_file(dir.join("edit_base.json"));
+                            let meta = dir.join("slot.json");
+                            if let Some(mut m) = std::fs::read_to_string(&meta)
+                                .ok()
+                                .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+                                .and_then(|v| v.as_object().cloned())
+                            {
+                                if m.remove("edit_base").is_some() {
+                                    let _ = std::fs::write(
+                                        &meta,
+                                        serde_json::to_string(&serde_json::Value::Object(m))
+                                            .unwrap_or_default(),
+                                    );
+                                }
+                            }
+                            Ok(serde_json::json!({}))
+                        }
+                    }
                     "/api/server/stop" => Ok(status_api::processes()),
                     // `panel.py` has no `/api/goster` route (an older panel's call): it answers Unknown request.
                     "/api/goster" => Err("Unknown request: /api/goster".into()),

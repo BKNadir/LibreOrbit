@@ -722,7 +722,7 @@ CORS `OPTIONS`, journal `http.log` / `unknown.log`.
 ## 4. Panneau — API HTTP (`server/panel/panel.py`)
 
 148 points d'accès. Le panneau Rust (`lo-panel`) sert le front local, `/api/ping` et les
-réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, `/api/calendar`, `/api/events`, `/api/status`, `/api/backups*`, `/api/ports`, `/api/worlds*` (dont sections `maps`/`alien_spawns`/`auction`/`boxes`/`economy`/`events`/`gates`/`quests`/`shop`, quête, carte, écritures et code de partage de l'éditeur), comparés par `tools/panel_diff` : 146 étapes,
+réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, `/api/calendar`, `/api/events`, `/api/status`, `/api/backups*`, `/api/ports`, `/api/worlds*` (dont sections `maps`/`alien_spawns`/`auction`/`boxes`/`economy`/`events`/`gates`/`quests`/`shop`, quête, carte, écritures et code de partage de l'éditeur), comparés par `tools/panel_diff` : 147 étapes,
 0 différence) ; le reste
 répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 `frontend/openorbit/` (versionné).
@@ -770,7 +770,7 @@ répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 - [ ] `/api/editor`
 - [ ] `/api/editor/apply`
 - [ ] `/api/editor/catalog`
-- [ ] `/api/editor/discard`
+- [x] `/api/editor/discard` — abandon du brouillon de l'éditeur de personnage (`edit_base.json`) et de sa marque `edit_base` dans `slot.json` ; `tools/panel_diff` (147 étapes, 0 différence)
 - [ ] `/api/editor/save`
 - [x] `/api/engine` — état du moteur Wine/Proton au repos (aucun installé, nom, taille, préfixe, Rosetta) ; `tools/panel_diff`
 - [!] `/api/engine/install` — BLOQUÉ : client, Wine/Proton, BepInEx ou téléchargeur non portés : ces routes lancent des installations et des processus natifs
@@ -819,8 +819,8 @@ répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 - [x] `/api/ports` — ports des serveurs tenus par un autre processus : écoute lue dans `/proc/net/tcp`/`tcp6`, propriétaire par inode et `/proc/<pid>/fd`, nom et ligne de commande par `ps`, indicateur « ours » ; `tools/panel_diff` (45 étapes, 0 différence, cas sans serveur) — le cas occupé dépend de la machine
 - [x] `/api/ports/close` — fermeture d'un ancien serveur du panneau (ou du client) : processus étranger refusé avec son nom, fichier `--stop-file` honoré puis `kill`, liste des ports renvoyée ; `tools/panel_diff` (103 étapes, 0 différence, cas refusé)
 - [x] `/api/protocol` — état de l'analyse de protocole au repos (aucune ligne, version supportée 1.1.119) ; `tools/panel_diff` (143 étapes, 0 différence)
-- [ ] `/api/protocol/apply`
-- [ ] `/api/protocol/generate`
+- [!] `/api/protocol/apply` — BLOQUÉ : adaptation du protocole au client (`protocol_builds.py`) non portée : elle lit l'assembly du client DarkOrbit et active une version générée, ce qui demande le client et son analyse
+- [!] `/api/protocol/generate` — BLOQUÉ : adaptation du protocole au client (`protocol_builds.py`) non portée : elle lit l'assembly du client DarkOrbit et active une version générée, ce qui demande le client et son analyse
 - [!] `/api/rosetta/install` — BLOQUÉ : client, Wine/Proton, BepInEx ou téléchargeur non portés : ces routes lancent des installations et des processus natifs
 - [x] `/api/saves` — liste et résumés (pilote, compagnie, niveau et seuils, vaisseau, carte, EP/honneur/crédits/uridium, clan, drones, P.E.T.), sauvegarde active, corbeille, compagnies ; `tools/panel_diff` (27 étapes, 0 différence)
 - [x] `/api/saves/active` — change la sauvegarde active dans `panel.json` (id inconnu refusé) ; `tools/panel_diff`
@@ -876,7 +876,7 @@ répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 - [x] `/api/world/update` — nom, description et couverture d'un monde (le monde standard est refusé) ; `tools/panel_diff`
 - [x] `/api/worlds` — liste des mondes (standard en tête, mondes personnalisés par date), couvertures, sauvegardes et leur monde, sessions utilisatrices ; `tools/panel_diff` (49 étapes, 0 différence)
 
-66 points d’accès du jeu sont BLOQUÉS faute de serveur de jeu assemblé (`lo-server`) ; le panneau
+68 points d’accès du jeu sont BLOQUÉS faute de serveur de jeu assemblé (`lo-server`) ; le panneau
 seul répond comme le fork quand le jeu ne tourne pas.
 
 ## 5. Tchat (`chat.py`)
