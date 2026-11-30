@@ -449,6 +449,15 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   verts en série ; fmt/clippy/workspace/release verts. **Reste** : achat de carburant au raccourci, effets des
   gears, collecte, combat, hangar.
 
+- [x] **35. P.E.T. — achat de carburant** — `PetRequest` HOTKEY_BUY_FUEL : `fuel_buy` (1 000 unités pour 250 U, prix
+  `service_price` du panneau) n'est possible qu'avec le P.E.T. en l'air
+  (`log_msg_bought_fuel_hotkey_inactive`), avec de la place dans le réservoir
+  (`log_msg_bought_fuel_hotkey_full`) et assez d'uridium (`not_enough_uridium`) ; sinon le carburant est ajouté,
+  l'uridium débité (`buy_PETFUEL`), la jauge, `log_msg_bought_fuel_hotkey` et `money_msgs` envoyés, journal
+  `   P.E.T. fuel bought: +1000 (250 U)`. Test `lo-game` (1 000 unités / 250 U) ; `pet_diff` **675 requêtes,
+  4 375 valeurs, 0 différence** ; `game_diff login/ready` **382/382, 0 différence** ; scénarios réseau verts en
+  série ; fmt/clippy/workspace/release verts. **Reste** : effets des gears, collecte, combat, hangar.
+
 ## Vérification contre le client DarkOrbit 1.1.119 (2026-11-29)
 
 Source : vault Obsidian, notes « Données du client … » (client extrait ; `maps-config.xml` et `spacemap-config.xml` de

@@ -351,6 +351,19 @@ pub fn heat_msg_for(items: &ItemData, p: &mut Profile, now: f64, active: bool) -
     )
 }
 
+/// `fuel_buy`: the shortcut's fuel and its uridium price (`service_price` of the panel).
+pub fn fuel_buy(items: &ItemData, settings: &Settings) -> (i64, i64) {
+    let f = &pet(items)["fuel_buy"];
+    (
+        f["count"].as_i64().unwrap_or(1000),
+        settings.price(
+            "service_price",
+            f["uridium"].as_i64().unwrap_or(250),
+            Some("pet"),
+        ),
+    )
+}
+
 /// `repair_cost()`: free with Premium (every player).
 pub fn repair_cost_now(items: &ItemData, p: &Profile, settings: &Settings) -> i64 {
     repair_cost(items, p, settings)
@@ -1132,6 +1145,12 @@ mod tests {
         assert_eq!(name, "PetFuelUpdateCommand");
         assert_eq!(fuel["petFuelNow"], 100000);
         assert_eq!(fuel["petFuelMax"], 100000);
+    }
+
+    #[test]
+    fn the_fuel_shortcut_buys_a_thousand_units() {
+        let items = items();
+        assert_eq!(fuel_buy(&items, &Settings::unbound()), (1000, 250));
     }
 
     #[test]

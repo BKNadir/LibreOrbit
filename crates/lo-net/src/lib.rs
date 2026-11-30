@@ -1761,6 +1761,62 @@ impl Session {
         Ok(())
     }
 
+    /// `pet.buy_fuel`: the shortcut buys 1,000 units of fuel with uridium (`fuel_buy`, `service_price` of the
+    /// panel), only while the P.E.T. is in space and with room left in the tank.
+    fn pet_buy_fuel(&mut self) -> std::io::Result<()> {
+        let active = self.pet_active.load(std::sync::atomic::Ordering::SeqCst);
+        let (count, price) = lo_game::pet::fuel_buy(&self.game.items, &self.game.settings);
+        let stm = |key: &str| {
+            let (n, m) = self.game.items.legacy(&format!("0|A|STM|{key}"));
+            (n.to_string(), m)
+        };
+        if !active {
+            let msgs = vec![stm("log_msg_bought_fuel_hotkey_inactive")];
+            self.write(self.game.encode_msgs(msgs))?;
+            return Ok(());
+        }
+        let (fuel, max_fuel, uridium) = {
+            let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+            (
+                lo_game::pet::fuel(&p),
+                lo_game::pet::max_fuel(&self.game.items),
+                p.d["pilot"]
+                    .get("uridium")
+                    .and_then(Value::as_i64)
+                    .unwrap_or(0),
+            )
+        };
+        if fuel + count as f64 > max_fuel {
+            let msgs = vec![stm("log_msg_bought_fuel_hotkey_full")];
+            self.write(self.game.encode_msgs(msgs))?;
+            return Ok(());
+        }
+        if uridium < price {
+            let msgs = vec![stm("not_enough_uridium")];
+            self.write(self.game.encode_msgs(msgs))?;
+            return Ok(());
+        }
+        let (msgs, log) = {
+            let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+            lo_game::ranks::gain_currency(&mut p, "uridium", -price, Some("buy_PETFUEL"), "");
+            let fuel = lo_game::pet::fuel(&p) + count as f64;
+            p.d["pet"]["fuel"] = json!(fuel.min(max_fuel) as i64);
+            p.mark_dirty();
+            let mut msgs: Vec<Msg> = vec![
+                lo_game::pet::fuel_msg(&self.game.items, &p),
+                (
+                    "LegacyModule".to_string(),
+                    json!({"message": "0|A|STM|log_msg_bought_fuel_hotkey"}),
+                ),
+            ];
+            msgs.extend(self.game.shop.money_msgs(&self.game.items, &p));
+            (msgs, format!("   P.E.T. fuel bought: +{count} ({price} U)"))
+        };
+        self.write(self.game.encode_msgs(msgs))?;
+        self.game.log(&log);
+        Ok(())
+    }
+
     /// `pet.deactivate`: the unit leaves, the window refreshes, the map drops it and a message explains why.
     fn pet_stop(&mut self, msg: &str) -> std::io::Result<()> {
         let (init, pid) = {
@@ -4482,6 +4538,8 @@ impl Session {
                 let active = self.pet_active.load(std::sync::atomic::Ordering::SeqCst);
                 if kind == 4 {
                     self.pet_repair()?;
+                } else if kind == 6 {
+                    self.pet_buy_fuel()?;
                 } else if kind == 0 || (kind == 2 && !active) {
                     if self.pet_launch().await? {
                         let msgs = vec![(
