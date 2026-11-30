@@ -458,6 +458,13 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   4 375 valeurs, 0 différence** ; `game_diff login/ready` **382/382, 0 différence** ; scénarios réseau verts en
   série ; fmt/clippy/workspace/release verts. **Reste** : effets des gears, collecte, combat, hangar.
 
+- [x] **36. P.E.T. — relance après changement de carte** — quand le client recharge la carte (`ReadyRequest`, l'ancien
+  P.E.T. a quitté la carte précédente avec la session), une session dont le P.E.T. était en l'air le relance après
+  le bundle de préparation (`pet.on_ready` : `pet_launch`, messages d'activation/statut/gears/HEAT, sans
+  `msg_pet_activated`). Le P.E.T. reste arrêté après une mort. `game_diff login/ready` **382/382, 0 différence**,
+  scénarios réseau verts en série, fmt/clippy/workspace/release verts. **Reste** : effets des gears, collecte,
+  combat, hangar.
+
 ## Vérification contre le client DarkOrbit 1.1.119 (2026-11-29)
 
 Source : vault Obsidian, notes « Données du client … » (client extrait ; `maps-config.xml` et `spacemap-config.xml` de

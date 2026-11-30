@@ -2213,6 +2213,10 @@ impl Session {
                         let _ = tx.send(bytes);
                     });
                 }
+                // `pet.on_ready`: an active P.E.T. launches again on the new map (it passed through the portal).
+                if self.pet_active.load(std::sync::atomic::Ordering::SeqCst) {
+                    let _ = self.pet_launch().await?;
+                }
                 Ok(())
             }
             // game.py: `self.shop.handles(name, f)` -> `send(resp, 'shop/hangar: %s' % name)`
