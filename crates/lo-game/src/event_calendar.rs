@@ -1732,6 +1732,20 @@ mod tests {
     use super::*;
 
     #[test]
+    fn event_none_closes_yearly_events() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data");
+        let data = lo_data::GameData::from_env(root);
+        let settings = std::sync::Arc::new(lo_core::settings::Settings::bind(
+            "/tmp/lo-no-such-settings.json",
+        ));
+        let mut cal = EventCalendar::load(&data, settings).expect("calendar");
+        cal.configure(&["--event".to_string(), "none".to_string()]);
+        for k in ["capture_the_beacon", "spaceball", "infiltration"] {
+            assert!(!cal.is_active(k, 1_800_000_000.0), "{k}");
+        }
+    }
+
+    #[test]
     fn holidays() {
         assert_eq!(easter(2026), NaiveDate::from_ymd_opt(2026, 4, 5));
         assert_eq!(easter(2025), NaiveDate::from_ymd_opt(2025, 4, 20));

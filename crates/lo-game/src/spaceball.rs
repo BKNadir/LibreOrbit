@@ -12,7 +12,7 @@ use lo_save::Profile;
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, VecDeque};
 
-const EVENT: &str = "spaceball";
+pub const EVENT: &str = "spaceball";
 pub const COMPANIES: [i64; 3] = [1, 2, 3];
 pub const NAMES: [(i64, &str); 3] = [(1, "MMO"), (2, "EIC"), (3, "VRU")];
 /// The companies' X-5: their portals on 4-4 are the goals.

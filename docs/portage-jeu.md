@@ -345,8 +345,10 @@ rafraîchit la liste quand les offres changent. Vérification : `cargo test -p l
 octet pour octet et mêmes lignes de journal. Restent : événement `asset` à l'arrivée sur un objet de station et
 `quest_state_events` après acceptation (objet dans la barre, niveaux Skylab). Tant que la fenêtre de l'Apotheosis
 est ouverte, le journal du fork contient en plus `Kristallon Apotheosis: collection started` (`apotheosis.ensure`,
-module non porté) : les messages des deux côtés restent identiques ; `tools/game_diff … --event=none` isole les
-systèmes d'événement et montre les attachements encore inconditionnels (CTB, Spaceball, Infiltration) à corriger.
+module non porté) : les messages des deux côtés restent identiques. Avec `--event none`, l'état des événements de
+la queue enregistrée (score d'Infiltration, score de Capture the Beacon, assets d'arène Team Deathmatch/Sector
+Control) et le bloc d'état de la connexion sont filtrés par le calendrier : `tools/game_diff … --event=none`
+compare **363 / 363** messages identiques (le journal ne diffère que par le décalage d'une ligne du fork).
 
 ## Assets, P.E.T. et donneur de quêtes (`MapAssetActivationRequest`, `PetRequest`, `PetGearActivationRequest`, `QuestGiverApproachedRequest`)
 

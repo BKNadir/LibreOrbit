@@ -12,7 +12,7 @@ use lo_save::Profile;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
-const EVENT: &str = "capture_the_beacon";
+pub const EVENT: &str = "capture_the_beacon";
 const COMPANIES: [i64; 3] = [1, 2, 3];
 /// `world.COLLECT_WAIT_SEC`: a clicked beacon is taken if the ship arrives within this many seconds.
 const COLLECT_WAIT_SEC: f64 = 8.0;

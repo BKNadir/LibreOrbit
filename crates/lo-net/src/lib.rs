@@ -1575,7 +1575,10 @@ impl Session {
                     );
                     game.spaceball.replace_login(msgs, &game.cal, &mut p, now)
                 };
-                msgs.extend(Self::event_state_msgs());
+                msgs.extend(Self::event_state_msgs(
+                    &self.game.cal,
+                    lo_core::pytime::now(),
+                ));
                 self.send_bundle(msgs, "ready bundle").await?;
                 // OpenOrbit's recorded tail: the part before the notices (portals, beacons, event systems) and
                 // the station's map assets after them. The middle is produced below.
@@ -1583,7 +1586,31 @@ impl Session {
                     let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
                     p.d["position"]["mapId"].as_i64().unwrap_or(1)
                 };
-                let tail_rest = lo_game::ready_tail::ready_tail_parts(map_id);
+                let tail_now = lo_core::pytime::now();
+                // The recorded 1-1 tail carries the event systems' state of the recording; when an event is
+                // closed (`--event none`), OpenOrbit sends none of it (`extra.login_msgs`/`attach` answer []).
+                let tail_rest: Vec<Msg> = lo_game::ready_tail::ready_tail_parts(map_id)
+                    .into_iter()
+                    .filter(|(name, f)| match name.as_str() {
+                        "UpdateEventSummaryScoreCommand" => self
+                            .game
+                            .cal
+                            .is_active(lo_game::infiltration::EVENT, tail_now),
+                        "CTBScoreUpdateCommand" => {
+                            self.game.cal.is_active(lo_game::ctb::EVENT, tail_now)
+                        }
+                        "AssetCreateCommand" => match f.get("userName").and_then(Value::as_str) {
+                            Some("Team Deathmatch") => {
+                                self.game.cal.is_active("team_deathmatch", tail_now)
+                            }
+                            Some("Sector Control") => {
+                                self.game.cal.is_active("sector_control", tail_now)
+                            }
+                            _ => true,
+                        },
+                        _ => true,
+                    })
+                    .collect();
                 // `world.start`: the map's own state, then the extra portals, then `check_gates`, then the event
                 // systems' state.
                 let had_map = self.map.is_some();
@@ -7555,44 +7582,49 @@ impl Session {
         }
         // `w` was only the map's data plan (aliens, boxes, ores, mines); the map task owns them from now on.
     }
-    /// The event systems' idle state, sent with the ready bundle (`extra.login_msgs` in OpenOrbit; the event
-    /// modules themselves are not ported, their idle state is the same).
-    fn event_state_msgs() -> Vec<Msg> {
+    /// The event systems' idle state, sent with the ready bundle (`extra.login_msgs` in OpenOrbit): each system
+    /// answers only while its event runs (`infiltration.py`, `spaceball.py`, `capture_beacon.py`), except the
+    /// lottery's tab, which is always flushed.
+    fn event_state_msgs(cal: &lo_game::event_calendar::EventCalendar, now: f64) -> Vec<Msg> {
         let factions: Vec<Value> = [1, 2, 3]
             .iter()
             .map(|f| json!({"_": "EventSummaryScoreCommand", "score": 0, "factionModule": {"_": "FactionModule", "faction": f}}))
             .collect();
-        let mut out: Vec<Msg> = vec![
-            (
-                "LotteryEventFlushCommand".to_string(),
-                json!({"spcId": 0, "state": false}),
-            ),
-            (
+        let mut out: Vec<Msg> = vec![(
+            "LotteryEventFlushCommand".to_string(),
+            json!({"spcId": 0, "state": false}),
+        )];
+        if cal.is_active(lo_game::infiltration::EVENT, now) {
+            out.push((
                 "InfiltrationStatusCommand".to_string(),
                 json!({"currentNpcs": 0, "maxNpcs": 0, "secondsRemaining": 0}),
-            ),
-            (
+            ));
+            out.push((
                 "UpdateEventSummaryScoreCommand".to_string(),
                 json!({"scoreCommandList": factions, "eventEnd": false, "eventType": "Infiltration"}),
-            ),
-            (
-                "LegacyModule".to_string(),
-                json!({"message": "0|A|BKAPO|0"}),
-            ),
-            (
+            ));
+        }
+        out.push((
+            "LegacyModule".to_string(),
+            json!({"message": "0|A|BKAPO|0"}),
+        ));
+        if cal.is_active(lo_game::spaceball::EVENT, now) {
+            out.push((
                 "SpaceBallInitializeScoreCommand".to_string(),
                 json!({"scoreMars": 0, "scoreEarth": 0, "scoreVenus": 0, "ownerFactionId": 0, "speed": 0}),
-            ),
-            (
+            ));
+        }
+        if cal.is_active(lo_game::ctb::EVENT, now) {
+            out.push((
                 "CTBScoreUpdateCommand".to_string(),
                 json!({"score_MMO": 0, "score_EIC": 0, "score_VRU": 0}),
-            ),
-        ];
-        for beacon in [112, 113, 121, 123, 131, 132] {
-            out.push((
-                "CTBBeaconPositionCommand".to_string(),
-                json!({"beaconId": beacon, "mapId": 0}),
             ));
+            for beacon in [112, 113, 121, 123, 131, 132] {
+                out.push((
+                    "CTBBeaconPositionCommand".to_string(),
+                    json!({"beaconId": beacon, "mapId": 0}),
+                ));
+            }
         }
         out
     }
