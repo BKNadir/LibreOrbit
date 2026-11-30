@@ -1701,6 +1701,7 @@ impl Session {
             }
             // G-CSR2 (`pet.each_second`): a 5 s repair of the ship, 15 s cooldown, fuel on activation; the map
             // heals the ship too.
+            let mut heal_gain = 0i64;
             let csr = {
                 let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
                 let items = &self.game.items;
@@ -1746,20 +1747,29 @@ impl Session {
                                    "nanoHull": p.d["ship"].get("nanoHull").and_then(Value::as_i64).unwrap_or(0),
                                    "nanoHullMax": p.d["ship"].get("maxNanoHull").and_then(Value::as_i64).unwrap_or(0)}),
                         ));
+                        // `heal_msgs`: the "+amount" number over the ship
+                        let uid = p.user_id().unwrap_or(0).max(0);
+                        let gain = hp - hit;
+                        if gain > 0 {
+                            let (n, m) = self
+                                .game
+                                .items
+                                .legacy(&format!("0|A|HL|{uid}|{uid}|HPT|{hp}|{gain}"));
+                            out.push((n.to_string(), m));
+                        }
+                        heal_gain = gain;
                     }
                 }
                 out
             };
             if !csr.is_empty() {
                 let _ = self.write(self.game.encode_msgs(csr));
-                if let Some(link) = &self.map {
-                    let hp_sec = {
-                        let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
-                        lo_game::pet::gear_value(&self.game.items, &mut p, 11, "hp_sec")
-                    };
+                if heal_gain > 0
+                    && let Some(link) = &self.map
+                {
                     let _ = link.handle.try_send(lo_world::MapCmd::HealShip {
                         player: link.player,
-                        amount: hp_sec as i64,
+                        amount: heal_gain,
                     });
                 }
             }
