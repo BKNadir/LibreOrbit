@@ -79,6 +79,7 @@ def start(kind, save_dir, port, logs):
 
 
 STEPS = [
+    ("GET", "/api/status", None),
     ("GET", "/api/settings", None),
     ("POST", "/api/settings", {"values": {"npc_damage": 0.5, "credits": 3.5, "unknown_key": 1}}),
     ("GET", "/api/settings", None),
@@ -126,7 +127,7 @@ def decode_code(code):
 def normalize(path, r):
     """Timestamps and the settings code's compression bytes are per-run; the rest is compared."""
     r = json.loads(json.dumps(r))
-    for k in ("last_save", "created", "save_created", "last_played", "deletion"):
+    for k in ("last_save", "created", "save_created", "last_played", "deletion", "uptime_sec"):
         if isinstance(r, dict) and isinstance(r.get(k), str):
             r[k] = "<time>"
     if isinstance(r, dict) and isinstance(r.get("file"), str):

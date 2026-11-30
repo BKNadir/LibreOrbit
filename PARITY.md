@@ -722,7 +722,7 @@ CORS `OPTIONS`, journal `http.log` / `unknown.log`.
 ## 4. Panneau — API HTTP (`server/panel/panel.py`)
 
 148 points d'accès. Le panneau Rust (`lo-panel`) sert le front local, `/api/ping` et les
-réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, `/api/calendar`, `/api/events`, comparés par `tools/panel_diff` : 35 étapes,
+réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, `/api/calendar`, `/api/events`, `/api/status`, comparés par `tools/panel_diff` : 36 étapes,
 0 différence) ; le reste
 répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 `frontend/openorbit/` (versionné).
@@ -852,7 +852,7 @@ répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 - [x] `/api/settings/save_template` — enregistre les valeurs non par défaut sous un nom ; `tools/panel_diff`
 - [ ] `/api/shortcut`
 - [ ] `/api/show`
-- [ ] `/api/status`
+- [x] `/api/status` — état du panneau seul : processus et ports (lecture de `/proc/net/tcp`), sauvegarde active et `world_info`, compteurs, résumé des réglages, événements annuels ouverts, avertissements (client absent, Wine/Proton, port 80 Linux), préparation, ami, multi-client et état du panneau ; `tools/panel_diff` (36 étapes, 0 différence) — le gestionnaire de processus d'OpenOrbit n'existe pas côté Rust, les états viennent des ports
 - [ ] `/api/supporters`
 - [ ] `/api/update`
 - [ ] `/api/update/check`

@@ -15,6 +15,7 @@ mod calendar_api;
 mod events_api;
 mod saves_api;
 mod settings_api;
+mod status_api;
 
 /// The panel's port (`panel.py`'s `PORT`).
 pub const PORT: u16 = 8077;
@@ -33,6 +34,8 @@ pub struct Panel {
     port: Arc<std::sync::atomic::AtomicU16>,
     /// The page's token (`panel.py`'s `TOKEN`), put into `index.html` in place of `{{BELIRTEC}}`.
     token: Arc<String>,
+    /// When the panel opened (`/api/status` `uptime_sec`).
+    opened: std::time::Instant,
 }
 
 fn mime(path: &Path) -> &'static str {
@@ -101,6 +104,7 @@ impl Panel {
             logs: Arc::new(logs),
             port: Arc::new(std::sync::atomic::AtomicU16::new(0)),
             token: Arc::new(token),
+            opened: std::time::Instant::now(),
         }
     }
 
@@ -311,6 +315,21 @@ impl Panel {
                     "application/json; charset=utf-8",
                     serde_json::to_vec(&settings_api::api_settings(&layout)).unwrap_or_default(),
                 );
+            }
+            if path == "/api/status" {
+                let layout = self.layout();
+                return match status_api::status(&layout, self.opened) {
+                    Ok(v) => reply(
+                        StatusCode::OK,
+                        "application/json; charset=utf-8",
+                        serde_json::to_vec(&v).unwrap_or_default(),
+                    ),
+                    Err(e) => reply(
+                        StatusCode::BAD_REQUEST,
+                        "application/json; charset=utf-8",
+                        serde_json::json!({"error": e}).to_string().into_bytes(),
+                    ),
+                };
             }
             if path == "/api/events" {
                 let layout = self.layout();
@@ -618,6 +637,11 @@ fn clean(key: &str, v: &serde_json::Value) -> serde_json::Value {
         }),
         _ => v.clone(),
     }
+}
+
+/// The panel settings of a save folder (used by the status API too).
+pub(crate) fn panel_settings_for(save: &Path) -> serde_json::Value {
+    panel_settings(save)
 }
 
 /// `config.PanelConfig.all`: the defaults and the save's `panel.json`.
