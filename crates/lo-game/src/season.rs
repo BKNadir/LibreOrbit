@@ -101,12 +101,12 @@ impl Season {
             .collect()
     }
 
-    fn max_level(&self) -> i64 {
+    pub fn max_level(&self) -> i64 {
         self.costs().len() as i64 - 1
     }
 
     /// `level_of`: the level reached with a number of points.
-    fn level_of(&self, points: i64) -> i64 {
+    pub fn level_of(&self, points: i64) -> i64 {
         let mut total = 0;
         let mut lv = 0;
         for (i, c) in self.costs().into_iter().enumerate() {
@@ -118,6 +118,214 @@ impl Season {
             }
         }
         lv
+    }
+
+    /// `finished`: the seasons the save played to the end (started, neither running nor paused).
+    fn finished(&self, st: &Value) -> std::collections::BTreeSet<String> {
+        let played: std::collections::BTreeSet<String> = st["played"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|x| x.as_str().map(str::to_string))
+            .collect();
+        let mut out = played;
+        if let Some(p) = st["period"].as_str() {
+            out.remove(p);
+        }
+        for k in st["saved"].as_object().into_iter().flat_map(|m| m.keys()) {
+            out.remove(k);
+        }
+        out
+    }
+
+    /// `pool(SEASON, gold)`: the season missions of a gold class, sorted.
+    fn season_pool(&self, gold: bool) -> Vec<Value> {
+        let mut ids: Vec<i64> = self
+            .missions
+            .iter()
+            .filter(|(_, m)| {
+                m.get("type").and_then(Value::as_i64) == Some(9)
+                    && truthy(m.get("gold").unwrap_or(&Value::Null)) == gold
+            })
+            .map(|(id, _)| *id)
+            .collect();
+        ids.sort();
+        ids.into_iter().map(|id| json!(id)).collect()
+    }
+
+    /// `begin`: makes `sid` the running season (a paused one continues with its used time) -> true if resumed.
+    fn begin_state(&self, st: &mut Value, sid: &str, now: f64) -> bool {
+        let shared = ["played", "saved", "results", "pending"];
+        let mut keep = Map::new();
+        if let Some(o) = st.as_object() {
+            for k in shared {
+                if let Some(v) = o.get(k) {
+                    keep.insert(k.to_string(), v.clone());
+                }
+            }
+        }
+        let snap = keep
+            .get_mut("saved")
+            .and_then(Value::as_object_mut)
+            .and_then(|m| m.remove(sid));
+        let resumed = snap.is_some();
+        let mut next = keep;
+        if let Some(mut snap) = snap {
+            let used = snap.get("used").and_then(Value::as_f64).unwrap_or(0.0);
+            if let Some(o) = snap.as_object_mut() {
+                o.remove("used");
+            }
+            if let Some(o) = snap.as_object() {
+                for (k, v) in o {
+                    next.insert(k.clone(), v.clone());
+                }
+            }
+            next.insert("period".into(), json!(sid));
+            next.insert("start".into(), json!(now - used));
+        } else {
+            next.insert("period".into(), json!(sid));
+            next.insert("start".into(), json!(now));
+            next.insert("points".into(), json!(0));
+            next.insert("gold".into(), json!(false));
+            next.insert("ext".into(), json!(false));
+            next.insert("claimed".into(), json!({"free": [], "gold": [], "ext": []}));
+            next.insert("value".into(), json!({}));
+            next.insert("done".into(), json!([]));
+            let mut seasonal = self.season_pool(false);
+            seasonal.extend(self.season_pool(true));
+            next.insert("seasonal".into(), Value::Array(seasonal));
+            next.insert("renewal".into(), json!({"day": 0, "week": 0}));
+        }
+        let mut played: Vec<Value> = next
+            .get("played")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        if !played.iter().any(|x| x.as_str() == Some(sid)) {
+            played.push(json!(sid));
+        }
+        next.insert("played".into(), Value::Array(played));
+        next.insert("begin".into(), json!(true));
+        *st = Value::Object(next);
+        resumed
+    }
+
+    /// `switch_state` (season.py, panel): the running season is paused and `sid` runs -> `resumed` | `started`.
+    pub fn switch_state(
+        &self,
+        st: &mut Value,
+        sid: &str,
+        now: f64,
+    ) -> Result<&'static str, String> {
+        let ids = self.seasons(now);
+        if !ids.iter().any(|s| s == sid) {
+            return Err("Unknown season.".into());
+        }
+        if st["period"].as_str() == Some(sid) {
+            return Err("This season is already running.".into());
+        }
+        if self.finished(st).contains(sid) {
+            return Err("This season is over for this save.".into());
+        }
+        if let Some(period) = st["period"].as_str().map(str::to_string) {
+            let start = st["start"].as_f64().unwrap_or(now);
+            let mut snap = Map::new();
+            if let Some(o) = st.as_object() {
+                for (k, v) in o {
+                    if ![
+                        "played", "saved", "results", "pending", "period", "start", "begin",
+                    ]
+                    .contains(&k.as_str())
+                    {
+                        snap.insert(k.clone(), v.clone());
+                    }
+                }
+            }
+            snap.insert("used".into(), json!((now - start).max(0.0)));
+            if let Some(m) = st
+                .as_object_mut()
+                .and_then(|o| o.get_mut("saved"))
+                .and_then(Value::as_object_mut)
+            {
+                m.insert(period, Value::Object(snap));
+            } else if let Some(o) = st.as_object_mut() {
+                o.insert("saved".into(), json!({period: Value::Object(snap)}));
+            }
+        }
+        Ok(if self.begin_state(st, sid, now) {
+            "resumed"
+        } else {
+            "started"
+        })
+    }
+
+    /// `catalog`: the seasons for the panel (oldest first), with the state, level, gold, time left, ship and banner.
+    pub fn catalog(&self, st: &Value, now: f64, length: f64) -> Value {
+        let fin = self.finished(st);
+        let saved = st["saved"].as_object().cloned().unwrap_or_default();
+        let results = st["results"].as_object().cloned().unwrap_or_default();
+        let mut out = Vec::new();
+        for (i, sid) in self.seasons(now).iter().enumerate() {
+            let running = st["period"].as_str() == Some(sid.as_str());
+            let d = if running {
+                Some(st.clone())
+            } else {
+                saved.get(sid).cloned()
+            };
+            let state = if running {
+                "running"
+            } else if d.is_some() {
+                "paused"
+            } else if fin.contains(sid) {
+                "finished"
+            } else {
+                "new"
+            };
+            let used = if running {
+                now - st["start"].as_f64().unwrap_or(now)
+            } else {
+                d.as_ref()
+                    .and_then(|d| d.get("used").and_then(Value::as_f64))
+                    .unwrap_or(0.0)
+            };
+            let r = if state == "finished" {
+                results.get(sid)
+            } else {
+                None
+            };
+            let level = if let Some(d) = &d {
+                d.get("points")
+                    .and_then(Value::as_i64)
+                    .map(|p| self.level_of(p))
+                    .map_or(Value::Null, |l| json!(l))
+            } else {
+                r.and_then(|r| r.get("level").cloned())
+                    .unwrap_or(Value::Null)
+            };
+            let gold = d
+                .as_ref()
+                .and_then(|d| d.get("gold").map(truthy))
+                .or_else(|| r.and_then(|r| r.get("gold").map(truthy)))
+                .unwrap_or(false);
+            let left = if state == "finished" {
+                Value::Null
+            } else {
+                json!((length - used).max(0.0) as i64)
+            };
+            let season = self.app.season(sid);
+            out.push(json!({
+                "id": sid,
+                "name": season.get("name").cloned().unwrap_or_else(|| json!(sid)),
+                "no": i + 1,
+                "state": state,
+                "ship": season.get("ship").is_some_and(truthy),
+                "banner": self.s["images"].get(sid).cloned().unwrap_or(Value::Null),
+                "level": level,
+                "gold": gold,
+                "left_sec": left,
+            }));
+        }
+        json!({"seasons": out, "max_level": self.max_level()})
     }
 
     /// `threshold`: the points of a level.
@@ -172,7 +380,7 @@ impl Season {
     }
 
     /// `seasons`: the known seasons' ids up to the current one (oldest first).
-    fn seasons(&self, now: f64) -> Vec<String> {
+    pub fn seasons(&self, now: f64) -> Vec<String> {
         let cur = self.season_id(now);
         let mut ids: Vec<String> = self
             .app

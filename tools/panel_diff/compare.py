@@ -83,6 +83,11 @@ STEPS = [
     ("GET", "/api/status", None),
     ("GET", "/api/ports", None),
     ("GET", "/api/supporters", None),
+    ("GET", "/api/seasons", None),
+    ("POST", "/api/seasons", {"season": "2023-05"}),
+    ("GET", "/api/seasons", None),
+    ("POST", "/api/seasons", {"season": "2023-05"}),
+    ("POST", "/api/seasons", {"season": "1999-01"}),
     ("POST", "/api/show", {}),
     ("POST", "/api/closed", {}),
     ("GET", "/api/worlds", None),
@@ -231,6 +236,14 @@ def normalize(path, r):
             return [scrub_paths(v) for v in x]
         return x
 
+    if path == "/api/seasons" and isinstance(r, dict):
+        # The banners are downloaded from the official CDN in the background: their paths and the loading flag
+        # depend on the network and on what an earlier run already downloaded.
+        r.pop("banners_loading", None)
+        for e in r.get("seasons", []):
+            if isinstance(e, dict):
+                e.pop("banner", None)
+                e.pop("left_sec", None)
     r = scrub_paths(r)
     def scrub(x, key=None):
         if isinstance(x, dict):
@@ -239,7 +252,7 @@ def normalize(path, r):
             return [scrub(v) for v in x]
         if isinstance(x, (int, float)) and not isinstance(x, bool) and abs(x) >= 1e9:
             return "<ts>"
-        if key in ("now", "start", "bit", "time_left_sec", "pass_left_sec", "next_day") and isinstance(x, (int, float)):
+        if key in ("now", "start", "bit", "time_left_sec", "pass_left_sec", "next_day", "left_sec") and isinstance(x, (int, float)):
             return "<time>"
         return x
 

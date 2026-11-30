@@ -992,6 +992,11 @@ fn backup(layout: &Layout, slot: &str, kind: &str, note: &str) -> Result<String,
     Ok(name)
 }
 
+/// The `before` backup the season switch takes (`SAV.backup(slot, 'before', 'Before changing the season')`).
+pub(crate) fn backup_before_switch(layout: &Layout, slot: &str) -> Result<String, String> {
+    backup(layout, slot, "before", "Before changing the season")
+}
+
 /// `/api/backups/buy`: a manual backup.
 pub fn buy(layout: &Layout, body: &Value) -> Result<Value, String> {
     let slot = body.get("id").and_then(Value::as_str).unwrap_or("");

@@ -16,6 +16,7 @@ mod client_api;
 mod events_api;
 mod ports_api;
 mod saves_api;
+mod seasons_api;
 mod settings_api;
 mod shop_api;
 mod status_api;
@@ -317,6 +318,9 @@ impl Panel {
                     "/api/world/discard_draft" => Ok(worlds_api::discard_draft(&layout)),
                     "/api/world/undo" => worlds_api::undo(&layout, &b),
                     "/api/world/code" => worlds_api::code(&layout, &b),
+                    "/api/seasons" => {
+                        seasons_api::seasons(&layout, b.get("season").and_then(|v| v.as_str()))
+                    }
                     "/api/world/new_quest" => worlds_api::new_quest(&layout, &b),
                     "/api/world/quest" => worlds_api::save_quest(&layout, &b),
                     "/api/backups/buy" => saves_api::buy(&layout, &b),
@@ -477,6 +481,21 @@ impl Panel {
             if path == "/api/world" {
                 let layout = self.layout();
                 return match worlds_api::world(&layout, req.uri().query().unwrap_or("")) {
+                    Ok(v) => reply(
+                        StatusCode::OK,
+                        "application/json; charset=utf-8",
+                        serde_json::to_vec(&v).unwrap_or_default(),
+                    ),
+                    Err(e) => reply(
+                        StatusCode::BAD_REQUEST,
+                        "application/json; charset=utf-8",
+                        serde_json::json!({"error": e}).to_string().into_bytes(),
+                    ),
+                };
+            }
+            if path == "/api/seasons" {
+                let layout = self.layout();
+                return match seasons_api::seasons(&layout, None) {
                     Ok(v) => reply(
                         StatusCode::OK,
                         "application/json; charset=utf-8",
