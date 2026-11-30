@@ -618,6 +618,14 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   fmt/clippy/workspace/release verts. **Reste** : vol vers la cible (charge) et effets des roquettes, balises,
   Trade Pod, `stats_msgs` HEAT, hangar.
 
+- [x] **54. P.E.T. — charge du Kamikaze** — `MapCmd::PetCharge` : le P.E.T. vole à sa vitesse vers la cible du
+  vaisseau (jusqu'à 4 jambes, `recharge`) et explose à portée (`range/2`) ou quand la cible disparaît, avec le blast
+  Kamikaze (`PetKamikaze` : dégâts à `range`, destruction, cooldown). Le tir de garde n'est plus interrompu par la
+  charge. Test `lo-world` (vol puis explosion). `pet_diff` **675 requêtes, 4 375 valeurs, 0 différence** ;
+  `game_diff login/ready` **380/380, 0 différence** ; scénarios réseau verts en série ;
+  fmt/clippy/workspace/release verts. **Reste** : balises (bonus du vaisseau), Trade Pod, Mega Mine,
+  `stats_msgs` HEAT, hangar.
+
 ## Vérification contre le client DarkOrbit 1.1.119 (2026-11-29)
 
 Source : vault Obsidian, notes « Données du client … » (client extrait ; `maps-config.xml` et `spacemap-config.xml` de

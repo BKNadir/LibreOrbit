@@ -889,6 +889,9 @@ impl MapState {
                 shield,
                 max_shield,
                 linked: false,
+                charge: None,
+                charge_end: 0.0,
+                charge_hops: 0,
             },
         );
         Some((x, y))
@@ -1008,6 +1011,19 @@ impl MapState {
         for target in targets {
             self.pet_damage_alien(player, target, damage, pid, now, false);
         }
+    }
+
+    /// Kamikaze's charge (`pet.recharge`): the P.E.T. flies at the alien target and explodes there.
+    pub fn pet_charge(&mut self, player: PlayerId, target: EntityId, range: f64, damage: i64) {
+        let Some(owner) = self.by_player.get(&player).copied() else {
+            return;
+        };
+        let Some(pet) = self.pets.get_mut(&owner) else {
+            return;
+        };
+        pet.charge = Some((target, range, damage));
+        pet.charge_end = 0.0;
+        pet.charge_hops = 0;
     }
 
     /// Kamikaze (G-KK1): the aliens around the P.E.T. take `damage`, then the P.E.T. is destroyed
@@ -1148,6 +1164,7 @@ impl MapState {
         let mut moves: Vec<(EntityId, i64, f64, f64, i64)> = Vec::new();
         let mut collects: Vec<(EntityId, EntityId)> = Vec::new();
         let mut ore_collects: Vec<(EntityId, EntityId)> = Vec::new();
+        let mut blasts: Vec<(EntityId, f64, i64)> = Vec::new();
         for pet in self.pets.values_mut() {
             if now < pet.next_follow {
                 continue;
@@ -1156,6 +1173,35 @@ impl MapState {
                 continue;
             };
             let (px, py) = pet.mover.pos(now);
+            // Kamikaze's charge (`pet.recharge`): at the target, then the blast; where it is when the target is
+            // gone or after four legs.
+            if let Some((target, brange, bdamage)) = pet.charge {
+                let pos = self.aliens.get(&target).map(|a| a.pos(now));
+                let mut explode = pos.is_none();
+                if let Some(tpos) = pos
+                    && !explode
+                    && now >= pet.charge_end
+                    && pet.mover.t1 <= now
+                {
+                    let (tx, ty) = (tpos.x, tpos.y);
+                    let dist = Pos::new(px, py).distance(tpos);
+                    if dist <= brange * 0.5 || pet.charge_hops >= 4 {
+                        explode = true;
+                    } else {
+                        let ms = pet
+                            .mover
+                            .go(tx, ty, pet.speed.max(1.0), now, Some((px, py)));
+                        pet.charge_end = now + dist / pet.speed.max(1.0);
+                        pet.charge_hops += 1;
+                        moves.push((pet.owner, pet.id, tx, ty, ms));
+                    }
+                }
+                if explode {
+                    blasts.push((pet.owner, brange, bdamage));
+                    pet.charge = None;
+                }
+                continue;
+            }
             // `AUTO_LOOT` (4): boxes within the gear's range of the ship, the nearest to the P.E.T.; it flies to
             // it and collects on arrival (`pet.collect_step`).
             if pet.gear == 4 {
@@ -1269,6 +1315,12 @@ impl MapState {
             let ms = pet.mover.go(tx, ty, speed.max(1.0), now, Some((px, py)));
             pet.next_follow = now + 0.5;
             moves.push((pet.owner, pet.id, tx, ty, ms));
+        }
+        for (owner, range, damage) in blasts {
+            if let Some(ship) = self.ships.get(&owner) {
+                let player = ship.player;
+                self.pet_kamikaze(player, range, damage, now);
+            }
         }
         for (ore_id, owner) in ore_collects {
             if let Some(ship) = self.ships.get(&owner) {
@@ -3070,6 +3122,10 @@ pub struct PetEntity {
     pub max_shield: i64,
     /// HP Link on: hull damage to the ship goes to the P.E.T. (`pet.link_take`).
     pub linked: bool,
+    /// Kamikaze's charge: the target and the blast's range/damage (`pet.charge_at`).
+    pub charge: Option<(EntityId, f64, i64)>,
+    pub charge_end: f64,
+    pub charge_hops: u32,
 }
 
 /// A portal from this map to another one.
@@ -3132,6 +3188,45 @@ mod tests {
             .move_ship(PlayerId(7), Pos::new(100.0, 0.0), None, 0.0)
             .unwrap();
         assert_eq!(ms, 1000);
+    }
+
+    #[test]
+    fn the_kamikaze_flies_at_its_target() {
+        let mut s = MapState::new(1);
+        let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
+        s.join(
+            ShipSnapshot {
+                player: PlayerId(7),
+                name: "p".into(),
+                map: 1,
+                pos: Pos::new(1000.0, 1000.0),
+                speed: 300.0,
+                hp: 100,
+                shield: 0,
+                faction: 0,
+            },
+            tx,
+        );
+        let alien = EntityId(2);
+        s.add_alien(
+            alien,
+            AlienKind {
+                name: "Streuner".into(),
+                hp: 100,
+                ..AlienKind::default()
+            },
+            Pos::new(1300.0, 1000.0),
+        );
+        let _ = s.pet_activate(PlayerId(7), 7001, 300.0, 150.0, 600.0, 50, 100, 0, 0, 1.0);
+        s.pet_charge(PlayerId(7), alien, 300.0, 80);
+        for t in 2..40 {
+            s.step(t as f64);
+            if s.pet_selection(PlayerId(7), 7001).is_none() {
+                break;
+            }
+        }
+        assert_eq!(s.alien_hp(alien), Some(20));
+        assert_eq!(s.pet_selection(PlayerId(7), 7001), None);
     }
 
     #[test]

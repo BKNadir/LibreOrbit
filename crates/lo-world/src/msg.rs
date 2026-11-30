@@ -300,6 +300,14 @@ pub enum MapCmd {
         range: f64,
         damage: i64,
     },
+    /// Kamikaze's charge (`pet.recharge`): the P.E.T. flies at the alien target and explodes there (or where it
+    /// is when the target is gone).
+    PetCharge {
+        player: PlayerId,
+        target: EntityId,
+        range: f64,
+        damage: i64,
+    },
     /// Heat Release's blast (`pet.release_step`): every alien within `range` of the P.E.T. takes `damage`.
     PetBlast {
         player: PlayerId,

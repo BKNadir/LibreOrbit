@@ -221,6 +221,12 @@ pub async fn run_map(map_id: MapId, clock: Clock, mut rx: mpsc::Receiver<MapCmd>
                     }
                 }
                 Some(MapCmd::PetLink { player, linked }) => state.pet_link(player, linked),
+                Some(MapCmd::PetCharge {
+                    player,
+                    target,
+                    range,
+                    damage,
+                }) => state.pet_charge(player, target, range, damage),
                 Some(MapCmd::PetKamikaze {
                     player,
                     range,
