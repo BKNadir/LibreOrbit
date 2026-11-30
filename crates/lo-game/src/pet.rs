@@ -395,6 +395,33 @@ pub fn heat_gain(items: &ItemData, p: &mut Profile, fighting: bool) -> f64 {
     base * (1.0 + proto(items, p, "heat")) * (1.0 + 0.1 * (gears + protocols) as f64)
 }
 
+/// `ITEMS['out_of_combat_sec']`: the calm needed before repairs and shield regeneration.
+pub fn out_of_combat_sec(items: &ItemData) -> f64 {
+    items
+        .e
+        .get("out_of_combat_sec")
+        .and_then(Value::as_f64)
+        .unwrap_or(10.0)
+}
+
+/// `ITEMS['shield_regen_sec']`: the shield share regained per second out of combat.
+pub fn shield_regen(items: &ItemData) -> f64 {
+    items
+        .e
+        .get("shield_regen_sec")
+        .and_then(Value::as_f64)
+        .unwrap_or(0.02)
+}
+
+/// `shield_msg`: the P.E.T.'s shield.
+pub fn shield_msg(items: &ItemData, p: &mut Profile, now: f64) -> Msg {
+    (
+        "PetShieldUpdateCommand".to_string(),
+        json!({"petShieldNow": shield_now(p) as i64,
+               "petShieldMax": shield_max_now(items, p, now)}),
+    )
+}
+
 /// `hp_msg`: the P.E.T.'s hit points and whether the repair gear is on.
 pub fn hp_msg(items: &ItemData, p: &mut Profile, now: f64) -> Msg {
     let gear = record(p)["gear"].as_i64().unwrap_or(2);
@@ -1272,6 +1299,27 @@ mod tests {
         assert_eq!(name, "PetFuelUpdateCommand");
         assert_eq!(fuel["petFuelNow"], 100000);
         assert_eq!(fuel["petFuelMax"], 100000);
+    }
+
+    #[test]
+    fn the_shield_message_and_calm_rates() {
+        let items = items();
+        let mut p = Profile::from_value(
+            "x.json",
+            json!({
+                "pet": {"uid": 7001, "level": 0, "hp": 50000, "shield": 0,
+                        "slot": {}, "heat": 0.0, "heat_time": 1000.0},
+                "active_ship": "1",
+                "ships": {"1": {"lootId": "ship_goliath", "active_config": "1",
+                                "pet_config": {"1": {}}}},
+            }),
+        );
+        let (name, msg) = shield_msg(&items, &mut p, 1000.0);
+        assert_eq!(name, "PetShieldUpdateCommand");
+        assert_eq!(msg["petShieldNow"], 0);
+        assert_eq!(msg["petShieldMax"], 0);
+        assert_eq!(out_of_combat_sec(&items), 5.0);
+        assert!((shield_regen(&items) - 0.04).abs() < 1e-9);
     }
 
     #[test]

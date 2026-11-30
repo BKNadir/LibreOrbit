@@ -1662,6 +1662,38 @@ impl Session {
             if !msgs.is_empty() {
                 let _ = self.write(self.game.encode_msgs(msgs));
             }
+            // G-REP heals the P.E.T. itself and its shield regenerates, both out of combat (`pet.each_second`).
+            let combat = *self.combat_at.lock().unwrap_or_else(|e| e.into_inner());
+            let out_of_combat = now - combat.max(self.pet_last_fight)
+                >= lo_game::pet::out_of_combat_sec(&self.game.items);
+            let msgs = {
+                let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                let items = &self.game.items;
+                let mut out: Vec<Msg> = Vec::new();
+                let gear = p.d["pet"].get("gear").and_then(Value::as_i64).unwrap_or(0);
+                let hp = lo_game::pet::hp_now(&p);
+                let max_hp = lo_game::pet::hp_max_now(items, &mut p, now);
+                if gear == 9 && hp < max_hp as f64 && out_of_combat {
+                    let gain = lo_game::pet::gear_value(items, &mut p, 9, "hp_sec");
+                    let hp = (hp + gain).min(max_hp as f64);
+                    p.d["pet"]["hp"] = json!(hp as i64);
+                    p.mark_dirty();
+                    out.push(lo_game::pet::hp_msg(items, &mut p, now));
+                }
+                let shield = lo_game::pet::shield_now(&p);
+                let max_shield = lo_game::pet::shield_max_now(items, &mut p, now);
+                if shield < max_shield as f64 && out_of_combat {
+                    let step = (max_shield as f64 * lo_game::pet::shield_regen(items)).max(1.0);
+                    let shield = (shield + step).min(max_shield as f64);
+                    p.d["pet"]["shield"] = json!(shield as i64);
+                    p.mark_dirty();
+                    out.push(lo_game::pet::shield_msg(items, &mut p, now));
+                }
+                out
+            };
+            if !msgs.is_empty() {
+                let _ = self.write(self.game.encode_msgs(msgs));
+            }
         }
         // `pet.fight`: a fighting gear (`GUARD`/`COMBO_GUARD`) fires at the ship's target with the P.E.T.'s lasers.
         let (active, gear) = {

@@ -534,6 +534,14 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   login/ready` **382/382, 0 différence** ; scénarios réseau verts en série ; fmt/clippy/workspace/release verts.
   **Reste** : Kamikaze, HP Link, balises, Heat Release, Repair/Combo Repair, Trade Pod, dégâts au P.E.T., hangar.
 
+- [x] **44. P.E.T. — G-REP et recharge du bouclier** — `lo-game::pet` expose `out_of_combat_sec` (5 s),
+  `shield_regen` (4 % par seconde) et `shield_msg`. Chaque seconde, hors combat (`combat_at` ou dernier tir du
+  P.E.T.), le gear `REPAIR_PET` (9) soigne le P.E.T. de son `hp_sec` (`PetHitpointsUpdateCommand`) et le bouclier
+  du P.E.T. remonte de `max(1, max × shield_regen)` (`PetShieldUpdateCommand`). Test `lo-game` (message de
+  bouclier et cadences). `pet_diff` **675 requêtes, 4 375 valeurs, 0 différence** ; `game_diff login/ready`
+  **382/382, 0 différence** ; scénarios réseau verts en série ; fmt/clippy/workspace/release verts. **Reste** :
+  Combo Repair (soin du vaisseau), Kamikaze, HP Link, balises, Heat Release, Trade Pod, dégâts au P.E.T., hangar.
+
 ## Vérification contre le client DarkOrbit 1.1.119 (2026-11-29)
 
 Source : vault Obsidian, notes « Données du client … » (client extrait ; `maps-config.xml` et `spacemap-config.xml` de
