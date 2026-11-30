@@ -147,6 +147,11 @@ impl ShipModules {
         self.modules["modules"].get(loot)
     }
 
+    /// `all_ships`: the server's ships, sorted, without the moderator ships.
+    pub fn all_ships(&self) -> &[String] {
+        &self.ships
+    }
+
     /// `unstable(loot)`.
     pub fn unstable(&self, loot: &str) -> bool {
         self.info(loot).and_then(|i| i.get("unstable")).is_some()
