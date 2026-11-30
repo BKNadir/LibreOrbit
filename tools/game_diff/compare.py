@@ -99,6 +99,23 @@ def port_free(port, timeout=10):
     raise SystemExit('port %d is still in use: stop the server left on it and run again' % port)
 
 
+def wait_listening(log_path, proc, timeout=30):
+    """Waits for the server's own 'gs listening' line instead of a probe connection: OpenOrbit 3.14 resets the
+    next connection when a bare one is opened and closed during startup (a race that the real client never hits)."""
+    end = time.time() + timeout
+    while time.time() < end:
+        if proc.poll() is not None:
+            raise SystemExit('server exited: %s' % proc.returncode)
+        try:
+            with open(log_path, encoding='utf8') as fh:
+                if 'gs listening' in fh.read():
+                    return
+        except OSError:
+            pass
+        time.sleep(0.05)
+    raise SystemExit("server did not report 'gs listening'")
+
+
 def run(kind, base):
     port_free(8081)
     tmp = tempfile.mkdtemp(prefix='lo_game_%s_' % kind)
@@ -116,7 +133,7 @@ def run(kind, base):
     p = subprocess.Popen(cmd, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     out = os.path.join(tmp, 'probe.jsonl')
     try:
-        wait_port(8081, p)
+        wait_listening(os.path.join(logs, 'gs.log'), p)
         subprocess.run([PROBE, '127.0.0.1:8081', out, '--steps=' + STEPS, '--spec=' + os.path.join(LO_ROOT, 'data', 'protocol_read.json')],
                        check=True, timeout=300)
         time.sleep(1.5)  # let the server write its last log lines (disconnect) before reading them
