@@ -1514,6 +1514,226 @@ fn loot_ids(layout: &Layout) -> std::collections::HashSet<String> {
     out
 }
 
+fn int_clamp(v: Option<&Value>, lo: i64, hi: i64) -> i64 {
+    v.and_then(|x| x.as_i64())
+        .unwrap_or(1)
+        .clamp(lo, hi)
+        .max(if lo == 0 { 0 } else { 1 })
+}
+
+/// `/api/world/quest` POST (`save_quest`): level, prerequisites, rewards, off, texts, condition targets/matches/maps.
+pub fn save_quest(layout: &Layout, body: &Value) -> Result<Value, String> {
+    let did = body
+        .get("world")
+        .and_then(Value::as_str)
+        .filter(|w| !w.is_empty())
+        .unwrap_or(STANDARD);
+    if did != STANDARD && !(valid(did) && folder(layout).join(format!("{did}.json")).is_file()) {
+        return Err("World not found.".into());
+    }
+    let qid = body.get("id").and_then(Value::as_str).unwrap_or("");
+    let d = body.get("changes").cloned().unwrap_or_else(|| json!({}));
+    let file = world_file(layout, did);
+    let data = lo_data::GameData::new(layout.data.clone(), file);
+    let all = all_quests(&data)?;
+    let Some((_, (src, record))) = all.iter().find(|(id, _)| id == qid) else {
+        return Err("Quest not found.".into());
+    };
+    let src = src.clone();
+    let base = data.raw(&src).map_err(|e| e.to_string())?["quests"]
+        .get(qid)
+        .cloned();
+    let mut q = match &base {
+        Some(b) => b.clone(),
+        None => record.clone(),
+    };
+    if let Some(given) = d.get("conditions").and_then(Value::as_array) {
+        // The changed leaves (by id) on the quest's tree.
+        let by_id: std::collections::HashMap<String, &Value> = given
+            .iter()
+            .filter_map(|c| Some((c.get("id")?.to_string(), c)))
+            .collect();
+        fn walk(case: &mut Value, by_id: &std::collections::HashMap<String, &Value>) {
+            if let Some(list) = case.get_mut("modifier").and_then(Value::as_array_mut) {
+                for el in list.iter_mut() {
+                    if let Some(c) = el.get_mut("condition").and_then(Value::as_object_mut) {
+                        if let Some(id) = c.get("id").map(|v| v.to_string())
+                            && let Some(y) = by_id.get(&id)
+                        {
+                            if y.get("target").is_some() {
+                                c.insert(
+                                    "targetValue".into(),
+                                    json!(int_clamp(y.get("target"), 0, 1_000_000_000)),
+                                );
+                            }
+                            if let Some(es) = y.get("matches").and_then(Value::as_array) {
+                                let kind = c.get("type").and_then(Value::as_i64).unwrap_or(0);
+                                if matches!(kind, 6 | 34 | 52 | 67) {
+                                    let maps = kind == 34;
+                                    let list: Vec<Value> = es
+                                        .iter()
+                                        .filter(|x| !x.is_null())
+                                        .map(|x| {
+                                            let t = match x {
+                                                Value::String(s) => s.clone(),
+                                                other => other.to_string(),
+                                            };
+                                            json!(if maps { map_match(&t) } else { t })
+                                        })
+                                        .collect();
+                                    if !list.is_empty() {
+                                        c.insert("matches".into(), Value::Array(list));
+                                    }
+                                }
+                            }
+                            if let Some(maps) = y.get("map") {
+                                let own: Vec<Value> = c
+                                    .get("subConditions")
+                                    .and_then(Value::as_array)
+                                    .into_iter()
+                                    .flatten()
+                                    .filter(|s| s.get("type").and_then(Value::as_i64) == Some(77))
+                                    .cloned()
+                                    .collect();
+                                let keep: Vec<Value> = c
+                                    .get("subConditions")
+                                    .and_then(Value::as_array)
+                                    .into_iter()
+                                    .flatten()
+                                    .filter(|s| s.get("type").and_then(Value::as_i64) != Some(77))
+                                    .cloned()
+                                    .collect();
+                                let mut subs = keep;
+                                if let Some(list) = maps.as_array().filter(|a| !a.is_empty()) {
+                                    let cid = c.get("id").and_then(Value::as_i64).unwrap_or(0);
+                                    subs.push(sub_map(cid, list));
+                                }
+                                let _ = own;
+                                c.insert("subConditions".into(), Value::Array(subs));
+                            }
+                        }
+                    }
+                    if let Some(q2) = el.get_mut("questCase") {
+                        walk(q2, by_id);
+                    }
+                }
+            }
+        }
+        if let Some(root) = q.get_mut("root") {
+            walk(root, &by_id);
+        }
+    }
+    // level, rewards and name
+    if let Some(level) = d.get("level") {
+        q["level"] = json!(int_clamp(Some(level), 0, 40));
+    }
+    if let Some(rewards) = d.get("rewards") {
+        let loots = loot_ids(layout);
+        let list: Vec<Value> = rewards
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|r| {
+                let pair = r.as_array()?;
+                let id = match pair.first()? {
+                    Value::String(s) => s.clone(),
+                    other => other.to_string(),
+                };
+                if !loots.contains(&id) {
+                    return None;
+                }
+                let n = pair
+                    .get(1)
+                    .and_then(Value::as_i64)
+                    .unwrap_or(1.clamp(1, 1_000_000_000));
+                Some(json!([id, n.clamp(1, 1_000_000_000)]))
+            })
+            .collect();
+        q["rewards"] = Value::Array(list);
+    }
+    if d.get("off").is_some_and(lo_core::settings::truthy) {
+        q["off"] = json!(true);
+    } else if d.get("off").is_some() {
+        if let Some(m) = q.as_object_mut() {
+            m.remove("off");
+        }
+    }
+    if let Some(name) = d.get("name").and_then(Value::as_str)
+        && qid.parse::<i64>().unwrap_or(0) >= 900000
+    {
+        let n = name.split_whitespace().collect::<Vec<_>>().join(" ");
+        if !n.is_empty() {
+            q["name"] = json!(n.chars().take(60).collect::<String>());
+        }
+    }
+    for (k, n) in [("title", 80usize), ("description", 600)] {
+        if let Some(t) = d.get(k).and_then(Value::as_str) {
+            let t = if k == "title" {
+                t.split_whitespace().collect::<Vec<_>>().join(" ")
+            } else {
+                t.trim().to_string()
+            };
+            if t.is_empty() {
+                if let Some(m) = q.as_object_mut() {
+                    m.remove(k);
+                }
+            } else {
+                q[k] = json!(t.chars().take(n).collect::<String>());
+            }
+        }
+    }
+    // prerequisites: known, not itself, no cycle
+    if let Some(prev) = d.get("previous").and_then(Value::as_array) {
+        let qid_n = qid.parse::<i64>().unwrap_or(0);
+        let mut list: Vec<i64> = Vec::new();
+        for x in prev {
+            if let Some(n) = x
+                .as_i64()
+                .or_else(|| x.as_str().and_then(|s| s.parse().ok()))
+                && n != qid_n
+                && all.iter().any(|(k, _)| k.parse::<i64>() == Ok(n))
+                && !list.contains(&n)
+            {
+                list.push(n);
+            }
+        }
+        let mut after: std::collections::HashMap<i64, Vec<i64>> = all
+            .iter()
+            .filter_map(|(k, (_, q))| {
+                Some((
+                    k.parse().ok()?,
+                    q.get("previous")?
+                        .as_array()?
+                        .iter()
+                        .filter_map(|p| p.as_i64())
+                        .collect(),
+                ))
+            })
+            .collect();
+        after.insert(qid_n, list.clone());
+        let mut todo = list.clone();
+        let mut seen = std::collections::HashSet::new();
+        while let Some(x) = todo.pop() {
+            if x == qid_n {
+                return Err("A quest can't require itself through its prerequisites.".into());
+            }
+            if seen.insert(x) {
+                todo.extend(after.get(&x).cloned().unwrap_or_default());
+            }
+        }
+        q["previous"] = json!(list);
+    }
+    let mut p = patches(layout, did);
+    let rows = p
+        .entry(src.clone())
+        .or_insert_with(|| json!({}))
+        .as_object_mut()
+        .expect("patches");
+    rows.insert(build_path(&["quests", qid]), q);
+    save_patches(layout, did, p);
+    quest(layout, &format!("world={did}&id={qid}"))
+}
+
 /// `/api/world/new_quest`: a new quest in `quest_extras.json` (its id above 900000), its detail returned.
 pub fn new_quest(layout: &Layout, body: &Value) -> Result<Value, String> {
     let did = body
