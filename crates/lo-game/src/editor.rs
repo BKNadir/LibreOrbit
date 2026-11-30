@@ -21,6 +21,202 @@ fn name_of(r: &Ranks, table: &str, k: &str, fallback: String) -> String {
         .unwrap_or(fallback)
 }
 
+const SECONDARY: [&str; 12] = [
+    "damage",
+    "dmg_laser",
+    "dmg_rockets",
+    "dmg_npc",
+    "dmg_pvp",
+    "hitpoints",
+    "shield",
+    "speed",
+    "evasion",
+    "hitchance_laser",
+    "hitchance_rocket",
+    "shield_penetration",
+];
+
+fn pick_extreme(vals: &[Value], min: bool) -> Value {
+    let mut best: Option<&Value> = None;
+    for v in vals {
+        let n = num(Some(v));
+        match best {
+            Some(b) if (min && n >= num(Some(b))) || (!min && n <= num(Some(b))) => {}
+            _ => best = Some(v),
+        }
+    }
+    best.cloned().unwrap_or(json!(0))
+}
+
+fn raw(data: &GameData, file: &str) -> Value {
+    data.raw(file).unwrap_or(Value::Null)
+}
+
+fn num(v: Option<&Value>) -> f64 {
+    v.and_then(Value::as_f64).unwrap_or(0.0)
+}
+
+/// `rng_kind`: `module` (unstable module), `pc` (particle cannon, breaker, driver, lens), `qfc`, or None.
+pub fn rng_kind(data: &GameData, loot: &str) -> Option<&'static str> {
+    let modules = raw(data, "ship_modules.json");
+    if modules["modules"]
+        .get(loot)
+        .is_some_and(|m| m.get("unstable").is_some())
+    {
+        return Some("module");
+    }
+    if loot.starts_with("equipment_weapon_cannon_")
+        || loot.starts_with("equipment_cannon_shield_")
+        || loot.starts_with("equipment_weapon_drive_")
+        || loot.starts_with("equipment_lens_")
+    {
+        return Some("pc");
+    }
+    if raw(data, "new_systems.json")["qfc"]["kinds"]
+        .get(loot)
+        .is_some()
+    {
+        return Some("qfc");
+    }
+    None
+}
+
+/// `rng_pool`: the options of the edit window — attributes, unit, value limit, uses limit, star limit.
+pub fn rng_pool(data: &GameData, loot: &str) -> Option<Value> {
+    match rng_kind(data, loot)? {
+        "module" => {
+            let modules = raw(data, "ship_modules.json");
+            let u = &modules["modules"][loot]["unstable"];
+            let caps = u["interval"]["caps"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default();
+            let lower = u["interval"]
+                .get("lowercase")
+                .and_then(Value::as_array)
+                .cloned()
+                .unwrap_or_else(|| caps.clone());
+            Some(json!({
+                "attribute": SECONDARY,
+                "unit": "fraction",
+                "max_attributes": 3,
+                "right": u["restabilize"]["right"],
+                "interval": [caps.first().cloned().unwrap_or(json!(0)), lower.get(1).cloned().unwrap_or(json!(0))],
+                "preference": u.get("preference").cloned().unwrap_or_else(|| json!([])),
+            }))
+        }
+        "pc" => {
+            let pc = raw(data, "particle.json");
+            if loot.starts_with("equipment_weapon_drive_") || loot.starts_with("equipment_lens_") {
+                let mut names: Vec<String> = pc["attributes"]["drive"]
+                    .as_object()
+                    .into_iter()
+                    .flatten()
+                    .map(|(k, _)| k)
+                    .filter(|k| !k.starts_with('_'))
+                    .cloned()
+                    .collect();
+                names.sort();
+                let ranges: Vec<&Value> = pc["attributes"]["drive"]
+                    .as_object()
+                    .into_iter()
+                    .flatten()
+                    .filter(|(k, _)| !k.starts_with('_'))
+                    .map(|(_, v)| v)
+                    .collect();
+                let los: Vec<Value> = ranges.iter().filter_map(|v| v.get(0).cloned()).collect();
+                let his: Vec<Value> = ranges.iter().filter_map(|v| v.get(1).cloned()).collect();
+                let lo = pick_extreme(&los, true);
+                let hi = pick_extreme(&his, false);
+                return Some(json!({
+                    "attribute": names, "unit": "percent",
+                    "max_attributes": pc["lock"]["levels"].as_array().map_or(0, Vec::len),
+                    "right": 0, "interval": [lo, hi],
+                }));
+            }
+            let (row, table) = if let Some(r) = pc["cannons"].get(loot) {
+                (r, "top")
+            } else {
+                (&pc["breakers"][loot], "breaker")
+            };
+            let element = row["element"].as_str().unwrap_or("");
+            let tier = row["order"].as_i64().unwrap_or(0) as usize;
+            let pool = pc["attributes"][table]
+                .get(element)
+                .cloned()
+                .unwrap_or_else(|| json!({}));
+            let mut names: Vec<String> = pool
+                .as_object()
+                .into_iter()
+                .flatten()
+                .map(|(k, _)| k.clone())
+                .collect();
+            names.sort();
+            let ranges: Vec<&Value> = pool
+                .as_object()
+                .into_iter()
+                .flatten()
+                .map(|(_, v)| v)
+                .collect();
+            let los: Vec<Value> = ranges
+                .iter()
+                .filter_map(|v| v.get(tier).and_then(|r| r.get(0)).cloned())
+                .collect();
+            let his: Vec<Value> = ranges
+                .iter()
+                .filter_map(|v| v.get(tier).and_then(|r| r.get(1)).cloned())
+                .collect();
+            let lo = pick_extreme(&los, true);
+            let hi = pick_extreme(&his, false);
+            let right = pc["renewal"]["right"]
+                .get(tier)
+                .and_then(Value::as_i64)
+                .unwrap_or(0);
+            let star = if pc["cannons"].get(loot).is_some() {
+                pc["cannon_common"]["star"].as_array().map_or(0, Vec::len) as i64 - 1
+            } else {
+                0
+            };
+            Some(json!({
+                "attribute": names, "unit": "percent", "max_attributes": pool.as_object().map_or(0, |m| m.len()),
+                "right": right, "interval": [lo, hi], "star": star,
+            }))
+        }
+        _ => {
+            let q = raw(data, "new_systems.json")["qfc"].clone();
+            let kind = loot.strip_prefix("equipment_core_").unwrap_or(loot);
+            let kind = &kind[..kind.len().min(2)];
+            let mut names: Vec<String> = q["initial_attributes"]
+                .get(kind)
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .chain(
+                    q["extra_attribute"]
+                        .get(kind)
+                        .and_then(Value::as_array)
+                        .into_iter()
+                        .flatten(),
+                )
+                .filter_map(|v| v.as_str().map(str::to_string))
+                .collect();
+            names.sort();
+            names.dedup();
+            let iv = q["kinds"][loot]["interval"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default();
+            let lo = num(iv.first());
+            let top = num(iv.get(1)) * num(q.get("max_multiplier"));
+            Some(json!({
+                "attribute": names, "unit": "percent",
+                "interval": [lo, (top * 100.0).round() / 100.0],
+                "max_attributes": q["max_attributes"], "max_level": q["max_level"],
+            }))
+        }
+    }
+}
+
 /// `stats`: the editor's statistics tab.
 pub fn stats(ranks: &Ranks, data: &GameData, p: &mut Profile, now: f64) -> Value {
     let c = counters(p).clone();
