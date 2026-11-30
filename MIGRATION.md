@@ -308,7 +308,8 @@ complet, bots.
   si bien que `spaceball` héritait de la période de `spacecup` même supprimé par un conflit. Après la correction,
   `--quick` est à **0** sur `standard` (10 114 285 valeurs), `panel choices` (11 969 845), `world + panel + passes`
   (12 069 375), `forced conflicts + passes` (10 597 524), `--event all` (15 364 047) et `--event none` (10 371 458) ;
-  le scénario `passes` seul restait en cours au moment du commit.
+  le scénario `passes` (avec `forced` et `world`) est ensuite passé à **0** : 32 825 855 valeurs comparées. Tous les
+  scénarios de `calendar_diff --quick` sont donc à 0.
 - `profile_diff` — 53 différences sur 60 cas, constatées le 30-11 après les changements de panneau (sans rapport avec
   eux) : `quests.force_runs` absent côté Rust, mois de `rank.ay` différents, titres d'achievements et `other_items` :
   à traiter avec les modules quêtes/rangs/achievements. `settings_diff` (1 278 600 valeurs), `map_diff` (411 660),
