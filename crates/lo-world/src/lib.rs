@@ -4,6 +4,7 @@
 //! Skeleton (migration step 4): joining, leaving, movement and visibility. Combat, aliens, loot and portals come
 //! next (step 5 and 6); the game rules (shop, quests…) never live here.
 
+pub mod abilities;
 pub mod alien;
 pub mod combat;
 pub mod loot;
@@ -149,6 +150,11 @@ pub async fn run_map(map_id: MapId, clock: Clock, mut rx: mpsc::Receiver<MapCmd>
     loop {
         tokio::select! {
             maybe = rx.recv() => match maybe {
+                Some(MapCmd::Kinds {
+                    kinds,
+                    low_hp,
+                    map_size,
+                }) => state.set_kinds(kinds, low_hp, map_size),
                 Some(MapCmd::Configure {
                     sight,
                     harvest,

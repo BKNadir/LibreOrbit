@@ -76,6 +76,10 @@ pub struct MapState {
     fired: HashMap<PlayerId, f64>,
     /// The portals on the map.
     pub portals: Vec<Portal>,
+    /// The kinds the map can spawn by itself (summons), and the low-HP flight's settings.
+    pub(crate) kinds: HashMap<String, AlienKind>,
+    pub(crate) low_hp: serde_json::Value,
+    pub(crate) map_size: (f64, f64),
     /// Ordered pairs `(a, b)`: `a` sees `b`. Kept so only the changes are sent.
     visible: HashSet<(EntityId, EntityId)>,
     /// `(player, alien)` pairs whose client already has the alien.
@@ -109,6 +113,9 @@ impl MapState {
             ores: HashMap::new(),
             fired: HashMap::new(),
             portals: Vec::new(),
+            kinds: HashMap::new(),
+            low_hp: serde_json::Value::Null,
+            map_size: (0.0, 0.0),
             visible: HashSet::new(),
             alien_visible: HashSet::new(),
             box_visible: HashSet::new(),
@@ -257,6 +264,18 @@ impl MapState {
         Some(ms)
     }
 
+    /// The alien kinds the map may spawn and the low-HP settings.
+    pub fn set_kinds(
+        &mut self,
+        kinds: HashMap<String, AlienKind>,
+        low_hp: serde_json::Value,
+        map_size: (f64, f64),
+    ) {
+        self.kinds = kinds;
+        self.low_hp = low_hp;
+        self.map_size = map_size;
+    }
+
     /// Applies the game data's values (`Configure`): view distances, harvest reach and the boxes' sight.
     pub fn configure(&mut self, sight: f64, harvest: f64, box_sight: f64, box_drop: f64) {
         self.sight = sight.max(0.0);
@@ -333,38 +352,14 @@ impl MapState {
     pub fn spawn_alien(&mut self, kind: AlienKind, pos: Pos) -> EntityId {
         let id = EntityId(self.next_entity);
         self.next_entity += 1;
-        self.aliens.insert(
-            id,
-            AlienEntity {
-                id,
-                hp: kind.hp,
-                kind,
-                mover: Mover::new(pos.x, pos.y),
-                next_think: 0.0,
-                next_shot: 0.0,
-                engaged: None,
-                goal: None,
-            },
-        );
+        self.aliens.insert(id, AlienEntity::new(id, kind, pos));
         id
     }
 
     /// Adds an alien with a given id (the world's ids), keeping the next generated id above it.
     pub fn add_alien(&mut self, id: EntityId, kind: AlienKind, pos: Pos) {
         self.next_entity = self.next_entity.max(id.0 + 1);
-        self.aliens.insert(
-            id,
-            AlienEntity {
-                id,
-                hp: kind.hp,
-                kind,
-                mover: Mover::new(pos.x, pos.y),
-                next_think: 0.0,
-                next_shot: 0.0,
-                engaged: None,
-                goal: None,
-            },
-        );
+        self.aliens.insert(id, AlienEntity::new(id, kind, pos));
     }
 
     /// Adds a box to the map.
@@ -514,6 +509,32 @@ impl MapState {
                 let _ = ship.out.send(SessionMsg::Reward(delta));
             }
         }
+    }
+
+    /// How many aliens are on the map.
+    pub fn alien_count(&self) -> usize {
+        self.aliens.len()
+    }
+
+    /// An alien's HP.
+    pub fn alien_hp(&self, id: EntityId) -> Option<i64> {
+        self.aliens.get(&id).map(|a| a.hp)
+    }
+
+    /// A fresh entity id (summons).
+    pub(crate) fn next_entity(&mut self) -> u64 {
+        let id = self.next_entity;
+        self.next_entity += 1;
+        id
+    }
+
+    /// The players that see an alien.
+    pub(crate) fn alien_observers(&self, id: EntityId) -> Vec<PlayerId> {
+        self.alien_visible
+            .iter()
+            .filter(|(_, a)| *a == id)
+            .map(|(p, _)| *p)
+            .collect()
     }
 
     /// An alien's position at `now` (the Spaceball).
@@ -718,6 +739,7 @@ impl MapState {
                 );
             }
         }
+        self.abilities_step(now);
         self.refresh_aliens(now, &moved);
         self.refresh_items(now);
         self.refresh_visibility(now);
@@ -975,19 +997,7 @@ impl MapState {
     /// Puts a dead alien back on the map with its own id.
     fn respawn_alien(&mut self, id: EntityId, kind: AlienKind, pos: Pos) {
         self.next_entity = self.next_entity.max(id.0 + 1);
-        self.aliens.insert(
-            id,
-            AlienEntity {
-                id,
-                hp: kind.hp,
-                kind,
-                mover: Mover::new(pos.x, pos.y),
-                next_think: 0.0,
-                next_shot: 0.0,
-                engaged: None,
-                goal: None,
-            },
-        );
+        self.aliens.insert(id, AlienEntity::new(id, kind, pos));
     }
 
     /// The client loaded the map (`world.resend`): forget what this player was already shown, so the next refresh

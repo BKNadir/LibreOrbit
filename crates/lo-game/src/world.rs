@@ -83,9 +83,21 @@ pub struct WorldData {
     pub cfg: Value,
     pub ores: Value,
     pub ghost_visual: Value,
+    /// `alien_abilities.json`'s `skills` (npc_id -> behaviour) and `low_hp` (the map aliens' low-HP flight).
+    pub abilities: Value,
+    pub low_hp: Value,
 }
 
 impl WorldData {
+    /// The abilities of a type (`alien_abilities.json` by the client `npc_id`).
+    pub fn ability_for(&self, d: &Value) -> Value {
+        d.get("npc_id")
+            .and_then(Value::as_i64)
+            .and_then(|id| self.abilities.get(id.to_string()))
+            .cloned()
+            .unwrap_or(Value::Null)
+    }
+
     pub fn load(data: &GameData) -> Result<WorldData, String> {
         let cfg = data
             .load("npc.json")
@@ -93,10 +105,13 @@ impl WorldData {
         let items = data
             .load("items.json")
             .map_err(|e| format!("items.json: {e}"))?;
+        let abilities = data.raw("alien_abilities.json").unwrap_or_default();
         Ok(WorldData {
             cfg,
             ores: items["ores"].clone(),
             ghost_visual: items["combat_items"]["ghost"]["visual"].clone(),
+            abilities: abilities.get("skills").cloned().unwrap_or(Value::Null),
+            low_hp: abilities.get("low_hp").cloned().unwrap_or(Value::Null),
         })
     }
 }

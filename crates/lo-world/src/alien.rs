@@ -47,6 +47,18 @@ pub struct AlienKind {
     pub respawn: f64,
     /// A system-managed object (the Spaceball): never moves on its own, never loses HP, never dies.
     pub managed: bool,
+    /// The type's key in `npc.json` (`n.tip`), for the summoned helpers' counts.
+    pub tip: String,
+    /// `alien_abilities.json`'s behaviour of the type (`n.behavior`).
+    pub abilities: Value,
+}
+
+/// The low-HP flight: the corner it runs to, whether it has parked, and its next regeneration.
+#[derive(Clone, Debug)]
+pub struct FleeState {
+    pub target: Pos,
+    pub reload: f64,
+    pub park: bool,
 }
 
 /// An alien on the map.
@@ -54,6 +66,25 @@ pub struct AlienEntity {
     pub id: EntityId,
     pub kind: AlienKind,
     pub hp: i64,
+    /// The type's HP at spawn (the ratios are taken from it).
+    pub max_hp: i64,
+    /// The ability timers and flags (`n.ab`).
+    pub ab: std::collections::HashMap<String, f64>,
+    /// The helpers it summoned (`n.children`).
+    pub children: std::collections::HashSet<EntityId>,
+    /// Summons waiting for their moment: `(due, tip)`.
+    pub pending: Vec<(f64, String)>,
+    /// When the next summon wave may come.
+    pub next_summon: f64,
+    /// The kamikaze's wait end and approach deadline (`n.ab['kamikaze']`, `n.ab['approach']`).
+    pub kamikaze_at: Option<f64>,
+    pub kamikaze_approach: Option<f64>,
+    /// The low-HP flight (`n.ab['flee']`).
+    pub flee: Option<FleeState>,
+    /// When the alien was last hit (`n.last_hit`).
+    pub last_hit: f64,
+    /// A summoned helper (it does not respawn; it counts for its parent's limits).
+    pub summoned: bool,
     pub mover: Mover,
     /// When the alien chooses its next destination (`next_think`, in seconds).
     pub next_think: f64,
@@ -66,6 +97,30 @@ pub struct AlienEntity {
 }
 
 impl AlienEntity {
+    /// A fresh alien at `pos`.
+    pub fn new(id: EntityId, kind: AlienKind, pos: Pos) -> AlienEntity {
+        AlienEntity {
+            id,
+            hp: kind.hp,
+            max_hp: kind.hp,
+            kind,
+            mover: Mover::new(pos.x, pos.y),
+            next_think: 0.0,
+            next_shot: 0.0,
+            engaged: None,
+            goal: None,
+            ab: std::collections::HashMap::new(),
+            children: std::collections::HashSet::new(),
+            pending: Vec::new(),
+            next_summon: 0.0,
+            kamikaze_at: None,
+            kamikaze_approach: None,
+            flee: None,
+            last_hit: 0.0,
+            summoned: false,
+        }
+    }
+
     pub fn pos(&self, now: f64) -> Pos {
         let (x, y) = self.mover.pos(now);
         Pos::new(x, y)
@@ -81,7 +136,7 @@ impl AlienEntity {
         h: f64,
         ships: &[(PlayerId, Pos)],
     ) -> bool {
-        if self.kind.managed {
+        if self.kind.managed || self.flee.as_ref().is_some_and(|f| f.park) {
             return false;
         }
         if now < self.next_think {

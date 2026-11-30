@@ -472,6 +472,7 @@ impl Game {
                 .and_then(Value::as_i64)
                 .unwrap_or(0)
         };
+        let abilities = self.world_data.ability_for(&d);
         Some(lo_world::AlienKind {
             name: d
                 .get("name")
@@ -510,7 +511,91 @@ impl Game {
             keep: 0.0,
             respawn: 0.0,
             managed: false,
+            tip: tip.to_string(),
+            abilities,
         })
+    }
+
+    /// Every alien type as a map kind (the summoners' helpers are spawned by the map from this table).
+    fn all_alien_kinds(&self) -> std::collections::HashMap<String, lo_world::AlienKind> {
+        let ctx = self.world_ctx();
+        let mut out = std::collections::HashMap::new();
+        for (tip, d) in self.world_data.cfg["types"]
+            .as_object()
+            .into_iter()
+            .flatten()
+        {
+            let Some(create) = lo_game::world::create_template(&ctx, tip, 0, false) else {
+                continue;
+            };
+            let f = |k: &str| d.get(k).and_then(Value::as_f64).unwrap_or(0.0);
+            let speed = f("speed");
+            let reward = |k: &str| {
+                d.get("reward")
+                    .and_then(|r| r.get(k))
+                    .and_then(Value::as_i64)
+                    .unwrap_or(0)
+            };
+            let aggressive = {
+                let lv = self.settings.level("npc_aggression");
+                if lv == 1 {
+                    true
+                } else if lv == 2 {
+                    false
+                } else {
+                    d.get("aggressive").is_some_and(truthy)
+                }
+            };
+            out.insert(
+                tip.clone(),
+                lo_world::AlienKind {
+                    name: d
+                        .get("name")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string(),
+                    hp: d.get("hp").and_then(Value::as_i64).unwrap_or(100),
+                    speed,
+                    damage: d.get("damage").and_then(Value::as_i64).unwrap_or(0),
+                    range: d
+                        .get("range")
+                        .and_then(Value::as_f64)
+                        .unwrap_or(if speed <= 0.0 {
+                            self.combat.npc_fixed_range
+                        } else {
+                            self.combat.npc_range
+                        }),
+                    period: self.combat.npc_period,
+                    reward: lo_world::RewardDelta {
+                        credits: reward("credits"),
+                        uridium: reward("uridium"),
+                        experience: reward("ep"),
+                        honor: reward("honor"),
+                        items: Vec::new(),
+                    },
+                    create,
+                    model: d.get("model").cloned().unwrap_or(json!(tip)),
+                    data: d.clone(),
+                    friendly: d.get("friendly").is_some_and(truthy),
+                    aggressive,
+                    hunt: false,
+                    passive: false,
+                    hidden: false,
+                    reward_multiplier: 1.0,
+                    notice_distance: d
+                        .get("notice_distance")
+                        .and_then(Value::as_f64)
+                        .unwrap_or(self.combat.npc_notice_distance)
+                        * self.settings.multiplier("npc_notice", None),
+                    keep: 200.0,
+                    respawn: self.combat.respawn_sec.0,
+                    managed: d.get("managed").is_some_and(truthy),
+                    tip: tip.clone(),
+                    abilities: self.world_data.ability_for(d),
+                },
+            );
+        }
+        out
     }
 
     /// The Spaceball's kind: a managed object, its model by the season, no damage and no reward.
@@ -544,6 +629,8 @@ impl Game {
             keep: 0.0,
             respawn: 0.0,
             managed: true,
+            tip: tip.to_string(),
+            abilities: Value::Null,
         })
     }
 
@@ -6898,6 +6985,12 @@ impl Session {
                 box_sight,
                 box_drop,
             });
+            let (mw, mh) = game.links.map_size(map_id);
+            let _ = handle.try_send(lo_world::MapCmd::Kinds {
+                kinds: game.all_alien_kinds(),
+                low_hp: game.world_data.low_hp.clone(),
+                map_size: (mw as f64, mh as f64),
+            });
             // The world's aliens, with their own ids, so the client's targets and the map's agree.
             for n in w.npcs.values() {
                 if !n.alive {
@@ -6980,6 +7073,8 @@ impl Session {
                         .uniform(game.combat.respawn_sec.0, game.combat.respawn_sec.1)
                         * game.settings.multiplier("npc_respawn", None),
                     managed: n.d.get("managed").is_some_and(truthy),
+                    tip: n.tip.clone(),
+                    abilities: game.world_data.ability_for(&n.d),
                 };
                 let (x, y) = n.mover.pos(now);
                 // Test hook: the scenario script reads the aliens' positions from gs.log.

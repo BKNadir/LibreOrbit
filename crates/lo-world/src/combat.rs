@@ -92,6 +92,7 @@ impl MapState {
             let mut reveal = false;
             if let Some(a) = self.aliens.get_mut(&target) {
                 a.hp = hp_left;
+                a.last_hit = now;
                 // it answers the one who hit it (`npc_retaliating`)
                 a.engaged = Some(player);
                 // a hidden commando becomes visible when hit (`world.hit_npc`)
@@ -105,6 +106,7 @@ impl MapState {
             }
             self.send_packets(player, vec![hit(hp_left, 0)]);
             self.mark_fired(player, weapon, now);
+            self.on_alien_hit(target, player, now);
             return AttackResult::Hit { damage, hp_left };
         }
         let Some(dead) = self.aliens.remove(&target) else {
@@ -112,8 +114,11 @@ impl MapState {
         };
         let dead_pos = dead.pos(now);
         self.mark_fired(player, weapon, now);
+        self.alien_spawn_on_death(&dead.kind, dead_pos, now);
         self.forget_alien(target, player);
-        self.schedule_respawn(target, &dead.kind, dead_pos, now);
+        if !dead.summoned {
+            self.schedule_respawn(target, &dead.kind, dead_pos, now);
+        }
         self.events.push(lo_core::GameEvent::Kill {
             by: player,
             victim: lo_core::VictimKind::Alien(dead.kind.name.clone()),

@@ -13,8 +13,8 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 - Requêtes du protocole : **306 / 308** cases cochées, 2 BLOQUÉES, soit **293 / 295** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
-- Modules Python : **40 complets**, 37 partiels,
-  38 à faire.
+- Modules Python : **40 complets**, 38 partiels,
+  37 à faire.
 
 ## 1. Protocole du serveur de jeu
 
@@ -469,7 +469,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | --- | --- | ---: | --- |
 | [~] | `achievement.py` | 434 | état, synchronisation (niveau, P.E.T., vue 3D, équipement), niveaux, titres et liste ; les autres événements de jeu (combat, boîtes, portes, quêtes) viendront avec le monde |
 | [~] | `admin_mode.py` | 120 | rang admin, apparence et filtres de vaisseau, rôle de tchat ; panneau à faire |
-| [ ] | `alien.py` | 956 | à porter |
+| [~] | `alien.py` | 956 | lo-game::abilities : invocations (`summon_on_hit` avec premier délai/calme, groupe et intervalle, `summon_at_hp_threshold`, `periodic_summon`, `spawn_on_death`), kamikaze à seuil (attente, approche, explosion sur les PV restants), fuite à bas PV avec régénération et retour ; tests `crates/lo-world/tests/abilities.rs` ; restent capsules, effets visuels (lueur rouge), rocket/singularité, disparition, mines, EMP, rayon de mort, vitesse, soins, `explode_on_contact`, `flee_repair` |
 | [ ] | `apotheosis.py` | 632 | à porter |
 | [~] | `arena.py` | 442 | portails de Voyagers et Trinity en X-1/X-8 (`world.extra_gates`) ; fenêtres, entrées et runs à faire |
 | [x] | `armory.py` | 200 | lo-game::armory (`tools/game_diff` armory_*) |

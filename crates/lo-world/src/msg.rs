@@ -94,6 +94,12 @@ pub enum MapCmd {
         player: PlayerId,
         target: EntityId,
     },
+    /// The alien kinds the map may spawn on its own (summons, kamikaze helpers) and the low-HP settings.
+    Kinds {
+        kinds: std::collections::HashMap<String, crate::alien::AlienKind>,
+        low_hp: Value,
+        map_size: (f64, f64),
+    },
     /// The view distances and the harvest reach from the game data, sent before `Join`.
     Configure {
         sight: f64,

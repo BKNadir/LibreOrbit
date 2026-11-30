@@ -208,6 +208,19 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   tirs), non comparable, et normalise l'uid de la balle. **Reste** : stations construites, modules et satellites,
   déflecteur, clans, combat de la station.
 
+- [x] **16. Abilities des aliens (première tranche)** — `lo-world::abilities` porte les invocations et les
+  comportements de `alien.py` lisibles depuis `alien_abilities.json` : `summon_on_hit` (premier délai après un calme,
+  groupes et intervalle, limite d'aides vivantes, file d'attente), `summon_at_hp_threshold` (une fois par palier),
+  `periodic_summon` (pendant le combat, limite par type), `spawn_on_death`, le kamikaze à seuil (`kamikaze_threshold` :
+  attente, approche, explosion sur les PV restants, dégâts au vaisseau, disparition sans récompense, respawn si alien
+  de carte) et la fuite à bas PV (`low_hp` : coin opposé, stationnement, régénération hors combat, retour).
+  Le kind de chaque type (`tip`, abilities) accompagne l'alien ; la table de tous les types est envoyée à la carte
+  (`MapCmd::Kinds`) avec `low_hp` et la taille de carte. Tests `crates/lo-world/tests/abilities.rs` (invocation sur
+  coup, palier, mort, kamikaze, fuite/réparation). `game_diff ready` **380/380, 0 différence** et `--map=16`
+  **347/347, 0 différence** ; scénarios réseau verts. **Reste** : capsules (objets au sol), effets visuels de la
+  lueur/essaim, rocket, singularité, disparition, mines, EMP, rayon de mort, vitesse égale au joueur, soins,
+  `explode_on_contact` et `flee_repair`.
+
 ## Vérification contre le client DarkOrbit 1.1.119 (2026-11-29)
 
 Source : vault Obsidian, notes « Données du client … » (client extrait ; `maps-config.xml` et `spacemap-config.xml` de
