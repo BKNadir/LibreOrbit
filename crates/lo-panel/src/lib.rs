@@ -13,6 +13,7 @@ use std::sync::Arc;
 
 mod calendar_api;
 mod events_api;
+mod ports_api;
 mod saves_api;
 mod settings_api;
 mod status_api;
@@ -319,6 +320,13 @@ impl Panel {
                     StatusCode::OK,
                     "application/json; charset=utf-8",
                     serde_json::to_vec(&settings_api::api_settings(&layout)).unwrap_or_default(),
+                );
+            }
+            if path == "/api/ports" {
+                return reply(
+                    StatusCode::OK,
+                    "application/json; charset=utf-8",
+                    serde_json::to_vec(&ports_api::ports()).unwrap_or_default(),
                 );
             }
             if path == "/api/status" {

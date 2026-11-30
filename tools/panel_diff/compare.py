@@ -80,6 +80,7 @@ def start(kind, save_dir, port, logs):
 
 STEPS = [
     ("GET", "/api/status", None),
+    ("GET", "/api/ports", None),
     ("GET", "/api/settings", None),
     ("POST", "/api/settings", {"values": {"npc_damage": 0.5, "credits": 3.5, "unknown_key": 1}}),
     ("GET", "/api/settings", None),

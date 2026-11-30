@@ -7,7 +7,7 @@ use lo_core::Layout;
 use lo_core::settings::{self, schema};
 use serde_json::{Map, Value, json};
 
-fn listening(port: u16) -> bool {
+pub(crate) fn listening(port: u16) -> bool {
     let port = format!("{port:04X}");
     for f in ["/proc/net/tcp", "/proc/net/tcp6"] {
         let Ok(text) = std::fs::read_to_string(f) else {

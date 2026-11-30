@@ -236,7 +236,7 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   compagnie, niveau et seuils `levels.json`, vaisseau, carte (`spacemap-config.xml`), EP/honneur/crédits/uridium,
   clan, drones, P.E.T., taille, sauvegarde active, corbeille, compagnies), `/api/saves/active`, `/rename`, `/note`,
   `/copy` (identifiant `slugify`, profil/réglages/web settings), `/delete` (corbeille datée, active suivante),
-  `/undo` et `/empty_trash`. `tools/panel_diff` couvre maintenant **44 étapes, 0 différence** (horodatages
+  `/undo` et `/empty_trash`. `tools/panel_diff` couvre maintenant **45 étapes, 0 différence** (horodatages
   normalisés). **`/api/saves/new`** aussi : profil neuf par `Profile::load` (`_migrate` compris), valeurs de départ,
   station d'accueil, meta et réglages source ; le profil écrit est identique octet pour octet à `profile_tool.py new`
   (taille comprise). Corrigé au passage : la fenêtre `xeno_resonator` manquait à `Profile::migrate` et les nouvelles
@@ -249,7 +249,9 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   **`/api/status`** aussi (panneau seul) : ports lus dans `/proc/net/tcp`, sauvegarde active et `world_info`, résumé
   des réglages, événements annuels, avertissements (client, Wine/Proton, port 80), multi-client et état du panneau.
   **Copies de sécurité** aussi (`/api/backups`, `buy`, `restore`, `delete`, `note`, `new_save`) : résumés et notes,
-  rotation `auto`/`before`, copie de sécurité avant restauration et nouvelle sauvegarde depuis une copie. **Reste** :
+  rotation `auto`/`before`, copie de sécurité avant restauration et nouvelle sauvegarde depuis une copie. **`/api/ports`**
+  aussi (écoute `/proc/net/tcp`, propriétaire par inode, `ps`), comparé sans serveur ; le cas occupé dépend de la machine.
+  **Reste** :
   `export`/`import` (zip et dialogues),
   l'éditeur de personnage, les sauvegardes (backups), les autres points d'accès.
 
