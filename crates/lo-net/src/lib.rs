@@ -485,6 +485,11 @@ impl Game {
                 .unwrap_or("")
                 .to_string(),
             hp: d.get("hp").and_then(Value::as_i64).unwrap_or(100),
+            shield: d.get("shield").and_then(Value::as_i64).unwrap_or(0),
+            shield_absorb: d
+                .get("shield_absorb")
+                .and_then(Value::as_f64)
+                .unwrap_or(self.combat.npc_shield_absorb),
             speed,
             damage: d.get("damage").and_then(Value::as_i64).unwrap_or(0),
             range: d
@@ -560,6 +565,11 @@ impl Game {
                         .unwrap_or("")
                         .to_string(),
                     hp: d.get("hp").and_then(Value::as_i64).unwrap_or(100),
+                    shield: d.get("shield").and_then(Value::as_i64).unwrap_or(0),
+                    shield_absorb: d
+                        .get("shield_absorb")
+                        .and_then(Value::as_f64)
+                        .unwrap_or(self.combat.npc_shield_absorb),
                     speed,
                     damage: d.get("damage").and_then(Value::as_i64).unwrap_or(0),
                     range: d
@@ -616,6 +626,8 @@ impl Game {
                 .unwrap_or("Spaceball")
                 .to_string(),
             hp: d.get("hp").and_then(Value::as_i64).unwrap_or(100_000_000),
+            shield: 0,
+            shield_absorb: 0.0,
             speed: 0.0,
             damage: 0,
             range: 0.0,
@@ -7460,6 +7472,12 @@ impl Session {
                         .unwrap_or("")
                         .to_string(),
                     hp: n.d.get("hp").and_then(Value::as_i64).unwrap_or(100),
+                    shield: n.d.get("shield").and_then(Value::as_i64).unwrap_or(0),
+                    shield_absorb: n
+                        .d
+                        .get("shield_absorb")
+                        .and_then(Value::as_f64)
+                        .unwrap_or(self.game.combat.npc_shield_absorb),
                     speed: n.d.get("speed").and_then(Value::as_f64).unwrap_or(0.0),
                     damage: n.d.get("damage").and_then(Value::as_i64).unwrap_or(0),
                     range: n.d.get("range").and_then(Value::as_f64).unwrap_or_else(|| {

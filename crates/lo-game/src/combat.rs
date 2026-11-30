@@ -29,6 +29,8 @@ pub struct CombatCfg {
     pub npc_fixed_range: f64,
     /// Seconds between two alien shots (`npc_attack_interval_sec`).
     pub npc_period: f64,
+    /// The share of a hit an alien's shield absorbs (`npc_shield_absorb`).
+    pub npc_shield_absorb: f64,
     /// The distance at which an aggressive alien notices a ship (`npc_notice_distance`).
     pub npc_notice_distance: f64,
     /// The seconds before an ordinary alien comes back after death (`respawn_sec`).
@@ -61,6 +63,7 @@ impl CombatCfg {
             npc_range: f(c, "npc_range", 450.0),
             npc_fixed_range: f(c, "npc_fixed_range", 1000.0),
             npc_period: f(c, "npc_attack_interval_sec", 1.1),
+            npc_shield_absorb: f(c, "npc_shield_absorb", 0.7),
             npc_notice_distance: f(c, "npc_notice_distance", 1000.0),
             respawn_sec: c["respawn_sec"]
                 .as_array()

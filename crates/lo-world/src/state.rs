@@ -1348,6 +1348,11 @@ impl MapState {
                 a.ab.insert("next_regen".into(), now + 1.0);
                 let hp_sec = r.get("hp_sec").and_then(Value::as_f64).unwrap_or(0.0) as i64;
                 a.hp = (a.hp + hp_sec).min(a.max_hp);
+                let shield_sec = r
+                    .get("shield_per_sec")
+                    .and_then(Value::as_f64)
+                    .unwrap_or(0.0) as i64;
+                a.shield = (a.shield + shield_sec).min(a.max_shield);
             }
             if let Some(r) = a.kind.abilities.get("repair_while_summons_alive")
                 && now >= a.ab.get("repair").copied().unwrap_or(0.0)
@@ -1760,6 +1765,51 @@ mod tests {
             .move_ship(PlayerId(7), Pos::new(100.0, 0.0), None, 0.0)
             .unwrap();
         assert_eq!(ms, 1000);
+    }
+
+    #[test]
+    fn an_alien_shield_absorbs_its_share_of_the_hit() {
+        let mut s = MapState::new(1);
+        let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
+        s.join(
+            ShipSnapshot {
+                player: PlayerId(7),
+                name: "p".into(),
+                map: 1,
+                pos: Pos::new(0.0, 0.0),
+                speed: 100.0,
+                hp: 10_000,
+                shield: 0,
+                faction: 0,
+            },
+            tx,
+        );
+        let id = EntityId(1);
+        let kind = AlienKind {
+            hp: 1000,
+            shield: 500,
+            shield_absorb: 0.8,
+            ..AlienKind::default()
+        };
+        s.add_alien(id, kind, Pos::new(100.0, 0.0));
+        let weapon = crate::combat::Weapon {
+            damage: 1000,
+            range: 600.0,
+            cooldown: 0.0,
+            attack_type: 1,
+        };
+        let r = s.attack(PlayerId(7), id, &weapon, 0.0);
+        assert_eq!(
+            r,
+            crate::combat::AttackResult::Hit {
+                damage: 1000,
+                hp_left: 500
+            }
+        );
+        assert_eq!(s.aliens[&id].shield, 0);
+        assert_eq!(s.aliens[&id].hp, 500);
+        let r = s.attack(PlayerId(7), id, &weapon, 10.0);
+        assert_eq!(r, crate::combat::AttackResult::Killed { damage: 1000 });
     }
 
     #[test]

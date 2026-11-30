@@ -12,6 +12,9 @@ use serde_json::Value;
 pub struct AlienKind {
     pub name: String,
     pub hp: i64,
+    /// The shield (`npc.json`'s `shield`) and the share of a hit it absorbs (`shield_absorb`).
+    pub shield: i64,
+    pub shield_absorb: f64,
     pub speed: f64,
     pub damage: i64,
     /// Firing range (`npc.json`: the type's own, else the combat block's).
@@ -66,6 +69,8 @@ pub struct AlienEntity {
     pub id: EntityId,
     pub kind: AlienKind,
     pub hp: i64,
+    pub shield: i64,
+    pub max_shield: i64,
     /// The type's HP at spawn (the ratios are taken from it).
     pub max_hp: i64,
     /// The ability timers and flags (`n.ab`).
@@ -105,6 +110,8 @@ impl AlienEntity {
             id,
             hp: kind.hp,
             max_hp: kind.hp,
+            shield: kind.shield,
+            max_shield: kind.shield,
             kind,
             mover: Mover::new(pos.x, pos.y),
             next_think: 0.0,

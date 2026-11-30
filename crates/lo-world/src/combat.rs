@@ -61,7 +61,17 @@ impl MapState {
             return AttackResult::OutOfRange;
         }
         let damage = weapon.damage.max(0);
-        let hp_left = self.aliens[&target].hp - damage;
+        let (target_hp, target_shield, absorb) = {
+            let a = &self.aliens[&target];
+            (a.hp, a.shield, a.kind.shield_absorb.clamp(0.0, 1.0))
+        };
+        let to_shield = if self.aliens[&target].kind.managed {
+            0
+        } else {
+            (((damage as f64) * absorb).round() as i64).min(target_shield)
+        };
+        let shield_left = target_shield - to_shield;
+        let hp_left = target_hp - (damage - to_shield);
         let hit = |victim_hp: i64, shield: i64| crate::msg::OutPacket {
             class: "AttackHitCommand",
             data: serde_json::json!({
@@ -92,6 +102,7 @@ impl MapState {
             let mut reveal = false;
             if let Some(a) = self.aliens.get_mut(&target) {
                 a.hp = hp_left;
+                a.shield = shield_left;
                 a.last_hit = now;
                 // it answers the one who hit it (`npc_retaliating`)
                 a.engaged = Some(player);
@@ -104,7 +115,7 @@ impl MapState {
             if reveal {
                 self.reveal_alien(target);
             }
-            self.send_packets(player, vec![hit(hp_left, 0)]);
+            self.send_packets(player, vec![hit(hp_left, shield_left)]);
             self.mark_fired(player, weapon, now);
             self.on_alien_hit(target, player, now);
             return AttackResult::Hit { damage, hp_left };
