@@ -124,6 +124,11 @@ impl AlienEntity {
         }
     }
 
+    /// Its speed: the matched player's speed (`player_speed`) or the type's own (`n.speed`).
+    fn speed(&self) -> f64 {
+        self.ab.get("speed").copied().unwrap_or(self.kind.speed)
+    }
+
     pub fn pos(&self, now: f64) -> Pos {
         let (x, y) = self.mover.pos(now);
         Pos::new(x, y)
@@ -193,7 +198,7 @@ impl AlienEntity {
                 let keep = self.kind.keep.max(1.0);
                 let near = keep + 150.0;
                 if d > near && d > 0.0 {
-                    if self.kind.speed <= 0.0 {
+                    if self.speed() <= 0.0 {
                         // immobile (Cubikon, Behemoth): it fires from where it stands
                         self.next_think = now + 1.0;
                         self.goal = None;
@@ -202,7 +207,7 @@ impl AlienEntity {
                     let (ux, uy) = ((here.x - ship.x) / d, (here.y - ship.y) / d);
                     let tx = (ship.x + ux * keep).clamp(300.0, w - 300.0);
                     let ty = (ship.y + uy * keep).clamp(300.0, h - 300.0);
-                    let speed = self.kind.speed.max(1.0) * self.effects.speed_factor(now);
+                    let speed = self.speed().max(1.0) * self.effects.speed_factor(now);
                     let ms = self
                         .mover
                         .go(tx, ty, speed.max(1.0), now, Some((here.x, here.y)));
@@ -217,14 +222,14 @@ impl AlienEntity {
             }
         }
         // Wander: a nearby point every few seconds (`think`, the wander branch).
-        if self.kind.speed <= 0.0 {
+        if self.speed() <= 0.0 {
             self.next_think = now + 3600.0;
             self.goal = None;
             return false;
         }
         let tx = (here.x + rng.uniform(-400.0, 400.0)).clamp(300.0, w - 300.0);
         let ty = (here.y + rng.uniform(-400.0, 400.0)).clamp(300.0, h - 300.0);
-        let speed = self.kind.speed.max(1.0) * self.effects.speed_factor(now);
+        let speed = self.speed().max(1.0) * self.effects.speed_factor(now);
         let ms = self
             .mover
             .go(tx, ty, speed.max(1.0), now, Some((here.x, here.y)));

@@ -802,6 +802,26 @@ impl MapState {
         for (id, kind, pos) in due {
             self.respawn_alien(id, kind, pos);
         }
+        // `player_speed`: the alien matches its target's speed (+extra), or drops it above the hp_ratio
+        // (`alien.match_speed`).
+        let speeds: HashMap<PlayerId, f64> =
+            self.ships.values().map(|s| (s.player, s.speed)).collect();
+        for a in self.aliens.values_mut() {
+            if let Some(h) = a.kind.abilities.get("player_speed") {
+                let gated = h
+                    .get("hp_ratio")
+                    .and_then(Value::as_f64)
+                    .is_some_and(|r| a.hp as f64 > a.max_hp as f64 * r);
+                if gated {
+                    a.ab.remove("speed");
+                } else if let Some(p) = a.engaged
+                    && let Some(sp) = speeds.get(&p)
+                {
+                    let extra = h.get("extra").and_then(Value::as_f64).unwrap_or(0.0);
+                    a.ab.insert("speed".into(), (*sp + extra).max(1.0));
+                }
+            }
+        }
         let ids: Vec<EntityId> = self.aliens.keys().copied().collect();
         let mut moved = HashSet::new();
         for id in &ids {
@@ -1475,6 +1495,39 @@ mod tests {
             .move_ship(PlayerId(7), Pos::new(100.0, 0.0), None, 0.0)
             .unwrap();
         assert_eq!(ms, 1000);
+    }
+
+    #[test]
+    fn player_speed_matches_the_target_and_drops_above_the_ratio() {
+        let mut s = MapState::new(1);
+        let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
+        s.join(
+            ShipSnapshot {
+                player: PlayerId(7),
+                name: "p".into(),
+                map: 1,
+                pos: Pos::new(0.0, 0.0),
+                speed: 300.0,
+                hp: 1_000,
+                shield: 0,
+                faction: 0,
+            },
+            tx,
+        );
+        let id = EntityId(1);
+        let kind = AlienKind {
+            hp: 1000,
+            abilities: json!({"player_speed": {"extra": 20, "hp_ratio": 0.5}}),
+            ..AlienKind::default()
+        };
+        s.add_alien(id, kind, Pos::new(500.0, 0.0));
+        s.aliens.get_mut(&id).unwrap().engaged = Some(PlayerId(7));
+        s.aliens.get_mut(&id).unwrap().hp = 400;
+        s.step(0.0);
+        assert_eq!(s.aliens[&id].ab.get("speed"), Some(&320.0));
+        s.aliens.get_mut(&id).unwrap().hp = 800;
+        s.step(1.0);
+        assert_eq!(s.aliens[&id].ab.get("speed"), None);
     }
 
     #[test]
