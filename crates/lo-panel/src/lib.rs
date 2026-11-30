@@ -310,6 +310,9 @@ impl Panel {
                     )
                     .map(|cfg| client_api::client(&layout, &cfg)),
                     "/api/client/close" => Ok(client_api::close_client()),
+                    // No extra client can be open in the standalone panel (`multi_client.MultiClient`).
+                    "/api/multi/close" => Err("No extra client is open with this save.".into()),
+                    "/api/multi/close_all" => Ok(serde_json::json!({"clients": [], "last": {}})),
                     "/api/client/auto" => {
                         Ok(client_api::client(&layout, &client_api::auto(&self.save)))
                     }

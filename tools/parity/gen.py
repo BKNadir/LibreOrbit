@@ -641,7 +641,7 @@ def main():
     a('## 4. Panneau — API HTTP (`server/panel/panel.py`)')
     a('')
     a(f"{len(panel_endpoints())} points d'accès. Le panneau Rust (`lo-panel`) sert le front local, `/api/ping` et les")
-    a("réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, `/api/calendar`, `/api/events`, `/api/status`, `/api/backups*`, `/api/ports`, `/api/worlds*` (dont sections `maps`/`alien_spawns`/`auction`/`boxes`/`economy`/`events`/`gates`/`quests`/`shop`, quête, carte, écritures et code de partage de l'éditeur), comparés par `tools/panel_diff` : 105 étapes,")
+    a("réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, `/api/calendar`, `/api/events`, `/api/status`, `/api/backups*`, `/api/ports`, `/api/worlds*` (dont sections `maps`/`alien_spawns`/`auction`/`boxes`/`economy`/`events`/`gates`/`quests`/`shop`, quête, carte, écritures et code de partage de l'éditeur), comparés par `tools/panel_diff` : 107 étapes,")
     a("0 différence) ; le reste")
     a("répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans")
     a("`frontend/openorbit/` (versionné).")
@@ -690,6 +690,8 @@ def main():
         '/api/backups/delete': "suppression d'une copie et de sa note ; `tools/panel_diff`",
         '/api/backups/note': "note d'une copie (200 caractères, vide : retirée) ; `tools/panel_diff`",
         '/api/backups/new_save': "nouvelle sauvegarde depuis une copie (profil, réglages, web settings, meta) ; `tools/panel_diff`",
+        '/api/multi/close': "aucun client supplémentaire n'étant ouvert, refuse avec « No extra client is open with this save. » ; `tools/panel_diff` (107 étapes, 0 différence)",
+        '/api/multi/close_all': "ferme les clients supplémentaires (aucun) et renvoie `{clients: [], last: {}}` ; `tools/panel_diff`",
         '/api/client/close': "arrêt du client (aucun ici) et état des processus ; `tools/panel_diff` (105 étapes, 0 différence)",
         '/api/client/auto': "oubli du dossier client choisi (réglage `client_folder` à null) et page Client ; `tools/panel_diff`",
         '/api/client': "page Client (panneau seul, sans client ni Wine) : contrôle du dossier, candidats, résolutions, réglages, commande de lancement (args Unity), runner Wine/Proton (préfixes, erreur), version supportée, protocole, téléchargement et correctif BepInEx ; `tools/panel_diff` (88 étapes, 0 différence)",
