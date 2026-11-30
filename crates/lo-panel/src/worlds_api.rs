@@ -296,6 +296,181 @@ pub fn section(layout: &Layout, query: &str) -> Result<Value, String> {
     let section = q("section").unwrap_or_default();
     let file = world_file(layout, &did);
     let data = lo_data::GameData::new(layout.data.clone(), file.clone());
+    if section == "alien_spawns" {
+        let npc = data.load("npc.json").map_err(|e| e.to_string())?;
+        let base = data.raw("npc.json").map_err(|e| e.to_string())?;
+        let types = npc["types"].as_object().cloned().unwrap_or_default();
+        let base_types = base["types"].as_object().cloned().unwrap_or_default();
+        let names = crate::saves_api::map_names(layout);
+        // Insertion order matters (`_kinds` propagation appends in that order): a JSON map keeps it.
+        let mut used_in: Map<String, Value> = Map::new();
+        for (mid, m) in npc["maps"].as_object().into_iter().flatten() {
+            let name = crate::saves_api::map_name(&names, mid.parse().unwrap_or(0));
+            for list in ["npc", "scheduled"] {
+                for g in m[list].as_array().into_iter().flatten() {
+                    if let Some(tip) = g.get("tip").and_then(Value::as_str) {
+                        let e = used_in
+                            .entry(tip.to_string())
+                            .or_insert_with(|| json!([]))
+                            .as_array_mut()
+                            .expect("list");
+                        if !e.iter().any(|x| x.as_str() == Some(name.as_str())) {
+                            e.push(json!(name));
+                        }
+                    }
+                }
+            }
+        }
+        // `alien.of`: the npc_id's abilities plus the type's own behavior (None turns it off).
+        let skills = std::fs::read_to_string(layout.data.join("alien_abilities.json"))
+            .ok()
+            .and_then(|s| serde_json::from_str::<Value>(&s).ok())
+            .and_then(|v| v.get("skills").and_then(Value::as_object).cloned())
+            .unwrap_or_default();
+        let behaviour = |t: &Value| -> Value {
+            let mut out: Map<String, Value> = Map::new();
+            if let Some(sk) = t
+                .get("npc_id")
+                .and_then(Value::as_i64)
+                .and_then(|id| skills.get(&id.to_string()))
+                .and_then(Value::as_object)
+            {
+                for (k, v) in sk {
+                    if !k.starts_with('_') {
+                        out.insert(k.clone(), v.clone());
+                    }
+                }
+            }
+            if let Some(b) = t.get("behavior").and_then(Value::as_object) {
+                for (k, v) in b {
+                    if !v.is_null() {
+                        out.insert(k.clone(), v.clone());
+                    }
+                }
+            }
+            Value::Object(out)
+        };
+        fn kinds(x: &Value) -> Vec<String> {
+            match x {
+                Value::Object(m) => {
+                    let mut out = Vec::new();
+                    if let Some(t) = m.get("type").and_then(Value::as_str) {
+                        out.push(t.to_string());
+                    }
+                    for v in m.values() {
+                        out.extend(kinds(v));
+                    }
+                    out
+                }
+                Value::Array(a) => a.iter().flat_map(kinds).collect(),
+                _ => Vec::new(),
+            }
+        }
+        let mut order: Vec<String> = used_in.keys().cloned().collect();
+        let get = |m: &Map<String, Value>, k: &str| -> Vec<String> {
+            m.get(k)
+                .and_then(Value::as_array)
+                .map(|a| {
+                    a.iter()
+                        .filter_map(Value::as_str)
+                        .map(str::to_string)
+                        .collect()
+                })
+                .unwrap_or_default()
+        };
+        let mut i = 0;
+        while i < order.len() {
+            let tip = order[i].clone();
+            let beh = types.get(&tip).map(behaviour).unwrap_or(Value::Null);
+            for sub in kinds(&beh) {
+                if !types.contains_key(&sub) {
+                    continue;
+                }
+                let have = get(&used_in, &sub);
+                let missing: Vec<String> = get(&used_in, &tip)
+                    .into_iter()
+                    .filter(|m| !have.contains(m))
+                    .collect();
+                if !missing.is_empty() {
+                    let e = used_in
+                        .entry(sub.clone())
+                        .or_insert_with(|| json!([]))
+                        .as_array_mut()
+                        .expect("list");
+                    for m in missing {
+                        e.push(json!(m));
+                    }
+                    order.push(sub);
+                }
+            }
+            i += 1;
+        }
+        let patch_count: std::collections::HashSet<String> = patches(layout, &did)
+            .get("npc.json")
+            .and_then(Value::as_object)
+            .map(|m| m.keys().cloned().collect())
+            .unwrap_or_default();
+        let mut out = Vec::new();
+        for (tip, t) in &types {
+            let model = t
+                .get("model")
+                .map(|v| match v {
+                    Value::String(s) => s.clone(),
+                    other => other.to_string(),
+                })
+                .unwrap_or_else(|| tip.clone());
+            let icon = if model.chars().all(|c| c.is_ascii_digit()) {
+                json!(format!("npc_{model}_icon"))
+            } else {
+                Value::Null
+            };
+            let event =
+                t.get("event").is_some_and(lo_core::settings::truthy) || tip.starts_with("event_");
+            let standard = if base_types.contains_key(tip) {
+                let b = &base_types[tip];
+                Some(json!({
+                    "name": b.get("name"), "hp": b.get("hp"), "shield": b.get("shield"),
+                    "damage": b.get("damage"), "speed": b.get("speed"),
+                    "aggressive": b.get("aggressive"), "reward": b.get("reward"), "cargo": b.get("cargo"),
+                }))
+            } else {
+                None
+            };
+            out.push(json!({
+                "tip": tip,
+                "name": t.get("name"),
+                "hp": t.get("hp"), "shield": t.get("shield"), "damage": t.get("damage"),
+                "speed": t.get("speed"), "aggressive": t.get("aggressive"),
+                "reward": t.get("reward").cloned().unwrap_or_else(|| json!({})),
+                "cargo": t.get("cargo").cloned().unwrap_or_else(|| json!({})),
+                "icon": icon, "model": t.get("model"), "npc_id": t.get("npc_id"),
+                "event": event,
+                "used_in": used_in.get(tip).cloned().unwrap_or_else(|| json!([])),
+                "changed": patch_count.contains(&build_path(&["types", tip])),
+                "new": !base_types.contains_key(tip),
+                "standard": standard,
+                "full": t,
+            }));
+        }
+        return Ok(json!({"alien_spawns": out}));
+    }
+    if section == "auction" {
+        let lot = data.load("social.json").map_err(|e| e.to_string())?["auction"]["lots"].clone();
+        let base = data.raw("social.json").map_err(|e| e.to_string())?["auction"]["lots"].clone();
+        let rows: Vec<Value> = lot
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|l| {
+                let a = l.as_array().cloned().unwrap_or_default();
+                let g = |n: usize| a.get(n).cloned().unwrap_or(Value::Null);
+                json!({"loot": g(0), "group": g(1), "type": g(2), "count": g(3),
+                       "instant": g(4), "price": g(5)})
+            })
+            .collect();
+        return Ok(json!({"lots": rows, "changed": lot != base,
+                         "default_count": base.as_array().map_or(0, Vec::len)}));
+    }
     if section == "events" {
         let e = data.load("events.json").map_err(|e| e.to_string())?;
         let raw_e = data.raw("events.json").map_err(|e| e.to_string())?;
