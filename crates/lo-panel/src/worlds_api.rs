@@ -296,6 +296,45 @@ pub fn section(layout: &Layout, query: &str) -> Result<Value, String> {
     let section = q("section").unwrap_or_default();
     let file = world_file(layout, &did);
     let data = lo_data::GameData::new(layout.data.clone(), file.clone());
+    if section == "boxes" {
+        let npc = data.load("npc.json").map_err(|e| e.to_string())?;
+        let base = data.raw("npc.json").map_err(|e| e.to_string())?;
+        let k = data.load("boxes.json").map_err(|e| e.to_string())?;
+        let kb = data.raw("boxes.json").map_err(|e| e.to_string())?;
+        let mut out = Vec::new();
+        for (kind, b) in k["boxes"].as_object().into_iter().flatten() {
+            if !b.get("reward").is_some_and(lo_core::settings::truthy) {
+                continue;
+            }
+            let standard = kb["boxes"].get(kind);
+            let maps = b.get("maps").cloned().unwrap_or_else(|| json!([]));
+            let count = b.get("count").cloned().unwrap_or(json!(0));
+            let spawns =
+                maps.as_array().is_some_and(|a| !a.is_empty()) && count.as_i64().unwrap_or(0) != 0;
+            out.push(json!({
+                "type": kind,
+                "name": b.get("name").cloned().unwrap_or(Value::Null),
+                "key": b.get("key").cloned().unwrap_or(Value::Null),
+                "maps": maps,
+                "count": count,
+                "renew_sec": b.get("renew_sec").cloned().unwrap_or(Value::Null),
+                "calendar": b.get("calendar").cloned().unwrap_or(Value::Null),
+                "reward": b.get("reward").cloned().unwrap_or(Value::Null),
+                "changed": Some(b) != standard,
+                "spawns": spawns,
+            }));
+        }
+        let classes: Vec<Value> = kb["maps"]
+            .as_object()
+            .map(|m| m.keys().map(|k| json!(k)).collect())
+            .unwrap_or_default();
+        return Ok(json!({
+            "bonus": npc["bonus_boxes"], "bonus_4x": npc["bonus_box_4x"],
+            "bonus_changed": npc["bonus_boxes"] != base["bonus_boxes"],
+            "bonus_4x_changed": npc["bonus_box_4x"] != base["bonus_box_4x"],
+            "boxes": out, "classes": classes,
+        }));
+    }
     if section == "economy" {
         let levels = data.load("levels.json").map_err(|e| e.to_string())?;
         let raw_levels = data.raw("levels.json").map_err(|e| e.to_string())?;
