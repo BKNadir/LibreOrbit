@@ -217,6 +217,32 @@ pub fn rng_pool(data: &GameData, loot: &str) -> Option<Value> {
     }
 }
 
+/// `rng_record`: an instance's random attributes (if not drawn yet only the type).
+pub fn rng_record(data: &GameData, p: &Profile, iid: i64, loot: &str) -> Option<Value> {
+    let kind = rng_kind(data, loot)?;
+    let key = match kind {
+        "module" => "unstable",
+        "pc" => "particle",
+        _ => "qfc",
+    };
+    let mut out = serde_json::Map::new();
+    out.insert("type".into(), json!(kind));
+    if let Some(rec) = p.d.get(key).and_then(|m| m.get(iid.to_string())) {
+        let attribute = rec
+            .get("attribute")
+            .or_else(|| rec.get("attributes"))
+            .cloned()
+            .unwrap_or_else(|| json!([]));
+        out.insert("attribute".into(), attribute);
+        for k in ["right", "ships", "ship", "level", "star"] {
+            if let Some(v) = rec.get(k).filter(|v| !v.is_null()) {
+                out.insert(k.into(), v.clone());
+            }
+        }
+    }
+    Some(Value::Object(out))
+}
+
 /// `stats`: the editor's statistics tab.
 pub fn stats(ranks: &Ranks, data: &GameData, p: &mut Profile, now: f64) -> Value {
     let c = counters(p).clone();

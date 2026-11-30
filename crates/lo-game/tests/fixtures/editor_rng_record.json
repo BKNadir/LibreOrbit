@@ -1,0 +1,1 @@
+{"module": {"type": "module", "attribute": [["damage", 2]], "right": 3, "ships": ["ship_goliath"]}, "pc": {"type": "pc", "attribute": [["cannon_damage_thermal", 5]], "right": 2, "star": 1}, "qfc": {"type": "qfc", "attribute": [["damage", 3]], "ship": "1", "level": 4}, "plain": null}
