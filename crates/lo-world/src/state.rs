@@ -95,6 +95,9 @@ pub struct MapState {
     /// answers for it.
     respawns: Vec<(f64, EntityId, AlienKind, Pos)>,
     next_entity: u64,
+    /// The singularity's golden vortex visual is on (`alien.singularity_visual`), and for whom.
+    sing_visual: bool,
+    sing_player: Option<PlayerId>,
 }
 
 impl MapState {
@@ -125,6 +128,8 @@ impl MapState {
             mines: Vec::new(),
             respawns: Vec::new(),
             next_entity: 1,
+            sing_visual: false,
+            sing_player: None,
         }
     }
 
@@ -885,6 +890,163 @@ impl MapState {
                 );
             }
         }
+        // `singularity`: a damage-per-second field on the player, total limited (`alien.singularity`/`dot_tick`).
+        let ids: Vec<EntityId> = self.aliens.keys().copied().collect();
+        let mut started = None;
+        for id in &ids {
+            let Some(a) = self.aliens.get(id) else {
+                continue;
+            };
+            let Some(s) = a.kind.abilities.get("singularity") else {
+                continue;
+            };
+            if a.engaged.is_none()
+                || a.effects.frozen(now)
+                || now < a.ab.get("singularity").copied().unwrap_or(0.0)
+            {
+                continue;
+            }
+            let apos = a.pos(now);
+            let Some((player, _, pos)) = ships.iter().find(|(p, ship, _)| {
+                Some(*p) == a.engaged && self.ships.get(ship).is_some_and(|s| s.alive)
+            }) else {
+                continue;
+            };
+            let range = s.get("range").and_then(Value::as_f64).unwrap_or(0.0);
+            if pos.distance(apos) > range {
+                continue;
+            }
+            let cooldown = s
+                .get("cooldown_sec")
+                .and_then(Value::as_f64)
+                .unwrap_or(30.0);
+            let duration = s
+                .get("duration_sec")
+                .and_then(Value::as_f64)
+                .unwrap_or(10.0);
+            let dps = s
+                .get("damage_per_sec")
+                .and_then(Value::as_f64)
+                .unwrap_or(0.0);
+            let maximum = s
+                .get("maximum")
+                .and_then(Value::as_f64)
+                .unwrap_or(dps * duration);
+            let visual = s.get("visual").and_then(Value::as_bool).unwrap_or(true);
+            if let Some(a) = self.aliens.get_mut(id) {
+                a.ab.insert("singularity".into(), now + cooldown);
+                a.ab.insert("sing_until".into(), now + duration);
+                a.ab.insert("sing_remaining".into(), maximum);
+                a.ab.insert("sing_next".into(), now + 1.0);
+                a.ab.insert("sing_visual".into(), if visual { 1.0 } else { 0.0 });
+            }
+            if visual {
+                started = Some(*player);
+            }
+        }
+        let mut any_visual = false;
+        for id in &ids {
+            let Some(a) = self.aliens.get(id) else {
+                continue;
+            };
+            let until = a.ab.get("sing_until").copied().unwrap_or(0.0);
+            if until <= now {
+                continue;
+            }
+            let visual = a.ab.get("sing_visual").copied().unwrap_or(0.0) != 0.0;
+            if visual {
+                any_visual = true;
+            }
+            if now < a.ab.get("sing_next").copied().unwrap_or(f64::MAX) {
+                continue;
+            }
+            let Some((player, ship_id, pos)) = ships.iter().find(|(p, ship, _)| {
+                Some(*p) == a.engaged && self.ships.get(ship).is_some_and(|s| s.alive)
+            }) else {
+                continue;
+            };
+            let range = a
+                .kind
+                .abilities
+                .get("singularity")
+                .and_then(|s| s.get("range"))
+                .and_then(Value::as_f64)
+                .unwrap_or(0.0);
+            let next = a.ab.get("sing_next").copied().unwrap_or(now) + 1.0;
+            if a.pos(now).distance(*pos) > range {
+                if let Some(a) = self.aliens.get_mut(id) {
+                    a.ab.insert("sing_next".into(), next);
+                }
+                continue;
+            }
+            let dps = a
+                .kind
+                .abilities
+                .get("singularity")
+                .and_then(|s| s.get("damage_per_sec"))
+                .and_then(Value::as_f64)
+                .unwrap_or(0.0);
+            let remaining = a.ab.get("sing_remaining").copied().unwrap_or(0.0);
+            let damage = dps.min(remaining) as i64;
+            if let Some(a) = self.aliens.get_mut(id) {
+                a.ab.insert("sing_next".into(), next);
+                a.ab.insert("sing_remaining".into(), remaining - damage as f64);
+            }
+            if damage > 0 {
+                let (died, hp, shield) = self.hit(*player, damage, now);
+                self.send_packets(
+                    *player,
+                    vec![OutPacket {
+                        class: "AttackHitCommand",
+                        data: json!({
+                            "attackType": {"_": "AttackTypeModule", "attackTypeValue": 1},
+                            "attackerId": id.0,
+                            "victimId": ship_id.0,
+                            "victimHitpoints": hp,
+                            "victimShield": shield,
+                            "victimNanoHull": 0,
+                            "damage": damage,
+                            "skilled": false,
+                            "strike": false,
+                            "cannonType": 0,
+                        }),
+                    }],
+                );
+                if died {
+                    self.send_packets(
+                        *player,
+                        vec![OutPacket {
+                            class: "ShipDestroyedCommand",
+                            data: json!({"destroyedUserId": ship_id.0, "explosionTypeId": 0}),
+                        }],
+                    );
+                }
+            }
+        }
+        if let Some(player) = started
+            && !self.sing_visual
+        {
+            if let Some(ship) = self.ships.values().find(|s| s.player == player) {
+                let _ = ship.out.send(SessionMsg::Packets(vec![OutPacket {
+                    class: "VisualModifierCommand",
+                    data: json!({"userId": player.0, "modifier": 21, "attribute": 0,
+                                 "additionalAttribute": "", "count": 0, "activated": true}),
+                }]));
+            }
+            self.sing_visual = true;
+            self.sing_player = Some(player);
+        }
+        if self.sing_visual && !any_visual {
+            let player = self.sing_player.take().unwrap_or(PlayerId(0));
+            if let Some(ship) = self.ships.values().find(|s| s.player == player) {
+                let _ = ship.out.send(SessionMsg::Packets(vec![OutPacket {
+                    class: "VisualModifierCommand",
+                    data: json!({"userId": player.0, "modifier": 21, "attribute": 0,
+                                 "additionalAttribute": "", "count": 0, "activated": false}),
+                }]));
+            }
+            self.sing_visual = false;
+        }
         // `improvement`: every cooldown_sec the healer repairs the matching aliens' hulls in range (`alien.heal`).
         let healers: Vec<(EntityId, Pos, Value)> = self
             .aliens
@@ -1495,6 +1657,47 @@ mod tests {
             .move_ship(PlayerId(7), Pos::new(100.0, 0.0), None, 0.0)
             .unwrap();
         assert_eq!(ms, 1000);
+    }
+
+    #[test]
+    fn a_singularity_deals_its_damage_per_second_up_to_the_maximum() {
+        let mut s = MapState::new(1);
+        let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
+        s.join(
+            ShipSnapshot {
+                player: PlayerId(7),
+                name: "p".into(),
+                map: 1,
+                pos: Pos::new(0.0, 0.0),
+                speed: 100.0,
+                hp: 10_000,
+                shield: 0,
+                faction: 0,
+            },
+            tx,
+        );
+        let id = EntityId(1);
+        let kind = AlienKind {
+            hp: 100,
+            abilities: json!({"singularity": {"damage_per_sec": 100, "duration_sec": 5,
+                "maximum": 250, "range": 800, "cooldown_sec": 30, "visual": false}}),
+            ..AlienKind::default()
+        };
+        s.add_alien(id, kind, Pos::new(500.0, 0.0));
+        s.aliens.get_mut(&id).unwrap().engaged = Some(PlayerId(7));
+        let hp = |s: &MapState| s.ships.values().next().unwrap().hp;
+        s.step(0.0);
+        assert_eq!(hp(&s), 10_000, "the first hit comes one second later");
+        s.step(1.0);
+        assert_eq!(hp(&s), 9_900);
+        s.step(2.0);
+        assert_eq!(hp(&s), 9_800);
+        s.step(3.0);
+        assert_eq!(hp(&s), 9_750, "the maximum caps the total");
+        s.step(4.0);
+        assert_eq!(hp(&s), 9_750, "nothing left");
+        s.step(5.0);
+        assert_eq!(hp(&s), 9_750, "the field expired");
     }
 
     #[test]
