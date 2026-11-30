@@ -641,7 +641,7 @@ def main():
     a('## 4. Panneau — API HTTP (`server/panel/panel.py`)')
     a('')
     a(f"{len(panel_endpoints())} points d'accès. Le panneau Rust (`lo-panel`) sert le front local, `/api/ping` et les")
-    a("réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, `/api/calendar`, `/api/events`, `/api/status`, `/api/backups*`, `/api/ports`, `/api/worlds*` (dont sections `maps`/`alien_spawns`/`auction`/`boxes`/`economy`/`events`/`gates`/`quests`/`shop`, quête, carte, écritures et code de partage de l'éditeur), comparés par `tools/panel_diff` : 143 étapes,")
+    a("réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, `/api/calendar`, `/api/events`, `/api/status`, `/api/backups*`, `/api/ports`, `/api/worlds*` (dont sections `maps`/`alien_spawns`/`auction`/`boxes`/`economy`/`events`/`gates`/`quests`/`shop`, quête, carte, écritures et code de partage de l'éditeur), comparés par `tools/panel_diff` : 144 étapes,")
     a("0 différence) ; le reste")
     a("répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans")
     a("`frontend/openorbit/` (versionné).")
@@ -699,6 +699,7 @@ def main():
         '/api/seasons': "saisons du profil actif (`season.catalog`) : état running/paused/finished/new, niveau, or, secondes restantes, vaisseau ; POST `season` : saison inconnue/déjà en cours/terminée refusée, copie `before` puis pause de la saison courante et démarrage/reprise (profil écrit comme `profile_tool.py`) ; bannières et chargement CDN non comparés ; `tools/panel_diff` (102 étapes, 0 différence)",
         '/api/supporters': "noms récents des soutiens Buy Me a Coffee (visibles seulement, dédoublonnés, cache 10 min, liste vide hors ligne) ; `tools/panel_diff` (95 étapes, 0 différence, appel réseau réel)",
         '/api/friend': "page Play with Friends sans serveur ami : hôte (adresses locales et leur type, ports, mot de passe, limite, invités), état invité vide, sauvegardes, version client, monde de l'hôte (choix, monde de la sauvegarde, valide, entrées) ; `tools/panel_diff` (131 étapes, 0 différence)",
+        '/api/close': "ferme le panneau : réponse `{}` puis arrêt du serveur (comme `panel.py`), dernière étape de `panel_diff` ; `tools/panel_diff` (144 étapes, 0 différence)",
         '/api/protocol': "état de l'analyse de protocole au repos (aucune ligne, version supportée 1.1.119) ; `tools/panel_diff` (143 étapes, 0 différence)",
         '/api/patch': "état du correctif BepInEx au repos (aucun, requis, nom et taille) ; `tools/panel_diff`",
         '/api/engine': "état du moteur Wine/Proton au repos (aucun installé, nom, taille, préfixe, Rosetta) ; `tools/panel_diff`",

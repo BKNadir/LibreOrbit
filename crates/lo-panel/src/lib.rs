@@ -317,6 +317,14 @@ impl Panel {
                     "/api/friend/leave" => Err("You are not on a friend's server.".into()),
                     "/api/client/close" => Ok(client_api::close_client()),
                     // No extra client can be open in the standalone panel (`multi_client.MultiClient`).
+                    // `/api/close`: the page closes the panel (the server stops after the answer is written).
+                    "/api/close" => {
+                        std::thread::spawn(|| {
+                            std::thread::sleep(std::time::Duration::from_millis(400));
+                            std::process::exit(0);
+                        });
+                        Ok(serde_json::json!({}))
+                    }
                     "/api/multi/open" => {
                         let id = b.get("record").and_then(|v| v.as_str()).unwrap_or("");
                         if !crate::saves_api::slots(&layout).iter().any(|s| s == id) {
