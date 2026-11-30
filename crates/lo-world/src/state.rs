@@ -865,6 +865,88 @@ impl MapState {
                 );
             }
         }
+        // `improvement`: every cooldown_sec the healer repairs the matching aliens' hulls in range (`alien.heal`).
+        let healers: Vec<(EntityId, Pos, Value)> = self
+            .aliens
+            .iter()
+            .filter_map(|(id, a)| {
+                let h = a.kind.abilities.get("improvement")?;
+                if now < a.ab.get("improvement").copied().unwrap_or(0.0) {
+                    return None;
+                }
+                Some((*id, a.pos(now), h.clone()))
+            })
+            .collect();
+        let mut heals: Vec<(EntityId, EntityId, i64, i64)> = Vec::new();
+        for (hid, hpos, h) in &healers {
+            let targets: Vec<String> = h["target"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .map(str::to_lowercase)
+                .collect();
+            let range = h.get("range").and_then(Value::as_f64).unwrap_or(0.0);
+            for (mid, m) in &self.aliens {
+                if mid == hid || m.hp <= 0 || m.hp >= m.max_hp {
+                    continue;
+                }
+                if !targets.is_empty()
+                    && !targets
+                        .iter()
+                        .any(|s| m.kind.name.to_lowercase().contains(s))
+                {
+                    continue;
+                }
+                if m.pos(now).distance(*hpos) > range {
+                    continue;
+                }
+                let missing = m.max_hp - m.hp;
+                let amount = h
+                    .get("hp_sec")
+                    .and_then(Value::as_f64)
+                    .map_or_else(
+                        || {
+                            (m.max_hp as f64
+                                * h.get("hp_ratio").and_then(Value::as_f64).unwrap_or(0.0))
+                                as i64
+                        },
+                        |v| v as i64,
+                    )
+                    .min(missing);
+                if amount > 0 {
+                    heals.push((*hid, *mid, m.hp + amount, amount));
+                }
+            }
+        }
+        for (hid, _, _, _) in &heals {
+            if let Some(a) = self.aliens.get_mut(hid)
+                && let Some(h) = a.kind.abilities.get("improvement").cloned()
+            {
+                let cd = h.get("cooldown_sec").and_then(Value::as_f64).unwrap_or(1.0);
+                a.ab.insert("improvement".into(), now + cd);
+            }
+        }
+        for (hid, mid, hp_after, amount) in &heals {
+            if let Some(m) = self.aliens.get_mut(mid) {
+                m.hp = *hp_after;
+            }
+            let msg = format!("0|A|HL|{}|{}|HPT|{}|{}", hid.0, mid.0, hp_after, amount);
+            let observers: Vec<PlayerId> = self
+                .alien_visible
+                .iter()
+                .filter(|(_, a)| a == mid)
+                .map(|(p, _)| *p)
+                .collect();
+            for player in observers {
+                if let Some(ship) = self.ships.values().find(|s| s.player == player) {
+                    let _ = ship.out.send(SessionMsg::Packets(vec![OutPacket {
+                        class: "LegacyModule",
+                        data: json!({"message": msg}),
+                    }]));
+                }
+            }
+        }
         // `periodic_emp`: while fighting, in range, every cooldown_sec (`alien.periodic_emp`).
         for id in self.aliens.keys().copied().collect::<Vec<_>>() {
             let Some(a) = self.aliens.get(&id) else {
@@ -1393,6 +1475,51 @@ mod tests {
             .move_ship(PlayerId(7), Pos::new(100.0, 0.0), None, 0.0)
             .unwrap();
         assert_eq!(ms, 1000);
+    }
+
+    #[test]
+    fn an_improvement_heals_matching_aliens_in_range() {
+        let mut s = MapState::new(1);
+        let healer = EntityId(1);
+        let wounded = EntityId(2);
+        let other = EntityId(3);
+        s.add_alien(
+            healer,
+            AlienKind {
+                hp: 100,
+                abilities: json!({"improvement": {"hp_sec": 100, "cooldown_sec": 3, "range": 1000, "target": ["streuner"]}}),
+                ..AlienKind::default()
+            },
+            Pos::new(0.0, 0.0),
+        );
+        s.add_alien(
+            wounded,
+            AlienKind {
+                hp: 100,
+                name: "Streuner".into(),
+                ..AlienKind::default()
+            },
+            Pos::new(500.0, 0.0),
+        );
+        s.add_alien(
+            other,
+            AlienKind {
+                hp: 100,
+                name: "Sibelon".into(),
+                ..AlienKind::default()
+            },
+            Pos::new(500.0, 0.0),
+        );
+        s.aliens.get_mut(&wounded).unwrap().hp = 50;
+        s.aliens.get_mut(&other).unwrap().hp = 50;
+        s.step(0.0);
+        assert_eq!(s.aliens[&wounded].hp, 100);
+        assert_eq!(s.aliens[&other].hp, 50, "not a target");
+        s.aliens.get_mut(&wounded).unwrap().hp = 60;
+        s.step(1.0);
+        assert_eq!(s.aliens[&wounded].hp, 60, "cooldown");
+        s.step(3.0);
+        assert_eq!(s.aliens[&wounded].hp, 100);
     }
 
     #[test]
