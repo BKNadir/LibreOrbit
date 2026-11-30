@@ -1,0 +1,1640 @@
+{
+ "points": {
+  "ExperiencePoints": 100,
+  "honorPoints": 5,
+  "playerShotPoints": 40,
+  "yourLevel": 5,
+  "daysSinceRegistration": 333,
+  "yourShipType": 5,
+  "npcShotPoints": 49,
+  "missionsCompleted": 3,
+  "friendlyPlayersDestroyed": 1,
+  "DestroyedByEnemies": 4,
+  "DestroyedByRadiationZone": 1,
+  "phoenixDestroyed": 2,
+  "rankPoints": 7814
+ },
+ "npc": [
+  [
+   "GG-=[ Saturn Vengeance ]=-",
+   3,
+   16,
+   "84"
+  ],
+  [
+   "-=[ Recruit Streuner ]=-",
+   1,
+   1,
+   "152"
+  ]
+ ],
+ "player": [
+  [
+   "Goliath",
+   2,
+   "ship_goliath"
+  ]
+ ],
+ "death": {
+  "enemy": 4,
+  "radiation": 1,
+  "other": 2
+ },
+ "quest": 3,
+ "friendly": 1,
+ "gates": [
+  {
+   "key": "alpha",
+   "name": "Alpha Gate",
+   "done": 2,
+   "best": 100,
+   "last": 120,
+   "number": 3
+  }
+ ],
+ "modes": {
+  "ebl": 5,
+  "labyrinth": 7,
+  "mimesis": 9
+ },
+ "play_sec": 1000,
+ "phoenix": 2,
+ "npc_names": [
+  [
+   "166",
+   "( Uber Annihilator )"
+  ],
+  [
+   "164",
+   "( Uber Barracuda )"
+  ],
+  [
+   "167",
+   "( Uber Battleray )"
+  ],
+  [
+   "163",
+   "( Uber Interceptor )"
+  ],
+  [
+   "165",
+   "( Uber Saboteur )"
+  ],
+  [
+   "32",
+   "( UberDevolarium )"
+  ],
+  [
+   "36",
+   "( UberKristallin )"
+  ],
+  [
+   "37",
+   "( UberKristallon )"
+  ],
+  [
+   "29",
+   "( UberLordakia )"
+  ],
+  [
+   "35",
+   "( UberLordakium )"
+  ],
+  [
+   "30",
+   "( UberMordon )"
+  ],
+  [
+   "31",
+   "( UberSaimon )"
+  ],
+  [
+   "34",
+   "( UberSibelon )"
+  ],
+  [
+   "33",
+   "( UberSibelonit )"
+  ],
+  [
+   "28",
+   "( UberStreuner )"
+  ],
+  [
+   "38",
+   "( UberStreuneR )"
+  ],
+  [
+   "173",
+   "* Lordakium Spore *"
+  ],
+  [
+   "153",
+   "-=[ Aider Streuner ]=-"
+  ],
+  [
+   "61",
+   "-=[ Annihilator ]=-"
+  ],
+  [
+   "242",
+   "-=[ Assailant M1mesis ]=-"
+  ],
+  [
+   "59",
+   "-=[ Barracuda ]=-"
+  ],
+  [
+   "552",
+   "-=[ Barracuda ]=-"
+  ],
+  [
+   "267",
+   "-=[ Barrage Seeker Rocket ]=-"
+  ],
+  [
+   "62",
+   "-=[ Battleray ]=-"
+  ],
+  [
+   "160",
+   "-=[ Blighted Kristallon ]=-"
+  ],
+  [
+   "201",
+   "-=[ Boss Saimon Aberration ]=-"
+  ],
+  [
+   "120",
+   "-=[ Century Falcon ]=-"
+  ],
+  [
+   "236",
+   "-=[ Cloned Mim3sis ]=-"
+  ],
+  [
+   "235",
+   "-=[ Cloning Mim3sis ]=-"
+  ],
+  [
+   "48",
+   "-=[ Convict ]=-"
+  ],
+  [
+   "427",
+   "-=[ Convict ]=-"
+  ],
+  [
+   "45",
+   "-=[ Corsair ]=-"
+  ],
+  [
+   "112",
+   "-=[ Cubikid ]=-"
+  ],
+  [
+   "13",
+   "-=[ Cubikon ]=-"
+  ],
+  [
+   "121",
+   "-=[ Deadly Battleray ]=-"
+  ],
+  [
+   "554",
+   "-=[ Deadly Battleray ]=-"
+  ],
+  [
+   "151",
+   "-=[ Demon Drone ]=-"
+  ],
+  [
+   "3",
+   "-=[ Devolarium ]=-"
+  ],
+  [
+   "417",
+   "-=[ Devolarium ]=-"
+  ],
+  [
+   "66",
+   "-=[ Devourer ]=-"
+  ],
+  [
+   "501",
+   "-=[ Dreadfyre Fortress ]=-"
+  ],
+  [
+   "502",
+   "-=[ Dreadfyre Guardian ]=-"
+  ],
+  [
+   "503",
+   "-=[ Dreadfyre Harbinger ]=-"
+  ],
+  [
+   "115",
+   "-=[ Emperor Kristallon ]=-"
+  ],
+  [
+   "114",
+   "-=[ Emperor Lordakium ]=-"
+  ],
+  [
+   "113",
+   "-=[ Emperor Sibelon ]=-"
+  ],
+  [
+   "418",
+   "-=[ Emperor Sibelon ]=-"
+  ],
+  [
+   "244",
+   "-=[ Hardy Mime5is ]=-"
+  ],
+  [
+   "233",
+   "-=[ Hexor M1mesis ]=-"
+  ],
+  [
+   "422",
+   "-=[ Hexor M1mesis ]=-"
+  ],
+  [
+   "999",
+   "-=[ Hit Target ]=-"
+  ],
+  [
+   "106",
+   "-=[ Hitac 2.0 ]=-"
+  ],
+  [
+   "261",
+   "-=[ Hitac 2.5 ]=-"
+  ],
+  [
+   "105",
+   "-=[ Hitac-Minion 2.0 ]=-"
+  ],
+  [
+   "263",
+   "-=[ Hitac-Minion 2.5 ]=-"
+  ],
+  [
+   "300",
+   "-=[ Hitac-Underboss ]=-"
+  ],
+  [
+   "299",
+   "-=[ Hitac-Underling ]=-"
+  ],
+  [
+   "46",
+   "-=[ Hooligan ]=-"
+  ],
+  [
+   "247",
+   "-=[ Hounding Mim3si5 ]=-"
+  ],
+  [
+   "126",
+   "-=[ I-Egg ]=-"
+  ],
+  [
+   "127",
+   "-=[ I-Gygerthrall ]=-"
+  ],
+  [
+   "125",
+   "-=[ I-Hitac ]=-"
+  ],
+  [
+   "63",
+   "-=[ Infernal ]=-"
+  ],
+  [
+   "286",
+   "-=[ Inspirit M1mesi5 ]=-"
+  ],
+  [
+   "58",
+   "-=[ Interceptor ]=-"
+  ],
+  [
+   "551",
+   "-=[ Interceptor ]=-"
+  ],
+  [
+   "238",
+   "-=[ Kamikaze Mime5is ]=-"
+  ],
+  [
+   "9",
+   "-=[ Kristallin ]=-"
+  ],
+  [
+   "414",
+   "-=[ Kristallin ]=-"
+  ],
+  [
+   "10",
+   "-=[ Kristallon ]=-"
+  ],
+  [
+   "426",
+   "-=[ Kristallon ]=-"
+  ],
+  [
+   "301",
+   "-=[ Lethal Field ]=-"
+  ],
+  [
+   "2",
+   "-=[ Lordakia ]=-"
+  ],
+  [
+   "8",
+   "-=[ Lordakium ]=-"
+  ],
+  [
+   "513",
+   "-=[ Magma Stalker ]=-"
+  ],
+  [
+   "43",
+   "-=[ Marauder ]=-"
+  ],
+  [
+   "251",
+   "-=[ Marker Mim3si5 ]=-"
+  ],
+  [
+   "243",
+   "-=[ Medic Mim3sis ]=-"
+  ],
+  [
+   "65",
+   "-=[ Melter ]=-"
+  ],
+  [
+   "287",
+   "-=[ Mim3si5 Turret ]=-"
+  ],
+  [
+   "425",
+   "-=[ Mim3si5 Turret ]=-"
+  ],
+  [
+   "248",
+   "-=[ Mirror M1m3si5 ]=-"
+  ],
+  [
+   "249",
+   "-=[ Mirror M1m3si5 ]=-"
+  ],
+  [
+   "4",
+   "-=[ Mordon ]=-"
+  ],
+  [
+   "202",
+   "-=[ Mordon Aberration ]=-"
+  ],
+  [
+   "246",
+   "-=[ Obscured M1mes1s ]=-"
+  ],
+  [
+   "44",
+   "-=[ Outcast ]=-"
+  ],
+  [
+   "245",
+   "-=[ Piercing Mimesi5 ]=-"
+  ],
+  [
+   "162",
+   "-=[ Plague Rocket ]=-"
+  ],
+  [
+   "161",
+   "-=[ Plagued Kristallin ]=-"
+  ],
+  [
+   "12",
+   "-=[ Protegit ]=-"
+  ],
+  [
+   "111",
+   "-=[ Protekid ]=-"
+  ],
+  [
+   "234",
+   "-=[ Raging Mimes1s ]=-"
+  ],
+  [
+   "241",
+   "-=[ Raider Mimes1s ]=-"
+  ],
+  [
+   "47",
+   "-=[ Ravager ]=-"
+  ],
+  [
+   "152",
+   "-=[ Recruit Streuner ]=-"
+  ],
+  [
+   "420",
+   "-=[ Recruit Streuner ]=-"
+  ],
+  [
+   "239",
+   "-=[ Reflector Mimesi5 ]=-"
+  ],
+  [
+   "410",
+   "-=[ Reflector Mimesi5 ]=-"
+  ],
+  [
+   "262",
+   "-=[ Revenant Slender ]=-"
+  ],
+  [
+   "60",
+   "-=[ Saboteur ]=-"
+  ],
+  [
+   "553",
+   "-=[ Saboteur ]=-"
+  ],
+  [
+   "6",
+   "-=[ Saimon ]=-"
+  ],
+  [
+   "409",
+   "-=[ Saimon ]=-"
+  ],
+  [
+   "200",
+   "-=[ Saimon Aberration ]=-"
+  ],
+  [
+   "64",
+   "-=[ Scorcher ]=-"
+  ],
+  [
+   "159",
+   "-=[ Seeker Rocket ]=-"
+  ],
+  [
+   "289",
+   "-=[ Sheer Chaos Annihilator ]=-"
+  ],
+  [
+   "288",
+   "-=[ Sheer Chaos Interceptor ]=-"
+  ],
+  [
+   "5",
+   "-=[ Sibelon ]=-"
+  ],
+  [
+   "7",
+   "-=[ Sibelonit ]=-"
+  ],
+  [
+   "411",
+   "-=[ Sibelonit ]=-"
+  ],
+  [
+   "118",
+   "-=[ Skoll ]=-"
+  ],
+  [
+   "280",
+   "-=[ Skoll ]=-"
+  ],
+  [
+   "296",
+   "-=[ Slow Field ]=-"
+  ],
+  [
+   "250",
+   "-=[ Sniper M1mesi5 ]=-"
+  ],
+  [
+   "515",
+   "-=[ Spore Stalker ]=-"
+  ],
+  [
+   "1",
+   "-=[ Streuner ]=-"
+  ],
+  [
+   "11",
+   "-=[ StreuneR ]=-"
+  ],
+  [
+   "408",
+   "-=[ Streuner ]=-"
+  ],
+  [
+   "147",
+   "-=[ Streuner Emperor ]=-"
+  ],
+  [
+   "158",
+   "-=[ Streuner Rocketeer ]=-"
+  ],
+  [
+   "150",
+   "-=[ Streuner Soldier ]=-"
+  ],
+  [
+   "149",
+   "-=[ Streuner Specialist ]=-"
+  ],
+  [
+   "148",
+   "-=[ Streuner Turret ]=-"
+  ],
+  [
+   "291",
+   "-=[ Sunder Star ]=-"
+  ],
+  [
+   "292",
+   "-=[ Sunder Star ]=-"
+  ],
+  [
+   "293",
+   "-=[ Sunder Star ]=-"
+  ],
+  [
+   "294",
+   "-=[ Sunder Star ]=-"
+  ],
+  [
+   "298",
+   "-=[ Sunder Star ]=-"
+  ],
+  [
+   "401",
+   "-=[ Sunder Star ]=-"
+  ],
+  [
+   "402",
+   "-=[ Sunder Star ]=-"
+  ],
+  [
+   "403",
+   "-=[ Sunder Star ]=-"
+  ],
+  [
+   "404",
+   "-=[ Sunder Star ]=-"
+  ],
+  [
+   "237",
+   "-=[ Terror Mime5is ]=-"
+  ],
+  [
+   "220",
+   "-=[ Turret ]=-"
+  ],
+  [
+   "26",
+   "-=[ UFONIT ]=-"
+  ],
+  [
+   "172",
+   "-=[ Unidentified ]=-"
+  ],
+  [
+   "42",
+   "-=[ Vagrant ]=-"
+  ],
+  [
+   "511",
+   "-=[ Veil Stalker ]=-"
+  ],
+  [
+   "156",
+   "-=[ Viral Kristallon ]=-"
+  ],
+  [
+   "295",
+   "-=[ Volatile Energy Reserves ]=-"
+  ],
+  [
+   "219",
+   "-=[ Warhead ]=-"
+  ],
+  [
+   "258",
+   "-=[ Warhead ]=-"
+  ],
+  [
+   "297",
+   "-=[ Warhead ]=-"
+  ],
+  [
+   "283",
+   "-=[: Barb :]=-"
+  ],
+  [
+   "284",
+   "-=[: Lanternfish :]=-"
+  ],
+  [
+   "282",
+   "-=[: Pike :]=-"
+  ],
+  [
+   "285",
+   "-=[: Spookfish :]=-"
+  ],
+  [
+   "281",
+   "-=[: The Stinger :]=-"
+  ],
+  [
+   "145",
+   "-=[P.E.T. Alpha]=-"
+  ],
+  [
+   "146",
+   "-=[P.E.T. Alpha]=-"
+  ],
+  [
+   "142",
+   "-=[P.E.T. Berserker]=-"
+  ],
+  [
+   "140",
+   "-=[P.E.T. Commander]=-"
+  ],
+  [
+   "131",
+   "-=[P.E.T. Decoy]=-"
+  ],
+  [
+   "139",
+   "-=[P.E.T. Destroyer]=-"
+  ],
+  [
+   "136",
+   "-=[P.E.T. Engineer]=-"
+  ],
+  [
+   "138",
+   "-=[P.E.T. Infiltrator]=-"
+  ],
+  [
+   "134",
+   "-=[P.E.T. Medic]=-"
+  ],
+  [
+   "133",
+   "-=[P.E.T. Mercenary]=-"
+  ],
+  [
+   "143",
+   "-=[P.E.T. Pack Leader]=-"
+  ],
+  [
+   "132",
+   "-=[P.E.T. Raider]=-"
+  ],
+  [
+   "130",
+   "-=[P.E.T. Scout]=-"
+  ],
+  [
+   "135",
+   "-=[P.E.T. Soldier]=-"
+  ],
+  [
+   "141",
+   "-=[P.E.T. Stalker]=-"
+  ],
+  [
+   "137",
+   "-=[P.E.T. Vanguard]=-"
+  ],
+  [
+   "144",
+   "-=[P.E.T. Veteran]=-"
+  ],
+  [
+   "206",
+   "-={ Boss Kristallin Oddity }=-"
+  ],
+  [
+   "208",
+   "-={ Boss Kristallon Oddity }=-"
+  ],
+  [
+   "203",
+   "-={ Boss Mordon Aberration }=-"
+  ],
+  [
+   "169",
+   "-={ Demaner Corsair }=-"
+  ],
+  [
+   "117",
+   "-={ demaNeR Escort }=-"
+  ],
+  [
+   "116",
+   "-={ demaNeR Freighter }=-"
+  ],
+  [
+   "171",
+   "-={ demaNeR Freighter }=-"
+  ],
+  [
+   "39",
+   "-={ demaNeR }=-"
+  ],
+  [
+   "204",
+   "-={ Devolarium Aberration }=-"
+  ],
+  [
+   "124",
+   "-={ Group demaNeR Freighter }=-"
+  ],
+  [
+   "205",
+   "-={ Kristallin Oddity }=-"
+  ],
+  [
+   "207",
+   "-={ Kristallon Oddity }=-"
+  ],
+  [
+   "272",
+   "-={ Saturn Aegis }=-"
+  ],
+  [
+   "273",
+   "-={ Saturn Citadel }=-"
+  ],
+  [
+   "279",
+   "-={ Saturn Diminisher }=-"
+  ],
+  [
+   "274",
+   "-={ Saturn Goliath }=-"
+  ],
+  [
+   "276",
+   "-={ Saturn Sentinel }=-"
+  ],
+  [
+   "277",
+   "-={ Saturn Solace }=-"
+  ],
+  [
+   "271",
+   "-={ Saturn Spearhead }=-"
+  ],
+  [
+   "275",
+   "-={ Saturn Spectrum }=-"
+  ],
+  [
+   "278",
+   "-={ Saturn Venom }=-"
+  ],
+  [
+   "209",
+   "-={ UberKristallon Oddity }=-"
+  ],
+  [
+   "224",
+   "-x-[ Frozen Boss Kristallin ]-x-"
+  ],
+  [
+   "225",
+   "-x-[ Frozen Boss Kristallon ]-x-"
+  ],
+  [
+   "221",
+   "-x-[ Frozen Icy ]-x-"
+  ],
+  [
+   "222",
+   "-x-[ Frozen Kristallin ]-x-"
+  ],
+  [
+   "223",
+   "-x-[ Frozen Kristallon ]-x-"
+  ],
+  [
+   "226",
+   "-x-[ Frozen Meteoroid ]-x-"
+  ],
+  [
+   "227",
+   "-x-[ Frozen Super Meteoroid ]-x-"
+  ],
+  [
+   "228",
+   "-x-[ Synk ]-x-"
+  ],
+  [
+   "212",
+   "..::{ Awakened Devourer }::.."
+  ],
+  [
+   "210",
+   "..::{ Awakened Lordakium }::.."
+  ],
+  [
+   "211",
+   "..::{ Awakened Overlord }::.."
+  ],
+  [
+   "18",
+   "..::{ Boss Devolarium }::.."
+  ],
+  [
+   "22",
+   "..::{ Boss Kristallin }::.."
+  ],
+  [
+   "428",
+   "..::{ Boss Kristallin }::.."
+  ],
+  [
+   "23",
+   "..::{ Boss Kristallon }::.."
+  ],
+  [
+   "15",
+   "..::{ Boss Lordakia }::.."
+  ],
+  [
+   "21",
+   "..::{ Boss Lordakium }::..."
+  ],
+  [
+   "419",
+   "..::{ Boss Lordakium }::..."
+  ],
+  [
+   "16",
+   "..::{ Boss Mordon }::.."
+  ],
+  [
+   "415",
+   "..::{ Boss Mordon }::.."
+  ],
+  [
+   "17",
+   "..::{ Boss Saimon }::.."
+  ],
+  [
+   "416",
+   "..::{ Boss Saimon }::.."
+  ],
+  [
+   "20",
+   "..::{ Boss Sibelon }::.."
+  ],
+  [
+   "19",
+   "..::{ Boss Sibelonit }::.."
+  ],
+  [
+   "412",
+   "..::{ Boss Sibelonit }::.."
+  ],
+  [
+   "14",
+   "..::{ Boss Streuner }::.."
+  ],
+  [
+   "24",
+   "..::{ Boss StreuneR }::.."
+  ],
+  [
+   "516",
+   "..::{ Boss Voidmare }::.."
+  ],
+  [
+   "510",
+   "..::{ Chronospire }::.."
+  ],
+  [
+   "512",
+   "..::{ Pyrospire }::.."
+  ],
+  [
+   "514",
+   "..::{ Vinespire }::.."
+  ],
+  [
+   "155",
+   "<=< Blighted Gygerthrall >=>"
+  ],
+  [
+   "413",
+   "<=< Boss Kucurbium >=>"
+  ],
+  [
+   "41",
+   "<=< BossKucurbium >=>"
+  ],
+  [
+   "123",
+   "<=< Gygerthrall >=>"
+  ],
+  [
+   "129",
+   "<=< Gygerthrall >=>"
+  ],
+  [
+   "54",
+   "<=< Ice Meteoroid >=>"
+  ],
+  [
+   "56",
+   "<=< Icy >=>"
+  ],
+  [
+   "40",
+   "<=< Kucurbium >=>"
+  ],
+  [
+   "154",
+   "<=< Plagued Gygerthrall >=>"
+  ],
+  [
+   "119",
+   "<=< Skoll\\'s Icy >=>"
+  ],
+  [
+   "55",
+   "<=< Super Ice Meteoroid >=>"
+  ],
+  [
+   "157",
+   "<=< Viral Gygerthrall >=>"
+  ],
+  [
+   "215",
+   "=^(Aura Dun Jig)^="
+  ],
+  [
+   "213",
+   "=^(Cote Lo)^="
+  ],
+  [
+   "214",
+   "=^(Kodkod)^="
+  ],
+  [
+   "216",
+   "=^(Lac Lion)^="
+  ],
+  [
+   "217",
+   "=^(Natal Nap)^="
+  ],
+  [
+   "218",
+   "=^(Plutus)^="
+  ],
+  [
+   "230",
+   ">={ Lanatum }=<"
+  ],
+  [
+   "268",
+   "\\\\ Abide I //"
+  ],
+  [
+   "423",
+   "\\\\ Abide I //"
+  ],
+  [
+   "176",
+   "\\\\ Attend IX //"
+  ],
+  [
+   "180",
+   "\\\\ Attitude XIII //"
+  ],
+  [
+   "181",
+   "\\\\ Capital I //"
+  ],
+  [
+   "184",
+   "\\\\ Find VII //"
+  ],
+  [
+   "421",
+   "\\\\ Find VII //"
+  ],
+  [
+   "175",
+   "\\\\ Impulse II //"
+  ],
+  [
+   "177",
+   "\\\\ Invoke XVI //"
+  ],
+  [
+   "178",
+   "\\\\ Mindfire Behemoth //"
+  ],
+  [
+   "183",
+   "\\\\ Observe X //"
+  ],
+  [
+   "174",
+   "\\\\ Purpose XXI //"
+  ],
+  [
+   "182",
+   "\\\\ Regard CXI //"
+  ],
+  [
+   "269",
+   "\\\\ Steadfast III //"
+  ],
+  [
+   "266",
+   "\\\\ Strokelight Barrage //"
+  ],
+  [
+   "179",
+   "\\\\ Urge IV //"
+  ],
+  [
+   "49",
+   "GG-=[ Century Falcon ]=-"
+  ],
+  [
+   "73",
+   "GG-=[ Convict ]=-"
+  ],
+  [
+   "70",
+   "GG-=[ Corsair ]=-"
+  ],
+  [
+   "104",
+   "GG-=[ Evil Iris ]=-"
+  ],
+  [
+   "103",
+   "GG-=[ Evil You ]=-"
+  ],
+  [
+   "71",
+   "GG-=[ Hooligan ]=-"
+  ],
+  [
+   "68",
+   "GG-=[ Marauder ]=-"
+  ],
+  [
+   "69",
+   "GG-=[ Outcast ]=-"
+  ],
+  [
+   "72",
+   "GG-=[ Ravager ]=-"
+  ],
+  [
+   "99",
+   "GG-=[ Saturn Aegis ]=-"
+  ],
+  [
+   "94",
+   "GG-=[ Saturn Avenger ]=-"
+  ],
+  [
+   "95",
+   "GG-=[ Saturn Bastion ]=-"
+  ],
+  [
+   "83",
+   "GG-=[ Saturn Bigboy ]=-"
+  ],
+  [
+   "98",
+   "GG-=[ Saturn Citadel ]=-"
+  ],
+  [
+   "100",
+   "GG-=[ Saturn Crimson ]=-"
+  ],
+  [
+   "79",
+   "GG-=[ Saturn Defcom ]=-"
+  ],
+  [
+   "90",
+   "GG-=[ Saturn Diminisher ]=-"
+  ],
+  [
+   "96",
+   "GG-=[ Saturn Enforcer ]=-"
+  ],
+  [
+   "85",
+   "GG-=[ Saturn Goliath ]=-"
+  ],
+  [
+   "101",
+   "GG-=[ Saturn Jade ]=-"
+  ],
+  [
+   "86",
+   "GG-=[ Saturn Leonov ]=-"
+  ],
+  [
+   "80",
+   "GG-=[ Saturn Liberator ]=-"
+  ],
+  [
+   "93",
+   "GG-=[ Saturn Lightning ]=-"
+  ],
+  [
+   "81",
+   "GG-=[ Saturn Nostromo ]=-"
+  ],
+  [
+   "77",
+   "GG-=[ Saturn Phoenix ]=-"
+  ],
+  [
+   "82",
+   "GG-=[ Saturn Piranha ]=-"
+  ],
+  [
+   "92",
+   "GG-=[ Saturn Revenge ]=-"
+  ],
+  [
+   "102",
+   "GG-=[ Saturn Sapphire ]=-"
+  ],
+  [
+   "88",
+   "GG-=[ Saturn Sentinel ]=-"
+  ],
+  [
+   "91",
+   "GG-=[ Saturn Solace ]=-"
+  ],
+  [
+   "97",
+   "GG-=[ Saturn Spearhead ]=-"
+  ],
+  [
+   "89",
+   "GG-=[ Saturn Spectrum ]=-"
+  ],
+  [
+   "84",
+   "GG-=[ Saturn Vengeance ]=-"
+  ],
+  [
+   "87",
+   "GG-=[ Saturn Venom ]=-"
+  ],
+  [
+   "78",
+   "GG-=[ Saturn Yamato ]=-"
+  ],
+  [
+   "67",
+   "GG-=[ Vagrant ]=-"
+  ],
+  [
+   "229",
+   "xX[ Chaos Protegit ]Xx"
+  ],
+  [
+   "25",
+   "{{{ ::: UFO ::: }}}"
+  ],
+  [
+   "253",
+   "~=( Cowering Cyborg )=~"
+  ],
+  [
+   "255",
+   "~=( Demolition Cyborg )=~"
+  ],
+  [
+   "254",
+   "~=( Phasing Cyborg )=~"
+  ],
+  [
+   "256",
+   "~=( Shielded Cyborg )=~"
+  ],
+  [
+   "257",
+   "~=( Singularity Cyborg )=~"
+  ],
+  [
+   "252",
+   "~=( Troublemaker Cyborg )=~"
+  ]
+ ],
+ "ship_names": [
+  [
+   "ship_a-elite",
+   "A-Elite"
+  ],
+  [
+   "ship_a-veteran",
+   "A-Veteran"
+  ],
+  [
+   "ship_aegis",
+   "Aegis"
+  ],
+  [
+   "ship_basilisk",
+   "Basilisk"
+  ],
+  [
+   "ship_bb-solemn",
+   "BB-Solemn"
+  ],
+  [
+   "ship_berserker",
+   "Berserker"
+  ],
+  [
+   "ship_bigboy",
+   "Bigboy"
+  ],
+  [
+   "ship_c-elite",
+   "C-Elite"
+  ],
+  [
+   "ship_c-veteran",
+   "C-Veteran"
+  ],
+  [
+   "ship_centurion",
+   "Centurion"
+  ],
+  [
+   "ship_citadel",
+   "Citadel"
+  ],
+  [
+   "ship_citadel-plus",
+   "Citadel Plus"
+  ],
+  [
+   "ship_cyborg",
+   "Cyborg"
+  ],
+  [
+   "ship_defcom",
+   "Defcom"
+  ],
+  [
+   "ship_defcom-raven",
+   "Defcom Raven"
+  ],
+  [
+   "ship_diminisher",
+   "Diminisher"
+  ],
+  [
+   "ship_disruptor",
+   "Disruptor"
+  ],
+  [
+   "ship_g-admin-cloak",
+   "G-Admin Cloak"
+  ],
+  [
+   "ship_g-bastion",
+   "G-Bastion"
+  ],
+  [
+   "ship_g-centaur",
+   "G-Centaur"
+  ],
+  [
+   "ship_g-champion",
+   "G-Champion"
+  ],
+  [
+   "ship_g-enforcer",
+   "G-Enforcer"
+  ],
+  [
+   "ship_g-exalted",
+   "G-Exalted"
+  ],
+  [
+   "ship_g-goal",
+   "G-Goal"
+  ],
+  [
+   "ship_g-ignite",
+   "G-Ignite"
+  ],
+  [
+   "ship_g-kick",
+   "G-Kick"
+  ],
+  [
+   "ship_g-peacemaker",
+   "G-Peacemaker"
+  ],
+  [
+   "ship_g-saturn",
+   "G-Saturn"
+  ],
+  [
+   "ship_g-sovereign",
+   "G-Sovereign"
+  ],
+  [
+   "ship_g-surgeon",
+   "G-Surgeon"
+  ],
+  [
+   "ship_g-vanquisher",
+   "G-Vanquisher"
+  ],
+  [
+   "ship_g-veteran",
+   "G-Veteran"
+  ],
+  [
+   "ship_goliath",
+   "Goliath"
+  ],
+  [
+   "ship_goliath-plus",
+   "Goliath Plus"
+  ],
+  [
+   "ship_goliath-x",
+   "Goliath-X"
+  ],
+  [
+   "ship_hammerclaw",
+   "Hammerclaw"
+  ],
+  [
+   "ship_hammerclaw-plus",
+   "Hammerclaw Plus"
+  ],
+  [
+   "ship_hecate",
+   "Hecate"
+  ],
+  [
+   "ship_hecate-plus",
+   "Hecate Plus"
+  ],
+  [
+   "ship_holo",
+   "Holo"
+  ],
+  [
+   "ship_hyperion",
+   "Hyperion"
+  ],
+  [
+   "ship_keres",
+   "Keres"
+  ],
+  [
+   "ship_leonov",
+   "Leonov"
+  ],
+  [
+   "ship_liberator",
+   "Liberator"
+  ],
+  [
+   "ship_liberator-plus",
+   "Liberator Plus"
+  ],
+  [
+   "ship_mimesis",
+   "Mimesis"
+  ],
+  [
+   "ship_n-ambassador",
+   "N-Ambassador"
+  ],
+  [
+   "ship_n-diplomat",
+   "N-Diplomat"
+  ],
+  [
+   "ship_n-envoy",
+   "N-Envoy"
+  ],
+  [
+   "ship_nostromo",
+   "Nostromo"
+  ],
+  [
+   "ship_orcus",
+   "Orcus"
+  ],
+  [
+   "ship_paladin",
+   "Paladin"
+  ],
+  [
+   "ship_phoenix",
+   "Phoenix"
+  ],
+  [
+   "ship_piranha",
+   "Piranha"
+  ],
+  [
+   "ship_pusat",
+   "Pusat"
+  ],
+  [
+   "ship_pusat-plus",
+   "Pusat Plus"
+  ],
+  [
+   "ship_g-referee",
+   "Referee"
+  ],
+  [
+   "ship_retiarus",
+   "Retiarus"
+  ],
+  [
+   "ship_retiarus-plus",
+   "Retiarus Plus"
+  ],
+  [
+   "ship_s-elite",
+   "S-Elite"
+  ],
+  [
+   "ship_s-veteran",
+   "S-Veteran"
+  ],
+  [
+   "ship_sentinel",
+   "Sentinel"
+  ],
+  [
+   "ship_solace",
+   "Solace"
+  ],
+  [
+   "ship_solace-plus",
+   "Solace Plus"
+  ],
+  [
+   "ship_solaris",
+   "Solaris"
+  ],
+  [
+   "ship_solaris-plus",
+   "Solaris Plus"
+  ],
+  [
+   "ship_spearhead",
+   "Spearhead"
+  ],
+  [
+   "ship_spearhead-plus",
+   "Spearhead Plus"
+  ],
+  [
+   "ship_spectrum",
+   "Spectrum"
+  ],
+  [
+   "ship_spectrum-plus",
+   "Spectrum Plus"
+  ],
+  [
+   "ship_tartarus",
+   "Tartarus"
+  ],
+  [
+   "ship_tartarus-plus",
+   "Tartarus Plus"
+  ],
+  [
+   "ship_tempest",
+   "Tempest"
+  ],
+  [
+   "ship_v-adept",
+   "V-Adept"
+  ],
+  [
+   "ship_v-avenger",
+   "V-Avenger"
+  ],
+  [
+   "ship_v-corsair",
+   "V-Corsair"
+  ],
+  [
+   "ship_v-lightning",
+   "V-Lightning"
+  ],
+  [
+   "ship_v-revenge",
+   "V-Revenge"
+  ],
+  [
+   "ship_vengeance",
+   "Vengeance"
+  ],
+  [
+   "ship_venom",
+   "Venom"
+  ],
+  [
+   "ship_yamato",
+   "Yamato"
+  ],
+  [
+   "ship_yamato-ronin",
+   "Yamato Ronin"
+  ],
+  [
+   "ship_zephyr",
+   "Zephyr"
+  ]
+ ],
+ "gate_names": [
+  [
+   "alpha",
+   "Alpha Gate"
+  ],
+  [
+   "beta",
+   "Beta Gate"
+  ],
+  [
+   "gamma",
+   "Gamma Gate"
+  ],
+  [
+   "delta",
+   "Delta Gate"
+  ],
+  [
+   "epsilon",
+   "Epsilon Gate"
+  ],
+  [
+   "zeta",
+   "Zeta Gate"
+  ],
+  [
+   "kappa",
+   "Kappa Gate"
+  ],
+  [
+   "lambda",
+   "Lambda Gate"
+  ],
+  [
+   "kronos",
+   "Kronos Gate"
+  ],
+  [
+   "hades",
+   "Hades Gate"
+  ],
+  [
+   "streuner",
+   "Kuiper Gate"
+  ]
+ ]
+}
