@@ -1017,6 +1017,64 @@ impl MapState {
                 );
             }
         }
+        // `explode_on_contact`: within its radius the alien explodes on the player and leaves without a reward
+        // (`alien.kamikaze`); inverse_absorb is not modelled.
+        let ids: Vec<EntityId> = self.aliens.keys().copied().collect();
+        for id in ids {
+            let Some(a) = self.aliens.get(&id) else {
+                continue;
+            };
+            let Some(k) = a.kind.abilities.get("explode_on_contact") else {
+                continue;
+            };
+            if a.engaged.is_none() || a.effects.frozen(now) {
+                continue;
+            }
+            let Some((player, ship_id, pos)) = ships.iter().find(|(p, ship, _)| {
+                Some(*p) == a.engaged && self.ships.get(ship).is_some_and(|s| s.alive)
+            }) else {
+                continue;
+            };
+            let radius = k.get("radius").and_then(Value::as_f64).unwrap_or(0.0);
+            let dist = pos.distance(a.pos(now));
+            if dist > radius || radius <= 0.0 {
+                continue;
+            }
+            let base = k.get("damage").and_then(Value::as_f64).unwrap_or(0.0);
+            let damage = match k.get("at_edge").and_then(Value::as_f64) {
+                Some(edge) => (base * (1.0 - (1.0 - edge) * (dist / radius).min(1.0))) as i64,
+                None => base as i64,
+            };
+            self.aliens.remove(&id);
+            self.forget_alien(id, PlayerId(u64::MAX));
+            let (died, hp, shield) = self.hit(*player, damage, now);
+            let mut packets = vec![OutPacket {
+                class: "AttackHitCommand",
+                data: json!({
+                    "attackType": {"_": "AttackTypeModule", "attackTypeValue": 0},
+                    "attackerId": id.0,
+                    "victimId": ship_id.0,
+                    "victimHitpoints": hp,
+                    "victimShield": shield,
+                    "victimNanoHull": 0,
+                    "damage": damage,
+                    "skilled": false,
+                    "strike": false,
+                    "cannonType": 0,
+                }),
+            }];
+            packets.push(OutPacket {
+                class: "ShipDestroyedCommand",
+                data: json!({"destroyedUserId": id.0, "explosionTypeId": 0}),
+            });
+            if died {
+                packets.push(OutPacket {
+                    class: "ShipDestroyedCommand",
+                    data: json!({"destroyedUserId": ship_id.0, "explosionTypeId": 0}),
+                });
+            }
+            self.send_packets(*player, packets);
+        }
         // `sticky_bomb`: a delayed hit every interval_sec while in range (`alien.bomb`).
         let ids: Vec<EntityId> = self.aliens.keys().copied().collect();
         for id in &ids {
@@ -1945,6 +2003,40 @@ mod tests {
             .move_ship(PlayerId(7), Pos::new(100.0, 0.0), None, 0.0)
             .unwrap();
         assert_eq!(ms, 1000);
+    }
+
+    #[test]
+    fn explode_on_contact_hurts_the_player_and_leaves_no_reward() {
+        let mut s = MapState::new(1);
+        let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
+        s.join(
+            ShipSnapshot {
+                player: PlayerId(7),
+                name: "p".into(),
+                map: 1,
+                pos: Pos::new(0.0, 0.0),
+                speed: 100.0,
+                hp: 10_000,
+                shield: 0,
+                faction: 0,
+            },
+            tx,
+        );
+        let id = EntityId(1);
+        let kind = AlienKind {
+            hp: 100,
+            abilities: json!({"explode_on_contact": {"damage": 1000, "radius": 500, "at_edge": 0.5}}),
+            ..AlienKind::default()
+        };
+        s.add_alien(id, kind, Pos::new(250.0, 0.0));
+        s.aliens.get_mut(&id).unwrap().engaged = Some(PlayerId(7));
+        s.step(0.0);
+        assert_eq!(s.ships.values().next().unwrap().hp, 9_250);
+        assert!(!s.aliens.contains_key(&id), "it leaves");
+        assert!(
+            !s.events.iter().any(|e| matches!(e, GameEvent::Kill { .. })),
+            "no reward"
+        );
     }
 
     #[test]
