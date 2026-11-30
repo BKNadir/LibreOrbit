@@ -810,6 +810,31 @@ pub async fn run(game: Game) -> std::io::Result<()> {
     }
 }
 
+/// A localized text from the client's own translation file (`world.loc`).
+fn loc_key(key: &str) -> Value {
+    json!({"_": "MessageLocalizedWildcardCommand", "baseKey": key,
+           "baseKeyType": {"_": "ReplacementTypeModule", "typeValue": 5}, "wildCardReplacements": []})
+}
+
+/// The same with its `%COUNT%` wildcard (`world.loc`'s `COUNT`).
+fn loc_count(key: &str, count: i64) -> Value {
+    json!({"_": "MessageLocalizedWildcardCommand", "baseKey": key,
+           "baseKeyType": {"_": "ReplacementTypeModule", "typeValue": 5},
+           "wildCardReplacements": [{"_": "MessageWildcardReplacementModule", "wildcard": "%COUNT%",
+                                     "replacement": count.to_string(),
+                                     "replacementType": {"_": "ReplacementTypeModule", "typeValue": 0}}]})
+}
+
+/// The death screen's context (`world.repair_offers`/`kill_screen_repair`).
+#[derive(Clone, Debug)]
+struct DeathCtx {
+    pos: lo_world::Pos,
+    portals: Vec<lo_world::Pos>,
+    /// `(repairTypeValue, uridium price)` as offered on the death screen, and their option modules.
+    offers: Vec<(i64, i64)>,
+    options: Vec<Value>,
+}
+
 /// A client connection.
 struct Session {
     game: Arc<Game>,
@@ -868,6 +893,8 @@ struct Session {
     selected: Arc<Mutex<Option<i64>>>,
     /// Whether a death screen was already shown (`world.kill_screen_shown`): the next one clears its options first.
     kill_screen: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    /// The death screen's context: where the ship died, the map's portals and the offered (kind, price) pairs.
+    death: Arc<Mutex<Option<DeathCtx>>>,
     /// The session's Infiltration round and scores (`infiltration.py`).
     infiltration: Arc<Mutex<infiltration::Infiltration>>,
     /// The portal jump's countdown (`world.jump` -> `jump_done`).
@@ -984,6 +1011,7 @@ impl Session {
             attack: Arc::new(Mutex::new(None)),
             selected: Arc::new(Mutex::new(None)),
             kill_screen: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
+            death: Arc::new(Mutex::new(None)),
             infiltration,
             jump: None,
             deferred_stats: None,
@@ -4800,9 +4828,30 @@ impl Session {
                 Ok(())
             }
             "KillScreenRepairRequest" => {
-                // The station's free repair: full HP and shield, then back to the home map.
+                // `world.kill_screen_repair`: the station's free repair (full HP on the company's home map), the
+                // portal's (full HP at the nearest portal) or the spot's (a share of the HP and attack protection).
                 let now = lo_core::pytime::now();
-                let (dead, faction, level, map_id, hp_max, shield_max) = {
+                let kind = d
+                    .msg
+                    .module("selection")
+                    .and_then(|s| s.int("repairTypeValue"))
+                    .unwrap_or(1);
+                let ctx = self.death.lock().unwrap_or_else(|e| e.into_inner()).clone();
+                let offers = ctx
+                    .as_ref()
+                    .map(|c| c.offers.clone())
+                    .unwrap_or_else(|| vec![(1, 0)]);
+                let Some(price) = offers.iter().find(|(k, _)| *k == kind).map(|(_, p)| *p) else {
+                    if let Some(ctx) = &ctx {
+                        let msgs = vec![(
+                            "KillScreenUpdateCommand".to_string(),
+                            json!({"options": ctx.options}),
+                        )];
+                        self.write(self.game.encode_msgs(msgs))?;
+                    }
+                    return Ok(());
+                };
+                let (dead, faction, level, map_id, hp_max, shield_max, uridium, vouchers, fever) = {
                     let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
                     (
                         p.d["ship"]
@@ -4824,42 +4873,162 @@ impl Session {
                             .get("shieldMax")
                             .and_then(Value::as_i64)
                             .unwrap_or(0),
+                        p.d["pilot"]
+                            .get("uridium")
+                            .and_then(Value::as_i64)
+                            .unwrap_or(0),
+                        p.d["gates"]
+                            .get("voucher")
+                            .and_then(Value::as_i64)
+                            .unwrap_or(0)
+                            .max(0),
+                        lo_game::fever::Fever::free_repair(&p),
                     )
                 };
                 if !dead {
                     return Ok(());
                 }
-                let msgs = {
-                    let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
-                    p.d["ship"]["hitPoints"] = json!(hp_max);
-                    p.d["ship"]["shield"] = json!(shield_max);
-                    p.mark_dirty();
-                    vec![
-                        (
-                            "HitpointInfoCommand".to_string(),
-                            json!({
-                                "hitpoints": hp_max,
-                                "hitpointsMax": hp_max,
-                                "nanoHull": p.d["ship"].get("nanoHull").and_then(Value::as_i64).unwrap_or(0),
-                                "nanoHullMax": p.d["ship"].get("maxNanoHull").and_then(Value::as_i64).unwrap_or(0),
-                            }),
-                        ),
-                        (
-                            "AttributeShieldUpdateCommand".to_string(),
-                            json!({"shieldNow": shield_max, "shieldMax": shield_max}),
-                        ),
-                    ]
+                if uridium < price {
+                    self.game
+                        .log(&format!("   no repair: option {kind}, price {price}"));
+                    if let Some(ctx) = &ctx {
+                        let msgs = vec![(
+                            "KillScreenUpdateCommand".to_string(),
+                            json!({"options": ctx.options}),
+                        )];
+                        self.write(self.game.encode_msgs(msgs))?;
+                    }
+                    return Ok(());
+                }
+                let map_free = self.game.world_data.cfg["maps"][map_id.to_string()]["free_repair"]
+                    .as_bool()
+                    .unwrap_or(false);
+                // a repair coupon covers the portal and the spot (unless the map already repairs for free)
+                let coupon = kind != 1 && vouchers > 0 && !map_free && !fever;
+                if kind == 1 {
+                    let msgs = {
+                        let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                        p.d["ship"]["hitPoints"] = json!(hp_max);
+                        p.d["ship"]["shield"] = json!(shield_max);
+                        p.mark_dirty();
+                        vec![
+                            (
+                                "HitpointInfoCommand".to_string(),
+                                json!({
+                                    "hitpoints": hp_max,
+                                    "hitpointsMax": hp_max,
+                                    "nanoHull": p.d["ship"].get("nanoHull").and_then(Value::as_i64).unwrap_or(0),
+                                    "nanoHullMax": p.d["ship"].get("maxNanoHull").and_then(Value::as_i64).unwrap_or(0),
+                                }),
+                            ),
+                            (
+                                "AttributeShieldUpdateCommand".to_string(),
+                                json!({"shieldNow": shield_max, "shieldMax": shield_max}),
+                            ),
+                        ]
+                    };
+                    self.write(self.game.encode_msgs(msgs))?;
+                    if let Some(home) = self.game.links.x8_home(faction.unwrap_or(1), level, map_id)
+                    {
+                        let (x, y) = self.game.links.arrival(map_id, home, faction);
+                        self.change_map(
+                            home,
+                            x.as_f64().unwrap_or(0.0),
+                            y.as_f64().unwrap_or(0.0),
+                            false,
+                            now,
+                        );
+                    }
+                    return Ok(());
+                }
+                let Some(ctx) = &ctx else {
+                    return Ok(());
                 };
+                let (hp, shield, x, y, protection) = match kind {
+                    2 => {
+                        let Some(spot) = ctx
+                            .portals
+                            .iter()
+                            .min_by(|a, b| a.distance(ctx.pos).total_cmp(&b.distance(ctx.pos)))
+                            .copied()
+                        else {
+                            return Ok(());
+                        };
+                        (hp_max, shield_max, spot.x, spot.y, 0.0)
+                    }
+                    _ => {
+                        let ratio = self.game.settings.level("on_spot_hp") as f64 / 100.0;
+                        let protection = self.game.settings.level("on_spot_protection") as f64;
+                        (
+                            ((hp_max as f64 * ratio).max(1.0)) as i64,
+                            0,
+                            ctx.pos.x,
+                            ctx.pos.y,
+                            protection,
+                        )
+                    }
+                };
+                let mut msgs: Vec<(String, Value)> = Vec::new();
+                {
+                    let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    if price > 0 {
+                        lo_game::ranks::gain_currency(
+                            &mut p,
+                            "uridium",
+                            -price,
+                            Some("repair_ship"),
+                            "",
+                        );
+                    }
+                    if coupon && let Some(gates) = p.d["gates"].as_object_mut() {
+                        gates.insert("voucher".into(), json!(vouchers - 1));
+                    }
+                    p.d["ship"]["hitPoints"] = json!(hp);
+                    p.d["ship"]["shield"] = json!(shield);
+                    if let Some(pos) = p.d["position"].as_object_mut() {
+                        pos.insert("x".into(), json!(x as i64));
+                        pos.insert("y".into(), json!(y as i64));
+                    }
+                    p.mark_dirty();
+                    if price > 0 {
+                        let shop = self.game.shop.money_msgs(&self.game.items, &p);
+                        msgs.extend(shop);
+                    }
+                    msgs.push((
+                        "HitpointInfoCommand".to_string(),
+                        json!({
+                            "hitpoints": hp,
+                            "hitpointsMax": hp_max,
+                            "nanoHull": p.d["ship"].get("nanoHull").and_then(Value::as_i64).unwrap_or(0),
+                            "nanoHullMax": p.d["ship"].get("maxNanoHull").and_then(Value::as_i64).unwrap_or(0),
+                        }),
+                    ));
+                    msgs.push((
+                        "AttributeShieldUpdateCommand".to_string(),
+                        json!({"shieldNow": shield, "shieldMax": shield_max}),
+                    ));
+                }
                 self.write(self.game.encode_msgs(msgs))?;
-                if let Some(home) = self.game.links.x8_home(faction.unwrap_or(1), level, map_id) {
-                    let (x, y) = self.game.links.arrival(map_id, home, faction);
-                    self.change_map(
-                        home,
-                        x.as_f64().unwrap_or(0.0),
-                        y.as_f64().unwrap_or(0.0),
-                        false,
-                        now,
-                    );
+                if let Some(link) = &self.map {
+                    let _ = link.handle.try_send(lo_world::MapCmd::Respawn {
+                        player: link.player,
+                        pos: lo_world::Pos::new(x, y),
+                        hp,
+                        shield,
+                        protection_sec: protection,
+                    });
+                }
+                let label = match kind {
+                    2 => "at_portal",
+                    _ => "in_place",
+                };
+                self.game.log(&format!(
+                    "   repair ({label}, {price} U): respawned at ({},{}) with {hp} HP",
+                    x as i64, y as i64
+                ));
+                if coupon {
+                    self.game
+                        .log(&format!("   repair coupon used (left {})", vouchers - 1));
                 }
                 Ok(())
             }
@@ -7248,6 +7417,7 @@ impl Session {
             let attack2 = self.attack.clone();
             let selected2 = self.selected.clone();
             let kill2 = self.kill_screen.clone();
+            let death2 = self.death.clone();
             let inf2 = self.infiltration.clone();
             let combat2 = self.combat_at.clone();
             let ready2 = self.map_ready.clone();
@@ -7419,7 +7589,11 @@ impl Session {
                             }
                         }
                         lo_world::SessionMsg::Died {
-                            killer_name, cause, ..
+                            killer_name,
+                            cause,
+                            pos,
+                            portals,
+                            ..
                         } => {
                             // game.py's death screen: the free repair at the station is the option it shows; a
                             // second screen clears the options the client still holds (`world.hero_death`).
@@ -7436,6 +7610,91 @@ impl Session {
                                 killer_name.clone()
                             };
                             game2.log(&format!("   player destroyed ({shown}): death screen"));
+                            // `world.repair_offers`: the station is free; the portal and the spot cost uridium
+                            // unless a repair coupon or a free-repair map covers them.
+                            let (uridium, vouchers, map_id, fever) = {
+                                let p = game2.profile.lock().unwrap_or_else(|e| e.into_inner());
+                                (
+                                    p.d["pilot"]
+                                        .get("uridium")
+                                        .and_then(Value::as_i64)
+                                        .unwrap_or(0),
+                                    p.d["gates"]
+                                        .get("voucher")
+                                        .and_then(Value::as_i64)
+                                        .unwrap_or(0)
+                                        .max(0),
+                                    p.d["position"]["mapId"].as_i64().unwrap_or(1),
+                                    lo_game::fever::Fever::free_repair(&p),
+                                )
+                            };
+                            let map_free =
+                                game2.world_data.cfg["maps"][map_id.to_string()]["free_repair"]
+                                    .as_bool()
+                                    .unwrap_or(false);
+                            let free = map_free || fever || vouchers > 0;
+                            let death = &game2.items.e["death_screen"];
+                            let k = game2.settings.multiplier("repair_cost", None);
+                            let portal_price = (death["portal_uridium"].as_f64().unwrap_or(0.0) * k)
+                                .round() as i64;
+                            let place_price = (death["in_place_uridium"].as_f64().unwrap_or(0.0)
+                                * k)
+                                .round() as i64;
+                            let mut offers = vec![(1i64, 0i64)];
+                            if !portals.is_empty() {
+                                offers.push((2, if free { 0 } else { portal_price }));
+                            }
+                            offers.push((3, if free { 0 } else { place_price }));
+                            let voucher_texts = vouchers > 0 && !map_free && !fever;
+                            let mut options = Vec::new();
+                            for (kind, price) in &offers {
+                                let (mut desc, tooltip, mut btn, mut count) = match *kind {
+                                    1 => (
+                                        "desc_killscreen_free_repair_cause_unknown",
+                                        "ttip_killscreen_basic_repair",
+                                        "btn_killscreen_repair_for_free",
+                                        *price,
+                                    ),
+                                    2 => (
+                                        "desc_killscreen_repair_gate",
+                                        "ttip_killscreen_repair_jumpgate",
+                                        "btn_killscreen_repair_for_uri",
+                                        *price,
+                                    ),
+                                    _ => (
+                                        "desc_killscreen_repair_location",
+                                        "ttip_killscreen_repair_location",
+                                        "btn_killscreen_repair_for_uri",
+                                        *price,
+                                    ),
+                                };
+                                if *kind != 1 && voucher_texts {
+                                    desc = if vouchers == 1 {
+                                        "desc_killscreen_repair_voucher_s"
+                                    } else {
+                                        "desc_killscreen_repair_voucher_p"
+                                    };
+                                    btn = "btn_killscreen_repair_voucher";
+                                    count = vouchers;
+                                }
+                                options.push(json!({
+                                    "_": "KillScreenOptionModule",
+                                    "repairType": {"_": "KillScreenOptionTypeModule", "repairTypeValue": kind},
+                                    "price": {"_": "PriceModule", "type": 1, "amount": price},
+                                    "affordableForPlayer": uridium >= *price,
+                                    "cooldownTime": 0,
+                                    "descriptionKey": loc_count(desc, count),
+                                    "descriptionKeyAddon": loc_key(""),
+                                    "toolTipKey": loc_key(tooltip),
+                                    "buttonKey": loc_count(btn, count),
+                                }));
+                            }
+                            *death2.lock().unwrap_or_else(|e| e.into_inner()) = Some(DeathCtx {
+                                pos,
+                                portals,
+                                offers,
+                                options: options.clone(),
+                            });
                             msgs.push((
                                 "KillScreenPostCommand".to_string(),
                                 json!({
@@ -7443,17 +7702,7 @@ impl Session {
                                     "killerEpppLink": "",
                                     "playerShipAlias": "",
                                     "cause": {"_": "DestructionTypeModule", "cause": cause},
-                                    "options": [{
-                                        "_": "KillScreenOptionModule",
-                                        "repairType": {"_": "KillScreenOptionTypeModule", "repairTypeValue": 1},
-                                        "price": {"_": "PriceModule", "type": 1, "amount": 0},
-                                        "affordableForPlayer": true,
-                                        "cooldownTime": 0,
-                                        "descriptionKey": {"_": "MessageLocalizedWildcardCommand", "baseKey": "desc_killscreen_free_repair_cause_unknown", "baseKeyType": {"_": "ReplacementTypeModule", "typeValue": 5}, "wildCardReplacements": []},
-                                        "descriptionKeyAddon": {"_": "MessageLocalizedWildcardCommand", "baseKey": "", "baseKeyType": {"_": "ReplacementTypeModule", "typeValue": 5}, "wildCardReplacements": []},
-                                        "toolTipKey": {"_": "MessageLocalizedWildcardCommand", "baseKey": "ttip_killscreen_basic_repair", "baseKeyType": {"_": "ReplacementTypeModule", "typeValue": 5}, "wildCardReplacements": []},
-                                        "buttonKey": {"_": "MessageLocalizedWildcardCommand", "baseKey": "btn_killscreen_repair_for_free", "baseKeyType": {"_": "ReplacementTypeModule", "typeValue": 5}, "wildCardReplacements": []},
-                                    }],
+                                    "options": options.clone(),
                                 }),
                             ));
                             if tx2.send(game2.encode_msgs(msgs)).is_err() {

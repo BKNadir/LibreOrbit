@@ -38,6 +38,10 @@ pub enum SessionMsg {
         killer_name: String,
         /// `DestructionTypeModule.cause`: 0 a player, 1 an alien, 2 radiation, 4 anything else.
         cause: i32,
+        /// Where the ship died (the in-place repair and the nearest portal).
+        pos: Pos,
+        /// The map's portals (the repair-at-the-portal option and its respawn point).
+        portals: Vec<Pos>,
     },
     /// The ship's values after an alien's hit; the session writes them to the profile.
     Damaged {
@@ -221,6 +225,15 @@ pub enum MapCmd {
     },
     Repair {
         player: PlayerId,
+    },
+    /// The death screen's repair: put the ship back alive at `pos` with these values (the session wrote the
+    /// profile); `protection_sec` is the in-place repair's attack protection.
+    Respawn {
+        player: PlayerId,
+        pos: Pos,
+        hp: i64,
+        shield: i64,
+        protection_sec: f64,
     },
     ReloadShip {
         ship: ShipSnapshot,

@@ -166,6 +166,13 @@ pub async fn run_map(map_id: MapId, clock: Clock, mut rx: mpsc::Receiver<MapCmd>
                     box_sight,
                     box_drop,
                 }) => state.configure(sight, harvest, box_sight, box_drop),
+                Some(MapCmd::Respawn {
+                    player,
+                    pos,
+                    hp,
+                    shield,
+                    protection_sec,
+                }) => state.respawn_player(player, pos, hp, shield, protection_sec, clock.now()),
                 Some(MapCmd::Join { ship, out }) => {
                     state.join(ship, out);
                 }

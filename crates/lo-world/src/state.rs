@@ -577,6 +577,8 @@ impl MapState {
             killer: None,
             killer_name: String::new(),
             cause: 2,
+            pos: ship.pos(_now),
+            portals: self.portals.iter().map(|p| p.at).collect(),
         });
         self.events.push(GameEvent::Died {
             player,
@@ -701,6 +703,8 @@ impl MapState {
             killer,
             killer_name,
             cause,
+            pos: ship.pos(now),
+            portals: self.portals.iter().map(|p| p.at).collect(),
         });
         // `ranks.py`'s reason: radiation, an enemy or anything else.
         let by = match (cause, killer) {
@@ -713,6 +717,39 @@ impl MapState {
         };
         self.events.push(GameEvent::Died { player, by });
         (true, hp, shield)
+    }
+
+    /// Puts a destroyed ship back at `pos` with the death screen's values (`world.kill_screen_repair`).
+    pub fn respawn_player(
+        &mut self,
+        player: PlayerId,
+        pos: Pos,
+        hp: i64,
+        shield: i64,
+        protection_sec: f64,
+        now: f64,
+    ) {
+        let Some(id) = self.by_player.get(&player).copied() else {
+            return;
+        };
+        if let Some(ship) = self.ships.get_mut(&id) {
+            ship.alive = true;
+            ship.hp = hp;
+            ship.shield = shield;
+            ship.mover = Mover::new(pos.x, pos.y);
+            if protection_sec > 0.0 {
+                // the in-place repair's attack protection (`invuln_until`)
+                ship.effects.add(
+                    "immune_until",
+                    protection_sec,
+                    json!(1),
+                    Some("repair"),
+                    now,
+                    Default::default(),
+                );
+            }
+            let _ = ship.out.send(SessionMsg::Damaged { hp, shield });
+        }
     }
 
     /// Repairs a destroyed ship at full values.
@@ -2452,6 +2489,38 @@ mod tests {
     }
 
     #[test]
+    fn the_death_screens_repair_puts_the_ship_back() {
+        let mut s = MapState::new(1);
+        let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
+        s.join(
+            ShipSnapshot {
+                player: PlayerId(7),
+                name: "p".into(),
+                map: 1,
+                pos: Pos::new(100.0, 100.0),
+                speed: 300.0,
+                hp: 100,
+                shield: 50,
+                faction: 0,
+            },
+            tx,
+        );
+        let (died, _, _) = s.hit(PlayerId(7), 1000, 1.0, None, 4);
+        assert!(died);
+        s.respawn_player(PlayerId(7), Pos::new(300.0, 200.0), 10, 0, 10.0, 2.0);
+        let ship = s.ship(PlayerId(7)).expect("the ship");
+        assert!(ship.alive);
+        assert_eq!((ship.hp, ship.shield), (10, 0));
+        assert_eq!(ship.pos(2.0), Pos::new(300.0, 200.0));
+        // The in-place repair's protection: no damage for 10 s.
+        let (died, _, _) = s.hit(PlayerId(7), 50, 3.0, None, 4);
+        assert!(!died);
+        assert_eq!(s.ship(PlayerId(7)).map(|s| s.hp), Some(10));
+        let (died, _, _) = s.hit(PlayerId(7), 50, 20.0, None, 4);
+        assert!(died);
+    }
+
+    #[test]
     fn a_player_death_carries_its_killer_and_cause() {
         let mut s = MapState::new(1);
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
@@ -2490,6 +2559,7 @@ mod tests {
                 killer,
                 killer_name,
                 cause,
+                ..
             } = msg
             {
                 seen = Some((killer, killer_name, cause));
