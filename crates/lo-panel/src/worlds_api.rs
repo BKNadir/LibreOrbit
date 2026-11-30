@@ -702,6 +702,121 @@ pub fn section(layout: &Layout, query: &str) -> Result<Value, String> {
     let section = q("section").unwrap_or_default();
     let file = world_file(layout, &did);
     let data = lo_data::GameData::new(layout.data.clone(), file.clone());
+    if section == "gates" {
+        let g = data.load("gates.json").map_err(|e| e.to_string())?;
+        let base = data.raw("gates.json").map_err(|e| e.to_string())?;
+        let rewards = ["ep", "honor", "uridium", "xenomit", "log_disk", "voucher"];
+        let mut out = Vec::new();
+        for (key, gate) in g["gates"].as_object().into_iter().flatten() {
+            let o = &gate["reward"];
+            let kept = || {
+                let mut m = Map::new();
+                for k in rewards {
+                    if let Some(v) = o.get(k) {
+                        m.insert(k.to_string(), v.clone());
+                    }
+                }
+                Value::Object(m)
+            };
+            let chances: Vec<Value> = o["chance"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|x| {
+                    let item = x.get("item").and_then(Value::as_str).unwrap_or("");
+                    json!({"item": item, "count": x.get("count"),
+                           "probability": x.get("probability").cloned().unwrap_or(json!(0)),
+                           "package": item == "ore_pack"})
+                })
+                .collect();
+            let std = base["gates"].get(key).map(|b| {
+                let br = &b["reward"];
+                let mut m = Map::new();
+                for k in rewards {
+                    if let Some(v) = br.get(k) {
+                        m.insert(k.to_string(), v.clone());
+                    }
+                }
+                json!({"part": b.get("part"), "hp": b.get("hp"), "reward": Value::Object(m)})
+            });
+            let waves: Vec<Value> = gate["waves"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .enumerate()
+                .map(|(n, w)| {
+                    let spawns: Vec<Value> = w["alien_spawns"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .enumerate()
+                        .map(|(i, a)| {
+                            let tip = a.get("type").and_then(Value::as_str).unwrap_or("");
+                            let model = tip.to_string();
+                            let icon = if model.chars().all(|c| c.is_ascii_digit()) {
+                                json!(format!("npc_{model}_icon"))
+                            } else {
+                                Value::Null
+                            };
+                            let permanent =
+                                a.get("permanent").is_some_and(lo_core::settings::truthy);
+                            let fixed = permanent || tip == "player";
+                            let changed_kind = base["gates"].get(key).is_some_and(|b| {
+                                b["waves"]
+                                    .get(n)
+                                    .and_then(|bw| bw["alien_spawns"].as_array())
+                                    .and_then(|l| l.get(i))
+                                    .and_then(|ba| ba.get("type").and_then(Value::as_str))
+                                    .is_some_and(|t| t != tip)
+                            });
+                            let min_value = w["groups"]
+                                .as_array()
+                                .into_iter()
+                                .flatten()
+                                .map(|grp| {
+                                    grp.as_array()
+                                        .into_iter()
+                                        .flatten()
+                                        .filter(|pair| {
+                                            pair.get(0).and_then(Value::as_i64) == Some(i as i64)
+                                        })
+                                        .count()
+                                })
+                                .sum::<usize>();
+                            json!({
+                                "type": tip,
+                                "name": a.get("display_name").or_else(|| a.get("name")),
+                                "count": a.get("count"),
+                                "hp": a.get("hp"),
+                                "changed_kind": changed_kind,
+                                "fixed": fixed,
+                                "shield": a.get("shield"),
+                                "damage": a.get("damage"),
+                                "speed": a.get("speed"),
+                                "permanent": permanent,
+                                "min_value": min_value,
+                                "icon": icon,
+                            })
+                        })
+                        .collect();
+                    json!({"name": w.get("name"), "alien_spawns": spawns})
+                })
+                .collect();
+            out.push(json!({
+                "key": key,
+                "name": gate.get("name"),
+                "part": gate.get("part"),
+                "hp": gate.get("hp"),
+                "changed": Some(gate) != base["gates"].get(key),
+                "reward": kept(),
+                "ammunition": o.get("ammunition").cloned().unwrap_or_else(|| json!({})),
+                "chance": chances,
+                "standard": std,
+                "waves": waves,
+            }));
+        }
+        return Ok(json!({"gates": out}));
+    }
     if section == "quests" {
         let all = all_quests(&data)?;
         let patches = patches(layout, &did);
