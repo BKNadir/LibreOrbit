@@ -294,11 +294,29 @@ pub fn section(layout: &Layout, query: &str) -> Result<Value, String> {
         return Err("World not found.".into());
     }
     let section = q("section").unwrap_or_default();
+    let file = world_file(layout, &did);
+    let data = lo_data::GameData::new(layout.data.clone(), file.clone());
+    if section == "economy" {
+        let levels = data.load("levels.json").map_err(|e| e.to_string())?;
+        let raw_levels = data.raw("levels.json").map_err(|e| e.to_string())?;
+        let ranks = data.load("ranks.json").map_err(|e| e.to_string())?;
+        let raw_ranks = data.raw("ranks.json").map_err(|e| e.to_string())?;
+        let names: Vec<Value> = ranks["ranks"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|r| r.get("name").cloned())
+            .collect();
+        return Ok(json!({
+            "levels": levels["levels"], "levels_default": raw_levels["levels"],
+            "formula": ranks["formula"], "formula_default": raw_ranks["formula"],
+            "thresholds": ranks["thresholds"], "thresholds_default": raw_ranks["thresholds"],
+            "ranks": names,
+        }));
+    }
     if section != "maps" {
         return Err("Unknown section.".into());
     }
-    let file = world_file(layout, &did);
-    let data = lo_data::GameData::new(layout.data.clone(), file.clone());
     let npc = data.load("npc.json").map_err(|e| e.to_string())?;
     let patches = patches(layout, &did);
     let npc_patch: std::collections::HashSet<String> = patches
@@ -359,6 +377,192 @@ pub fn section(layout: &Layout, query: &str) -> Result<Value, String> {
     };
     out.sort_by_key(order);
     Ok(json!({"maps": out}))
+}
+
+fn farthest_corner(gates: &[&lo_game::map_links::Gate]) -> (f64, f64) {
+    let dist = |c: (f64, f64), g: &lo_game::map_links::Gate| {
+        let (x, y) = (
+            g.get("x").and_then(Value::as_f64).unwrap_or(0.0),
+            g.get("y").and_then(Value::as_f64).unwrap_or(0.0),
+        );
+        (c.0 - x).hypot(c.1 - y)
+    };
+    let mut best = lo_game::map_links::CORNERS[0];
+    let mut best_min = -1.0;
+    for c in lo_game::map_links::CORNERS {
+        let m = gates
+            .iter()
+            .map(|g| dist(c, g))
+            .fold(f64::INFINITY, f64::min);
+        let m = if m.is_finite() { m } else { 0.0 };
+        if m > best_min {
+            best_min = m;
+            best = c;
+        }
+    }
+    best
+}
+
+/// `/api/world/map?id=`: the map editor's canvas (size, spawns, portals, station, layout, ores).
+pub fn game_map(layout: &Layout, query: &str) -> Result<Value, String> {
+    let q = |k: &str| {
+        query
+            .split('&')
+            .find_map(|p| p.strip_prefix(&format!("{k}=")))
+            .map(str::to_string)
+    };
+    let did = q("world")
+        .filter(|w| !w.is_empty())
+        .unwrap_or_else(|| STANDARD.to_string());
+    if did != STANDARD && !(valid(&did) && folder(layout).join(format!("{did}.json")).is_file()) {
+        return Err("World not found.".into());
+    }
+    let mid = q("id").unwrap_or_default();
+    let map_id: i64 = mid.parse().map_err(|_| "Map not found.".to_string())?;
+    let file = world_file(layout, &did);
+    let data = lo_data::GameData::new(layout.data.clone(), file.clone());
+    let npc = data.load("npc.json").map_err(|e| e.to_string())?;
+    let Some(m) = npc["maps"].get(&mid) else {
+        return Err("Map not found.".into());
+    };
+    let raw_npc = data.raw("npc.json").map_err(|e| e.to_string())?;
+    let base = raw_npc["maps"]
+        .get(&mid)
+        .cloned()
+        .unwrap_or_else(|| json!({}));
+    let layout_w = data.load("map_layout.json").map_err(|e| e.to_string())?;
+    let layout0_w = data.raw("map_layout.json").map_err(|e| e.to_string())?;
+    let lay = layout_w["maps"]
+        .get(&mid)
+        .cloned()
+        .unwrap_or_else(|| json!({}));
+    let lay0 = layout0_w["maps"]
+        .get(&mid)
+        .cloned()
+        .unwrap_or_else(|| json!({}));
+    let links = lo_game::map_links::MapLinks::load(&data).map_err(|e| e.to_string())?;
+    let (w, h) = links.map_size(map_id);
+    let gs = links.gates(map_id, None);
+    let mut portals = Vec::new();
+    for g in &gs {
+        let key = g.get("key").and_then(Value::as_i64).unwrap_or(0);
+        let p = lay
+            .get("portals")
+            .and_then(|o| o.get(key.to_string()))
+            .and_then(Value::as_array)
+            .cloned();
+        let (x, y) = p
+            .as_ref()
+            .filter(|a| a.len() >= 2)
+            .map(|a| (a[0].clone(), a[1].clone()))
+            .unwrap_or_else(|| (g["x"].clone(), g["y"].clone()));
+        let moved = p.is_some()
+            && p.as_ref()
+                != lay0
+                    .get("portals")
+                    .and_then(|o| o.get(key.to_string()))
+                    .and_then(Value::as_array);
+        let target = g.get("target").and_then(Value::as_i64).unwrap_or(0);
+        portals.push(json!({
+            "key": key, "x": x, "y": y,
+            "target": crate::saves_api::map_name(&crate::saves_api::map_names(layout), target),
+            "company": g.get("only_company").cloned().unwrap_or(Value::Null),
+            "moved": moved,
+        }));
+    }
+    let company_type = lo_game::map_links::STATION_MAPS
+        .iter()
+        .find(|(m, _)| *m == map_id)
+        .map(|(_, t)| *t);
+    let station = company_type.map(|_| {
+        let pos = lo_game::map_links::STATION_POS
+            .iter()
+            .find(|(m, _)| *m == map_id)
+            .map(|(_, p)| (p.0, p.1))
+            .unwrap_or_else(|| farthest_corner(&gs));
+        json!([pos.0, pos.1])
+    });
+    let types = npc["types"].as_object().cloned().unwrap_or_default();
+    let name = crate::saves_api::map_name(&crate::saves_api::map_names(layout), map_id);
+    let npcs: Vec<Value> = m
+        .get("npc")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .map(|g| {
+            let tip = g.get("tip").and_then(Value::as_str).unwrap_or("");
+            let t = types.get(tip).cloned().unwrap_or_else(|| json!({}));
+            let model = t
+                .get("model")
+                .map(|v| match v {
+                    Value::String(s) => s.clone(),
+                    other => other.to_string(),
+                })
+                .unwrap_or_else(|| tip.to_string());
+            let icon = if model.chars().all(|c| c.is_ascii_digit()) {
+                json!(format!("npc_{model}_icon"))
+            } else {
+                Value::Null
+            };
+            let mut row = g.as_object().cloned().unwrap_or_default();
+            row.insert(
+                "name".into(),
+                t.get("name").cloned().unwrap_or_else(|| json!(tip)),
+            );
+            row.insert("icon".into(), icon);
+            row.insert(
+                "aggressive".into(),
+                t.get("aggressive").cloned().unwrap_or(json!(false)),
+            );
+            Value::Object(row)
+        })
+        .collect();
+    let ores_c = data.load("items.json").map_err(|e| e.to_string())?["ores"].clone();
+    let ores_raw = data.raw("items.json").map_err(|e| e.to_string())?["ores"].clone();
+    let klass = links.map_class(map_id);
+    let special = if name != klass {
+        ores_c["maps"].get(&name).cloned()
+    } else {
+        None
+    };
+    let count = special.clone().unwrap_or_else(|| {
+        ores_c["maps"]
+            .get(&klass)
+            .cloned()
+            .unwrap_or_else(|| json!({}))
+    });
+    let obstacles: Vec<Value> = lay
+        .get("obstacles")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|e| {
+            e.as_array()
+                .map(|a| json!(a.iter().skip(1).take(4).cloned().collect::<Vec<_>>()))
+        })
+        .collect();
+    Ok(json!({
+        "id": mid, "name": name, "company": company(&name), "size": [w, h],
+        "npc": npcs,
+        "bonus_boxes": m.get("bonus_boxes").and_then(Value::as_i64).unwrap_or(0),
+        "portals": portals,
+        "station": station,
+        "structure": lay.get("structure").cloned().unwrap_or(Value::Null),
+        "safe": lay.get("safe").cloned().unwrap_or_else(|| json!([])),
+        "lairs": lay.get("lairs").cloned().unwrap_or_else(|| json!({})),
+        "obstacles": obstacles,
+        "layout": lay,
+        "standard": {"npc": base.get("npc").cloned().unwrap_or_else(|| json!([])),
+                     "bonus_boxes": base.get("bonus_boxes").cloned().unwrap_or(json!(0)),
+                     "layout": lay0},
+        "changed": {"npc": m.get("npc").cloned().unwrap_or_else(|| json!([])) != base.get("npc").cloned().unwrap_or_else(|| json!([])),
+                    "bonus_boxes": m.get("bonus_boxes").cloned().unwrap_or(json!(0)) != base.get("bonus_boxes").cloned().unwrap_or(json!(0)),
+                    "layout": lay != lay0},
+        "ore": {"count": count, "special": special.is_some(), "class_name": klass, "name": name,
+                "kinds": ores_c["kinds"], "renew_sec": ores_c["respawn_sec"],
+                "respawn_default": ores_raw["respawn_sec"],
+                "route": build_path(&["ores", "maps", &name])},
+    }))
 }
 
 /// `/api/world/items`: the item picker's list (the client's items plus the currencies).
