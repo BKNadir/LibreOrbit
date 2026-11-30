@@ -986,6 +986,43 @@ impl MapState {
             return;
         }
         let pid = pet.id;
+        self.pet_damage_alien(player, target, damage, pid, now, true);
+    }
+
+    /// Heat Release's blast: every alien within `range` of the P.E.T. takes `damage` (`pet.release_step`).
+    pub fn pet_blast(&mut self, player: PlayerId, range: f64, damage: i64, now: f64) {
+        let Some(owner) = self.by_player.get(&player).copied() else {
+            return;
+        };
+        let Some(pet) = self.pets.get(&owner) else {
+            return;
+        };
+        let (px, py) = pet.mover.pos(now);
+        let pid = pet.id;
+        let targets: Vec<EntityId> = self
+            .aliens
+            .values()
+            .filter(|a| a.hp > 0 && Pos::new(px, py).distance(a.pos(now)) <= range)
+            .map(|a| a.id)
+            .collect();
+        for target in targets {
+            self.pet_damage_alien(player, target, damage, pid, now, false);
+        }
+    }
+
+    /// One P.E.T. hit on an alien (laser or blast): shield absorption, messages (`run`: the laser line) and death.
+    fn pet_damage_alien(
+        &mut self,
+        player: PlayerId,
+        target: EntityId,
+        damage: i64,
+        pid: i64,
+        now: f64,
+        run: bool,
+    ) {
+        let Some(alien) = self.aliens.get(&target) else {
+            return;
+        };
         let (hp, shield, absorb) = (alien.hp, alien.shield, alien.kind.shield_absorb);
         let to_shield = (((damage as f64) * absorb.clamp(0.0, 1.0)).round() as i64).min(shield);
         let shield_left = shield - to_shield;
@@ -999,12 +1036,16 @@ impl MapState {
                 "damage": damage, "skilled": false, "strike": false, "cannonType": 0,
             }),
         };
-        let run = OutPacket {
-            class: "AttackLaserRunCommand",
-            data: json!({"attackerId": pid, "targetId": target.0, "laserColor": 0,
-                         "isDiminishedBySkillShield": false, "skilledLaser": false, "visualType": 0}),
-        };
-        self.send_packets(player, vec![run]);
+        if run {
+            self.send_packets(
+                player,
+                vec![OutPacket {
+                    class: "AttackLaserRunCommand",
+                    data: json!({"attackerId": pid, "targetId": target.0, "laserColor": 0,
+                                 "isDiminishedBySkillShield": false, "skilledLaser": false, "visualType": 0}),
+                }],
+            );
+        }
         if hp_left > 0 {
             if let Some(a) = self.aliens.get_mut(&target) {
                 a.hp = hp_left;
@@ -3065,6 +3106,42 @@ mod tests {
             .move_ship(PlayerId(7), Pos::new(100.0, 0.0), None, 0.0)
             .unwrap();
         assert_eq!(ms, 1000);
+    }
+
+    #[test]
+    fn heat_release_hits_the_aliens_around_the_pet() {
+        let mut s = MapState::new(1);
+        let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
+        s.join(
+            ShipSnapshot {
+                player: PlayerId(7),
+                name: "p".into(),
+                map: 1,
+                pos: Pos::new(1000.0, 1000.0),
+                speed: 300.0,
+                hp: 100,
+                shield: 0,
+                faction: 0,
+            },
+            tx,
+        );
+        let near = EntityId(2);
+        let far = EntityId(3);
+        for (id, x) in [(near, 1020.0), (far, 1600.0)] {
+            s.add_alien(
+                id,
+                AlienKind {
+                    name: "Streuner".into(),
+                    hp: 100,
+                    ..AlienKind::default()
+                },
+                Pos::new(x, 1000.0),
+            );
+        }
+        let _ = s.pet_activate(PlayerId(7), 7001, 300.0, 150.0, 600.0, 100, 100, 0, 0, 1.0);
+        s.pet_blast(PlayerId(7), 200.0, 40, 2.0);
+        assert_eq!(s.alien_hp(near), Some(60));
+        assert_eq!(s.alien_hp(far), Some(100));
     }
 
     #[test]

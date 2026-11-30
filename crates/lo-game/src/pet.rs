@@ -941,6 +941,15 @@ pub fn select_msg(p: &Profile) -> Msg {
     select_msg_opt(p, None)
 }
 
+/// `release_visual`: Heat Release's visual above the P.E.T. (modifier 107).
+pub fn release_visual(p: &Profile, on: bool) -> Msg {
+    (
+        "VisualModifierCommand".to_string(),
+        json!({"userId": uid(p), "modifier": 107, "attribute": 0,
+               "additionalAttribute": "", "count": 0, "activated": on}),
+    )
+}
+
 /// `link_visual`: HP Link's visual above the P.E.T., its attribute the linked ship.
 pub fn link_visual(p: &Profile, on: bool, ship: i64) -> Msg {
     (

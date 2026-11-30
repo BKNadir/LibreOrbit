@@ -294,6 +294,12 @@ pub enum MapCmd {
         range: f64,
         reply: tokio::sync::oneshot::Sender<Option<(f64, f64)>>,
     },
+    /// Heat Release's blast (`pet.release_step`): every alien within `range` of the P.E.T. takes `damage`.
+    PetBlast {
+        player: PlayerId,
+        range: f64,
+        damage: i64,
+    },
     /// HP Link on/off (`pet.link_end`): while linked, hull damage to the ship goes to the P.E.T.
     PetLink {
         player: PlayerId,

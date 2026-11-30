@@ -591,6 +591,17 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   (fenêtre d'Apothéose refermée) ; scénarios réseau verts en série ; fmt/clippy/workspace/release verts. **Reste** :
   Kamikaze, balises, Heat Release, Trade Pod, `stats_msgs` HEAT, hangar.
 
+- [x] **51. P.E.T. — Heat Release (G-HR1)** — `lo-game::pet::release_visual` (modificateur 107). Sélectionner le
+  gear 20 en espace, hors cooldown et avec de la HEAT, ouvre 4 s de relâchement : chaque seconde la HEAT baisse de
+  `heat_sec` (sans délai de refroidissement), le P.E.T. dépense `hp_sec` (jamais sous 1 PV), les aliens dans
+  `range` prennent `damage_per_sec` (`MapCmd::PetBlast`, absorption du bouclier, morts et récompenses comme le tir),
+  avec `PetHitpointsUpdateCommand`/`PetHeatUpdateCommand` ; le relâchement s'arrête à la fin, à HEAT nulle ou quand
+  les PV ne suffisent plus (`end_release` : visuel fermé, retour au gear 2, `PetGearActivationChangeCommand` 20
+  inactive, cooldown 60 s). Un autre gear choisit met fin au relâchement de la même façon. Test `lo-world` (blast
+  autour du P.E.T.). `pet_diff` **675 requêtes, 4 375 valeurs, 0 différence** ; `game_diff login/ready` **380/380,
+  0 différence** ; scénarios réseau verts en série ; fmt/clippy/workspace/release verts. **Reste** : Kamikaze,
+  balises, Trade Pod, `stats_msgs` HEAT, hangar.
+
 ## Vérification contre le client DarkOrbit 1.1.119 (2026-11-29)
 
 Source : vault Obsidian, notes « Données du client … » (client extrait ; `maps-config.xml` et `spacemap-config.xml` de

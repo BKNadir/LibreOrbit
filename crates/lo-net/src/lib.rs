@@ -954,6 +954,9 @@ struct Session {
     pet_link_end: f64,
     /// HP Link's cooldown end (`pet.ready[HP_LINK]`).
     pet_link_ready: f64,
+    /// Heat Release's window and cooldown (`pet.release_end`/`pet.release_ready`).
+    pet_release_end: f64,
+    pet_release_ready: f64,
     /// The P.E.T.'s target while its laser salvo plays (`pet.shooting`).
     pet_shooting: Option<i64>,
     /// The session's Infiltration round and scores (`infiltration.py`).
@@ -1094,6 +1097,8 @@ impl Session {
             pet_rep_state: None,
             pet_link_end: 0.0,
             pet_link_ready: 0.0,
+            pet_release_end: 0.0,
+            pet_release_ready: 0.0,
             pet_shooting: None,
             infiltration,
             jump: None,
@@ -1587,6 +1592,95 @@ impl Session {
         // the level-up sends the gauge and the HP (HEAT's HP bonus).
         if now >= self.pet_next_second {
             self.pet_next_second = now + 1.0;
+            // G-HR1's second (`pet.release_step`): HEAT drops, the P.E.T. spends HP, aliens in range take damage.
+            if self.pet_release_end > 0.0 {
+                if now >= self.pet_release_end {
+                    self.pet_release_end = 0.0;
+                    let msgs = {
+                        let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                        let cooldown =
+                            lo_game::pet::gear_value(&self.game.items, &mut p, 20, "cooldown_sec");
+                        self.pet_release_ready = now + cooldown;
+                        p.d["pet"]["gear"] = json!(2);
+                        p.mark_dirty();
+                        vec![
+                            lo_game::pet::release_visual(&p, false),
+                            lo_game::pet::select_msg(&p),
+                            (
+                                "PetGearActivationChangeCommand".to_string(),
+                                json!({"gearType": {"_": "PetGearTypeModule", "typeValue": 20},
+                                       "active": false}),
+                            ),
+                        ]
+                    };
+                    let _ = self.write(self.game.encode_msgs(msgs));
+                } else {
+                    let (msgs, blast) = {
+                        let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                        let items = &self.game.items;
+                        let heat_sec = lo_game::pet::gear_value(items, &mut p, 20, "heat_sec");
+                        lo_game::pet::add_heat(items, &mut p, now, -heat_sec);
+                        let hp_sec = lo_game::pet::gear_value(items, &mut p, 20, "hp_sec");
+                        let max_hp = lo_game::pet::hp_max_now(items, &mut p, now) as f64;
+                        let hp = (lo_game::pet::hp_now(&p) - hp_sec).max(1.0).min(max_hp);
+                        p.d["pet"]["hp"] = json!(hp as i64);
+                        p.mark_dirty();
+                        let msgs = vec![
+                            lo_game::pet::hp_msg(items, &mut p, now),
+                            lo_game::pet::heat_msg(items, &mut p, now),
+                        ];
+                        let blast = (
+                            lo_game::pet::gear_value(items, &mut p, 20, "range"),
+                            lo_game::pet::gear_value(items, &mut p, 20, "damage_per_sec"),
+                        );
+                        (msgs, blast)
+                    };
+                    let _ = self.write(self.game.encode_msgs(msgs));
+                    if blast.0 > 0.0 {
+                        if let Some(link) = &self.map {
+                            let _ = link.handle.try_send(lo_world::MapCmd::PetBlast {
+                                player: link.player,
+                                range: blast.0,
+                                damage: blast.1 as i64,
+                            });
+                        }
+                    }
+                    self.pet_last_fight = now;
+                    let heat = {
+                        let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                        (lo_game::pet::heat_now(&p), lo_game::pet::hp_now(&p))
+                    };
+                    let hp_sec = {
+                        let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                        lo_game::pet::gear_value(&self.game.items, &mut p, 20, "hp_sec")
+                    };
+                    if heat.0 <= 0.0 || heat.1 <= hp_sec {
+                        self.pet_release_end = 0.0;
+                        let msgs = {
+                            let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                            let cooldown = lo_game::pet::gear_value(
+                                &self.game.items,
+                                &mut p,
+                                20,
+                                "cooldown_sec",
+                            );
+                            self.pet_release_ready = now + cooldown;
+                            p.d["pet"]["gear"] = json!(2);
+                            p.mark_dirty();
+                            vec![
+                                lo_game::pet::release_visual(&p, false),
+                                lo_game::pet::select_msg(&p),
+                                (
+                                    "PetGearActivationChangeCommand".to_string(),
+                                    json!({"gearType": {"_": "PetGearTypeModule", "typeValue": 20},
+                                           "active": false}),
+                                ),
+                            ]
+                        };
+                        let _ = self.write(self.game.encode_msgs(msgs));
+                    }
+                }
+            }
             // the locator gears: the arrow to the chosen target, and their lists refreshed every 5 s
             let gear_now = {
                 let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
@@ -5057,6 +5151,22 @@ impl Session {
                         let current = p.d["pet"].get("gear").and_then(Value::as_i64).unwrap_or(2);
                         let chosen = self.pet_locate.get(&current).copied();
                         msgs.push(lo_game::pet::select_msg_opt(&p, chosen));
+                        // another gear selected: Heat Release ends early (`pet.end_release`)
+                        if self.pet_release_end > 0.0 && t != 20 {
+                            self.pet_release_end = 0.0;
+                            let cooldown =
+                                lo_game::pet::gear_value(items, &mut p, 20, "cooldown_sec");
+                            self.pet_release_ready = lo_core::pytime::now() + cooldown;
+                            p.d["pet"]["gear"] = json!(2);
+                            p.mark_dirty();
+                            msgs.push(lo_game::pet::release_visual(&p, false));
+                            msgs.push(lo_game::pet::select_msg(&p));
+                            msgs.push((
+                                "PetGearActivationChangeCommand".to_string(),
+                                json!({"gearType": {"_": "PetGearTypeModule", "typeValue": 20},
+                                       "active": false}),
+                            ));
+                        }
                         // G-HPL1 selected in space: the link starts and its visual opens
                         if t == 16
                             && usable.contains(&t)
@@ -5067,6 +5177,18 @@ impl Session {
                                 lo_game::pet::gear_value(items, &mut p, 16, "duration_sec");
                             self.pet_link_end = lo_core::pytime::now() + duration;
                             msgs.push(lo_game::pet::link_visual(&p, true, ship));
+                        }
+                        // G-HR1 selected in space with heat and off cooldown: the release starts
+                        if t == 20
+                            && usable.contains(&t)
+                            && self.pet_release_end == 0.0
+                            && lo_core::pytime::now() >= self.pet_release_ready
+                            && lo_game::pet::heat_now(&p) > 0.0
+                        {
+                            let duration =
+                                lo_game::pet::gear_value(items, &mut p, 20, "duration_sec");
+                            self.pet_release_end = lo_core::pytime::now() + duration;
+                            msgs.push(lo_game::pet::release_visual(&p, true));
                         }
                         msgs
                     };
