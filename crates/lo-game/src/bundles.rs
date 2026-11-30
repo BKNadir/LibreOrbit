@@ -257,6 +257,11 @@ fn faction(p: &Profile) -> Option<i64> {
     p.d["pilot"].get("factionId").and_then(Value::as_i64)
 }
 
+/// `@gemi` alone (`Profile.generate('@gemi')`): the ship reload after a repair (`world.reload_msgs`).
+pub fn gemi(w: &World, p: &mut Profile) -> Option<Msg> {
+    generate(w, p, "@gemi", None)
+}
+
 /// A login marker (`Profile.generate`) -> (message name, fields).
 fn generate(w: &World, p: &mut Profile, marker: &str, station: Option<Station>) -> Option<Msg> {
     // the session's window hooks (game.py): no match and no urgent quest on this server

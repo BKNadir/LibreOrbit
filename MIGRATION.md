@@ -338,8 +338,8 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   position et la coque écrites, la carte ranime le vaisseau (`MapCmd::Respawn`). Tests `lo-world` (renaissance,
   position, protection) ; `game_diff login/ready` **380/380, 0 différence**, scénarios réseau verts en série,
   fmt/clippy/workspace/release verts. La protection sur place envoie son visuel (33), se ferme à l'expiration et
-  se lève au premier tir (`end_invuln(force=True)`, journal `attack protection ended`). **Reste** : le
-  rechargement complet du client après renaissance (`reload_msgs`), PvP, `XCP`.
+  se lève au premier tir (`end_invuln(force=True)`, journal `attack protection ended`). Le rechargement après
+  renaissance est porté (entrée 29). **Reste** : PvP, `XCP`.
 
 - [x] **25. P.E.T. — lancement, arrêt et suivi en espace** — `lo-game::pet` expose les valeurs dérivées du profil
   (`uid`, `level`, `name`, `fuel`, `hp`/`shield` courants, `hp_max` avec les G-HP1 et l'AI-HP, `shield_max` avec
@@ -390,6 +390,14 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   login/ready` **380/380, 0 différence** ; scénarios réseau verts en série ; fmt/clippy/workspace/release verts.
   **Reste** : les autres sources d'EP (quêtes, boutique, boîtes) à brancher sur `gain_xp`, collecte, combat, effets
   des gears, réparation/relance, hangar.
+
+- [x] **29. Mort — rechargement du client après renaissance** — `lo-game::bundles::gemi` expose `@gemi` seul
+  (`ShipInitializationCommand` avec les valeurs et la position du profil) et la réparation au portail ou sur place
+  envoie `world.reload_msgs` : `@gemi` puis les `AssetCreateCommand` de la carte (`templates.world_msgs`), et
+  repasse `map_pending`/`map_ready` pour que le `ReadyRequest` du client reconstruise le bundle de préparation et
+  que la carte se réannonce (`world.resend`). Non vérifié avec un vrai client dans cet environnement ; la séquence
+  suit `world.reload_msgs` et le `ReadyRequest` de `game.py`. `game_diff login/ready` **380/380, 0 différence**,
+  scénarios réseau verts en série, fmt/clippy/workspace/release verts.
 
 ## Vérification contre le client DarkOrbit 1.1.119 (2026-11-29)
 

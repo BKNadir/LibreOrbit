@@ -5338,6 +5338,37 @@ impl Session {
                     self.game
                         .log(&format!("   repair coupon used (left {})", vouchers - 1));
                 }
+                // `world.reload_msgs`: `@gemi` and the map's objects; the client's `ReadyRequest` then rebuilds
+                // the ready bundle and the map announces itself again (`world.resend`).
+                let seed = self
+                    .game
+                    .templates
+                    .entry
+                    .get("seed")
+                    .cloned()
+                    .unwrap_or(Value::Null);
+                let reload = {
+                    let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let w = self.game.world(&seed, now);
+                    let mut msgs = Vec::new();
+                    if let Some(g) = bundles::gemi(&w, &mut p) {
+                        msgs.push(g);
+                    }
+                    for (name, a) in
+                        self.game
+                            .templates
+                            .world_msgs(&self.game.links, map_id, "entry", None)
+                    {
+                        if name == "AssetCreateCommand" {
+                            msgs.push((name, a));
+                        }
+                    }
+                    msgs
+                };
+                self.map_ready
+                    .store(false, std::sync::atomic::Ordering::SeqCst);
+                self.map_pending = true;
+                self.write(self.game.encode_msgs(reload))?;
                 Ok(())
             }
             "JumpRequest" => {
