@@ -38,6 +38,8 @@ pub struct Shop {
     world_shop: Map<String, Value>,
     /// The recorded hangar inventory item (`item_tpl`).
     item_tpl: Option<Value>,
+    /// lootId -> the itemId in the recording (`tpl_ids`).
+    tpl_ids: HashMap<String, i64>,
     /// The recorded hangar list message (`ships_tpl`).
     ships_tpl: Option<Value>,
     /// The recorded hangar equipment message (`equip_tpl`).
@@ -86,6 +88,7 @@ impl Shop {
         let prices = data.raw("prices.json").unwrap_or(Value::Null);
         let world = data.load("shop").unwrap_or(Value::Null);
         let mut item_tpl = None;
+        let mut tpl_ids: HashMap<String, i64> = HashMap::new();
         let mut ships_tpl = None;
         let mut equip_tpl = None;
         let mut detail_tpl = None;
@@ -105,6 +108,12 @@ impl Shop {
                     for it in pack["items"].as_array().into_iter().flatten() {
                         if item_tpl.is_none() {
                             item_tpl = Some(it.clone());
+                        }
+                        if let (Some(loot), Some(id)) = (
+                            it.get("lootId").and_then(Value::as_str),
+                            it.get("itemid").and_then(Value::as_i64),
+                        ) {
+                            tpl_ids.entry(loot.to_string()).or_insert(id);
                         }
                     }
                 }
@@ -222,6 +231,7 @@ impl Shop {
             credit,
             world_shop,
             item_tpl,
+            tpl_ids,
             ships_tpl,
             equip_tpl,
             detail_tpl,
@@ -243,6 +253,9 @@ impl Shop {
     pub fn item_id(&self, p: &Profile, loot: &str) -> i64 {
         if let Some(id) = p.d.get("item_id").and_then(|m| m.get(loot)).and_then(num) {
             return id as i64;
+        }
+        if let Some(id) = self.tpl_ids.get(loot) {
+            return *id;
         }
         900_000_000 + (crc32fast::hash(loot.as_bytes()) as i64 % 90_000_000)
     }
@@ -1314,6 +1327,7 @@ impl Shop {
             || PASS_ITEMS.contains(&loot)
             || EVENT_ITEMS.contains(&loot)
             || NEW_RESOURCES.contains(&loot)
+            || loot.starts_with("captain_")
             || loot.starts_with("resource_collectable_energy-")
             || (self.assembly_ingredients.contains(loot) && loot.starts_with("resource_"))
             || rs_sources(items).contains(loot)

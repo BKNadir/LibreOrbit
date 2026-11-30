@@ -18,7 +18,7 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   remplacer les accès directs aux JSON.
   *Fait* : `GameData`/`World` déplacés de `lo-core` vers `lo-data`, tous les imports mis à jour ; `lo-core` expose
   `Clock`, `Rng` (mêmes tirages que `random`), `GameEvent` et les ids (`MapId`, `PlayerId`, `EntityId`, `SaveId`).
-  `ship_module_diff` 0 différence ; `inventory_diff` conserve un écart préexistant (voir « Écarts connus »).
+  `ship_module_diff` 0 différence ; `inventory_diff` est passé à 0 le 30-11 (voir « Écarts connus »).
 - [x] **3. Profil et persistance** — `Profile` + `SaveStore` (`JsonFileStore`), avec `integrity` et journal
   d'interventions présents dès maintenant.
   *Fait* : trait `SaveStore` (`load`/`save`/`append_log`/`log`) et `JsonFileStore` sur `save/slots/<slot>/profile.json`
@@ -304,26 +304,7 @@ complet, bots.
   privilèges (`net.ipv4.ip_unprivileged_port_start`) ; le message est « port 80 did not open ». À relancer sur une machine
   où le port 80 est autorisé.
 
-- `inventory_diff` — 356 différences sur 841 requêtes, diagnostiquées le 30-11 : les profils synthétiques du test
-  n'ont ni `ships`, ni `configs`, ni `next_id` ; `player_profile.Profile.__init__` les crée (vaisseaux avec les
-  `ship_ids` du modèle, configs issues de `equipment` avec de nouveaux ids, `next_id` à `max(items, 99000000)+1`,
-  drones/upgrades/quêtes), alors que `Profile::from_value` (Rust) les laisse absents. Les ids d'objets/vaisseaux et
-  l'ordre de la boutique divergent ensuite. Correctif à faire : porter l'initialisation de `Profile.__init__` dans
-  `lo-save` et l'utiliser dans les exemples de comparaison. (`shop_list` garde aussi l'écart d'évolution de `shop.py`
-  signalé plus bas.)
-- `calendar_diff` — corrigé le 30-11 : `period_in` et `_on` n'appliquaient pas la condition `is_active` de `counts_as`,
-  si bien que `spaceball` héritait de la période de `spacecup` même supprimé par un conflit. Après la correction,
-  `--quick` est à **0** sur `standard` (10 114 285 valeurs), `panel choices` (11 969 845), `world + panel + passes`
-  (12 069 375), `forced conflicts + passes` (10 597 524), `--event all` (15 364 047) et `--event none` (10 371 458) ;
-  le scénario `passes` (avec `forced` et `world`) est ensuite passé à **0** : 32 825 855 valeurs comparées. Tous les
-  scénarios de `calendar_diff --quick` sont donc à 0.
-- `profile_diff` — corrigé le 30-11 : `quests.force_runs` manquait (le calcul de période d'une quête répétable ne
-  maintenait pas l'état des quêtes forcées), `rank.ay` était écrasé au lieu de garder le mois le plus récent
-  (`max(prev, mois)`) et le paiement mensuel se déclenchait aussi quand le mois enregistré était dans le futur
-  (`prev < mois` requis). **60 cas, 3 486 011 valeurs, 0 différence.** `settings_diff` (1 278 600 valeurs), `map_diff`
-  (411 660), `ship_module_diff`, `pet_diff`, `calendar_diff --quick`, `panel_diff` (165 étapes), `game_diff` (pas
-  `version,keepalive,version` : 0 différence) et `protocol_diff` (encode/décode, graine : OK) restent à 0.
-- `game_diff shoplists` — la catégorie `extras` diffère sur les produits d'apparition d'événement (`captain_captain-generic`
-  présent dans le fork, deux entrées de plus, `isActiveEventItem`/prix décalés). Le code de la boutique n'a pas été
-  touché par `check_gates` ; l'écart dépend des apparitions d'événement de la période et sera traité avec
-  `event_appearances`/`nova` dans le module de la boutique. `hangar` et les autres catégories restent à 0.
+- `inventory_diff` — corrigé le 30-11 : les itemIds venaient de la boutique enregistrée (`tpl_ids` lootId -> itemId du
+  `HangarShipsCommand`), que `shop.rs` n'utilisait pas, et `contents()` n'acceptait pas les produits `captain_` (N.O.V.A.),
+  si bien que la liste `extras` remplaçait les captains par des ressources. **841 requêtes, 29 807 valeurs, 0 différence.**
+  L'écart `game_diff shoplists` sur `captain_captain-generic` est levé par la même correction.
