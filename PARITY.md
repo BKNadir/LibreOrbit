@@ -722,7 +722,7 @@ CORS `OPTIONS`, journal `http.log` / `unknown.log`.
 ## 4. Panneau — API HTTP (`server/panel/panel.py`)
 
 148 points d'accès. Le panneau Rust (`lo-panel`) sert le front local, `/api/ping` et les
-réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, `/api/calendar`, `/api/events`, `/api/status`, `/api/backups*`, `/api/ports`, `/api/worlds*` (dont sections `maps`/`alien_spawns`/`auction`/`boxes`/`economy`/`events`/`quests`, quête et carte de l'éditeur), comparés par `tools/panel_diff` : 71 étapes,
+réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, `/api/calendar`, `/api/events`, `/api/status`, `/api/backups*`, `/api/ports`, `/api/worlds*` (dont sections `maps`/`alien_spawns`/`auction`/`boxes`/`economy`/`events`/`quests`, quête, carte et écritures de l'éditeur), comparés par `tools/panel_diff` : 80 étapes,
 0 différence) ; le reste
 répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 `frontend/openorbit/` (versionné).
@@ -859,10 +859,10 @@ répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 - [ ] `/api/update/install`
 - [x] `/api/world` — résumé d'un monde (standard avec les patches du brouillon, ou monde personnalisé : nom, description, couverture, changements par section, utilisateurs) ; `tools/panel_diff`
 - [ ] `/api/world/code`
-- [ ] `/api/world/copy`
-- [ ] `/api/world/create`
-- [ ] `/api/world/delete`
-- [ ] `/api/world/discard_draft`
+- [x] `/api/world/copy` — copie d'un monde (ou nouveau monde vide pour le standard), statut calculé avant la création comme le fork ; `tools/panel_diff`
+- [x] `/api/world/create` — nouveau monde (vide, copie d'un monde ou du brouillon standard ; couverture validée ; brouillon supprimé ; sauvegarde par défaut) ; `tools/panel_diff` (80 étapes, 0 différence)
+- [x] `/api/world/delete` — monde vers `save/worlds/_trash/`, les sauvegardes qui l'utilisaient repassent au standard ; `tools/panel_diff`
+- [x] `/api/world/discard_draft` — suppression du brouillon du monde standard ; `tools/panel_diff`
 - [ ] `/api/world/export`
 - [ ] `/api/world/import`
 - [x] `/api/world/items` — liste de choix d'objets : objets du client (`client_items.json`) et monnaies, triés ; `tools/panel_diff` (51 étapes, 0 différence)
@@ -872,8 +872,8 @@ répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 - [ ] `/api/world/quest`
 - [ ] `/api/world/section`
 - [ ] `/api/world/server_restart`
-- [ ] `/api/world/undo`
-- [ ] `/api/world/update`
+- [x] `/api/world/undo` — annulation d'un changement (fichier + route) ou d'une section entière, élagage des apparitions ; `tools/panel_diff`
+- [x] `/api/world/update` — nom, description et couverture d'un monde (le monde standard est refusé) ; `tools/panel_diff`
 - [x] `/api/worlds` — liste des mondes (standard en tête, mondes personnalisés par date), couvertures, sauvegardes et leur monde, sessions utilisatrices ; `tools/panel_diff` (49 étapes, 0 différence)
 
 ## 5. Tchat (`chat.py`)

@@ -86,6 +86,15 @@ STEPS = [
     ("GET", "/api/world?world=standard", None),
     ("GET", "/api/world?world=missing", None),
     ("GET", "/api/world/items", None),
+    ("POST", "/api/world/create", {"name": "Test world", "description": "d", "cover": "ice"}),
+    ("GET", "/api/world?world=test_world", None),
+    ("POST", "/api/world/update", {"id": "test_world", "name": "Test world 2", "cover": "ice"}),
+    ("POST", "/api/world/copy", {"id": "test_world", "name": "Test copy"}),
+    ("GET", "/api/worlds", None),
+    ("POST", "/api/world/discard_draft", {}),
+    ("POST", "/api/world/undo", {"world": "standard", "section": "maps"}),
+    ("POST", "/api/world/delete", {"id": "test_world"}),
+    ("GET", "/api/worlds", None),
     ("GET", "/api/world/section?section=maps", None),
     ("GET", "/api/world/section?world=standard&section=maps", None),
     ("GET", "/api/world/section?section=economy", None),
@@ -168,7 +177,7 @@ def normalize(path, r):
     if isinstance(r, dict) and isinstance(r.get("file"), str):
         r["file"] = re.sub(r"_\d{8}_\d{6}$", "_<time>", r["file"])
     def scrub_backup_name(x, key=None):
-        if key in ("time", "created", "last_save", "save_created", "last_played") and isinstance(x, str):
+        if key in ("time", "created", "update", "last_save", "save_created", "last_played") and isinstance(x, str):
             return "<time>"
         if isinstance(x, str):
             return re.sub(r"(auto|manual|before)_\d{8}_\d{6}(_\d+)?\.json",
@@ -203,6 +212,10 @@ def normalize(path, r):
             return "<time>"
         return x
 
+    # Worlds with the same update second are ordered by the file system in OpenOrbit: sort them by id.
+    if isinstance(r, dict) and isinstance(r.get("entries"), list) and any(
+            isinstance(e, dict) and "cover" in e for e in r["entries"]):
+        r["entries"].sort(key=lambda e: e.get("id", ""))
     r = scrub(r)
     if not isinstance(r, dict):
         return r

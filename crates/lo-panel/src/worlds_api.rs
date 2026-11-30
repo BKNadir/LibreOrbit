@@ -208,6 +208,344 @@ pub fn worlds(layout: &Layout) -> Value {
            "server_world": Value::Null, "saves": saves})
 }
 
+fn clean_name(name: &str) -> Result<String, String> {
+    let n: String = name
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .chars()
+        .take(40)
+        .collect();
+    if n.is_empty() {
+        return Err("Give the world a name.".into());
+    }
+    Ok(n)
+}
+
+/// `_new_id`: a folder id from the name, avoiding `standard`.
+fn new_world_id(layout: &Layout, name: &str) -> String {
+    let tr: Vec<char> = "çğıöşüâîûÇĞİÖŞÜ".chars().collect();
+    let to: Vec<char> = "cgiosuaiuCGIOSU".chars().collect();
+    let mut k: String = name
+        .chars()
+        .map(|c| tr.iter().position(|x| *x == c).map(|i| to[i]).unwrap_or(c))
+        .collect::<String>()
+        .to_lowercase()
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
+        .collect();
+    while k.contains("__") {
+        k = k.replace("__", "_");
+    }
+    let k = k.trim_matches('_').chars().take(30).collect::<String>();
+    let k = if k.is_empty() || k == STANDARD {
+        "world".to_string()
+    } else {
+        k
+    };
+    let mut did = k.clone();
+    let mut n = 2;
+    while folder(layout).join(format!("{did}.json")).exists() {
+        let head: String = k.chars().take(27).collect();
+        did = format!("{head}_{n}");
+        n += 1;
+    }
+    did
+}
+
+fn now_text() -> String {
+    crate::saves_api::now_text_public()
+}
+
+fn read_world(layout: &Layout, did: &str) -> Result<Map<String, Value>, String> {
+    if did == STANDARD {
+        let mut d = read_file(&folder(layout).join("_draft.json")).unwrap_or_default();
+        d.insert("id".into(), json!(STANDARD));
+        return Ok(d);
+    }
+    read_file(&folder(layout).join(format!("{did}.json")))
+        .ok_or_else(|| "World not found.".to_string())
+}
+
+fn write_world(layout: &Layout, did: &str, d: &Map<String, Value>) {
+    let path = if did == STANDARD {
+        folder(layout).join("_draft.json")
+    } else {
+        folder(layout).join(format!("{did}.json"))
+    };
+    let mut out = d.clone();
+    out.remove("id");
+    out.remove("standard");
+    if did != STANDARD {
+        out.insert("update".into(), json!(now_text()));
+    }
+    out.insert("version".into(), json!(1));
+    let _ = std::fs::create_dir_all(folder(layout));
+    let _ = std::fs::write(
+        &path,
+        serde_json::to_string(&Value::Object(out)).unwrap_or_default(),
+    );
+}
+
+/// `_prune_spawns`: spawn rows of alien types the world no longer has.
+fn prune_spawns(layout: &Layout, patches: &mut Map<String, Value>) {
+    let raw = std::fs::read_to_string(layout.data.join("npc.json"))
+        .ok()
+        .and_then(|s| serde_json::from_str::<Value>(&s).ok())
+        .and_then(|v| v.get("types").and_then(Value::as_object).cloned())
+        .unwrap_or_default();
+    let mut types: std::collections::HashSet<String> = raw.keys().cloned().collect();
+    let Some(npc) = patches.get_mut("npc.json").and_then(Value::as_object_mut) else {
+        return;
+    };
+    for (y, v) in npc.iter() {
+        let parts: Vec<&str> = y.trim_start_matches('/').split('/').collect();
+        if parts.len() == 2 && parts[0] == "types" {
+            let delete = v.as_object().is_some_and(|o| o.contains_key("$delete"));
+            if delete {
+                types.remove(parts[1]);
+            } else {
+                types.insert(parts[1].to_string());
+            }
+        }
+    }
+    for (y, v) in npc.iter_mut() {
+        let parts: Vec<&str> = y.trim_start_matches('/').split('/').collect();
+        if parts.len() == 3
+            && parts[0] == "maps"
+            && parts[2] == "npc"
+            && let Some(list) = v.as_array_mut()
+        {
+            list.retain(|g| {
+                g.get("tip")
+                    .and_then(Value::as_str)
+                    .is_some_and(|t| types.contains(t))
+            });
+        }
+    }
+}
+
+fn save_patches(layout: &Layout, did: &str, patches: Map<String, Value>) {
+    let mut d = read_world(layout, did).unwrap_or_default();
+    let mut p = patches;
+    prune_spawns(layout, &mut p);
+    if p.is_empty() {
+        d.remove("patches");
+    } else {
+        d.insert("patches".into(), Value::Object(p));
+    }
+    write_world(layout, did, &d);
+}
+
+fn set_meta_world(layout: &Layout, sid: &str, did: Option<&str>) {
+    let meta = layout.slot_dir(sid).join("slot.json");
+    let mut m = read_file(&meta).unwrap_or_default();
+    m.insert("world".into(), did.map_or(Value::Null, |d| json!(d)));
+    let _ = std::fs::write(
+        &meta,
+        serde_json::to_string(&Value::Object(m)).unwrap_or_default(),
+    );
+}
+
+/// `/api/world/create`.
+pub fn create_world(layout: &Layout, body: &Value) -> Result<Value, String> {
+    let name = clean_name(body.get("name").and_then(Value::as_str).unwrap_or(""))?;
+    let mut world_patches = Map::new();
+    let from_draft = body
+        .get("from_draft")
+        .is_some_and(lo_core::settings::truthy);
+    if from_draft {
+        world_patches = patches(layout, STANDARD);
+    } else if let Some(src) = body.get("source").and_then(Value::as_str)
+        && src != STANDARD
+        && valid(src)
+        && folder(layout).join(format!("{src}.json")).is_file()
+    {
+        world_patches = patches(layout, src);
+    }
+    let did = new_world_id(layout, &name);
+    let cover = body
+        .get("cover")
+        .and_then(Value::as_str)
+        .filter(|c| COVERS[1..].contains(c))
+        .unwrap_or("nebula");
+    let d = json!({
+        "name": name,
+        "description": body.get("description").and_then(Value::as_str).unwrap_or("")
+            .chars().take(240).collect::<String>(),
+        "cover": cover,
+        "created": now_text(),
+        "patches": world_patches,
+    });
+    write_world(layout, &did, d.as_object().expect("world"));
+    if from_draft {
+        let _ = std::fs::remove_file(folder(layout).join("_draft.json"));
+    }
+    if let Some(rec) = body.get("record").and_then(Value::as_str)
+        && crate::saves_api::slots(layout).iter().any(|s| s == rec)
+    {
+        set_meta_world(layout, rec, Some(&did));
+    }
+    let mut out = worlds(layout);
+    if let Some(m) = out.as_object_mut() {
+        m.insert("new".into(), json!(did));
+    }
+    Ok(out)
+}
+
+/// `/api/world/update`.
+pub fn update_world(layout: &Layout, body: &Value) -> Result<Value, String> {
+    let did = body.get("id").and_then(Value::as_str).unwrap_or("");
+    if did == STANDARD {
+        return Err("The standard world can't be changed.".into());
+    }
+    let mut d = read_world(layout, did)?;
+    if let Some(name) = body.get("name").and_then(Value::as_str) {
+        d.insert("name".into(), json!(clean_name(name)?));
+    }
+    if let Some(desc) = body.get("description").and_then(Value::as_str) {
+        d.insert(
+            "description".into(),
+            json!(desc.chars().take(240).collect::<String>()),
+        );
+    }
+    if let Some(cover) = body.get("cover").and_then(Value::as_str)
+        && COVERS[1..].contains(&cover)
+    {
+        d.insert("cover".into(), json!(cover));
+    }
+    write_world(layout, did, &d);
+    Ok(worlds(layout))
+}
+
+/// `/api/world/delete`: to `save/worlds/_trash/`, and the saves using it go back to standard.
+pub fn delete_world(layout: &Layout, body: &Value) -> Result<Value, String> {
+    let did = body.get("id").and_then(Value::as_str).unwrap_or("");
+    if did == STANDARD {
+        return Err("The standard world can't be deleted.".into());
+    }
+    if !valid(did) || !folder(layout).join(format!("{did}.json")).is_file() {
+        return Err("World not found.".into());
+    }
+    let trash = folder(layout).join("_trash");
+    let _ = std::fs::create_dir_all(&trash);
+    let stamp = lo_core::pytime::localtime(
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs() as i64)
+            .unwrap_or(0),
+    )
+    .map(|t| t.at.format("%Y%m%d%H%M%S").to_string())
+    .unwrap_or_default();
+    let _ = std::fs::rename(
+        folder(layout).join(format!("{did}.json")),
+        trash.join(format!("{did}_{stamp}.json")),
+    );
+    for s in crate::saves_api::slots(layout) {
+        if crate::saves_api::world_of(layout, &s) == did {
+            set_meta_world(layout, &s, None);
+        }
+    }
+    Ok(worlds(layout))
+}
+
+/// `/api/world/copy`.
+pub fn copy_world(layout: &Layout, body: &Value) -> Result<Value, String> {
+    let did = body.get("id").and_then(Value::as_str).unwrap_or("");
+    let given = body
+        .get("name")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .trim();
+    let status = worlds(layout);
+    if did == STANDARD {
+        let name = if given.is_empty() { "New world" } else { given };
+        let created = create_world(
+            layout,
+            &json!({"name": name, "description": "", "cover": "nebula"}),
+        )?;
+        let mut out = status;
+        if let Some(m) = out.as_object_mut() {
+            m.insert("new".into(), created["new"].clone());
+        }
+        return Ok(out);
+    }
+    let d = read_world(layout, did)?;
+    let name = if given.is_empty() {
+        format!(
+            "{} (copy)",
+            d.get("name").and_then(Value::as_str).unwrap_or(did)
+        )
+        .chars()
+        .take(40)
+        .collect::<String>()
+    } else {
+        given.to_string()
+    };
+    let created = create_world(
+        layout,
+        &json!({"name": name,
+                "description": d.get("description").cloned().unwrap_or_else(|| json!("")),
+                "cover": d.get("cover").cloned().unwrap_or_else(|| json!("nebula")),
+                "source": did}),
+    )?;
+    let mut out = status;
+    if let Some(m) = out.as_object_mut() {
+        m.insert("new".into(), created["new"].clone());
+    }
+    Ok(out)
+}
+
+/// `/api/world/discard_draft`.
+pub fn discard_draft(layout: &Layout) -> Value {
+    let _ = std::fs::remove_file(folder(layout).join("_draft.json"));
+    worlds(layout)
+}
+
+/// `/api/world/undo`: revert one change or a whole section.
+pub fn undo(layout: &Layout, body: &Value) -> Result<Value, String> {
+    let did = body
+        .get("world")
+        .and_then(Value::as_str)
+        .filter(|w| !w.is_empty())
+        .unwrap_or(STANDARD);
+    if did != STANDARD && !(valid(did) && folder(layout).join(format!("{did}.json")).is_file()) {
+        return Err("World not found.".into());
+    }
+    let file = body.get("file").and_then(Value::as_str);
+    let route = body.get("route").and_then(Value::as_str);
+    let section = body.get("section").and_then(Value::as_str);
+    let mut world_patches = patches(layout, did);
+    let section_of = |f: &str, y: &str| -> Option<&'static str> {
+        SECTIONS
+            .iter()
+            .find(|(_, ps)| ps.iter().any(|(d, p)| *d == f && y.starts_with(p)))
+            .map(|(s, _)| *s)
+    };
+    let files: Vec<String> = world_patches.keys().cloned().collect();
+    for f in files {
+        if let Some(rows) = world_patches.get_mut(&f).and_then(Value::as_object_mut) {
+            let routes: Vec<String> = rows.keys().cloned().collect();
+            for y in routes {
+                let hit = section.is_some_and(|s| section_of(&f, &y) == Some(s))
+                    || (Some(f.as_str()) == file && Some(y.as_str()) == route);
+                if hit {
+                    rows.remove(&y);
+                }
+            }
+        }
+        if world_patches
+            .get(&f)
+            .and_then(Value::as_object)
+            .is_some_and(Map::is_empty)
+        {
+            world_patches.remove(&f);
+        }
+    }
+    save_patches(layout, did, world_patches);
+    world(layout, &format!("world={did}"))
+}
+
 /// `/api/saves/world`: the save's default world (PLAY opens with it; the standard world clears it).
 pub fn set_save_world(layout: &Layout, body: &Value) -> Result<Value, String> {
     let sid = body.get("id").and_then(Value::as_str).unwrap_or("");

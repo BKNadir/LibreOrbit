@@ -73,6 +73,20 @@ fn set_meta(layout: &Layout, slot: &str, values: &[(&str, Value)]) -> Value {
     Value::Object(m)
 }
 
+/// The local timestamp text (used by the world editor's `created`/`update`).
+pub(crate) fn now_text_public() -> String {
+    now_text()
+}
+
+/// A save's world id (the meta 'world', or standard).
+pub(crate) fn world_of(layout: &Layout, slot: &str) -> String {
+    meta(layout, slot)
+        .get("world")
+        .and_then(Value::as_str)
+        .unwrap_or("standard")
+        .to_string()
+}
+
 fn now_text() -> String {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
