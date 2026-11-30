@@ -178,13 +178,24 @@ pub async fn run_map(map_id: MapId, clock: Clock, mut rx: mpsc::Receiver<MapCmd>
                     id,
                     speed,
                     follow,
+                    laser_range,
                     reply,
                 }) => {
-                    if let Some(pos) = state.pet_activate(player, id, speed, follow, clock.now()) {
+                    if let Some(pos) =
+                        state.pet_activate(player, id, speed, follow, laser_range, clock.now())
+                    {
                         let _ = reply.send(pos);
                     }
                 }
                 Some(MapCmd::PetDeactivate { player }) => state.pet_deactivate(player),
+                Some(MapCmd::PetFighting { player, fighting }) => {
+                    state.pet_fighting(player, fighting)
+                }
+                Some(MapCmd::PetAttack {
+                    player,
+                    target,
+                    damage,
+                }) => state.pet_attack(player, target, damage, clock.now()),
                 Some(MapCmd::Respawn {
                     player,
                     pos,

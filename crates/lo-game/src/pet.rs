@@ -893,6 +893,46 @@ pub fn gain_xp(
     (msgs, if leveled { Some(level) } else { None })
 }
 
+/// `laser_damage()`: the P.E.T.'s lasers' total damage (lasers' hit, the level's damage share, the AI-LA/AI-AL
+/// protocols, the ammo multiplier and the damage roll; upgrades, PX01 and the flat extras come later).
+pub fn laser_damage(
+    items: &ItemData,
+    lasers_table: &crate::lasers::Lasers,
+    p: &mut Profile,
+    target: Option<&str>,
+    rng: &mut lo_core::pyrandom::Random,
+    now: f64,
+    cfg: &crate::combat::CombatCfg,
+) -> i64 {
+    let fitted = lasers(items, p, now);
+    let base: f64 = fitted
+        .iter()
+        .map(|l| lasers_table.hit(l, target, false, rng))
+        .sum();
+    if base <= 0.0 {
+        return 0;
+    }
+    let row = level_row(items, level(p));
+    let mut factor = 1.0 + row["damage"].as_f64().unwrap_or(0.0);
+    factor += proto(items, p, "laser");
+    if target.is_some() {
+        factor += proto(items, p, "alien");
+    }
+    let ammo = p.d["selected"]
+        .get("laser")
+        .and_then(Value::as_str)
+        .unwrap_or("");
+    let mult = items
+        .e
+        .get("laser_ammo")
+        .and_then(|a| a.get(ammo))
+        .and_then(|a| a.get("multiplier"))
+        .and_then(Value::as_f64)
+        .unwrap_or(1.0);
+    let roll = rng.uniform(cfg.damage_random.0, cfg.damage_random.1);
+    (base * factor * mult * roll) as i64
+}
+
 /// `lasers()`: the fitted lasers and those in the HEAT slot (from its level on).
 pub fn lasers(items: &ItemData, p: &mut Profile, now: f64) -> Vec<String> {
     let mut out = loadout_loots(items, p, "lasers");
@@ -1145,6 +1185,37 @@ mod tests {
         assert_eq!(name, "PetFuelUpdateCommand");
         assert_eq!(fuel["petFuelNow"], 100000);
         assert_eq!(fuel["petFuelMax"], 100000);
+    }
+
+    #[test]
+    fn a_pet_without_lasers_deals_no_damage() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data");
+        let data = GameData::new(dir.canonicalize().expect("data"), None);
+        let items = ItemData::load(&data).expect("items");
+        let lasers = crate::lasers::Lasers::load(&data).expect("lasers");
+        let mut p = Profile::from_value(
+            "x.json",
+            json!({
+                "pet": {"uid": 7001, "level": 0, "slot": {}, "heat": 0.0, "heat_time": 1000.0},
+                "active_ship": "1",
+                "ships": {"1": {"lootId": "ship_goliath", "active_config": "1",
+                                "pet_config": {"1": {}}}},
+            }),
+        );
+        let mut rng = lo_core::pyrandom::Random::new(1);
+        let cfg = crate::combat::CombatCfg::load(&json!({}), &json!({}));
+        assert_eq!(
+            laser_damage(
+                &items,
+                &lasers,
+                &mut p,
+                Some("Streuner"),
+                &mut rng,
+                1000.0,
+                &cfg
+            ),
+            0
+        );
     }
 
     #[test]

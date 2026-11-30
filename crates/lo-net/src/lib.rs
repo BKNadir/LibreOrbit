@@ -930,6 +930,8 @@ struct Session {
     pet_fuel_sent: i64,
     pet_next_fuel_msg: f64,
     pet_tick_at: f64,
+    /// The P.E.T.'s next shot (`pet.next_shot`).
+    pet_next_shot: f64,
     /// The session's Infiltration round and scores (`infiltration.py`).
     infiltration: Arc<Mutex<infiltration::Infiltration>>,
     /// The portal jump's countdown (`world.jump` -> `jump_done`).
@@ -969,9 +971,11 @@ struct Session {
 }
 
 /// The alien the lasers keep firing at, with the shot computed from the real data.
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 struct AttackTarget {
     id: i64,
+    /// The target's name (the P.E.T.'s lasers use it like the ship's).
+    name: String,
     weapon: lo_world::Weapon,
 }
 
@@ -1053,6 +1057,7 @@ impl Session {
             pet_fuel_sent: 0,
             pet_next_fuel_msg: 0.0,
             pet_tick_at: 0.0,
+            pet_next_shot: 0.0,
             infiltration,
             jump: None,
             deferred_stats: None,
@@ -1541,6 +1546,48 @@ impl Session {
         if !msgs.is_empty() && self.write(self.game.encode_msgs(msgs)).is_err() {
             // the connection is gone; the session closes on its own
         }
+        // `pet.fight`: a fighting gear (`GUARD`/`COMBO_GUARD`) fires at the ship's target with the P.E.T.'s lasers.
+        let (active, gear) = {
+            let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+            (
+                self.pet_active.load(std::sync::atomic::Ordering::SeqCst),
+                p.d["pet"].get("gear").and_then(Value::as_i64).unwrap_or(0),
+            )
+        };
+        if !active || !matches!(gear, 2 | 12) || now < self.pet_next_shot {
+            return;
+        }
+        let Some(target) = self
+            .attack
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+        else {
+            return;
+        };
+        let damage = {
+            let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+            lo_game::pet::laser_damage(
+                &self.game.items,
+                &self.game.lasers,
+                &mut p,
+                Some(&target.name),
+                &mut self.rng,
+                now,
+                &self.game.combat,
+            )
+        };
+        if damage <= 0 {
+            return;
+        }
+        self.pet_next_shot = now + self.game.combat.laser_interval;
+        if let Some(link) = &self.map {
+            let _ = link.handle.try_send(lo_world::MapCmd::PetAttack {
+                player: link.player,
+                target: lo_core::EntityId(target.id.max(0) as u64),
+                damage,
+            });
+        }
     }
 
     /// `player_combat.attack_error`'s checks that need neither clans, groups nor peace zones: the panel's
@@ -1655,6 +1702,7 @@ impl Session {
                 id: uid,
                 speed,
                 follow,
+                laser_range: self.game.combat.laser_range,
                 reply,
             })
             .await
@@ -1663,9 +1711,6 @@ impl Session {
         };
         let (activation, status, gears, select, heat, logline, fuel_now) = {
             let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
-            // a freshly launched P.E.T. comes out passive (`pet.request`)
-            p.d["pet"]["gear"] = json!(1);
-            p.mark_dirty();
             let items = &self.game.items;
             let activation = lo_game::pet::activation_msg(items, &mut p, pos.0, pos.1);
             let status = lo_game::pet::status_msg(items, &mut p, now);
@@ -1674,8 +1719,9 @@ impl Session {
             let heat = lo_game::pet::heat_msg_for(items, &mut p, now, true);
             let fuel_now = lo_game::pet::fuel(&p);
             let lasers = lo_game::pet::lasers(items, &mut p, now).len();
+            let gear = p.d["pet"].get("gear").and_then(Value::as_i64).unwrap_or(1);
             let logline = format!(
-                "   P.E.T. launched: level {}, HP {}/{}, shield {}, fuel {}, {} lasers, gear 1",
+                "   P.E.T. launched: level {}, HP {}/{}, shield {}, fuel {}, {} lasers, gear {gear}",
                 lo_game::pet::level(&p),
                 lo_game::pet::hp_now(&p) as i64,
                 lo_game::pet::hp_max_now(items, &mut p, now),
@@ -1696,6 +1742,17 @@ impl Session {
         self.pet_fuel_clock = 0.0;
         self.pet_next_fuel_msg = 0.0;
         self.pet_tick_at = now;
+        self.pet_next_shot = now;
+        let gear = {
+            let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+            p.d["pet"].get("gear").and_then(Value::as_i64).unwrap_or(1)
+        };
+        if let Some(link) = &self.map {
+            let _ = link.handle.try_send(lo_world::MapCmd::PetFighting {
+                player: link.player,
+                fighting: matches!(gear, 2 | 12),
+            });
+        }
         self.game.log(&logline);
         Ok(true)
     }
@@ -4595,6 +4652,16 @@ impl Session {
                         lo_game::pet::select_msg(&p)
                     };
                     self.write(self.game.encode_msgs(vec![msg]))?;
+                    let fighting = matches!(t, 2 | 12);
+                    if fighting {
+                        self.pet_next_shot = 0.0;
+                    }
+                    if let Some(link) = &self.map {
+                        let _ = link.handle.try_send(lo_world::MapCmd::PetFighting {
+                            player: link.player,
+                            fighting,
+                        });
+                    }
                 }
                 Ok(())
             }
@@ -5243,6 +5310,7 @@ impl Session {
                     let _ = name;
                     *self.attack.lock().unwrap_or_else(|e| e.into_inner()) = Some(AttackTarget {
                         id: tid,
+                        name: name.clone(),
                         weapon: lo_world::Weapon {
                             damage: weapon.damage,
                             range: weapon.range,
@@ -5284,6 +5352,7 @@ impl Session {
                     };
                     *self.attack.lock().unwrap_or_else(|e| e.into_inner()) = Some(AttackTarget {
                         id: tid,
+                        name: name.clone(),
                         weapon: lo_world::Weapon {
                             damage: weapon.damage,
                             range: weapon.range,
@@ -8127,6 +8196,7 @@ impl Session {
                                         == attack2
                                             .lock()
                                             .unwrap_or_else(|e| e.into_inner())
+                                            .as_ref()
                                             .map(|t| t.id)
                                 {
                                     *attack2.lock().unwrap_or_else(|e| e.into_inner()) = None;
@@ -9336,9 +9406,10 @@ impl Session {
             let mut tick = tokio::time::interval(std::time::Duration::from_millis(100));
             while alive.load(std::sync::atomic::Ordering::SeqCst) {
                 tick.tick().await;
-                if let (Some((handle, player)), Some(target)) =
-                    (&fire, *attack.lock().unwrap_or_else(|e| e.into_inner()))
-                {
+                if let (Some((handle, player)), Some(target)) = (
+                    &fire,
+                    attack.lock().unwrap_or_else(|e| e.into_inner()).clone(),
+                ) {
                     // The map enforces the weapon's cooldown; a repeat is ignored meanwhile.
                     let _ = handle.try_send(lo_world::MapCmd::Attack {
                         player: *player,

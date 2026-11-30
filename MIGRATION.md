@@ -465,6 +465,18 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   scénarios réseau verts en série, fmt/clippy/workspace/release verts. **Reste** : effets des gears, collecte,
   combat, hangar.
 
+- [x] **37. P.E.T. — tir de garde** — `lo-game::pet::laser_damage` calcule le tir du P.E.T. (lasers équipés, part
+  de dégâts du niveau, protocoles AI-LA/AI-AL, multiplicateur de munition, tirage) ; la session, sur son tick de
+  100 ms, tire quand le gear est `GUARD`/`COMBO_GUARD` (2/12) et qu'un vaisseau a une cible, avec la cadence du
+  laser, via `MapCmd::PetAttack`. La carte (`pet_attack`) vérifie le gear (`MapCmd::PetFighting`, envoyé au
+  lancement et à chaque sélection), la portée depuis la position du P.E.T. et l'absorption du bouclier de l'alien,
+  puis envoie `AttackLaserRunCommand` et `AttackHitCommand` au propriétaire ; à la mort : `ShipDestroyedCommand`,
+  récompense, événement `Kill` et comptage Infiltration. Un P.E.T. relancé après une carte garde son gear. Test
+  `lo-world` (tir, mort, messages) et `lo-game` (sans laser, 0 dégât) ; `pet_diff` **675 requêtes, 4 375 valeurs,
+  0 différence** ; `game_diff login/ready` **382/382, 0 différence** ; scénarios réseau verts en série ;
+  fmt/clippy/workspace/release verts. **Reste** : collecteurs/locators, Kamikaze/liens/balises, HEAT en vol,
+  absorption du P.E.T. et sa destruction, hangar.
+
 ## Vérification contre le client DarkOrbit 1.1.119 (2026-11-29)
 
 Source : vault Obsidian, notes « Données du client … » (client extrait ; `maps-config.xml` et `spacemap-config.xml` de

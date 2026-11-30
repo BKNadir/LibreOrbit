@@ -766,6 +766,7 @@ impl MapState {
         id: i64,
         speed: f64,
         follow: f64,
+        laser_range: f64,
         now: f64,
     ) -> Option<(f64, f64)> {
         let owner = self.by_player.get(&player).copied()?;
@@ -781,9 +782,117 @@ impl MapState {
                 speed,
                 follow,
                 next_follow: now,
+                fighting: false,
+                laser_range,
             },
         );
         Some((x, y))
+    }
+
+    /// The P.E.T.'s fighting gear state (`pet.select`).
+    pub fn pet_fighting(&mut self, player: PlayerId, fighting: bool) {
+        if let Some(owner) = self.by_player.get(&player).copied()
+            && let Some(pet) = self.pets.get_mut(&owner)
+        {
+            pet.fighting = fighting;
+        }
+    }
+
+    /// One P.E.T. shot at an alien (`pet.fight`): range from the P.E.T.'s own position, the alien's shield
+    /// absorption, `AttackLaserRunCommand`/`AttackHitCommand` to the owner, the death's rewards and events.
+    pub fn pet_attack(&mut self, player: PlayerId, target: EntityId, damage: i64, now: f64) {
+        let Some(owner) = self.by_player.get(&player).copied() else {
+            return;
+        };
+        let Some(pet) = self.pets.get(&owner) else {
+            return;
+        };
+        if !pet.fighting {
+            return;
+        }
+        let Some(alien) = self.aliens.get(&target) else {
+            return;
+        };
+        let (px, py) = pet.mover.pos(now);
+        if Pos::new(px, py).distance(alien.pos(now)) > pet.laser_range {
+            return;
+        }
+        let pid = pet.id;
+        let (hp, shield, absorb) = (alien.hp, alien.shield, alien.kind.shield_absorb);
+        let to_shield = (((damage as f64) * absorb.clamp(0.0, 1.0)).round() as i64).min(shield);
+        let shield_left = shield - to_shield;
+        let hp_left = hp - (damage - to_shield);
+        let hit = OutPacket {
+            class: "AttackHitCommand",
+            data: json!({
+                "attackType": {"_": "AttackTypeModule", "attackTypeValue": 1},
+                "attackerId": pid, "victimId": target.0,
+                "victimHitpoints": hp_left.max(0), "victimShield": shield_left, "victimNanoHull": 0,
+                "damage": damage, "skilled": false, "strike": false, "cannonType": 0,
+            }),
+        };
+        let run = OutPacket {
+            class: "AttackLaserRunCommand",
+            data: json!({"attackerId": pid, "targetId": target.0, "laserColor": 0,
+                         "isDiminishedBySkillShield": false, "skilledLaser": false, "visualType": 0}),
+        };
+        self.send_packets(player, vec![run]);
+        if hp_left > 0 {
+            if let Some(a) = self.aliens.get_mut(&target) {
+                a.hp = hp_left;
+                a.shield = shield_left;
+                a.last_hit = now;
+                a.engaged = Some(player);
+            }
+            self.send_packets(player, vec![hit]);
+            self.on_alien_hit(target, player, now);
+            return;
+        }
+        let Some(dead) = self.aliens.remove(&target) else {
+            return;
+        };
+        let dead_pos = dead.pos(now);
+        let uncounted = dead.ab.contains_key("uncounted");
+        let reward = dead.kind.reward.clone();
+        if !uncounted {
+            self.alien_spawn_on_death(&dead.kind, dead_pos, now);
+        }
+        self.alien_scatter_summons(&dead.children, &dead.kind.abilities, now);
+        self.forget_alien(target, player);
+        if !dead.summoned && !uncounted {
+            self.schedule_respawn(target, &dead.kind, dead_pos, now);
+        }
+        self.send_packets(
+            player,
+            vec![
+                hit,
+                OutPacket {
+                    class: "ShipDestroyedCommand",
+                    data: json!({"destroyedUserId": target.0, "explosionTypeId": 0}),
+                },
+                OutPacket {
+                    class: "ShipRemoveCommand",
+                    data: json!({"userId": target.0}),
+                },
+            ],
+        );
+        if !uncounted {
+            self.events.push(GameEvent::Kill {
+                by: player,
+                victim: lo_core::VictimKind::Alien {
+                    npc: dead
+                        .kind
+                        .data
+                        .get("npc_id")
+                        .and_then(Value::as_i64)
+                        .unwrap_or(0),
+                    name: dead.kind.name.clone(),
+                },
+                map: self.map_id,
+            });
+            self.reward(player, reward);
+            self.send_msg(player, SessionMsg::AlienKilled { id: target });
+        }
     }
 
     /// The P.E.T. stops (`pet.deactivate`).
@@ -2600,6 +2709,10 @@ pub struct PetEntity {
     /// `PET['follow_distance']`.
     pub follow: f64,
     pub next_follow: f64,
+    /// A fighting gear (`GUARD`/`COMBO_GUARD`): its shots are accepted.
+    pub fighting: bool,
+    /// The P.E.T.'s laser range.
+    pub laser_range: f64,
 }
 
 /// A portal from this map to another one.
@@ -2665,6 +2778,63 @@ mod tests {
     }
 
     #[test]
+    fn a_pet_in_guard_mode_hits_an_alien() {
+        let mut s = MapState::new(1);
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        s.join(
+            ShipSnapshot {
+                player: PlayerId(7),
+                name: "p".into(),
+                map: 1,
+                pos: Pos::new(1000.0, 1000.0),
+                speed: 300.0,
+                hp: 100,
+                shield: 0,
+                faction: 0,
+            },
+            tx,
+        );
+        let alien = EntityId(2);
+        s.add_alien(
+            alien,
+            AlienKind {
+                name: "Streuner".into(),
+                hp: 100,
+                ..AlienKind::default()
+            },
+            Pos::new(1100.0, 1000.0),
+        );
+        let _ = s.pet_activate(PlayerId(7), 7001, 300.0, 150.0, 600.0, 1.0);
+        s.pet_fighting(PlayerId(7), true);
+        s.pet_attack(PlayerId(7), alien, 50, 2.0);
+        assert_eq!(s.alien_hp(alien), Some(50));
+        s.pet_attack(PlayerId(7), alien, 50, 2.1);
+        assert_eq!(s.alien_count(), 0);
+        let mut classes = Vec::new();
+        while let Ok(msg) = rx.try_recv() {
+            if let SessionMsg::Packets(ps) = msg {
+                classes.extend(ps.into_iter().map(|p| p.class.to_string()));
+            }
+        }
+        assert!(
+            classes.contains(&"AttackLaserRunCommand".to_string()),
+            "{classes:?}"
+        );
+        assert!(
+            classes.contains(&"AttackHitCommand".to_string()),
+            "{classes:?}"
+        );
+        assert!(
+            classes.contains(&"ShipDestroyedCommand".to_string()),
+            "{classes:?}"
+        );
+        assert!(s.events.iter().any(|e| matches!(
+            e,
+            GameEvent::Kill { victim: lo_core::VictimKind::Alien { name, .. }, .. } if name == "Streuner"
+        )));
+    }
+
+    #[test]
     fn another_players_selection_reads_its_live_values() {
         let mut s = MapState::new(1);
         let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
@@ -2705,7 +2875,7 @@ mod tests {
             tx,
         );
         let pos = s
-            .pet_activate(PlayerId(7), 7001, 300.0, 150.0, 1.0)
+            .pet_activate(PlayerId(7), 7001, 300.0, 150.0, 600.0, 1.0)
             .expect("the pet's spot");
         assert!((pos.0 - 1000.0).hypot(pos.1 - 1000.0) - 150.0 < 1.0);
         // The ship moves; the P.E.T. follows behind it.

@@ -255,11 +255,24 @@ pub enum MapCmd {
         id: i64,
         speed: f64,
         follow: f64,
+        /// The P.E.T.'s laser range (`npc.json` combat).
+        laser_range: f64,
         /// The spot the P.E.T. appears at (next to the ship), answered to the session.
         reply: tokio::sync::oneshot::Sender<(f64, f64)>,
     },
     PetDeactivate {
         player: PlayerId,
+    },
+    /// The P.E.T.'s gear fires or not (`GUARD`/`COMBO_GUARD`).
+    PetFighting {
+        player: PlayerId,
+        fighting: bool,
+    },
+    /// A P.E.T. shot at an alien (`pet.fight`): the session computed the damage and its timing.
+    PetAttack {
+        player: PlayerId,
+        target: EntityId,
+        damage: i64,
     },
     /// The death screen's repair: put the ship back alive at `pos` with these values (the session wrote the
     /// profile); `protection_sec` is the in-place repair's attack protection.
