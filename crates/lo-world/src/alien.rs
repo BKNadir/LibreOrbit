@@ -234,8 +234,17 @@ impl AlienEntity {
             self.goal = None;
             return false;
         }
-        let tx = (here.x + rng.uniform(-400.0, 400.0)).clamp(300.0, w - 300.0);
-        let ty = (here.y + rng.uniform(-400.0, 400.0)).clamp(300.0, h - 300.0);
+        // A follower wanders around its guard target (`alien.follow`), the others around themselves.
+        let (cx, cy) = match (self.ab.get("guard_x"), self.ab.get("guard_y")) {
+            (Some(x), Some(y)) => (*x, *y),
+            _ => (here.x, here.y),
+        };
+        let lo = self.ab.get("guard_lo").copied().unwrap_or(0.0);
+        let hi = self.ab.get("guard_hi").copied().unwrap_or(400.0);
+        let angle = rng.uniform(0.0, std::f64::consts::TAU);
+        let dist = rng.uniform(lo, hi.max(lo));
+        let tx = (cx + angle.cos() * dist).clamp(300.0, w - 300.0);
+        let ty = (cy + angle.sin() * dist).clamp(300.0, h - 300.0);
         let speed = self.speed().max(1.0) * self.effects.speed_factor(now);
         let ms = self
             .mover

@@ -1277,6 +1277,49 @@ impl MapState {
             }
             self.sing_visual = false;
         }
+        // `follow`: every 5 s the alien wanders around the nearest alien named in target (`alien.follow`).
+        let ids: Vec<EntityId> = self.aliens.keys().copied().collect();
+        for id in &ids {
+            let Some(a) = self.aliens.get(id) else {
+                continue;
+            };
+            let Some(f) = a.kind.abilities.get("follow") else {
+                continue;
+            };
+            if now < a.ab.get("follow").copied().unwrap_or(0.0) {
+                continue;
+            }
+            let target = f
+                .get("target")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_lowercase();
+            let apos = a.pos(now);
+            let nearest = self
+                .aliens
+                .iter()
+                .filter(|(mid, m)| {
+                    *mid != id && m.hp > 0 && m.kind.name.to_lowercase().contains(&target)
+                })
+                .min_by(|(_, l), (_, r)| {
+                    l.pos(now)
+                        .distance(apos)
+                        .total_cmp(&r.pos(now).distance(apos))
+                })
+                .map(|(_, m)| m.pos(now));
+            let radius = f["radius"].as_array().cloned().unwrap_or_default();
+            let lo = radius.first().and_then(Value::as_f64).unwrap_or(150.0);
+            let hi = radius.get(1).and_then(Value::as_f64).unwrap_or(450.0);
+            if let Some(g) = nearest
+                && let Some(a) = self.aliens.get_mut(id)
+            {
+                a.ab.insert("follow".into(), now + 5.0);
+                a.ab.insert("guard_x".into(), g.x);
+                a.ab.insert("guard_y".into(), g.y);
+                a.ab.insert("guard_lo".into(), lo);
+                a.ab.insert("guard_hi".into(), hi);
+            }
+        }
         // `improvement`: every cooldown_sec the healer repairs the matching aliens' hulls in range (`alien.heal`).
         let healers: Vec<(EntityId, Pos, Value)> = self
             .aliens
@@ -1902,6 +1945,34 @@ mod tests {
             .move_ship(PlayerId(7), Pos::new(100.0, 0.0), None, 0.0)
             .unwrap();
         assert_eq!(ms, 1000);
+    }
+
+    #[test]
+    fn a_follower_guards_the_nearest_matching_alien() {
+        let mut s = MapState::new(1);
+        let id = EntityId(1);
+        let kind = AlienKind {
+            hp: 100,
+            speed: 100.0,
+            abilities: json!({"follow": {"target": "recruit streuner", "radius": [100, 200]}}),
+            ..AlienKind::default()
+        };
+        s.add_alien(id, kind, Pos::new(0.0, 0.0));
+        s.add_alien(
+            EntityId(2),
+            AlienKind {
+                hp: 100,
+                name: "Recruit Streuner".into(),
+                ..AlienKind::default()
+            },
+            Pos::new(1000.0, 1000.0),
+        );
+        s.step(0.0);
+        let a = &s.aliens[&id];
+        assert_eq!(a.ab.get("guard_x"), Some(&1000.0));
+        assert_eq!(a.ab.get("guard_y"), Some(&1000.0));
+        assert_eq!(a.ab.get("guard_lo"), Some(&100.0));
+        assert_eq!(a.ab.get("guard_hi"), Some(&200.0));
     }
 
     #[test]
