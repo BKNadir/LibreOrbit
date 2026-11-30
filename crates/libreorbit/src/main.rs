@@ -209,7 +209,7 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         other => {
-            eprintln!("unknown service {other:?} (available: web, game)");
+            eprintln!("unknown service {other:?} (available: web, game, panel, serve)");
             ExitCode::from(2)
         }
     }

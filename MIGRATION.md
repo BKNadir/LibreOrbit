@@ -298,6 +298,13 @@ complet, bots.
   changement de contenu, vérifié JSON égal) pour que les empreintes correspondent ; `data/**` est marqué `-text` dans
   `.gitattributes` pour que Git conserve ces octets (CRLF) au lieu de les normaliser en LF.
 
+## « LibreOrbit seul » (jeu, tchat, panneau)
+
+`libreorbit serve <logs> [--port=8077]` démarre dans **un seul processus** le panneau, le serveur web, le serveur de jeu et le
+tchat (`lo_net::run` démarre `lo-chat`). Vérifié le 30-11 avec une sauvegarde temporaire : panneau 8077 (`/api/ping` 200),
+jeu 8081, tchat 7771 et web 8090 ouverts ; seul le port 80 (login web privilégié) n'a pas pu être ouvert sans droits root
+dans cet environnement — même blocage que `web_diff`, à lever par `net.ipv4.ip_unprivileged_port_start=80`.
+
 ## Écarts connus (préexistants à la migration)
 
 - `web_diff` — ne peut pas tourner dans cet environnement : il exige le port 80 (le login web du jeu), non ouvrable sans
