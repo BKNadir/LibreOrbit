@@ -296,6 +296,151 @@ pub fn section(layout: &Layout, query: &str) -> Result<Value, String> {
     let section = q("section").unwrap_or_default();
     let file = world_file(layout, &did);
     let data = lo_data::GameData::new(layout.data.clone(), file.clone());
+    if section == "events" {
+        let e = data.load("events.json").map_err(|e| e.to_string())?;
+        let raw_e = data.raw("events.json").map_err(|e| e.to_string())?;
+        let npc = data.load("npc.json").map_err(|e| e.to_string())?;
+        let types = npc["types"].as_object().cloned().unwrap_or_default();
+        let mut out = Vec::new();
+        for (key, x) in e["events"].as_object().into_iter().flatten() {
+            let h = x.get("map").cloned().unwrap_or(Value::Null);
+            let game_map = if h.is_object() {
+                let kinds: Vec<String> = h["alien_spawns"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|a| a.get("type").and_then(Value::as_str).map(str::to_string))
+                    .chain(
+                        h.get("boss")
+                            .and_then(|b| b.get("kinds"))
+                            .and_then(Value::as_array)
+                            .into_iter()
+                            .flatten()
+                            .filter_map(|k| k.as_str().map(str::to_string)),
+                    )
+                    .collect();
+                let selectable: Vec<Value> = (1..=8)
+                    .map(|n| format!("X-{n}"))
+                    .filter(|m| {
+                        let suffix = m.trim_start_matches("X-");
+                        kinds
+                            .iter()
+                            .all(|t| types.contains_key(&t.replace("{x}", &format!("x{suffix}"))))
+                    })
+                    .map(|m| json!(m))
+                    .collect();
+                let spawns: Vec<Value> = h["alien_spawns"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .map(|a| {
+                        let tip = a.get("type").and_then(Value::as_str).unwrap_or("");
+                        let t = types
+                            .get(&tip.replace("{x}", "x2"))
+                            .or_else(|| types.get(&tip.replace("{x}", "x3")))
+                            .cloned()
+                            .unwrap_or_else(|| json!({}));
+                        // The icon comes from the x2 type only (`npc_icon(a['type'], types.get(x2) or {})`).
+                        let icon_t = types
+                            .get(&tip.replace("{x}", "x2"))
+                            .cloned()
+                            .unwrap_or_else(|| json!({}));
+                        let model = icon_t
+                            .get("model")
+                            .map(|v| match v {
+                                Value::String(s) => s.clone(),
+                                other => other.to_string(),
+                            })
+                            .unwrap_or_else(|| tip.to_string());
+                        let icon = if model.chars().all(|c| c.is_ascii_digit()) {
+                            json!(format!("npc_{model}_icon"))
+                        } else {
+                            Value::Null
+                        };
+                        json!({"type": a.get("type"), "count": a.get("count"),
+                               "name": t.get("name").cloned().unwrap_or_else(|| json!(tip)),
+                               "icon": icon})
+                    })
+                    .collect();
+                let boss = h.get("boss").filter(|b| b.is_object()).map(|b| {
+                    let mut m = Map::new();
+                    for k in ["count", "duration_sec"] {
+                        if let Some(v) = b.get(k) {
+                            m.insert(k.to_string(), v.clone());
+                        }
+                    }
+                    Value::Object(m)
+                });
+                let mut m = Map::new();
+                m.insert(
+                    "maps".into(),
+                    h.get("maps").cloned().unwrap_or_else(|| json!([])),
+                );
+                m.insert(
+                    "quota".into(),
+                    h.get("quota").cloned().unwrap_or_else(|| json!({})),
+                );
+                m.insert("alien_spawns".into(), Value::Array(spawns));
+                m.insert("boss".into(), boss.unwrap_or(Value::Null));
+                m.insert("selectable".into(), Value::Array(selectable));
+                Some(Value::Object(m))
+            } else {
+                None
+            };
+            let has_periods = x.get("periods").is_some();
+            let kind = if game_map.is_some() {
+                "map"
+            } else if has_periods {
+                "yearly"
+            } else {
+                "weekly"
+            };
+            let periods: Value = if has_periods {
+                json!(
+                    x["periods"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .map(|r| {
+                            json!(
+                                r.as_array()
+                                    .into_iter()
+                                    .flatten()
+                                    .take(2)
+                                    .cloned()
+                                    .collect::<Vec<_>>()
+                            )
+                        })
+                        .collect::<Vec<_>>()
+                )
+            } else {
+                Value::Null
+            };
+            out.push(json!({
+                "key": key,
+                "name": x.get("name").cloned().unwrap_or_else(|| json!(key)),
+                "type": kind,
+                "periods": periods,
+                "days": x.get("days").cloned().unwrap_or(Value::Null),
+                "hours": x.get("hours").cloned().unwrap_or(Value::Null),
+                "world_status": x.get("world_status").cloned().unwrap_or_else(|| json!("calendar")),
+                "map": game_map,
+                "changed": Some(x) != raw_e["events"].get(key),
+            }));
+        }
+        let order = |x: &Value| -> (i32, String) {
+            let r = match x["type"].as_str() {
+                Some("map") => 0,
+                Some("yearly") => 1,
+                _ => 2,
+            };
+            (r, x["name"].as_str().unwrap_or("").to_lowercase())
+        };
+        out.sort_by_key(order);
+        return Ok(
+            json!({"events": out, "classes": (1..=8).map(|n| format!("X-{n}")).collect::<Vec<_>>()}),
+        );
+    }
     if section == "boxes" {
         let npc = data.load("npc.json").map_err(|e| e.to_string())?;
         let base = data.raw("npc.json").map_err(|e| e.to_string())?;

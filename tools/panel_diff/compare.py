@@ -92,6 +92,8 @@ STEPS = [
     ("GET", "/api/world/section?world=standard&section=economy", None),
     ("GET", "/api/world/section?section=boxes", None),
     ("GET", "/api/world/section?world=standard&section=boxes", None),
+    ("GET", "/api/world/section?section=events", None),
+    ("GET", "/api/world/section?world=standard&section=events", None),
     ("GET", "/api/world/section?section=unknown", None),
     ("GET", "/api/world/map?id=1", None),
     ("GET", "/api/world/map?id=16", None),
