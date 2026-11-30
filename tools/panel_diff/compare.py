@@ -103,6 +103,14 @@ STEPS = [
     ("POST", "/api/saves/undo", {"file": "__last_file__"}),
     ("POST", "/api/saves/empty_trash", {}),
     ("POST", "/api/saves/new", {"name": "New save", "pilot": "Newbie", "company": 1, "credits": 1234, "level": 5, "set_active": False}),
+    ("POST", "/api/backups/buy", {"id": "main", "note": "first"}),
+    ("GET", "/api/backups?id=main", None),
+    ("POST", "/api/backups/note", {"id": "main", "file": "__last_backup__", "note": "second"}),
+    ("GET", "/api/backups?id=main", None),
+    ("POST", "/api/backups/restore", {"id": "main", "file": "__last_backup__"}),
+    ("GET", "/api/backups?id=main", None),
+    ("POST", "/api/backups/delete", {"id": "main", "file": "__last_backup__"}),
+    ("POST", "/api/backups/new_save", {"id": "main", "file": "__safety__"}),
     ("GET", "/api/saves", None),
     ("GET", "/api/events", None),
     ("POST", "/api/events", {"changes": {"spaceball": "off", "prometheus": "on", "unknown": "on"}}),
@@ -132,6 +140,19 @@ def normalize(path, r):
             r[k] = "<time>"
     if isinstance(r, dict) and isinstance(r.get("file"), str):
         r["file"] = re.sub(r"_\d{8}_\d{6}$", "_<time>", r["file"])
+    def scrub_backup_name(x, key=None):
+        if key in ("time", "created", "last_save", "save_created", "last_played") and isinstance(x, str):
+            return "<time>"
+        if isinstance(x, str):
+            return re.sub(r"(auto|manual|before)_\d{8}_\d{6}(_\d+)?\.json",
+                          lambda m: m.group(1) + "_<time>.json", x)
+        if isinstance(x, dict):
+            return {k: scrub_backup_name(v, k) for k, v in x.items()}
+        if isinstance(x, list):
+            return [scrub_backup_name(v) for v in x]
+        return x
+
+    r = scrub_backup_name(r)
     if isinstance(r, dict) and isinstance(r.get("entries"), list):
         for e in r["entries"]:
             for k in ("last_save", "created", "save_created", "last_played"):
@@ -190,12 +211,18 @@ def main():
                 ctx = {}
                 for method, path, body in STEPS:
                     body = (json.loads(json.dumps(body).replace("__last_code__", ctx.get("code", ""))
-                                       .replace("__last_file__", ctx.get("file", ""))) if body is not None else None)
+                                       .replace("__last_file__", ctx.get("file", ""))
+                                       .replace("__last_backup__", ctx.get("backup", ""))
+                                       .replace("__safety__", ctx.get("safety", ""))) if body is not None else None)
                     r = call(port, tok, path, (body if body is not None else {}) if method == "POST" else None)
                     if path.endswith("export_code") and isinstance(r, dict):
                         ctx["code"] = r.get("code")
                     if path.endswith("saves/delete") and isinstance(r, dict):
                         ctx["file"] = r.get("file")
+                    if path.endswith("backups/buy") and isinstance(r, dict):
+                        ctx["backup"] = r.get("file")
+                    if path.endswith("backups/restore") and isinstance(r, dict):
+                        ctx["safety"] = r.get("safety")
                     out.append((method + " " + path, normalize(path, r)))
                 results[kind] = out
                 if '--dump' in sys.argv[4:]:

@@ -722,18 +722,18 @@ CORS `OPTIONS`, journal `http.log` / `unknown.log`.
 ## 4. Panneau — API HTTP (`server/panel/panel.py`)
 
 148 points d'accès. Le panneau Rust (`lo-panel`) sert le front local, `/api/ping` et les
-réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, `/api/calendar`, `/api/events`, `/api/status`, comparés par `tools/panel_diff` : 36 étapes,
+réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, `/api/calendar`, `/api/events`, `/api/status`, `/api/backups*`, comparés par `tools/panel_diff` : 44 étapes,
 0 différence) ; le reste
 répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 `frontend/openorbit/` (versionné).
 
 - [x] `/api/about` — mêmes clés et mêmes version, discord, langue et `old_shortcut` que `panel.py` ; les chemins, le port et le champ python diffèrent par nature (installation Rust)
-- [ ] `/api/backups`
-- [ ] `/api/backups/buy`
-- [ ] `/api/backups/delete`
-- [ ] `/api/backups/new_save`
-- [ ] `/api/backups/note`
-- [ ] `/api/backups/restore`
+- [x] `/api/backups` — copies de sécurité avec leur résumé, le résumé de la sauvegarde et les réglages du panneau ; `tools/panel_diff` (44 étapes, 0 différence)
+- [x] `/api/backups/buy` — copie manuelle (nom daté unique, note de 200 caractères) ; `tools/panel_diff`
+- [x] `/api/backups/delete` — suppression d'une copie et de sa note ; `tools/panel_diff`
+- [x] `/api/backups/new_save` — nouvelle sauvegarde depuis une copie (profil, réglages, web settings, meta) ; `tools/panel_diff`
+- [x] `/api/backups/note` — note d'une copie (200 caractères, vide : retirée) ; `tools/panel_diff`
+- [x] `/api/backups/restore` — copie de sécurité `before` puis remplacement du profil ; `tools/panel_diff`
 - [ ] `/api/bot`
 - [ ] `/api/bot/`
 - [ ] `/api/bot/assign`

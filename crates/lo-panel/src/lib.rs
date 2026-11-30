@@ -227,6 +227,11 @@ impl Panel {
                     "/api/settings/import_check" => settings_api::import_check(&layout, &b),
                     "/api/settings/import_template" => settings_api::import_template(&layout, &b),
                     "/api/events" => events_api::set_events(&layout, &b),
+                    "/api/backups/buy" => saves_api::buy(&layout, &b),
+                    "/api/backups/restore" => saves_api::restore(&layout, &b),
+                    "/api/backups/delete" => saves_api::delete_backup(&layout, &b),
+                    "/api/backups/note" => saves_api::set_backup_note(&layout, &b),
+                    "/api/backups/new_save" => saves_api::backup_as_new(&layout, &b),
                     "/api/saves/new" => saves_api::create(&layout, &b),
                     "/api/saves/admin" => settings_api::save_admin(
                         &layout,
@@ -349,6 +354,22 @@ impl Panel {
             if path == "/api/calendar" {
                 let layout = self.layout();
                 return match calendar_api::calendar(&layout, req.uri().query().unwrap_or("")) {
+                    Ok(v) => reply(
+                        StatusCode::OK,
+                        "application/json; charset=utf-8",
+                        serde_json::to_vec(&v).unwrap_or_default(),
+                    ),
+                    Err(e) => reply(
+                        StatusCode::BAD_REQUEST,
+                        "application/json; charset=utf-8",
+                        serde_json::json!({"error": e}).to_string().into_bytes(),
+                    ),
+                };
+            }
+            if path == "/api/backups" {
+                let layout = self.layout();
+                let id = query(req.uri().query().unwrap_or(""), "id").unwrap_or_default();
+                return match saves_api::backups_page(&layout, &id) {
                     Ok(v) => reply(
                         StatusCode::OK,
                         "application/json; charset=utf-8",

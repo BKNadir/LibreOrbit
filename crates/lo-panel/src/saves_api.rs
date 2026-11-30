@@ -252,7 +252,7 @@ fn admin(layout: &Layout, slot: &str) -> bool {
         .unwrap_or(false)
 }
 
-fn summary(layout: &Layout, slot: &str) -> Value {
+pub(crate) fn summary_of(layout: &Layout, slot: &str) -> Value {
     let profile = layout.slot_dir(slot).join("profile.json");
     let table = levels(layout);
     let names = map_names(layout);
@@ -306,7 +306,10 @@ fn summary(layout: &Layout, slot: &str) -> Value {
 
 /// `SAV.list`: the summaries, the active save first, then the most recently played.
 pub fn list(layout: &Layout) -> Vec<Value> {
-    let mut out: Vec<Value> = slots(layout).iter().map(|s| summary(layout, s)).collect();
+    let mut out: Vec<Value> = slots(layout)
+        .iter()
+        .map(|s| summary_of(layout, s))
+        .collect();
     out.sort_by(|a, b| {
         let key = |v: &Value| {
             let act = !v.get("active").and_then(Value::as_bool).unwrap_or(false);
@@ -802,6 +805,302 @@ pub fn empty_trash(layout: &Layout, body: &Value) -> Result<Value, String> {
         }
     }
     Ok(json!({"deleted": n}))
+}
+
+fn backup_dir(layout: &Layout, slot: &str) -> PathBuf {
+    layout.slot_dir(slot).join("backups")
+}
+
+fn backup_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r"(auto|manual|before)_\d{8}_\d{6}(_\d+)?\.json").expect("regex"))
+}
+
+fn backup_files(layout: &Layout, slot: &str) -> Vec<String> {
+    let mut files: Vec<(String, String, i64)> = std::fs::read_dir(backup_dir(layout, slot))
+        .map(|rd| {
+            rd.filter_map(Result::ok)
+                .filter_map(|e| {
+                    let name = e.file_name().to_str()?.to_string();
+                    if !backup_re().is_match(&name) {
+                        return None;
+                    }
+                    let (kind, rest) = name.split_once('_')?;
+                    let tie = match kind {
+                        "manual" => 0,
+                        "before" => 1,
+                        _ => 2,
+                    };
+                    Some((rest.to_string(), name, tie))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    files.sort_by(|a, b| b.0.cmp(&a.0).then(a.2.cmp(&b.2)));
+    files.into_iter().map(|(_, n, _)| n).collect()
+}
+
+fn notes(layout: &Layout, slot: &str) -> Map<String, Value> {
+    std::fs::read_to_string(backup_dir(layout, slot).join("notes.json"))
+        .ok()
+        .and_then(|s| serde_json::from_str::<Value>(&s).ok())
+        .and_then(|v| v.as_object().cloned())
+        .unwrap_or_default()
+}
+
+fn write_notes(layout: &Layout, slot: &str, notes: &Map<String, Value>) {
+    let _ = std::fs::write(
+        backup_dir(layout, slot).join("notes.json"),
+        serde_json::to_string(&Value::Object(notes.clone())).unwrap_or_else(|_| "{}".into()),
+    );
+}
+
+fn stamp() -> String {
+    pytime::localtime(
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs() as i64)
+            .unwrap_or(0),
+    )
+    .map(|t| t.at.format("%Y%m%d_%H%M%S").to_string())
+    .unwrap_or_default()
+}
+
+fn valid_profile(p: &Path) -> bool {
+    std::fs::read_to_string(p)
+        .ok()
+        .and_then(|s| serde_json::from_str::<Value>(&s).ok())
+        .is_some_and(|v| {
+            v.get("pilot").is_some_and(Value::is_object)
+                && v.get("ship").is_some_and(Value::is_object)
+                && v.get("position").and_then(|p| p.get("mapId")).is_some()
+        })
+}
+
+fn slot_dir_ok(layout: &Layout, slot: &str) -> bool {
+    valid_id(slot) && layout.slot_dir(slot).join("profile.json").is_file()
+}
+
+/// `/api/backups`: the backups with their summaries, the save's summary and the panel settings.
+pub fn backups_page(layout: &Layout, slot: &str) -> Result<Value, String> {
+    if !slot_dir_ok(layout, slot) {
+        return Err("Save not found.".into());
+    }
+    let notes = notes(layout, slot);
+    let table = levels(layout);
+    let names = map_names(layout);
+    let mut entries = Vec::new();
+    for f in backup_files(layout, slot) {
+        let p = backup_dir(layout, slot).join(&f);
+        let (time, size) = mtime_text(&p).map_or((String::new(), 0), |(t, s, _)| (t, s));
+        let summary = std::fs::read_to_string(&p)
+            .ok()
+            .and_then(|s| serde_json::from_str::<Value>(&s).ok())
+            .map(|d| summary_fields(&d, &table, &names))
+            .unwrap_or_else(|| json!({"pilot": "?", "corrupt": true}));
+        let kind = f.split('_').next().unwrap_or("");
+        let kind_name = match kind {
+            "manual" => "Manual",
+            "before" => "Before restore",
+            _ => "Automatic",
+        };
+        let mut row = summary;
+        if let Some(m) = row.as_object_mut() {
+            m.insert("file".into(), json!(f));
+            m.insert("type".into(), json!(kind));
+            m.insert("kind_name".into(), json!(kind_name));
+            m.insert("time".into(), json!(time));
+            m.insert("size".into(), json!(size));
+            m.insert(
+                "not_".into(),
+                notes.get(&f).cloned().unwrap_or_else(|| json!("")),
+            );
+        }
+        entries.push(row);
+    }
+    Ok(
+        json!({"entries": entries, "record": summary_of(layout, slot),
+               "settings": crate::panel_settings_for(&layout.save)}),
+    )
+}
+
+fn backup(layout: &Layout, slot: &str, kind: &str, note: &str) -> Result<String, String> {
+    if !["auto", "manual", "before"].contains(&kind) {
+        return Err("Invalid backup type.".into());
+    }
+    let src = layout.slot_dir(slot).join("profile.json");
+    if !src.is_file() {
+        return Err("Save not found.".into());
+    }
+    let dir = backup_dir(layout, slot);
+    let _ = std::fs::create_dir_all(&dir);
+    let base = format!("{kind}_{}", stamp());
+    let mut name = format!("{base}.json");
+    let mut k = 2;
+    while dir.join(&name).exists() {
+        name = format!("{base}_{k}.json");
+        k += 1;
+    }
+    if !valid_profile(&src) {
+        return Err("The profile could not be read; no backup was taken.".into());
+    }
+    std::fs::copy(&src, dir.join(&name))
+        .map_err(|_| "The profile could not be read; no backup was taken.".to_string())?;
+    if !note.is_empty() {
+        let mut n = notes(layout, slot);
+        n.insert(
+            name.clone(),
+            json!(note.chars().take(200).collect::<String>()),
+        );
+        write_notes(layout, slot, &n);
+    }
+    let keep = if kind == "auto" {
+        crate::panel_settings_for(&layout.save)
+            .get("backup_count")
+            .and_then(Value::as_i64)
+            .unwrap_or(10) as usize
+    } else if kind == "before" {
+        5
+    } else {
+        usize::MAX
+    };
+    let files: Vec<String> = backup_files(layout, slot)
+        .into_iter()
+        .filter(|f| f.starts_with(&format!("{kind}_")))
+        .collect();
+    for f in files.into_iter().skip(keep) {
+        let _ = std::fs::remove_file(dir.join(&f));
+        let mut n = notes(layout, slot);
+        if n.remove(&f).is_some() {
+            write_notes(layout, slot, &n);
+        }
+    }
+    Ok(name)
+}
+
+/// `/api/backups/buy`: a manual backup.
+pub fn buy(layout: &Layout, body: &Value) -> Result<Value, String> {
+    let slot = body.get("id").and_then(Value::as_str).unwrap_or("");
+    let note = body.get("note").and_then(Value::as_str).unwrap_or("");
+    Ok(json!({"file": backup(layout, slot, "manual", note)?}))
+}
+
+fn backup_path(layout: &Layout, slot: &str, name: &str) -> Result<PathBuf, String> {
+    if !backup_re().is_match(name) {
+        return Err("Invalid backup name.".into());
+    }
+    let p = backup_dir(layout, slot).join(name);
+    if !p.is_file() {
+        return Err("Backup not found.".into());
+    }
+    Ok(p)
+}
+
+/// `/api/backups/delete`.
+pub fn delete_backup(layout: &Layout, body: &Value) -> Result<Value, String> {
+    let slot = body.get("id").and_then(Value::as_str).unwrap_or("");
+    let name = body.get("file").and_then(Value::as_str).unwrap_or("");
+    let p = backup_path(layout, slot, name)?;
+    let _ = std::fs::remove_file(p);
+    let mut n = notes(layout, slot);
+    if n.remove(name).is_some() {
+        write_notes(layout, slot, &n);
+    }
+    Ok(json!({}))
+}
+
+/// `/api/backups/note`.
+pub fn set_backup_note(layout: &Layout, body: &Value) -> Result<Value, String> {
+    let slot = body.get("id").and_then(Value::as_str).unwrap_or("");
+    let name = body.get("file").and_then(Value::as_str).unwrap_or("");
+    let _ = backup_path(layout, slot, name)?;
+    let note = body.get("note").and_then(Value::as_str).unwrap_or("");
+    let mut n = notes(layout, slot);
+    if note.is_empty() {
+        n.remove(name);
+    } else {
+        n.insert(
+            name.to_string(),
+            json!(note.chars().take(200).collect::<String>()),
+        );
+    }
+    write_notes(layout, slot, &n);
+    Ok(json!({}))
+}
+
+/// `/api/backups/restore`: a safety backup first, then the profile is replaced.
+pub fn restore(layout: &Layout, body: &Value) -> Result<Value, String> {
+    let slot = body.get("id").and_then(Value::as_str).unwrap_or("");
+    let name = body.get("file").and_then(Value::as_str).unwrap_or("");
+    let p = backup_path(layout, slot, name)?;
+    if !valid_profile(&p) {
+        return Err("The profile could not be read; no backup was taken.".into());
+    }
+    let safety = backup(layout, slot, "before", &format!("Before restore ({name})"))?;
+    let target = layout.slot_dir(slot).join("profile.json");
+    let data = std::fs::read(&p).map_err(|e| e.to_string())?;
+    let tmp = target.with_extension("json.tmp");
+    let _ = std::fs::write(&tmp, data);
+    std::fs::rename(&tmp, &target).map_err(|e| e.to_string())?;
+    Ok(json!({"safety": safety}))
+}
+
+/// `/api/backups/new_save`: a new save slot from a backup.
+pub fn backup_as_new(layout: &Layout, body: &Value) -> Result<Value, String> {
+    let slot = body.get("id").and_then(Value::as_str).unwrap_or("");
+    let name = body.get("file").and_then(Value::as_str).unwrap_or("");
+    let p = backup_path(layout, slot, name)?;
+    if !valid_profile(&p) {
+        return Err(
+            "This file is not a DarkOrbit profile (no pilot, ship and position sections).".into(),
+        );
+    }
+    let given = body
+        .get("name")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .trim();
+    let save_name = meta(layout, slot)
+        .get("name")
+        .and_then(Value::as_str)
+        .unwrap_or(slot)
+        .to_string();
+    let label = if given.is_empty() {
+        format!(
+            "{} (backup {})",
+            save_name,
+            name.split('_').nth(1).map_or("", |s| &s[..s.len().min(8)])
+        )
+    } else {
+        given.to_string()
+    };
+    let id = new_id(layout, &label);
+    let dst = layout.slot_dir(&id);
+    let _ = std::fs::create_dir_all(dst.join("backups"));
+    std::fs::copy(&p, dst.join("profile.json")).map_err(|e| e.to_string())?;
+    let src = layout.slot_dir(slot);
+    for f in ["web_settings.json", "settings.json"] {
+        if src.join(f).is_file() {
+            let _ = std::fs::copy(src.join(f), dst.join(f));
+        }
+    }
+    let pilot = std::fs::read_to_string(&p)
+        .ok()
+        .and_then(|s| serde_json::from_str::<Value>(&s).ok())
+        .and_then(|d| {
+            d["pilot"]
+                .get("userName")
+                .and_then(Value::as_str)
+                .map(str::to_string)
+        })
+        .unwrap_or_default();
+    let m = json!({"name": label.chars().take(60).collect::<String>(), "created": now_text(),
+                   "not": format!("From backup: {save_name} / {name} ({pilot})")});
+    let _ = std::fs::write(
+        dst.join("slot.json"),
+        serde_json::to_string(&m).unwrap_or_default(),
+    );
+    Ok(json!({"id": id}))
 }
 
 #[cfg(test)]
