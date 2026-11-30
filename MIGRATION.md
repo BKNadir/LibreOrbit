@@ -307,4 +307,5 @@ complet, bots.
 - `inventory_diff` — corrigé le 30-11 : les itemIds venaient de la boutique enregistrée (`tpl_ids` lootId -> itemId du
   `HangarShipsCommand`), que `shop.rs` n'utilisait pas, et `contents()` n'acceptait pas les produits `captain_` (N.O.V.A.),
   si bien que la liste `extras` remplaçait les captains par des ressources. **841 requêtes, 29 807 valeurs, 0 différence.**
-  L'écart `game_diff shoplists` sur `captain_captain-generic` est levé par la même correction.
+  L'écart `game_diff shoplists` sur `captain_captain-generic` est levé par la même correction : `game_diff`
+  `version,shoplists` donne 24 messages, 26 lignes de journal et **0 différence**.
