@@ -144,6 +144,31 @@ impl Panel {
                 body.to_string().into_bytes(),
             );
         }
+        // `panel.py` answers these without a token: `/api/show` opens the window and `/api/closed` records the page
+        // closing. The Rust panel has no native window (the browser is the window): both only answer `{}`.
+        if (path == "/api/show" || path == "/api/closed") && req.method() == Method::POST {
+            if let Some(origin) = req.headers().get("origin").and_then(|v| v.to_str().ok()) {
+                let host = req
+                    .headers()
+                    .get("host")
+                    .and_then(|v| v.to_str().ok())
+                    .unwrap_or("");
+                if origin != format!("http://{host}") {
+                    return reply(
+                        StatusCode::FORBIDDEN,
+                        "application/json; charset=utf-8",
+                        serde_json::json!({"error": "host"})
+                            .to_string()
+                            .into_bytes(),
+                    );
+                }
+            }
+            return reply(
+                StatusCode::OK,
+                "application/json; charset=utf-8",
+                b"{}".to_vec(),
+            );
+        }
         if path.starts_with("/api/") {
             // panel.py: every API request carries the page's token
             let token_ok = req

@@ -641,7 +641,7 @@ def main():
     a('## 4. Panneau — API HTTP (`server/panel/panel.py`)')
     a('')
     a(f"{len(panel_endpoints())} points d'accès. Le panneau Rust (`lo-panel`) sert le front local, `/api/ping` et les")
-    a("réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, `/api/calendar`, `/api/events`, `/api/status`, `/api/backups*`, `/api/ports`, `/api/worlds*` (dont sections `maps`/`alien_spawns`/`auction`/`boxes`/`economy`/`events`/`quests`, quête, carte, écritures et code de partage de l'éditeur), comparés par `tools/panel_diff` : 82 étapes,")
+    a("réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, `/api/calendar`, `/api/events`, `/api/status`, `/api/backups*`, `/api/ports`, `/api/worlds*` (dont sections `maps`/`alien_spawns`/`auction`/`boxes`/`economy`/`events`/`quests`, quête, carte, écritures et code de partage de l'éditeur), comparés par `tools/panel_diff` : 84 étapes,")
     a("0 différence) ; le reste")
     a("répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans")
     a("`frontend/openorbit/` (versionné).")
@@ -652,6 +652,8 @@ def main():
         '/api/panel_settings': "mêmes réglages que `panel.py` (38 clés, valeurs par défaut et nettoyage de `panel.json`), comparé sur un dossier de sauvegarde vide",
         '/api/log': "même réponse que `panel.py` (fichier, taille, dernières lignes, liste des journaux), comparée sur un dossier de journaux temporaire ; test unitaire `lo-panel`",
         '/api/about': "mêmes clés et mêmes version, discord, langue et `old_shortcut` que `panel.py` ; les chemins, le port et le champ python diffèrent par nature (installation Rust)",
+        '/api/show': "`{}` sans jeton (comme `panel.py`) ; pas de fenêtre native côté Rust (le navigateur est la fenêtre), écart volontaire ; `tools/panel_diff`",
+        '/api/closed': "`{}` sans jeton (la page se ferme) ; `tools/panel_diff`",
         '/api/log/clear': "vide le journal (mêmes noms acceptés, mêmes refus « Unknown log. » et journal ouvert) ; test HTTP `lo-panel` (200, 403, 400)",
         '/api/settings': "schéma, groupes, valeurs, défauts, presets, modèles et sauvegardes du profil actif, et écriture nettoyée (`lo-core::settings`) ; `tools/panel_diff` (12 étapes, 0 différence)",
         '/api/settings/reset': "vide les clés demandées (ou toutes hors réglages admin) et réécrit le fichier ; `tools/panel_diff`",

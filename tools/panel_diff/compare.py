@@ -81,6 +81,8 @@ def start(kind, save_dir, port, logs):
 STEPS = [
     ("GET", "/api/status", None),
     ("GET", "/api/ports", None),
+    ("POST", "/api/show", {}),
+    ("POST", "/api/closed", {}),
     ("GET", "/api/worlds", None),
     ("GET", "/api/world", None),
     ("GET", "/api/world?world=standard", None),
