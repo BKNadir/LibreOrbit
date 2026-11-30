@@ -332,6 +332,21 @@ impl Panel {
                     serde_json::to_vec(&worlds_api::worlds(&layout)).unwrap_or_default(),
                 );
             }
+            if path == "/api/world/quest" {
+                let layout = self.layout();
+                return match worlds_api::quest(&layout, req.uri().query().unwrap_or("")) {
+                    Ok(v) => reply(
+                        StatusCode::OK,
+                        "application/json; charset=utf-8",
+                        serde_json::to_vec(&v).unwrap_or_default(),
+                    ),
+                    Err(e) => reply(
+                        StatusCode::BAD_REQUEST,
+                        "application/json; charset=utf-8",
+                        serde_json::json!({"error": e}).to_string().into_bytes(),
+                    ),
+                };
+            }
             if path == "/api/world/map" {
                 let layout = self.layout();
                 return match worlds_api::game_map(&layout, req.uri().query().unwrap_or("")) {

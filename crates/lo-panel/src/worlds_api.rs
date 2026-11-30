@@ -296,6 +296,21 @@ pub fn section(layout: &Layout, query: &str) -> Result<Value, String> {
     let section = q("section").unwrap_or_default();
     let file = world_file(layout, &did);
     let data = lo_data::GameData::new(layout.data.clone(), file.clone());
+    if section == "quests" {
+        let all = all_quests(&data)?;
+        let patches = patches(layout, &did);
+        let mut out: Vec<Value> = all
+            .iter()
+            .map(|(qid, (file, q))| quest_summary(qid, q, file, &patches))
+            .collect();
+        out.sort_by_key(|g| {
+            (
+                g["level"].as_i64().unwrap_or(1),
+                g["id"].as_i64().unwrap_or(0),
+            )
+        });
+        return Ok(json!({"quests": out}));
+    }
     if section == "alien_spawns" {
         let npc = data.load("npc.json").map_err(|e| e.to_string())?;
         let base = data.raw("npc.json").map_err(|e| e.to_string())?;
@@ -760,6 +775,174 @@ fn farthest_corner(gates: &[&lo_game::map_links::Gate]) -> (f64, f64) {
         }
     }
     best
+}
+
+/// The quest's condition leaves (`conditions`): id, type, display, matches, target, sub-conditions.
+fn condition_list(root: &Value) -> Vec<Value> {
+    fn walk(case: &Value, out: &mut Vec<Value>) {
+        for el in case
+            .get("modifier")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+        {
+            if let Some(c) = el.get("condition").filter(|c| c.is_object())
+                && c.get("id").is_some_and(lo_core::settings::truthy)
+            {
+                let sub: Vec<Value> = c["subConditions"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .map(|s| {
+                        json!({"type": s.get("type"),
+                               "matches": s.get("matches").and_then(Value::as_array).cloned().unwrap_or_default()})
+                    })
+                    .collect();
+                out.push(json!({
+                    "id": c.get("id"),
+                    "type": c.get("type"),
+                    "display": c.get("displayType").cloned().unwrap_or_else(|| c.get("type").cloned().unwrap_or(Value::Null)),
+                    "matches": c.get("matches").and_then(Value::as_array).cloned().unwrap_or_default(),
+                    "target": c.get("targetValue").cloned().unwrap_or(json!(0)),
+                    "sub": sub,
+                }));
+            }
+            if let Some(q) = el.get("questCase").filter(|q| q.is_object())
+                && q.get("id").is_some_and(lo_core::settings::truthy)
+            {
+                walk(q, out);
+            }
+        }
+    }
+    let mut out = Vec::new();
+    walk(root, &mut out);
+    out
+}
+
+/// One quest: id, (file, record).
+type QuestRow = (String, (String, Value));
+
+/// `_all_quests`: quests.json then quest_extras.json (an extra row with the same id wins).
+fn all_quests(data: &lo_data::GameData) -> Result<Vec<QuestRow>, String> {
+    let mut out: Vec<QuestRow> = Vec::new();
+    for file in ["quests.json", "quest_extras.json"] {
+        let d = data.load(file).map_err(|e| e.to_string())?;
+        for (qid, q) in d["quests"].as_object().into_iter().flatten() {
+            if let Some(row) = out.iter_mut().find(|(id, _)| id == qid) {
+                row.1 = (file.to_string(), q.clone());
+            } else {
+                out.push((qid.clone(), (file.to_string(), q.clone())));
+            }
+        }
+    }
+    Ok(out)
+}
+
+fn quest_summary(qid: &str, q: &Value, file: &str, patches: &Map<String, Value>) -> Value {
+    let conds = condition_list(q.get("root").unwrap_or(&Value::Null));
+    let short: Vec<Value> = conds
+        .iter()
+        .map(|c| {
+            json!({"type": c["type"],
+                   "target": c["target"],
+                   "matches": c["matches"].as_array().map(|a| a.iter().take(3).cloned().collect::<Vec<_>>()).unwrap_or_default()})
+        })
+        .collect();
+    let changed = patches
+        .get(file)
+        .and_then(Value::as_object)
+        .is_some_and(|m| m.contains_key(&build_path(&["quests", qid])));
+    let id: i64 = qid.parse().unwrap_or(0);
+    json!({
+        "id": id,
+        "name": q.get("name").cloned().unwrap_or_else(|| json!(qid)),
+        "level": q.get("level").cloned().unwrap_or(json!(1)),
+        "kinds": q.get("kinds").cloned().unwrap_or_else(|| json!([])),
+        "source": if file == "quests.json" { "main" } else { "extra" },
+        "conditions": short,
+        "rewards": q.get("rewards").cloned().unwrap_or_else(|| json!([])),
+        "off": q.get("off").is_some_and(lo_core::settings::truthy),
+        "new": id >= 900000,
+        "changed": changed,
+        "event": q.get("event").is_some_and(lo_core::settings::truthy),
+        "pool": q.get("pool").is_some_and(lo_core::settings::truthy),
+    })
+}
+
+/// `/api/world/quest?id=`: one quest's detail.
+pub fn quest(layout: &Layout, query: &str) -> Result<Value, String> {
+    let q = |k: &str| {
+        query
+            .split('&')
+            .find_map(|p| p.strip_prefix(&format!("{k}=")))
+            .map(str::to_string)
+    };
+    let did = q("world")
+        .filter(|w| !w.is_empty())
+        .unwrap_or_else(|| STANDARD.to_string());
+    if did != STANDARD && !(valid(&did) && folder(layout).join(format!("{did}.json")).is_file()) {
+        return Err("World not found.".into());
+    }
+    let qid = q("id").unwrap_or_default();
+    let file = world_file(layout, &did);
+    let data = lo_data::GameData::new(layout.data.clone(), file);
+    let all = all_quests(&data)?;
+    let Some((_, (src, quest))) = all.iter().find(|(id, _)| *id == qid) else {
+        return Err("Quest not found.".into());
+    };
+    let mut out = quest_summary(&qid, quest, src, &patches(layout, &did));
+    let base = data.raw(src).map_err(|e| e.to_string())?["quests"]
+        .get(&qid)
+        .cloned();
+    let names: Map<String, Value> = quest
+        .get("previous")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|x| {
+            let id = x.as_i64()?.to_string();
+            let name = all
+                .iter()
+                .find(|(k, _)| *k == id)
+                .and_then(|(_, (_, q))| q.get("name").cloned())
+                .unwrap_or_else(|| json!(id));
+            Some((id, name))
+        })
+        .collect();
+    let standard = base.map(|b| {
+        json!({"level": b.get("level"),
+               "rewards": b.get("rewards").cloned().unwrap_or_else(|| json!([])),
+               "previous": b.get("previous").cloned().unwrap_or_else(|| json!([])),
+               "conditions": condition_list(b.get("root").unwrap_or(&Value::Null))})
+    });
+    if let Some(m) = out.as_object_mut() {
+        m.insert(
+            "previous".into(),
+            quest.get("previous").cloned().unwrap_or_else(|| json!([])),
+        );
+        m.insert(
+            "conditions".into(),
+            Value::Array(condition_list(quest.get("root").unwrap_or(&Value::Null))),
+        );
+        m.insert(
+            "duration_sec".into(),
+            quest.get("duration_sec").cloned().unwrap_or(Value::Null),
+        );
+        m.insert(
+            "title".into(),
+            quest.get("title").cloned().unwrap_or_else(|| json!("")),
+        );
+        m.insert(
+            "description".into(),
+            quest
+                .get("description")
+                .cloned()
+                .unwrap_or_else(|| json!("")),
+        );
+        m.insert("standard".into(), standard.unwrap_or(Value::Null));
+        m.insert("names".into(), Value::Object(names));
+    }
+    Ok(out)
 }
 
 /// `/api/world/map?id=`: the map editor's canvas (size, spawns, portals, station, layout, ores).
