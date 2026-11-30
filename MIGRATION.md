@@ -232,6 +232,14 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   natifs, à adapter à un panneau sans fenêtre), la traduction des libellés (le panneau reste en anglais) et les autres
   points d'accès.
 
+- [x] **18. Panneau — sauvegardes** — `lo-panel::saves_api` porte `/api/saves` (liste et résumés : pilote,
+  compagnie, niveau et seuils `levels.json`, vaisseau, carte (`spacemap-config.xml`), EP/honneur/crédits/uridium,
+  clan, drones, P.E.T., taille, sauvegarde active, corbeille, compagnies), `/api/saves/active`, `/rename`, `/note`,
+  `/copy` (identifiant `slugify`, profil/réglages/web settings), `/delete` (corbeille datée, active suivante),
+  `/undo` et `/empty_trash`. `tools/panel_diff` couvre maintenant **23 étapes, 0 différence** (horodatages
+  normalisés). **Reste** : `new`, `admin`, `export`/`import` (zip et dialogues), l'éditeur de personnage, les
+  sauvegardes (backups), les autres points d'accès.
+
 ## Vérification contre le client DarkOrbit 1.1.119 (2026-11-29)
 
 Source : vault Obsidian, notes « Données du client … » (client extrait ; `maps-config.xml` et `spacemap-config.xml` de

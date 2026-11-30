@@ -641,7 +641,8 @@ def main():
     a('## 4. Panneau — API HTTP (`server/panel/panel.py`)')
     a('')
     a(f"{len(panel_endpoints())} points d'accès. Le panneau Rust (`lo-panel`) sert le front local, `/api/ping` et les")
-    a("réglages du jeu (`/api/settings*`, comparés par `tools/panel_diff` : 12 étapes, 0 différence) ; le reste")
+    a("réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, comparés par `tools/panel_diff` : 23 étapes,")
+    a("0 différence) ; le reste")
     a("répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans")
     a("`frontend/openorbit/` (versionné).")
     a('')
@@ -661,6 +662,14 @@ def main():
         '/api/settings/export_code': "code `OOT1.` + base64url(zlib({n,v})) ; le contenu décodé est comparé par `tools/panel_diff` (les octets zlib diffèrent)",
         '/api/settings/import_check': "lit un code, écarte les clés inconnues, refuse les mauvais types, borne les nombres ; `tools/panel_diff`",
         '/api/settings/import_template': "enregistre un code vérifié comme modèle (nom existant sans `overwrite` refusé) ; `tools/panel_diff`",
+        '/api/saves': "liste et résumés (pilote, compagnie, niveau et seuils, vaisseau, carte, EP/honneur/crédits/uridium, clan, drones, P.E.T.), sauvegarde active, corbeille, compagnies ; `tools/panel_diff` (23 étapes, 0 différence)",
+        '/api/saves/active': "change la sauvegarde active dans `panel.json` (id inconnu refusé) ; `tools/panel_diff`",
+        '/api/saves/rename': "nom de la sauvegarde (`slot.json`, 60 caractères, vide refusé) ; `tools/panel_diff`",
+        '/api/saves/note': "note de la sauvegarde (`slot.json` `not`, 500 caractères) ; `tools/panel_diff`",
+        '/api/saves/copy': "copie d'une sauvegarde (profil, réglages, web settings, identifiant `slugify`) ; `tools/panel_diff`",
+        '/api/saves/delete': "déplacement vers la corbeille datée et sauvegarde active suivante ; `tools/panel_diff`",
+        '/api/saves/undo': "restauration depuis la corbeille sous un nouvel identifiant ; `tools/panel_diff`",
+        '/api/saves/empty_trash': "suppression définitive (un fichier ou toute la corbeille) ; `tools/panel_diff`",
     }
     for e in panel_endpoints():
         note = done_panel.get(e)

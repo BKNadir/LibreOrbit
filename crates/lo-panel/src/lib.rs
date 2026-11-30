@@ -11,6 +11,7 @@ use hyper::{Method, Request, Response, StatusCode};
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
+mod saves_api;
 mod settings_api;
 
 /// The panel's port (`panel.py`'s `PORT`).
@@ -219,6 +220,13 @@ impl Panel {
                     "/api/settings/export_code" => settings_api::export_code(&layout, &b),
                     "/api/settings/import_check" => settings_api::import_check(&layout, &b),
                     "/api/settings/import_template" => settings_api::import_template(&layout, &b),
+                    "/api/saves/active" => saves_api::set_active(&layout, &b),
+                    "/api/saves/rename" => saves_api::rename(&layout, &b),
+                    "/api/saves/note" => saves_api::set_note(&layout, &b),
+                    "/api/saves/copy" => saves_api::duplicate(&layout, &b),
+                    "/api/saves/delete" => saves_api::delete(&layout, &b),
+                    "/api/saves/undo" => saves_api::undelete(&layout, &b),
+                    "/api/saves/empty_trash" => saves_api::empty_trash(&layout, &b),
                     _ => {
                         return reply(
                             StatusCode::NOT_FOUND,
@@ -293,6 +301,14 @@ impl Panel {
                     StatusCode::OK,
                     "application/json; charset=utf-8",
                     serde_json::to_vec(&settings_api::api_settings(&layout)).unwrap_or_default(),
+                );
+            }
+            if path == "/api/saves" {
+                let layout = self.layout();
+                return reply(
+                    StatusCode::OK,
+                    "application/json; charset=utf-8",
+                    serde_json::to_vec(&saves_api::page(&layout)).unwrap_or_default(),
                 );
             }
             // the endpoint is not ported yet: the interface sees a 404 instead of an empty answer

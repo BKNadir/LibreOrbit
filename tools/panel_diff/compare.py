@@ -91,6 +91,17 @@ STEPS = [
     ("POST", "/api/settings/import_template", {"code": "__last_code__", "name": "imported"}),
     ("POST", "/api/settings/delete_template", {"name": "mine"}),
     ("GET", "/api/settings", None),
+    ("GET", "/api/saves", None),
+    ("POST", "/api/saves/rename", {"id": "main", "name": "Renamed"}),
+    ("POST", "/api/saves/note", {"id": "main", "note": "hello"}),
+    ("GET", "/api/saves", None),
+    ("POST", "/api/saves/active", {"id": "other"}),
+    ("POST", "/api/saves/copy", {"id": "main", "name": "Copy of main"}),
+    ("GET", "/api/saves", None),
+    ("POST", "/api/saves/delete", {"id": "other"}),
+    ("POST", "/api/saves/undo", {"file": "__last_file__"}),
+    ("POST", "/api/saves/empty_trash", {}),
+    ("GET", "/api/saves", None),
 ]
 
 
@@ -101,10 +112,27 @@ def decode_code(code):
 
 
 def normalize(path, r):
-    """The settings code's compression bytes are each zlib's; the decoded template is what matters."""
+    """Timestamps and the settings code's compression bytes are per-run; the rest is compared."""
+    r = json.loads(json.dumps(r))
+    for k in ("last_save", "created", "save_created", "last_played", "deletion"):
+        if isinstance(r, dict) and isinstance(r.get(k), str):
+            r[k] = "<time>"
+    if isinstance(r, dict) and isinstance(r.get("file"), str):
+        r["file"] = re.sub(r"_\d{8}_\d{6}$", "_<time>", r["file"])
+    if isinstance(r, dict) and isinstance(r.get("entries"), list):
+        for e in r["entries"]:
+            for k in ("last_save", "created", "save_created", "last_played"):
+                if isinstance(e.get(k), str):
+                    e[k] = "<time>"
+    if isinstance(r, dict) and isinstance(r.get("trash"), list):
+        for e in r["trash"]:
+            for k in ("deletion",):
+                if isinstance(e.get(k), str):
+                    e[k] = "<time>"
+            if isinstance(e.get("file"), str):
+                e["file"] = re.sub(r"_\d{8}_\d{6}$", "_<time>", e["file"])
     if not isinstance(r, dict):
         return r
-    r = json.loads(json.dumps(r))
     if path.endswith("export_code") and "code" in r:
         try:
             r["decoded"] = decode_code(r.pop("code"))
@@ -136,10 +164,13 @@ def main():
                 out = []
                 ctx = {}
                 for method, path, body in STEPS:
-                    body = json.loads(json.dumps(body).replace("__last_code__", ctx.get("code", ""))) if body else None
-                    r = call(port, tok, path, body if method == "POST" else None)
+                    body = (json.loads(json.dumps(body).replace("__last_code__", ctx.get("code", ""))
+                                       .replace("__last_file__", ctx.get("file", ""))) if body is not None else None)
+                    r = call(port, tok, path, (body if body is not None else {}) if method == "POST" else None)
                     if path.endswith("export_code") and isinstance(r, dict):
                         ctx["code"] = r.get("code")
+                    if path.endswith("saves/delete") and isinstance(r, dict):
+                        ctx["file"] = r.get("file")
                     out.append((method + " " + path, normalize(path, r)))
                 results[kind] = out
             finally:
