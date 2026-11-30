@@ -312,6 +312,9 @@ impl Panel {
                     )
                     .map(|cfg| client_api::client(&layout, &cfg)),
                     "/api/friend/settings" => friend_api::settings(&layout, &self.save, &b),
+                    "/api/friend/public_ip" => friend_api::public_ip(),
+                    "/api/friend/kick" => Err("The friend server is not running.".into()),
+                    "/api/friend/leave" => Err("You are not on a friend's server.".into()),
                     "/api/client/close" => Ok(client_api::close_client()),
                     // No extra client can be open in the standalone panel (`multi_client.MultiClient`).
                     "/api/multi/close" => Err("No extra client is open with this save.".into()),

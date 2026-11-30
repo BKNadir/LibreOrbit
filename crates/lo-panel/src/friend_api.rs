@@ -5,6 +5,11 @@ use lo_core::Layout;
 use serde_json::{Map, Value, json};
 use std::path::Path;
 
+fn general() -> &'static std::sync::Mutex<Option<String>> {
+    static G: std::sync::OnceLock<std::sync::Mutex<Option<String>>> = std::sync::OnceLock::new();
+    G.get_or_init(|| std::sync::Mutex::new(None))
+}
+
 fn ip_kind(ip: &str) -> &'static str {
     let a: Vec<u32> = ip.split('.').filter_map(|x| x.parse().ok()).collect();
     if a.len() != 4 {
@@ -124,7 +129,11 @@ pub fn friend(layout: &Layout, save: &Path) -> Result<Value, String> {
         "host": {
             "on": false,
             "ips": local_ips(),
-            "public_ip": Value::Null,
+            "public_ip": general()
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .clone()
+                .map_or(Value::Null, Value::from),
             "game_port": 8081,
             "chat_port": 7771,
             "password": cfg.get("friend_password").cloned().unwrap_or_else(|| json!("")),
@@ -143,6 +152,32 @@ pub fn friend(layout: &Layout, save: &Path) -> Result<Value, String> {
         "client_version": "1.1.119",
         "world": world,
     }))
+}
+
+/// `public_ip`: the address on the internet (api.ipify.org), or the fork's error.
+pub fn public_ip() -> Result<Value, String> {
+    let out = std::process::Command::new("curl")
+        .args(["-sS", "--max-time", "6", "https://api.ipify.org"])
+        .output();
+    let ip = out
+        .ok()
+        .filter(|o| o.status.success())
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .unwrap_or_default();
+    let valid = {
+        let parts: Vec<&str> = ip.split('.').collect();
+        parts.len() == 4
+            && parts
+                .iter()
+                .all(|p| !p.is_empty() && p.len() <= 3 && p.chars().all(|c| c.is_ascii_digit()))
+    };
+    if !valid {
+        return Err(
+            "Public IP not found: no internet connection or the service did not reply.".into(),
+        );
+    }
+    *general().lock().unwrap_or_else(|e| e.into_inner()) = Some(ip.clone());
+    Ok(json!({"ip": ip}))
 }
 
 /// `/api/friend/settings`: the friend password, the guest limit and the Host's world.
