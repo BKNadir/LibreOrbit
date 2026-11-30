@@ -670,6 +670,7 @@ def main():
         '/api/saves/admin': "réglages administrateur de la sauvegarde (schéma du groupe `manager`, valeurs du profil avec défauts, écriture des seules clés admin, `in_use`) ; `tools/panel_diff`",
         '/api/calendar': "calendrier des événements (`event_calendar`/`event_schedule`) : périodes et plages actives, sessions nommées, prochaine période, catégories, fonctionnalités, conflits et événement supprimé, état du panneau et tri ; `tools/panel_diff` (35 étapes, 0 différence)",
         '/api/worlds': "liste des mondes (standard en tête, mondes personnalisés par date), couvertures, sauvegardes et leur monde, sessions utilisatrices ; `tools/panel_diff` (49 étapes, 0 différence)",
+        '/api/world/patch': "écriture d'une valeur de l'éditeur (aliens existants et `custom_*`, apparitions et boîtes des cartes, layout, boutique, boîtes bonus et à clé, niveaux, rangs, minerais, enchères, quêtes, portes galactiques, événements), nettoyage et bornes, retrait des valeurs égales au standard et élagage des apparitions ; `tools/panel_diff` (163 étapes, 0 différence)",
         '/api/world/create': "nouveau monde (vide, copie d'un monde ou du brouillon standard ; couverture validée ; brouillon supprimé ; sauvegarde par défaut) ; `tools/panel_diff` (80 étapes, 0 différence)",
         '/api/world/update': "nom, description et couverture d'un monde (le monde standard est refusé) ; `tools/panel_diff`",
         '/api/world/delete': "monde vers `save/worlds/_trash/`, les sauvegardes qui l'utilisaient repassent au standard ; `tools/panel_diff`",

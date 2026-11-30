@@ -474,7 +474,8 @@ pub fn clean_up(
         return clean_box(layout, &p[1], v);
     }
     if file == "gates.json" {
-        return Err("This content can't be edited yet.".into());
+        let types = worlds_api::patched_types_map(layout, did);
+        return clean_gate(layout, &p[1], v, &types);
     }
     if file == "levels.json" {
         let base = raw(layout, "levels.json")["levels"].clone();
@@ -552,7 +553,8 @@ pub fn clean_up(
         return Ok(Value::Object(out));
     }
     if file == "events.json" {
-        return Err("This content can't be edited yet.".into());
+        let types = worlds_api::patched_types_map(layout, did);
+        return clean_event(layout, &p[1], v, &types);
     }
     if file == "items.json" {
         if p.last().map(String::as_str) == Some("respawn_sec") {
@@ -662,6 +664,431 @@ fn collect_leaves(case: &Value, out: &mut Vec<Value>) {
     }
 }
 
+fn py_round(x: f64) -> f64 {
+    // Python's round: ties to even.
+    x.round_ties_even()
+}
+
+/// `_groups`: scales alien `i`'s counts in the wave's subgroups from `old` to `new` (each row at least 1).
+fn scale_groups(groups: &mut Value, i: usize, old: i64, new_: i64) {
+    let Some(rows) = groups.as_array_mut() else {
+        return;
+    };
+    let mut place: Vec<(usize, usize)> = Vec::new();
+    for (g, grp) in rows.iter().enumerate() {
+        for (k, pair) in grp.as_array().into_iter().flatten().enumerate() {
+            if pair.get(0).and_then(Value::as_i64) == Some(i as i64) {
+                place.push((g, k));
+            }
+        }
+    }
+    if place.is_empty() || old <= 0 {
+        return;
+    }
+    let new_ = new_.max(place.len() as i64);
+    let mut pay: Vec<i64> = place
+        .iter()
+        .map(|(g, k)| {
+            let n = rows[*g][*k].get(1).and_then(Value::as_i64).unwrap_or(0);
+            (py_round(n as f64 * new_ as f64 / old as f64) as i64).max(1)
+        })
+        .collect();
+    let mut diff = new_ - pay.iter().sum::<i64>();
+    let mut order: Vec<usize> = (0..pay.len()).collect();
+    order.sort_by_key(|x| -pay[*x]);
+    while diff != 0 {
+        for x in &order {
+            if diff > 0 {
+                pay[*x] += 1;
+                diff -= 1;
+            } else if diff < 0 && pay[*x] > 1 {
+                pay[*x] -= 1;
+                diff += 1;
+            }
+            if diff == 0 {
+                break;
+            }
+        }
+    }
+    for ((g, k), n) in place.into_iter().zip(pay) {
+        rows[g][k] = json!([i, n]);
+    }
+}
+
+fn strip_name(name: &str) -> String {
+    let re = regex::Regex::new(r"^[-=\[\]:.{}\s]+|[-=\[\]:.{}\s]+$").expect("regex");
+    re.replace_all(name, "").to_string()
+}
+
+/// `_clean_gate`: the gate's numbers, rewards and waves (the structure from the standard).
+fn clean_gate(
+    layout: &Layout,
+    key: &str,
+    v: &Value,
+    types: &Map<String, Value>,
+) -> Result<Value, String> {
+    let base = raw(layout, "gates.json")["gates"].get(key).cloned();
+    let Some(base) = base.filter(Value::is_object) else {
+        return Err("Gate not found.".into());
+    };
+    if !v.is_object() {
+        return Err("Gate not found.".into());
+    }
+    let mut out = base.as_object().cloned().unwrap_or_default();
+    for k in ["part", "hp"] {
+        if let Some(x) = v.get(k) {
+            out.insert(k.into(), json!(int(Some(x), 1, 10000)));
+        }
+    }
+    let value_reward = v
+        .get("reward")
+        .and_then(Value::as_object)
+        .cloned()
+        .unwrap_or_default();
+    {
+        let reward = out
+            .entry("reward".to_string())
+            .or_insert_with(|| json!({}))
+            .as_object_mut()
+            .expect("reward");
+        for k in ["ep", "honor", "uridium", "xenomit", "log_disk", "voucher"] {
+            if let Some(x) = value_reward.get(k)
+                && reward.contains_key(k)
+            {
+                reward.insert(k.into(), json!(int(Some(x), 0, 10_000_000_000)));
+            }
+        }
+        if let Some(ammo) = value_reward.get("ammunition").and_then(Value::as_object) {
+            let loots = loot_ids(layout);
+            let mut m = Map::new();
+            for (l, n) in ammo {
+                if loots.contains(l) {
+                    m.insert(l.clone(), json!(int(Some(n), 1, 100_000_000)));
+                }
+            }
+            reward.insert("ammunition".into(), Value::Object(m));
+        }
+        if let Some(chance) = value_reward.get("chance").and_then(Value::as_array)
+            && let Some(list) = reward.get_mut("chance").and_then(Value::as_array_mut)
+        {
+            for (i, x) in chance.iter().enumerate() {
+                let Some(row) = list.get_mut(i) else { break };
+                if !x.is_object() {
+                    continue;
+                }
+                if let Some(p) = x.get("probability").and_then(Value::as_f64) {
+                    row["probability"] = json!(p.clamp(0.0, 1.0));
+                }
+                if x.get("count").is_some() && row.get("count").is_some_and(Value::is_i64) {
+                    row["count"] = json!(int(x.get("count"), 1, 10_000_000));
+                }
+            }
+        }
+    }
+    if let Some(waves) = v.get("waves").and_then(Value::as_array)
+        && let Some(list) = out.get_mut("waves").and_then(Value::as_array_mut)
+    {
+        for (n, vw) in waves.iter().enumerate() {
+            if n >= list.len() || !vw.is_object() {
+                continue;
+            }
+            let w = &mut list[n];
+            let mut spawns_value = w
+                .as_object_mut()
+                .and_then(|o| o.remove("alien_spawns"))
+                .unwrap_or_else(|| json!([]));
+            let Some(spawns) = spawns_value.as_array_mut() else {
+                continue;
+            };
+            for (i, va) in vw
+                .get("alien_spawns")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .enumerate()
+            {
+                if i >= spawns.len() || !va.is_object() {
+                    continue;
+                }
+                let a = &mut spawns[i];
+                let old_type = a
+                    .get("type")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_string();
+                let kind = va
+                    .get("type")
+                    .and_then(Value::as_str)
+                    .unwrap_or(&old_type)
+                    .to_string();
+                if kind != old_type
+                    && !truthy(a.get("permanent"))
+                    && old_type != "player"
+                    && kind.chars().all(|c| c.is_ascii_digit())
+                    && let Some(t) = types.get(&kind)
+                {
+                    let name = t.get("name").and_then(Value::as_str).unwrap_or("");
+                    let display = json!(name);
+                    let clean = strip_name(name);
+                    a["type"] = json!(kind);
+                    a["name"] = json!(if clean.is_empty() {
+                        kind.clone()
+                    } else {
+                        clean
+                    });
+                    a["display_name"] = display;
+                    a["npc_id"] = t
+                        .get("npc_id")
+                        .cloned()
+                        .or_else(|| a.get("npc_id").cloned())
+                        .unwrap_or(Value::Null);
+                    for k in ["hp", "shield", "damage", "speed"] {
+                        a[k] = t.get(k).cloned().unwrap_or(Value::Null);
+                    }
+                    a["reward"] = t.get("reward").cloned().unwrap_or_else(|| json!({}));
+                    a["cargo"] = t.get("cargo").cloned().unwrap_or_else(|| json!({}));
+                    if let Some(m) = a.as_object_mut() {
+                        m.remove("behavior");
+                    }
+                }
+                for k in ["count", "hp", "shield", "damage", "speed"] {
+                    if !va.get(k).is_some() {
+                        continue;
+                    }
+                    let new_ = int(va.get(k), if k == "count" { 1 } else { 0 }, 50_000_000);
+                    if k == "count" {
+                        let old: i64 = w["groups"]
+                            .as_array()
+                            .into_iter()
+                            .flatten()
+                            .flat_map(|g| g.as_array().into_iter().flatten())
+                            .filter(|p| p.get(0).and_then(Value::as_i64) == Some(i as i64))
+                            .map(|p| p.get(1).and_then(Value::as_i64).unwrap_or(0))
+                            .sum();
+                        scale_groups(&mut w["groups"], i, old, new_);
+                        let after: i64 = w["groups"]
+                            .as_array()
+                            .into_iter()
+                            .flatten()
+                            .flat_map(|g| g.as_array().into_iter().flatten())
+                            .filter(|p| p.get(0).and_then(Value::as_i64) == Some(i as i64))
+                            .map(|p| p.get(1).and_then(Value::as_i64).unwrap_or(0))
+                            .sum();
+                        a["count"] = json!(if after == 0 { new_ } else { after });
+                    } else {
+                        a[k] = json!(new_);
+                    }
+                }
+                if let Some(r) = va.get("reward").and_then(Value::as_object) {
+                    let mut m = Map::new();
+                    for k in REWARD {
+                        let cur = a["reward"].get(k).cloned().unwrap_or(json!(0));
+                        m.insert(
+                            k.into(),
+                            json!(int(r.get(k).or(Some(&cur)), 0, 1_000_000_000)),
+                        );
+                    }
+                    a["reward"] = Value::Object(m);
+                }
+            }
+            w["alien_spawns"] = spawns_value;
+        }
+    }
+    Ok(Value::Object(out))
+}
+
+fn valid_date(x: &str) -> Option<&'static str> {
+    use chrono::NaiveDate;
+    if NaiveDate::parse_from_str(x, "%Y-%m-%d").is_ok() {
+        Some("full")
+    } else if NaiveDate::parse_from_str(&format!("2024-{x}"), "%Y-%m-%d").is_ok() {
+        Some("short")
+    } else {
+        None
+    }
+}
+
+fn event_classes(h: &Value, types: &Map<String, Value>) -> Vec<String> {
+    let kinds: Vec<String> = h["alien_spawns"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|a| a.get("type").and_then(Value::as_str).map(str::to_string))
+        .chain(
+            h.get("boss")
+                .and_then(|b| b.get("kinds"))
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(|k| k.as_str().map(str::to_string)),
+        )
+        .collect();
+    (1..=8)
+        .map(|n| format!("X-{n}"))
+        .filter(|m| {
+            let suffix = m.trim_start_matches("X-");
+            kinds
+                .iter()
+                .all(|t| types.contains_key(&t.replace("{x}", &format!("x{suffix}"))))
+        })
+        .collect()
+}
+
+/// `_clean_event`: state, periods, map section (maps, counts, quotas, boss); the rest from the standard.
+fn clean_event(
+    layout: &Layout,
+    key: &str,
+    v: &Value,
+    types: &Map<String, Value>,
+) -> Result<Value, String> {
+    let base = raw(layout, "events.json")["events"].get(key).cloned();
+    let Some(base) = base.filter(Value::is_object) else {
+        return Err("Event not found.".into());
+    };
+    if !v.is_object() {
+        return Err("Event not found.".into());
+    }
+    let mut out = base.as_object().cloned().unwrap_or_default();
+    if let Some(s) = v.get("world_status").and_then(Value::as_str)
+        && (s == "on" || s == "off")
+    {
+        out.insert("world_status".into(), json!(s));
+    }
+    if let Some(periods) = v.get("periods").and_then(Value::as_array)
+        && base.get("periods").is_some()
+    {
+        let mut queue: std::collections::HashMap<(String, String), Vec<Value>> =
+            std::collections::HashMap::new();
+        for r in base["periods"].as_array().into_iter().flatten() {
+            let a = r.get(0).and_then(Value::as_str).unwrap_or("").to_string();
+            let b = r.get(1).and_then(Value::as_str).unwrap_or("").to_string();
+            queue.insert(
+                (a, b),
+                r.as_array()
+                    .map(|x| x.iter().skip(2).cloned().collect())
+                    .unwrap_or_default(),
+            );
+        }
+        let mut rows = Vec::new();
+        for r in periods {
+            let Some(a) = r.get(0) else { continue };
+            let Some(b) = r.get(1) else { continue };
+            if let (Some(a), Some(b)) = (a.as_str(), b.as_str())
+                && let Some(tail) = queue.get(&(a.to_string(), b.to_string()))
+            {
+                let mut row = vec![json!(a), json!(b)];
+                row.extend(tail.clone());
+                rows.push(Value::Array(row));
+                continue;
+            }
+            let a_text = match a {
+                Value::String(s) => s.clone(),
+                other => other.to_string(),
+            };
+            let b_text = match b {
+                Value::String(s) => s.clone(),
+                other => other.to_string(),
+            };
+            let Some(ka) = valid_date(&a_text) else {
+                return Err(format!("Invalid date: {a_text}"));
+            };
+            let Some(kb) = valid_date(&b_text) else {
+                return Err(format!("Invalid date: {b_text}"));
+            };
+            if ka != kb {
+                return Err(
+                    "Both ends of the period must use the same format (with a year or every year)."
+                        .into(),
+                );
+            }
+            if ka == "full" && a_text > b_text {
+                return Err("A period can't end before it starts.".into());
+            }
+            rows.push(json!([a_text, b_text]));
+        }
+        out.insert("periods".into(), Value::Array(rows));
+    }
+    let value_map = v.get("map");
+    let has_map = out.get("map").is_some_and(Value::is_object);
+    if has_map && let Some(vm) = value_map.filter(|m| m.is_object()) {
+        {
+            let h = out
+                .get_mut("map")
+                .and_then(Value::as_object_mut)
+                .expect("map");
+            if let Some(maps) = vm.get("maps").and_then(Value::as_array) {
+                let permission = event_classes(&Value::Object(h.clone()), types);
+                let mut list: Vec<Value> = (1..=8)
+                    .map(|n| format!("X-{n}"))
+                    .filter(|m| {
+                        maps.iter().any(|x| x.as_str() == Some(m.as_str()))
+                            && permission.contains(m)
+                    })
+                    .map(|m| json!(m))
+                    .collect();
+                for m in h["maps"].as_array().into_iter().flatten() {
+                    if !m.as_str().is_some_and(|s| s.starts_with("X-")) {
+                        list.push(m.clone());
+                    }
+                }
+                h.insert("maps".into(), Value::Array(list));
+            }
+            if let Some(spawns) = vm.get("alien_spawns").and_then(Value::as_array)
+                && let Some(list) = h.get_mut("alien_spawns").and_then(Value::as_array_mut)
+            {
+                for (i, a) in spawns.iter().enumerate() {
+                    if i < list.len() && a.is_object() && a.get("count").is_some() {
+                        list[i]["count"] = json!(int(a.get("count"), 0, 200));
+                    }
+                }
+            }
+            if let Some(quota) = vm.get("quota").and_then(Value::as_object)
+                && h.get("quota").is_some()
+            {
+                let old = h["quota"].as_object().cloned().unwrap_or_default();
+                let maps: Vec<String> = h["maps"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|m| m.as_str().map(str::to_string))
+                    .collect();
+                let mut m = Map::new();
+                for (k, n) in &old {
+                    if !k.starts_with("X-") {
+                        m.insert(k.clone(), n.clone());
+                    }
+                }
+                let default = old.values().filter_map(Value::as_i64).max().unwrap_or(20);
+                for k in maps.iter().filter(|k| k.starts_with("X-")) {
+                    let fallback = old.get(k).and_then(Value::as_i64).unwrap_or(default);
+                    m.insert(
+                        k.clone(),
+                        json!(int(quota.get(k).or(Some(&json!(fallback))), 0, 10000)),
+                    );
+                }
+                h.insert("quota".into(), Value::Object(m));
+            }
+            if let Some(boss) = vm.get("boss").and_then(Value::as_object)
+                && h.get("boss").is_some_and(Value::is_object)
+            {
+                let b = h
+                    .get_mut("boss")
+                    .and_then(Value::as_object_mut)
+                    .expect("boss");
+                for (k, hi) in [("count", 50), ("duration_sec", 86400)] {
+                    if let Some(x) = boss.get(k) {
+                        b.insert(
+                            k.into(),
+                            json!(int(Some(x), if k == "count" { 0 } else { 60 }, hi)),
+                        );
+                    }
+                }
+            }
+        }
+    }
+    Ok(Value::Object(out))
+}
+
 fn clean_box(layout: &Layout, kind: &str, v: &Value) -> Result<Value, String> {
     let base = raw(layout, "boxes.json")["boxes"].get(kind).cloned();
     let Some(base) = base else {
@@ -762,6 +1189,9 @@ pub fn patch(
         return Err("This content can't be edited.".into());
     }
     if (file == "quests.json" || file == "quest_extras.json") && !v_delete(value) {
+        if !value.get("root").is_some_and(Value::is_object) {
+            return Err("Quest data is corrupt.".into());
+        }
         // `_clean_quest`: the quest's changed leaves and fields, saved by the quest editor's own cleaner.
         let qid = parts(route).get(1).cloned().unwrap_or_default();
         let root = value.get("root").cloned().unwrap_or(Value::Null);

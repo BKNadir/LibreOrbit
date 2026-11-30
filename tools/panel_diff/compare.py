@@ -141,9 +141,19 @@ STEPS = [
     ("GET", "/api/world/section?section=quests", None),
     ("GET", "/api/world/section?world=standard&section=quests", None),
     ("GET", "/api/world/quest?id=20000", None),
+    ("POST", "/api/world/patch", {"file": "quests.json", "route": "/quests/20000",
+                                  "value": {"root": {"modifier": []}, "level": 5, "rewards": [], "previous": [],
+                                            "off": False, "title": "Patched quest"}}),
+    ("POST", "/api/world/patch", {"file": "boxes.json", "route": "/boxes/PIRATE_BOOTY", "value": {"count": 2}}),
+    ("POST", "/api/world/patch", {"file": "npc.json", "route": "/types/custom_1", "value": {"$delete": True}}),
     ("POST", "/api/world/quest", {"id": "20000", "changes": {"level": 7, "off": True, "title": "Edited quest",
                                                               "previous": [], "rewards": [[1, 5]]}}),
     ("GET", "/api/world/quest?id=20000", None),
+    ("POST", "/api/world/patch", {"file": "quests.json", "route": "/quests/20000",
+                                  "value": {"root": {"modifier": []}, "level": 5, "rewards": [], "previous": [],
+                                            "off": False, "title": "Patched quest"}}),
+    ("POST", "/api/world/patch", {"file": "boxes.json", "route": "/boxes/PIRATE_BOOTY", "value": {"count": 2}}),
+    ("POST", "/api/world/patch", {"file": "npc.json", "route": "/types/custom_1", "value": {"$delete": True}}),
     ("GET", "/api/world/quest?id=missing", None),
     ("GET", "/api/world/section?section=gates", None),
     ("GET", "/api/world/section?world=standard&section=gates", None),
@@ -242,6 +252,14 @@ STEPS = [
                                   "value": {"name": "Test alien", "hp": 10, "shield": 5, "damage": 2, "speed": 100,
                                             "aggressive": True, "reward": {"ep": 1, "honor": 2, "credits": 3, "uridium": 4},
                                             "cargo": {"1": 2}, "model": "152"}}),
+    ("POST", "/api/world/patch", {"file": "gates.json", "route": "/gates/alpha",
+                                  "value": {"part": 2, "hp": 5000, "reward": {"ep": 10, "uridium": 20,
+                                                                              "ammunition": {"currency_credits": 1}},
+                                            "waves": [{"alien_spawns": [{"count": 3}]}]}}),
+    ("POST", "/api/world/patch", {"file": "events.json", "route": "/events/halloween",
+                                  "value": {"world_status": "off", "map": {"maps": ["X-2", "X-3"], "quota": {"X-2": 5},
+                                                                            "boss": {"count": 2, "duration_sec": 600},
+                                                                            "alien_spawns": [{"count": 3}]}}}),
     ("POST", "/api/editor/discard", {"id": "main"}),
     ("POST", "/api/goster", {}),
     ("POST", "/api/server/stop", {}),
@@ -372,7 +390,8 @@ def main():
                     body = (json.loads(json.dumps(body).replace("__last_code__", ctx.get("code", ""))
                                        .replace("__last_file__", ctx.get("file", ""))
                                        .replace("__last_backup__", ctx.get("backup", ""))
-                                       .replace("__safety__", ctx.get("safety", ""))) if body is not None else None)
+                                       .replace("__safety__", ctx.get("safety", ""))
+                                       ) if body is not None else None)
                     r = call(port, tok, path, (body if body is not None else {}) if method == "POST" else None)
                     if path.endswith("export_code") and isinstance(r, dict):
                         ctx["code"] = r.get("code")

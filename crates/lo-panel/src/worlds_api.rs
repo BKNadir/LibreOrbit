@@ -1375,6 +1375,15 @@ pub(crate) fn patched_types(layout: &Layout, did: &str) -> std::collections::Has
         .unwrap_or_default()
 }
 
+/// The world's alien types as a map (`world_data(did, 'npc.json')['types']`).
+pub(crate) fn patched_types_map(layout: &Layout, did: &str) -> Map<String, Value> {
+    let data = lo_data::GameData::new(layout.data.clone(), world_file(layout, did));
+    data.load("npc.json")
+        .ok()
+        .and_then(|v| v.get("types").and_then(Value::as_object).cloned())
+        .unwrap_or_default()
+}
+
 /// `_all_quests`: quests.json then quest_extras.json (an extra row with the same id wins).
 fn all_quests(data: &lo_data::GameData) -> Result<Vec<QuestRow>, String> {
     let mut out: Vec<QuestRow> = Vec::new();
