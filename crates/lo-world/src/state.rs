@@ -902,6 +902,121 @@ impl MapState {
                 );
             }
         }
+        // `rocket`: a rocket with its own cooldown and flight (`alien.rocket`); launcher salvos and the special
+        // rockets (Hexor) stay to port.
+        let ids: Vec<EntityId> = self.aliens.keys().copied().collect();
+        for id in &ids {
+            let Some(a) = self.aliens.get(id) else {
+                continue;
+            };
+            let Some(r) = a.kind.abilities.get("rocket") else {
+                continue;
+            };
+            let Some(base) = r.get("damage").and_then(Value::as_f64) else {
+                continue;
+            };
+            if a.engaged.is_none()
+                || a.effects.frozen(now)
+                || now < a.ab.get("rocket").copied().unwrap_or(0.0)
+            {
+                continue;
+            }
+            let Some((player, _, pos)) = ships.iter().find(|(p, ship, _)| {
+                Some(*p) == a.engaged && self.ships.get(ship).is_some_and(|s| s.alive)
+            }) else {
+                continue;
+            };
+            if pos.distance(a.pos(now)) > a.kind.range {
+                continue;
+            }
+            let cooldown = r.get("cooldown_sec").and_then(Value::as_f64).unwrap_or(8.0);
+            let hit = self.rng.float() < 0.8;
+            let damage = (base * self.rng.uniform(0.85, 1.0)) as i64;
+            let kind = r.get("type").and_then(Value::as_i64).unwrap_or(1);
+            if let Some(a) = self.aliens.get_mut(id) {
+                a.ab.insert("rocket".into(), now + cooldown);
+                a.ab.insert("rocket_pending".into(), now + 0.8);
+                a.ab.insert("rocket_hit".into(), if hit { 1.0 } else { 0.0 });
+                a.ab.insert("rocket_dmg".into(), damage as f64);
+            }
+            if let Some(ship) = self.ships.values().find(|s| s.player == *player) {
+                let _ = ship.out.send(SessionMsg::Packets(vec![OutPacket {
+                    class: "LegacyModule",
+                    data: json!({"message": format!(
+                        "0|v|{}|{}|{}|{}|0|0",
+                        id.0,
+                        player.0,
+                        if hit { "H" } else { "M" },
+                        kind
+                    )}),
+                }]));
+            }
+        }
+        for id in &ids {
+            let Some(a) = self.aliens.get(id) else {
+                continue;
+            };
+            let pending = a.ab.get("rocket_pending").copied().unwrap_or(0.0);
+            if pending == 0.0 || now < pending {
+                continue;
+            }
+            let hit = a.ab.get("rocket_hit").copied().unwrap_or(0.0) != 0.0;
+            let damage = a.ab.get("rocket_dmg").copied().unwrap_or(0.0) as i64;
+            let engaged = a.engaged;
+            if let Some(a) = self.aliens.get_mut(id) {
+                a.ab.remove("rocket_pending");
+            }
+            let Some((player, ship_id, _)) = ships.iter().find(|(p, ship, _)| {
+                Some(*p) == engaged && self.ships.get(ship).is_some_and(|s| s.alive)
+            }) else {
+                continue;
+            };
+            if !hit {
+                self.send_packets(
+                    *player,
+                    vec![OutPacket {
+                        class: "AttackMissedCommand",
+                        data: json!({
+                            "attackType": {"_": "AttackTypeModule", "attackTypeValue": 0},
+                            "targetUserId": player.0,
+                            "skillColorId": 0,
+                        }),
+                    }],
+                );
+                continue;
+            }
+            if damage <= 0 {
+                continue;
+            }
+            let (died, hp, shield) = self.hit(*player, damage, now);
+            self.send_packets(
+                *player,
+                vec![OutPacket {
+                    class: "AttackHitCommand",
+                    data: json!({
+                        "attackType": {"_": "AttackTypeModule", "attackTypeValue": 0},
+                        "attackerId": id.0,
+                        "victimId": ship_id.0,
+                        "victimHitpoints": hp,
+                        "victimShield": shield,
+                        "victimNanoHull": 0,
+                        "damage": damage,
+                        "skilled": false,
+                        "strike": false,
+                        "cannonType": 0,
+                    }),
+                }],
+            );
+            if died {
+                self.send_packets(
+                    *player,
+                    vec![OutPacket {
+                        class: "ShipDestroyedCommand",
+                        data: json!({"destroyedUserId": ship_id.0, "explosionTypeId": 0}),
+                    }],
+                );
+            }
+        }
         // `sticky_bomb`: a delayed hit every interval_sec while in range (`alien.bomb`).
         let ids: Vec<EntityId> = self.aliens.keys().copied().collect();
         for id in &ids {
@@ -1787,6 +1902,49 @@ mod tests {
             .move_ship(PlayerId(7), Pos::new(100.0, 0.0), None, 0.0)
             .unwrap();
         assert_eq!(ms, 1000);
+    }
+
+    #[test]
+    fn a_rocket_lands_after_its_flight_and_hits() {
+        let mut s = MapState::new(1);
+        s.rng = lo_core::Rng::seeded(1); // the first draw is a hit (< 0.8)
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        s.join(
+            ShipSnapshot {
+                player: PlayerId(7),
+                name: "p".into(),
+                map: 1,
+                pos: Pos::new(0.0, 0.0),
+                speed: 100.0,
+                hp: 10_000,
+                shield: 0,
+                faction: 0,
+            },
+            tx,
+        );
+        let id = EntityId(1);
+        let kind = AlienKind {
+            hp: 100,
+            range: 500.0,
+            period: 999.0,
+            abilities: json!({"rocket": {"damage": 1000, "cooldown_sec": 6}}),
+            ..AlienKind::default()
+        };
+        s.add_alien(id, kind, Pos::new(400.0, 0.0));
+        s.aliens.get_mut(&id).unwrap().engaged = Some(PlayerId(7));
+        s.step(0.0);
+        assert_eq!(s.ships.values().next().unwrap().hp, 10_000, "in flight");
+        s.step(0.8);
+        let hp = s.ships.values().next().unwrap().hp;
+        assert!((8_500..=9_150).contains(&hp), "hp {hp}");
+        let mut hit = false;
+        while let Ok(m) = rx.try_recv() {
+            if matches!(m, SessionMsg::Packets(p) if p.iter().any(|x| x.class == "AttackHitCommand"))
+            {
+                hit = true;
+            }
+        }
+        assert!(hit);
     }
 
     #[test]
