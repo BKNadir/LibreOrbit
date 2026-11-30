@@ -6,6 +6,7 @@
 
 pub mod achievement;
 pub mod admin_mode;
+pub mod apotheosis;
 pub mod arena;
 pub mod armory;
 pub mod assembly;

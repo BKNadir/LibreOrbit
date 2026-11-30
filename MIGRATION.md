@@ -488,6 +488,24 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   fmt/clippy/workspace/release verts. **Reste** : `stats_msgs` du vaisseau au changement de niveau, collecteurs et
   autres effets de gears, dégâts au P.E.T., hangar.
 
+- [x] **39. P.E.T. — arrêt du tir et journal** — `PetLaserAttackStopCommand` et `AttackAbortLaserCommand` partent
+  quand la cible disparaît ou change, quand le gear quitte le combat ou à l'arrêt du P.E.T. ; le premier tir sur
+  une nouvelle cible journalise `   P.E.T. firing: <nom> (<n> lasers, <munitions>)`, et `pet_stop` envoie l'arrêt
+  avant la désactivation. `game_diff login/ready` **382/382, 0 différence** ; scénarios réseau verts en série ;
+  fmt/clippy/workspace/release verts.
+
+- [x] **40. Apothéose — semaine et fenêtres de collecte** — `lo-game::apotheosis` porte `apotheosis.ensure` :
+  l'événement actif (`event_calendar`), la semaine ISO (`week_id`), les fenêtres du lundi au samedi (ou tranches de
+  deux heures avec « Session events always open ») et l'état du profil (`week`, `level`, `defeats`, `participation`,
+  `last_hit`, `damage`, `windowed`, `points`, `state`) ; à l'ouverture d'une fenêtre, `state = collecting`, notice
+  `kristallon_apotheosis_start_event` et journal `   Kristallon Apotheosis: collection started`, à la fermeture
+  `finished` + `kristallon_apotheosis_not_completed`, et un état `boss` expiré repasse à `finished`. La session
+  l'appelle au `ReadyRequest` (journal, notices remises au tick d'une seconde comme `extra.tick`) et à chaque tick
+  d'événement. Test `lo-game` (fenêtre ouverte, semaine ISO, événement actif au calendrier) ; `game_diff
+  login/ready` **382/382, 19 lignes de journal, 0 différence** ; scénarios réseau verts en série ;
+  fmt/clippy/workspace/release verts. **Reste** : collecte (aliens, points, portail), combat du boss et
+  récompenses, classement virtuel de la semaine.
+
 ## Vérification contre le client DarkOrbit 1.1.119 (2026-11-29)
 
 Source : vault Obsidian, notes « Données du client … » (client extrait ; `maps-config.xml` et `spacemap-config.xml` de

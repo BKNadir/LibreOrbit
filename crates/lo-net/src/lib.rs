@@ -164,6 +164,8 @@ pub struct Game {
     pub stores: stores::Stores,
     /// Fever, the Ship Boost Event (`fever.py`).
     pub fever: fever::Fever,
+    /// Kristallon Apotheosis (`apotheosis.py`), the week and collection windows.
+    pub apotheosis: lo_game::apotheosis::Apotheosis,
     /// Clan Battle Stations (`cbs.py`), without a station.
     pub cbs: cbs::Cbs,
     /// The Fiesta Gate (Birthday) outside its event.
@@ -279,6 +281,7 @@ impl Game {
         let cbs = cbs::Cbs::new();
         let stores = stores::Stores::load(&data)?;
         let fever = fever::Fever::load(&data)?;
+        let apotheosis = lo_game::apotheosis::Apotheosis::load(&data);
         let daily_rewards = daily_rewards::DailyRewards::load(&data)?;
         let mode_passes = mode_passes::ModePasses::load(&data)?;
         let expedition = expedition::Expedition::load(&data)?;
@@ -362,6 +365,7 @@ impl Game {
             cbs,
             stores,
             fever,
+            apotheosis,
             daily_rewards,
             mode_passes,
             expedition,
@@ -937,6 +941,8 @@ struct Session {
     pet_heat_sent: i64,
     pet_next_heat_msg: f64,
     pet_last_fight: f64,
+    /// The P.E.T.'s target while its laser salvo plays (`pet.shooting`).
+    pet_shooting: Option<i64>,
     /// The session's Infiltration round and scores (`infiltration.py`).
     infiltration: Arc<Mutex<infiltration::Infiltration>>,
     /// The portal jump's countdown (`world.jump` -> `jump_done`).
@@ -1067,6 +1073,7 @@ impl Session {
             pet_heat_sent: 0,
             pet_next_heat_msg: 0.0,
             pet_last_fight: 0.0,
+            pet_shooting: None,
             infiltration,
             jump: None,
             deferred_stats: None,
@@ -1598,6 +1605,20 @@ impl Session {
                 p.d["pet"].get("gear").and_then(Value::as_i64).unwrap_or(0),
             )
         };
+        let target_now = self
+            .attack
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
+        let shooting = matches!(gear, 2 | 12) && active && target_now.is_some();
+        if let Some(shot) = self.pet_shooting {
+            if !shooting || target_now.as_ref().map(|t| t.id) != Some(shot) {
+                // the salvo ends when the target goes away, the gear changes or the P.E.T. stops
+                self.pet_shooting = None;
+                let msgs = self.pet_abort();
+                let _ = self.write(self.game.encode_msgs(msgs));
+            }
+        }
         if !active || !matches!(gear, 2 | 12) || now < self.pet_next_shot {
             return;
         }
@@ -1626,6 +1647,23 @@ impl Session {
         }
         self.pet_next_shot = now + self.game.combat.laser_interval;
         self.pet_last_fight = now;
+        if self.pet_shooting != Some(target.id) {
+            self.pet_shooting = Some(target.id);
+            let (lasers, ammo) = {
+                let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                let count = lo_game::pet::lasers(&self.game.items, &mut p, now).len();
+                let ammo = p.d["selected"]
+                    .get("laser")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_string();
+                (count, ammo)
+            };
+            self.game.log(&format!(
+                "   P.E.T. firing: {} ({lasers} lasers, {ammo})",
+                target.name
+            ));
+        }
         if let Some(link) = &self.map {
             let _ = link.handle.try_send(lo_world::MapCmd::PetAttack {
                 player: link.player,
@@ -1925,13 +1963,34 @@ impl Session {
         Ok(())
     }
 
+    /// `pet.abort_msgs`: the client keeps the P.E.T.'s laser salvo going until it is stopped.
+    fn pet_abort(&mut self) -> Vec<Msg> {
+        let pid = {
+            let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+            lo_game::pet::uid(&p)
+        };
+        vec![
+            (
+                "PetLaserAttackStopCommand".to_string(),
+                json!({"petId": pid}),
+            ),
+            ("AttackAbortLaserCommand".to_string(), json!({"uid": pid})),
+        ]
+    }
+
     /// `pet.deactivate`: the unit leaves, the window refreshes, the map drops it and a message explains why.
     fn pet_stop(&mut self, msg: &str) -> std::io::Result<()> {
+        let mut abort = if self.pet_shooting.is_some() {
+            self.pet_shooting = None;
+            self.pet_abort()
+        } else {
+            Vec::new()
+        };
         let (init, pid) = {
             let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
             (lo_game::pet::init_msg(&p), lo_game::pet::uid(&p))
         };
-        let msgs = vec![
+        abort.extend(vec![
             ("PetDeactivationCommand".to_string(), json!({"petId": pid})),
             ("ShipRemoveCommand".to_string(), json!({"userId": pid})),
             init,
@@ -1939,8 +1998,8 @@ impl Session {
                 "LegacyModule".to_string(),
                 json!({"message": format!("0|A|STM|{msg}")}),
             ),
-        ];
-        self.write(self.game.encode_msgs(msgs))?;
+        ]);
+        self.write(self.game.encode_msgs(abort))?;
         if let Some(link) = &self.map {
             let _ = link.handle.try_send(lo_world::MapCmd::PetDeactivate {
                 player: link.player,
@@ -2200,6 +2259,22 @@ impl Session {
                     .collect();
                 // `world.start`: the map's own state, then the extra portals, then `check_gates`, then the event
                 // systems' state.
+                // `apotheosis.ensure` on login: the week/window state and its log line; the notices themselves go
+                // with the next one-second event tick (`extra.tick`), as in OpenOrbit.
+                if self
+                    .game
+                    .apotheosis
+                    .active(&self.game.cal, lo_core::pytime::now())
+                {
+                    let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let log = |s: &str| self.game.log(s);
+                    let _ = self.game.apotheosis.ensure(
+                        &mut p,
+                        self.game.settings.switch("session_always_open"),
+                        lo_core::pytime::now(),
+                        &log,
+                    );
+                }
                 let had_map = self.map.is_some();
                 if !had_map {
                     self.start_world();
@@ -9220,6 +9295,18 @@ impl Session {
                         now,
                         &log,
                     ));
+                    if end_game.apotheosis.active(&end_game.cal, now) {
+                        let keys = end_game.apotheosis.ensure(
+                            &mut p,
+                            end_game.settings.switch("session_always_open"),
+                            now,
+                            &log,
+                        );
+                        for key in keys {
+                            let (n, m) = end_game.items.legacy(&format!("0|A|STM|{key}"));
+                            msgs.push((n.to_string(), m));
+                        }
+                    }
                     msgs.extend(end_game.event_end.tick(
                         &mut p,
                         &end_game.cal,
