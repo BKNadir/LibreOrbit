@@ -645,7 +645,7 @@ def main():
     a('## 4. Panneau — API HTTP (`server/panel/panel.py`)')
     a('')
     a(f"{len(panel_endpoints())} points d'accès. Le panneau Rust (`lo-panel`) sert le front local, `/api/ping` et les")
-    a("réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, `/api/calendar`, `/api/events`, `/api/status`, `/api/backups*`, `/api/ports`, `/api/worlds*` (dont sections `maps`/`alien_spawns`/`auction`/`boxes`/`economy`/`events`/`gates`/`quests`/`shop`, quête, carte, écritures et code de partage de l'éditeur), comparés par `tools/panel_diff` : 147 étapes,")
+    a("réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, `/api/calendar`, `/api/events`, `/api/status`, `/api/backups*`, `/api/ports`, `/api/worlds*` (dont sections `maps`/`alien_spawns`/`auction`/`boxes`/`economy`/`events`/`gates`/`quests`/`shop`, quête, carte, écritures et code de partage de l'éditeur), comparés par `tools/panel_diff` : 170 étapes,")
     a("0 différence) ; le reste")
     a("répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans")
     a("`frontend/openorbit/` (versionné).")
@@ -712,7 +712,7 @@ def main():
         '/api/editor': "vue de l'éditeur de personnage (`save_editor.appearance`) : pilote et état, vaisseaux (slots, configs, drones, P.E.T., designs, valeur), inventaire (emplacements, cibles, maximums), drones, P.E.T., munitions, minerais, ressources, boosters, quêtes, droits, pools d'attributs, vaisseaux et onglets statistiques/points pilote ; le profil est lu (le brouillon arrive avec `save`) ; `tools/panel_diff` (166 étapes, 0 différence)",
         '/api/editor/save': "écrit le brouillon dans la sauvegarde : validation du profil, copie `before` « Before character editor », remplacement atomique, brouillon et marque `edit_base` retirés ; vérifié avec le brouillon créé par `apply` (op `pilot`) ; `tools/panel_diff` (170 étapes, 0 différence)",
         '/api/editor/catalog': "catalogue de l'éditeur de personnage : chaque lootId connu avec sa catégorie (14 catégories du client), son emplacement de vaisseau et de P.E.T., son aptitude aux drones (extras exclus : CPU de slot, MERCHANT_DRONE) et son emplacement de design ; `tools/panel_diff` (164 étapes, 0 différence)",
-        '/api/editor/discard': "abandon du brouillon de l'éditeur de personnage (`edit_base.json`) et de sa marque `edit_base` dans `slot.json` ; `tools/panel_diff` (147 étapes, 0 différence)",
+        '/api/editor/discard': "abandon du brouillon de l'éditeur de personnage (`edit_base.json`) et de sa marque `edit_base` dans `slot.json` ; `tools/panel_diff` (170 étapes, 0 différence)",
         '/api/goster': "route absente du fork (appel d'un ancien panneau) : même refus « Unknown request: /api/goster » ; `tools/panel_diff` (146 étapes, 0 différence)",
         '/api/server/stop': "arrêt des serveurs (aucun dans le panneau seul) et état des processus, comme `MANAGER.status()` ; `tools/panel_diff` (145 étapes, 0 différence)",
         '/api/close': "ferme le panneau : réponse `{}` puis arrêt du serveur (comme `panel.py`), dernière étape de `panel_diff` ; `tools/panel_diff` (144 étapes, 0 différence)",
@@ -842,9 +842,29 @@ def main():
     a('')
     a('## 8. Conditions de fin')
     a('')
+    # Truth comes from the generated document itself: a condition is only ticked when its cases are.
+    open_items = sum(1 for line in L if line.startswith('- [ ]') or line.startswith('| [ ]'))
+    tracked_front = len([
+        f for f in subprocess.run(['git', '-C', ROOT, 'ls-files', 'frontend/openorbit'], text=True,
+                                  capture_output=True, check=False).stdout.splitlines() if f
+    ])
+    front_ok = tracked_front == len(front_files()) + 1  # the front plus libreorbit.js
+    condition_one = (
+        (TICK, 'Toutes les cases ci-dessus cochées ou marquées BLOQUÉ')
+        if open_items == 0
+        else (TODO, f'Toutes les cases ci-dessus cochées ou marquées BLOQUÉ — **{open_items} restent à faire** '
+                    f'({done_cases} requêtes cochées, {blocked_cases} BLOQUÉES, '
+                    f'{len(DONE_MODULES)} modules complets sur {len(DONE_MODULES) + len(PARTIAL_MODULES) + len([f for f in os.listdir(SERVER) if f.endswith(".py") and f not in DONE_MODULES and f not in PARTIAL_MODULES])})')
+    )
+    condition_two = (
+        (TICK, f'Front copié en entier dans `frontend/openorbit/` et versionné (`git ls-files`, '
+               f'{tracked_front} fichiers : {len(front_files())} d\'OpenOrbit + `libreorbit.js`)')
+        if front_ok
+        else (TODO, f'Front versionné incomplet : {tracked_front} fichiers suivis pour {len(front_files())} + 1 attendus')
+    )
     for mark, item in [
-        (TICK, 'Toutes les cases ci-dessus cochées ou marquées BLOQUÉ'),
-        (TICK, 'Front copié en entier dans `frontend/openorbit/` et versionné (`git ls-files frontend`, 169 fichiers)'),
+        condition_one,
+        condition_two,
         (TICK, '`libreorbit` démarre seul : jeu, tchat et panneau, sans Python (`libreorbit serve` vérifié le 30-11 : 8077/8081/7771/8090 ouverts)'),
         (TICK, '`cargo build --release`, `cargo test`, `cargo clippy --all-targets`, `cargo fmt --all --check` verts'),
         (TICK, '`git status` propre, `origin/main` à jour'),

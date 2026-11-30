@@ -722,7 +722,7 @@ CORS `OPTIONS`, journal `http.log` / `unknown.log`.
 ## 4. Panneau — API HTTP (`server/panel/panel.py`)
 
 148 points d'accès. Le panneau Rust (`lo-panel`) sert le front local, `/api/ping` et les
-réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, `/api/calendar`, `/api/events`, `/api/status`, `/api/backups*`, `/api/ports`, `/api/worlds*` (dont sections `maps`/`alien_spawns`/`auction`/`boxes`/`economy`/`events`/`gates`/`quests`/`shop`, quête, carte, écritures et code de partage de l'éditeur), comparés par `tools/panel_diff` : 147 étapes,
+réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, `/api/calendar`, `/api/events`, `/api/status`, `/api/backups*`, `/api/ports`, `/api/worlds*` (dont sections `maps`/`alien_spawns`/`auction`/`boxes`/`economy`/`events`/`gates`/`quests`/`shop`, quête, carte, écritures et code de partage de l'éditeur), comparés par `tools/panel_diff` : 170 étapes,
 0 différence) ; le reste
 répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 `frontend/openorbit/` (versionné).
@@ -770,7 +770,7 @@ répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 - [x] `/api/editor` — vue de l'éditeur de personnage (`save_editor.appearance`) : pilote et état, vaisseaux (slots, configs, drones, P.E.T., designs, valeur), inventaire (emplacements, cibles, maximums), drones, P.E.T., munitions, minerais, ressources, boosters, quêtes, droits, pools d'attributs, vaisseaux et onglets statistiques/points pilote ; le profil est lu (le brouillon arrive avec `save`) ; `tools/panel_diff` (166 étapes, 0 différence)
 - [!] `/api/editor/apply` — BLOQUÉ : opérations de `save_editor.py` : `pilot` est portée et comparée ; les autres `OPS` (give, move, delete, configs, designs, P.E.T., rng, stats…) restent à porter
 - [x] `/api/editor/catalog` — catalogue de l'éditeur de personnage : chaque lootId connu avec sa catégorie (14 catégories du client), son emplacement de vaisseau et de P.E.T., son aptitude aux drones (extras exclus : CPU de slot, MERCHANT_DRONE) et son emplacement de design ; `tools/panel_diff` (164 étapes, 0 différence)
-- [x] `/api/editor/discard` — abandon du brouillon de l'éditeur de personnage (`edit_base.json`) et de sa marque `edit_base` dans `slot.json` ; `tools/panel_diff` (147 étapes, 0 différence)
+- [x] `/api/editor/discard` — abandon du brouillon de l'éditeur de personnage (`edit_base.json`) et de sa marque `edit_base` dans `slot.json` ; `tools/panel_diff` (170 étapes, 0 différence)
 - [x] `/api/editor/save` — écrit le brouillon dans la sauvegarde : validation du profil, copie `before` « Before character editor », remplacement atomique, brouillon et marque `edit_base` retirés ; vérifié avec le brouillon créé par `apply` (op `pilot`) ; `tools/panel_diff` (170 étapes, 0 différence)
 - [x] `/api/engine` — état du moteur Wine/Proton au repos (aucun installé, nom, taille, préfixe, Rosetta) ; `tools/panel_diff`
 - [!] `/api/engine/install` — BLOQUÉ : client, Wine/Proton, BepInEx ou téléchargeur non portés : ces routes lancent des installations et des processus natifs
@@ -1087,8 +1087,8 @@ copiée dans le dépôt (4,6 Go).
 
 ## 8. Conditions de fin
 
-- [x] Toutes les cases ci-dessus cochées ou marquées BLOQUÉ
-- [x] Front copié en entier dans `frontend/openorbit/` et versionné (`git ls-files frontend`, 169 fichiers)
+- [ ] Toutes les cases ci-dessus cochées ou marquées BLOQUÉ — **156 restent à faire** (306 requêtes cochées, 2 BLOQUÉES, 40 modules complets sur 115)
+- [x] Front copié en entier dans `frontend/openorbit/` et versionné (`git ls-files`, 170 fichiers : 169 d'OpenOrbit + `libreorbit.js`)
 - [x] `libreorbit` démarre seul : jeu, tchat et panneau, sans Python (`libreorbit serve` vérifié le 30-11 : 8077/8081/7771/8090 ouverts)
 - [x] `cargo build --release`, `cargo test`, `cargo clippy --all-targets`, `cargo fmt --all --check` verts
 - [x] `git status` propre, `origin/main` à jour
