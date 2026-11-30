@@ -9,6 +9,7 @@ pub mod admin_mode;
 pub mod arena;
 pub mod armory;
 pub mod assembly;
+pub mod assets;
 pub mod astral;
 pub mod auction;
 pub mod autopilot;

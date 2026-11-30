@@ -147,7 +147,7 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   après un saut vers 1-2, les balises et disponibilités de portail sont identiques. `network_scenario` : les deux
   tests passent en série (`--ignored --test-threads=1`), le client simulé renvoie désormais `ReadyRequest` après le
   changement de carte comme le vrai client.
-  **Reste** : `check_assets` des objets de station (assets de la carte), la radiation, les portails de galaxy gates /
+  **Reste** : la radiation, les portails de galaxy gates /
   astral / EBL / apotheosis / labyrinthe (leurs runs ne sont pas portés), les fenêtres des portails windowed
   (arène, Echoes, Vortex, Fiesta, World Boss, Mimesis) et le bundle d'entrée du changement de carte (assets retirés,
   fenêtres d'Assembly) — voir PARITY.md.
@@ -164,6 +164,16 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   différences ; tests unitaires `ctb` (attachement, collecte, livraison, niveau). **Reste** : la lenteur du porteur
   (effets de statut), les raids de bots (`bot/tactics.py`) et la révélation du camouflage ; le bundle d'entrée du
   changement de carte et les événements du `ready` (Assembly, Battle Pass, EBL…) restent à part.
+
+- [x] **12. `world.check_assets`** — `lo-game::assets` porte `load_assets` (objets de station de la compagnie du pilote,
+  objets ennemis inutilisables, donneur de quêtes de la carte) et `check_assets` (`ASSET_RANGE` 500,
+  `MapAssetActionAvailableCommand` à l'approche/au départ, `QuestGiversAvailableCommand`, station de réparation avec
+  les coupons `gates.voucher` et `REPAIR_VOUCHERS` 10). La session le construit à l'entrée de la carte, l'envoie au
+  premier tick (comme `check_assets`) et le vérifie au tick de 0,1 s. Le tail enregistré de 1-1 ne contient plus les
+  quatre assets : ils sont produits à l'exécution (mêmes ids, états et indices), et les assets des autres cartes sont
+  désormais annoncés. Vérifié : `game_diff version,login,ready` **380/380, 0 différence**, `hangar` 0 ; après un saut
+  vers 1-2, plus aucune différence `MapAssetActionAvailable`. Reste le `QuestListCommand` du donneur de quêtes (module
+  quêtes) et les événements du `ready`.
 
 ## Vérification contre le client DarkOrbit 1.1.119 (2026-11-29)
 

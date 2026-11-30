@@ -4,35 +4,27 @@
 
 use serde_json::Value;
 
-/// The recorded tail split around the notices OpenOrbit produces itself: the event systems' idle state right after
-/// `check_gates`, and the station's map assets after the notices.
-///
-/// The middle of the recording is produced at runtime: the extra portals (arena, Echoes, events) by the world's start,
-/// the `BeaconCommand`, `EquipReadyCommand` and `msg_equip_ready` line by `check_gates`, then the `ACG` line, the
+/// The recorded tail's event systems' idle state right after `check_gates`. The middle of the recording is produced at
+/// runtime: the extra portals (arena, Echoes, events) by the world's start, the `BeaconCommand`, `EquipReadyCommand`
+/// and `msg_equip_ready` line by `check_gates`, the station's assets by `check_assets`, then the `ACG` line, the
 /// Season/Unity quest conditions and the Unity reward list by `achievement.sync`, `pass_event` and `event_tips`.
-///
-/// The recording is from 1-1: its station assets must not appear on another map.
-#[allow(clippy::type_complexity)]
-pub fn ready_tail_parts(map_id: i64) -> (Vec<(String, Value)>, Vec<(String, Value)>) {
+pub fn ready_tail_parts(map_id: i64) -> Vec<(String, Value)> {
     if map_id != RECORDED_MAP {
-        return (Vec::new(), Vec::new());
+        return Vec::new();
     }
     let mut tail = ready_tail();
-    let assets = tail.split_off(ASSETS);
     // The notices (`ACG`, Season/Unity quest conditions) are produced by `achievement.sync`, `pass_event` and
     // `event_tips`; only the event systems' state before them is kept here.
     tail.truncate(REST);
-    let rest = tail.split_off(REST_START);
-    (rest, assets)
+    tail.split_off(REST_START)
 }
 
 /// The map of the recording (1-1).
 const RECORDED_MAP: i64 = 1;
 
-/// Where the event state, the notices and the station's map assets start in the recording.
+/// Where the event state and the notices start in the recording.
 const REST_START: usize = 7;
 const REST: usize = 11;
-const ASSETS: usize = 18;
 
 /// The messages sent after the event systems' idle state, in OpenOrbit's order.
 pub fn ready_tail() -> Vec<(String, Value)> {
@@ -135,12 +127,10 @@ mod tests {
     #[test]
     fn the_dynamic_notices_are_the_recorded_middle() {
         let tail = ready_tail();
-        let (rest, assets) = ready_tail_parts(1);
-        let empty = ready_tail_parts(6);
-        assert!(empty.0.is_empty() && empty.1.is_empty());
+        let rest = ready_tail_parts(1);
+        assert!(ready_tail_parts(6).is_empty());
         assert_eq!(tail.len(), 22);
         assert_eq!(rest.len(), 4);
-        assert_eq!(assets.len(), 4);
         assert_eq!(rest[..], tail[7..11]);
         assert_eq!(rest[0].0, "UpdateEventSummaryScoreCommand");
         assert_eq!(rest[3].0, "CTBScoreUpdateCommand");
@@ -156,9 +146,8 @@ mod tests {
             tail[11].1["message"],
             serde_json::json!("0|A|ACG|achievement_misc_3d_1|0")
         );
-        assert_eq!(assets[..], tail[18..]);
         assert!(
-            assets
+            tail[18..]
                 .iter()
                 .all(|(n, _)| n == "MapAssetActionAvailableCommand")
         );

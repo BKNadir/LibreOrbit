@@ -719,6 +719,8 @@ struct Session {
     extra_gates: Vec<Value>,
     /// Capture the Beacon: the carrier, the beacons at rest and the clicked one.
     ctb: lo_game::ctb::Ctb,
+    /// `world.check_assets`: the station objects and quest giver near the ship.
+    station_assets: Option<lo_game::assets::StationAssets>,
     /// The client loaded its map: before its `ReadyRequest` the map task's packets are held back, as OpenOrbit
     /// builds the map's `World` only then.
     map_ready: Arc<std::sync::atomic::AtomicBool>,
@@ -810,6 +812,7 @@ impl Session {
             gate_ctx: None,
             extra_gates: Vec::new(),
             ctb: lo_game::ctb::Ctb::new(),
+            station_assets: None,
             map_ready: Arc::new(std::sync::atomic::AtomicBool::new(false)),
             near_gate: None,
             gate_peace: false,
@@ -956,6 +959,7 @@ impl Session {
                     let now = lo_core::pytime::now();
                     self.check_gates(now).await;
                     self.ctb_tick(now).await;
+                    self.assets_tick().await;
                     continue;
                 }
             };
@@ -1194,7 +1198,7 @@ impl Session {
                     let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
                     p.d["position"]["mapId"].as_i64().unwrap_or(1)
                 };
-                let (tail_rest, tail_assets) = lo_game::ready_tail::ready_tail_parts(map_id);
+                let tail_rest = lo_game::ready_tail::ready_tail_parts(map_id);
                 // `world.start`: the map's own state, then the extra portals, then `check_gates`, then the event
                 // systems' state.
                 let had_map = self.map.is_some();
@@ -1262,12 +1266,13 @@ impl Session {
                 // The station's map assets and the recalculated ship values come from `world.step` (0.1 s after the
                 // world starts), not from the ready handler: a request the client sends right after the bundle is
                 // answered first, then the step's messages, in the step's order (`check_assets`, `stats_msgs`).
+                let first_assets = self.assets_msgs().await;
                 let stats = self.deferred_stats.take();
-                if !tail_assets.is_empty() || stats.is_some() || !attach.is_empty() {
-                    let mut bytes = if tail_assets.is_empty() {
+                if !first_assets.is_empty() || stats.is_some() || !attach.is_empty() {
+                    let mut bytes = if first_assets.is_empty() {
                         Vec::new()
                     } else {
-                        self.game.encode_msgs(tail_assets)
+                        self.game.encode_msgs(first_assets)
                     };
                     if let Some(stats) = stats {
                         bytes.extend(stats);
@@ -6187,6 +6192,31 @@ impl Session {
         }
     }
 
+    /// `world.check_assets` at the ship's position: the station objects and the quest giver.
+    async fn assets_msgs(&mut self) -> Vec<Msg> {
+        let Some(pos) = self.map_pos().await else {
+            return Vec::new();
+        };
+        let game = self.game.clone();
+        let p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+        let vouchers =
+            p.d.get("gates")
+                .and_then(|g| g.get("voucher"))
+                .and_then(Value::as_i64)
+                .unwrap_or(0);
+        let Some(assets) = self.station_assets.as_mut() else {
+            return Vec::new();
+        };
+        assets.check(pos.x, pos.y, vouchers)
+    }
+
+    async fn assets_tick(&mut self) {
+        let msgs = self.assets_msgs().await;
+        if !msgs.is_empty() {
+            let _ = self.write(self.game.encode_msgs(msgs));
+        }
+    }
+
     /// Builds the map's world, joins its task and sends the entry packets (`game.py`'s login batch entry).
     /// `defer_stats`: hold the ship's recalculated values until the ready notices are sent (OpenOrbit sends them on
     /// the world's first tick, after `check_gates`); the ready handler sends them with the step's messages.
@@ -6240,6 +6270,11 @@ impl Session {
         let entry = game
             .templates
             .world_msgs(&game.links, map_id, "entry", None);
+        self.station_assets = Some(lo_game::assets::StationAssets::build(
+            &entry,
+            game.links.company(map_id),
+            fac,
+        ));
         let mut w = world::MapPlan::new(&c, map_id, fac, station.as_ref(), &entry, now);
         w.start(&c, now);
         // Migration step 4: the session joins its map's task; the map owns the other ships and broadcasts moves.
