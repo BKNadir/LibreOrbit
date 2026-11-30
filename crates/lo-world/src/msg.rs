@@ -52,6 +52,14 @@ pub enum SessionMsg {
     AlienKilled {
         id: EntityId,
     },
+    /// A player destroyed another player (`player_combat.on_kill`): the session pays the PvP reward or the
+    /// friendly-fire penalty.
+    PlayerKilled {
+        victim_uid: u64,
+        victim_name: String,
+        victim_loot: String,
+        victim_faction: i64,
+    },
     /// The alien's EMP pulse (`alien.emp`): the target is lost, the minimap jams (the session sends the text
     /// protocol's `EMP`/`EMAL` and the deselection).
     Emp {
@@ -230,6 +238,11 @@ pub enum MapCmd {
     ShipInfo {
         id: EntityId,
         reply: tokio::sync::oneshot::Sender<Option<(bool, i32, String)>>,
+    },
+    /// The ship's loot id (its class, for the PvP destroy rewards): sent by the session after `Join`/`ReloadShip`.
+    ShipLoot {
+        player: PlayerId,
+        loot: String,
     },
     /// Another player's ship for the selection (`world.player_selection`): its live HP and shield and their maxima.
     ShipSelection {

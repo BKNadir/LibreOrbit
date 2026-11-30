@@ -427,6 +427,19 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   série, fmt/clippy/workspace/release verts. **Reste** : récompenses PvP, roquettes spéciales, clans/groupes/zones
   de paix, `XCP`.
 
+- [x] **33. PvP — récompenses et pénalité** — `SessionMsg::PlayerKilled` (victime, nom, classe, faction) part
+  vers le tueur à la mort ; la session applique `player_combat.on_kill` : pour un ennemi, compteur quotidien par
+  victime (`pvp_daily`) et facteur `push_step`/`push_threshold` (`msg_pusher_no_pushing` et
+  `pusher_info_no_reward` au-delà), puis EP et honneur de `destroy_rewards` selon la classe de la victime
+  (`ranks.json` `ship_points`), lignes `0|LM|ST|EP|…` et `0|LM|ST|HON|…` (et `pusher_info_less_reward` quand le
+  facteur baisse) ; pour sa propre compagnie, `friendly_kills`, compteur `friendly`, honneur négatif doublé à chaque
+  fois (`friend_honor`), crédits prélevés jusqu'à `friend_credits`, note `history_friendly_kill`, lignes HON/CRE et
+  `friendlyfire`. La carte reçoit la classe du vaisseau (`MapCmd::ShipLoot`, envoyé après le `Join`). Test `map_sim`
+  (message `PlayerKilled`). `game_diff login/ready` **382/382, 0 différence**, scénarios réseau verts en série,
+  fmt/clippy/workspace/release verts. **Simplifié / reste** : pas de montée de niveau sur l'EP (le chemin de
+  récompense existant ne la fait pas non plus), facteur Spaceball (4-4) et points de drones non portés, roquettes
+  spéciales, clans/groupes/DMZ, `XCP`.
+
 ## Vérification contre le client DarkOrbit 1.1.119 (2026-11-29)
 
 Source : vault Obsidian, notes « Données du client … » (client extrait ; `maps-config.xml` et `spacemap-config.xml` de

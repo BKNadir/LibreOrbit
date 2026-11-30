@@ -825,6 +825,32 @@ fn loc_count(key: &str, count: i64) -> Value {
                                      "replacementType": {"_": "ReplacementTypeModule", "typeValue": 0}}]})
 }
 
+/// `player_combat.destroy_reward`: `[EP, honor]` for a victim's ship class, the next lower row for an unlisted class.
+fn pvp_destroy_reward(game: &Game, loot: &str) -> (i64, i64) {
+    let table = &game.items.e["player_kill"]["destroy_rewards"];
+    let points = game.ranks.r["ship_points"][loot]["points"]
+        .as_i64()
+        .unwrap_or(1);
+    let mut keys: Vec<i64> = table
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter_map(|(k, _)| k.parse::<i64>().ok())
+        .collect();
+    keys.sort_unstable();
+    let key = keys
+        .iter()
+        .rev()
+        .find(|k| **k <= points)
+        .copied()
+        .unwrap_or_else(|| keys.first().copied().unwrap_or(1));
+    let row = &table[key.to_string()];
+    (
+        row.get(0).and_then(Value::as_i64).unwrap_or(0),
+        row.get(1).and_then(Value::as_i64).unwrap_or(0),
+    )
+}
+
 /// The death screen's context (`world.repair_offers`/`kill_screen_repair`).
 #[derive(Clone, Debug)]
 struct DeathCtx {
@@ -8226,6 +8252,182 @@ impl Session {
                                 break;
                             }
                         }
+                        lo_world::SessionMsg::PlayerKilled {
+                            victim_uid,
+                            victim_name,
+                            victim_loot,
+                            victim_faction,
+                        } => {
+                            // `player_combat.on_kill`: a friendly kill pays a penalty, an enemy kill the destroy
+                            // reward scaled by the daily per-victim counter (`push_step`/`push_threshold`).
+                            let now = lo_core::pytime::now();
+                            let msgs = {
+                                let mut p = game2.profile.lock().unwrap_or_else(|e| e.into_inner());
+                                let pk = &game2.items.e["player_kill"];
+                                let kf = p.d["pilot"]
+                                    .get("factionId")
+                                    .and_then(Value::as_i64)
+                                    .unwrap_or(0);
+                                let mut out: Vec<Msg> = Vec::new();
+                                if kf != 0 && kf == victim_faction {
+                                    let n =
+                                        p.d.get("friendly_kills")
+                                            .and_then(Value::as_i64)
+                                            .unwrap_or(0)
+                                            + 1;
+                                    p.d["friendly_kills"] = json!(n);
+                                    {
+                                        let c = lo_game::ranks::counters(&mut p);
+                                        let f =
+                                            c.get("friendly").and_then(Value::as_i64).unwrap_or(0)
+                                                + 1;
+                                        c.insert("friendly".into(), json!(f));
+                                    }
+                                    let fh = pk["friend_honor"].as_i64().unwrap_or(-100);
+                                    let honor = fh.saturating_mul(2i64.pow((n - 1).min(20) as u32));
+                                    let fc = pk["friend_credits"]
+                                        .as_i64()
+                                        .unwrap_or(-1000)
+                                        .saturating_abs();
+                                    let credits = p.d["pilot"]
+                                        .get("credits")
+                                        .and_then(Value::as_i64)
+                                        .unwrap_or(0);
+                                    let pen = -fc.min(credits.max(0));
+                                    lo_game::ranks::gain_currency(
+                                        &mut p,
+                                        "honourPoints",
+                                        honor,
+                                        Some("friendly_kill"),
+                                        "",
+                                    );
+                                    lo_game::ranks::gain_currency(
+                                        &mut p,
+                                        "credits",
+                                        pen,
+                                        Some("friendly_kill"),
+                                        "",
+                                    );
+                                    lo_game::ranks::note(
+                                        &mut p,
+                                        "history_friendly_kill",
+                                        &victim_name,
+                                        0,
+                                        Some(now),
+                                    );
+                                    let th = p.d["pilot"]
+                                        .get("honourPoints")
+                                        .and_then(Value::as_i64)
+                                        .unwrap_or(0);
+                                    let tc = p.d["pilot"]
+                                        .get("credits")
+                                        .and_then(Value::as_i64)
+                                        .unwrap_or(0);
+                                    out.push((
+                                        "LegacyModule".to_string(),
+                                        json!({"message": format!("0|LM|ST|HON|{honor}|{th}")}),
+                                    ));
+                                    out.push((
+                                        "LegacyModule".to_string(),
+                                        json!({"message": format!("0|LM|ST|CRE|{pen}|{tc}")}),
+                                    ));
+                                    out.push((
+                                        "LegacyModule".to_string(),
+                                        json!({"message": "0|A|STM|friendlyfire"}),
+                                    ));
+                                } else {
+                                    let day = lo_game::ranks::today(now);
+                                    let uid = victim_uid.to_string();
+                                    let cnt = {
+                                        let g =
+                                            p.d.as_object_mut()
+                                                .expect("profile")
+                                                .entry("pvp_daily")
+                                                .or_insert(json!({}));
+                                        if g.get("day").and_then(Value::as_str)
+                                            != Some(day.as_str())
+                                        {
+                                            *g = json!({"day": day, "victim": {}});
+                                        }
+                                        let victims = g
+                                            .as_object_mut()
+                                            .expect("pvp_daily")
+                                            .entry("victim")
+                                            .or_insert(json!({}));
+                                        let c =
+                                            victims.get(&uid).and_then(Value::as_i64).unwrap_or(0)
+                                                + 1;
+                                        victims[&uid] = json!(c);
+                                        c
+                                    };
+                                    let step = pk["push_step"].as_f64().unwrap_or(0.15);
+                                    let threshold = pk["push_threshold"].as_i64().unwrap_or(5);
+                                    let f = (1.0 - step * (cnt - threshold).max(0) as f64).max(0.0);
+                                    if f <= 0.0 {
+                                        let (n, m) =
+                                            game2.items.legacy("0|A|STM|msg_pusher_no_pushing");
+                                        out.push((n.to_string(), m));
+                                        out.push(game2.items.stm(
+                                            "pusher_info_no_reward",
+                                            &[("%NAME%", victim_name.clone())],
+                                        ));
+                                    } else {
+                                        let (ep0, hon0) = pvp_destroy_reward(&game2, &victim_loot);
+                                        let ep = (ep0 as f64 * f) as i64;
+                                        let honor = (hon0 as f64 * f) as i64;
+                                        lo_game::ranks::gain_currency(
+                                            &mut p,
+                                            "ep",
+                                            ep,
+                                            Some("bonus_abschussPlayer"),
+                                            "",
+                                        );
+                                        lo_game::ranks::gain_currency(
+                                            &mut p,
+                                            "honourPoints",
+                                            honor,
+                                            Some("bonus_abschussPlayer"),
+                                            "",
+                                        );
+                                        let total_ep = p.d["pilot"]
+                                            .get("ep")
+                                            .and_then(Value::as_i64)
+                                            .unwrap_or(0);
+                                        let level = p.d["pilot"]
+                                            .get("level")
+                                            .and_then(Value::as_i64)
+                                            .unwrap_or(1);
+                                        let total_h = p.d["pilot"]
+                                            .get("honourPoints")
+                                            .and_then(Value::as_i64)
+                                            .unwrap_or(0);
+                                        out.push((
+                                            "LegacyModule".to_string(),
+                                            json!({"message": format!(
+                                                "0|LM|ST|EP|{ep}|{total_ep}|{level}"
+                                            )}),
+                                        ));
+                                        out.push((
+                                            "LegacyModule".to_string(),
+                                            json!({"message": format!(
+                                                "0|LM|ST|HON|{honor}|{total_h}"
+                                            )}),
+                                        ));
+                                        if f < 1.0 {
+                                            out.push(game2.items.stm(
+                                                "pusher_info_less_reward",
+                                                &[("%NAME%", victim_name.clone())],
+                                            ));
+                                        }
+                                    }
+                                }
+                                p.mark_dirty();
+                                out
+                            };
+                            if !msgs.is_empty() && tx2.send(game2.encode_msgs(msgs)).is_err() {
+                                break;
+                            }
+                        }
                         lo_world::SessionMsg::Reward(d) => {
                             if std::env::var_os("LO_DEBUG_NPCS").is_some() {
                                 game2.log(&format!("   reward {d:?}"));
@@ -8456,6 +8658,16 @@ impl Session {
                 });
             }
             let _ = handle.try_send(lo_world::MapCmd::Join { ship, out: out_tx });
+            // the ship's class, for the PvP destroy rewards (`player_combat.destroy_reward`)
+            let loot = {
+                let p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                p.d["ship"]
+                    .get("lootId")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_string()
+            };
+            let _ = handle.try_send(lo_world::MapCmd::ShipLoot { player, loot });
             self.map = Some(MapLink { player, handle });
         }
         for line in std::mem::take(&mut w.log) {

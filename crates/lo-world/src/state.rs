@@ -23,6 +23,8 @@ pub struct ShipEntity {
     pub max_shield: i64,
     pub alive: bool,
     pub mover: Mover,
+    /// The ship's class (`lootId`), for the PvP destroy rewards.
+    pub loot: String,
     /// The player's timed effects (`world.hero_effects`).
     pub effects: lo_core::status_effects::Effects,
     /// The on-the-spot repair's attack protection is on (`world.invuln_until`): its visual closes when it ends.
@@ -235,6 +237,15 @@ impl MapState {
         self.ship(player).map(|s| s.pos(now))
     }
 
+    /// The ship's class (`lootId`), sent by its session after the join.
+    pub fn set_ship_loot(&mut self, player: PlayerId, loot: &str) {
+        if let Some(id) = self.by_player.get(&player).copied()
+            && let Some(ship) = self.ships.get_mut(&id)
+        {
+            ship.loot = loot.to_string();
+        }
+    }
+
     /// A ship's `(alive, faction, name)` for a player target (`player_combat.attack_error`).
     pub fn ship_info(&self, id: EntityId) -> Option<(bool, i32, String)> {
         self.ships
@@ -270,6 +281,7 @@ impl MapState {
                 max_shield: ship.shield.max(0),
                 alive: true,
                 mover,
+                loot: String::new(),
                 effects: lo_core::status_effects::Effects::new(),
                 protection_on: false,
                 out,
