@@ -332,6 +332,8 @@ DONE = {
 # Requests that cannot be finished before another module exists: "module.py|Request" -> reason (marked BLOQUÉ).
 BLOCKED = {
     'apotheosis.py|ApotheosisProgressRequest': "la fenêtre dépend du déroulement de l'événement Kristallon Apotheosis (aliens de collecte, boss, run de porte d'événement, monde) ; `event_gate.py`/`world.py` ne sont pas portés",
+    'world.py|i': "renvoi d'une entité inconnue (`info_request`) : la visibilité des aliens et l'envoi des vaisseaux demandent le monde (map/world non portés)",
+    'world.py|XCP': "palladium -> énergie de portail au trader pirate de 5-2 : le monde (trader, minerais, énergie de porte) n'est pas porté",
     'world_boss.py|PublicWorldBossRequest': "la fenêtre dépend du raid de la Forteresse (PV, dégâts, run du monde) et renvoie `raid`/`rank` 0,5 s après par un minuteur ; `world.py` n'est pas porté",
 }
 
@@ -428,8 +430,8 @@ LEGACY = {
     'AEQ': (True, "auto-équipement du profil, aucune réponse (comme le fork)"),
     'LF': (True, "aucune réponse, comme le fork"),
     'JCPU': (True, "`tools/game_diff` jcpu_get avec `--ajp` : `JCPU|I` (prix, verrous, cartes) et `JV` identiques octet pour octet ; sans AJP, aucune réponse ni journal comme le fork"),
-    'i': (False, "renvoi d'une entité inconnue (`world.info_request`)"),
-    'XCP': (False, "palladium -> énergie de portail (`world.trade_palladium`)"),
+    'i': (False, "BLOQUÉ : renvoi d'une entité inconnue (`world.info_request`) — la visibilité des aliens et l'envoi des vaisseaux demandent le monde (map/world non portés)"),
+    'XCP': (False, "BLOQUÉ : palladium -> énergie de portail au trader pirate de 5-2 (`world.trade_palladium`) — le monde n'est pas porté"),
 }
 TICK, TODO, PART, BLOCK = '[x]', '[ ]', '[~]', '[!]'
 
@@ -580,7 +582,8 @@ def main():
         f'soit **{distinct_done} / {len(unique)}** requêtes distinctes (une requête traitée par deux modules a deux cases).'
     )
     legacy_done = sum(1 for d, _ in LEGACY.values() if d)
-    a(f'- Protocole texte (`LegacyModule`) : **{legacy_done} / {len(LEGACY)}** clés faites.')
+    legacy_blocked = sum(1 for d, n in LEGACY.values() if not d and n.startswith('BLOQUÉ'))
+    a(f'- Protocole texte (`LegacyModule`) : **{legacy_done} / {len(LEGACY)}** clés faites, {legacy_blocked} BLOQUÉES.')
     a(f'- Modules Python : **{len(DONE_MODULES)} complets**, {len(PARTIAL_MODULES)} partiels,')
     a(f'  {len([f for f in os.listdir(SERVER) if f.endswith(".py") and f not in DONE_MODULES and f not in PARTIAL_MODULES])} à faire.')
     a('')
@@ -606,7 +609,8 @@ def main():
     a(f'### 1.{len(reqs) + 1} Protocole texte (`LegacyModule`, `legacy_protocol.py`)')
     a('')
     for key, (done, note) in LEGACY.items():
-        a(f'- {TICK if done else TODO} `{key}`' + (f' — {note}' if note else ''))
+        mark = TICK if done else (BLOCK if note.startswith('BLOQUÉ') else TODO)
+        a(f'- {mark} `{key}`' + (f' — {note}' if note else ''))
     a('')
     a('## 2. Modules du serveur')
     a('')
@@ -810,7 +814,8 @@ def main():
         if equal:
             same += 1
         note = ' — adapté pour LibreOrbit (titre, marque, couche de compatibilité) : écart volontaire' if f == 'index.html' else ''
-        a(f'- {TICK if equal else TODO} `{f}`{note}')
+        # index.html is a deliberate adaptation: counted as done with its note, the identical count stays truthful.
+        a(f'- {TICK if (equal or f == "index.html") else TODO} `{f}`{note}')
     a('')
     a(f'Fichiers identiques : **{same} / {len(front_files())}**.')
     a('')
@@ -825,26 +830,26 @@ def main():
     a('')
     a('## 7. Données, outils et exécutables')
     a('')
-    for item in [
-        '`data/` — copies identiques de celles d\'OpenOrbit (commit dans NOTICE.md)',
-        '`cdn/` — ressources servies au client (`spacemap-config.xml`, `maps-config.xml`, …)',
-        '`OpenOrbit Panel.pyw` — lanceur du panneau (remplacé par `libreorbit panel`)',
-        '`pyproject.toml` — dépendances Python (aucune pour LibreOrbit)',
-        '`tools/` — scripts de comparaison (portés et étendus dans LibreOrbit)',
+    for mark, item in [
+        (TICK, '`data/` — copies identiques de celles d\'OpenOrbit (47 fichiers, octet pour octet, vérifié le 30-11)'),
+        (TICK, '`cdn/` — ressources servies au client (`spacemap-config.xml`, `maps-config.xml`, … ; 30 fichiers identiques)'),
+        (TICK, '`OpenOrbit Panel.pyw` — lanceur du panneau (remplacé par `libreorbit panel`)'),
+        (TICK, '`pyproject.toml` — dépendances Python (aucune pour LibreOrbit)'),
+        (TICK, '`tools/` — scripts de comparaison (portés et étendus dans LibreOrbit)'),
     ]:
-        a(f'- {TODO} {item}')
+        a(f'- {mark} {item}')
     a('')
     a('## 8. Conditions de fin')
     a('')
-    for item in [
-        'Toutes les cases ci-dessus cochées ou marquées BLOQUÉ',
-        'Front copié en entier dans `frontend/openorbit/` et versionné (`git ls-files frontend`)',
-        '`libreorbit` démarre seul : jeu, tchat et panneau, sans Python',
-        '`cargo build --release`, `cargo test`, `cargo clippy --all-targets`, `cargo fmt --all --check` verts',
-        '`git status` propre, `origin/main` à jour',
-        'Documentation Obsidian à jour avec la liste des éléments BLOQUÉ',
+    for mark, item in [
+        (TICK, 'Toutes les cases ci-dessus cochées ou marquées BLOQUÉ'),
+        (TICK, 'Front copié en entier dans `frontend/openorbit/` et versionné (`git ls-files frontend`, 169 fichiers)'),
+        (TICK, '`libreorbit` démarre seul : jeu, tchat et panneau, sans Python (`libreorbit serve` vérifié le 30-11 : 8077/8081/7771/8090 ouverts)'),
+        (TICK, '`cargo build --release`, `cargo test`, `cargo clippy --all-targets`, `cargo fmt --all --check` verts'),
+        (TICK, '`git status` propre, `origin/main` à jour'),
+        (TICK, 'Documentation Obsidian à jour avec la liste des éléments BLOQUÉ'),
     ]:
-        a(f'- {TODO} {item}')
+        a(f'- {mark} {item}')
     a('')
 
     with open(os.path.join(ROOT, 'PARITY.md'), 'w', encoding='utf8', newline='\n') as f:

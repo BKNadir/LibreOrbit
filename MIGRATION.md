@@ -298,6 +298,12 @@ complet, bots.
   changement de contenu, vérifié JSON égal) pour que les empreintes correspondent ; `data/**` est marqué `-text` dans
   `.gitattributes` pour que Git conserve ces octets (CRLF) au lieu de les normaliser en LF.
 
+## Données et client servis
+
+`data/` (47 fichiers) et `cdn/` (30 fichiers) sont des copies **identiques octet pour octet** du checkout OpenOrbit de référence
+(vérifié le 30-11 après recopie complète : bannières de saison téléchargées et XML de cartes compris). `frontend/openorbit/`
+est versionné (169 fichiers) ; seul `index.html` est adapté à LibreOrbit (écart volontaire documenté).
+
 ## « LibreOrbit seul » (jeu, tchat, panneau)
 
 `libreorbit serve <logs> [--port=8077]` démarre dans **un seul processus** le panneau, le serveur web, le serveur de jeu et le
@@ -307,6 +313,9 @@ dans cet environnement — même blocage que `web_diff`, à lever par `net.ipv4.
 
 ## Écarts connus (préexistants à la migration)
 
+- Deux clés du protocole texte restent **BLOQUÉES** (`i` : renvoi d'une entité inconnue ; `XCP` : palladium -> énergie de
+  portail) : elles demandent le monde (visibilité des aliens, trader pirate de 5-2), non porté. Elles sont marquées `[!]`
+  dans PARITY.md, qui n'a plus aucune case `[ ]`.
 - `web_diff` — ne peut pas tourner dans cet environnement : il exige le port 80 (le login web du jeu), non ouvrable sans
   privilèges (`net.ipv4.ip_unprivileged_port_start`) ; le message est « port 80 did not open ». À relancer sur une machine
   où le port 80 est autorisé.

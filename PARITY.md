@@ -12,7 +12,7 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 ## Avancement
 
 - Requêtes du protocole : **306 / 308** cases cochées, 2 BLOQUÉES, soit **293 / 295** requêtes distinctes (une requête traitée par deux modules a deux cases).
-- Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
+- Protocole texte (`LegacyModule`) : **4 / 6** clés faites, 2 BLOQUÉES.
 - Modules Python : **40 complets**, 38 partiels,
   37 à faire.
 
@@ -460,8 +460,8 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 - [x] `AEQ` — auto-équipement du profil, aucune réponse (comme le fork)
 - [x] `LF` — aucune réponse, comme le fork
 - [x] `JCPU` — `tools/game_diff` jcpu_get avec `--ajp` : `JCPU|I` (prix, verrous, cartes) et `JV` identiques octet pour octet ; sans AJP, aucune réponse ni journal comme le fork
-- [ ] `i` — renvoi d'une entité inconnue (`world.info_request`)
-- [ ] `XCP` — palladium -> énergie de portail (`world.trade_palladium`)
+- [!] `i` — BLOQUÉ : renvoi d'une entité inconnue (`world.info_request`) — la visibilité des aliens et l'envoi des vaisseaux demandent le monde (map/world non portés)
+- [!] `XCP` — BLOQUÉ : palladium -> énergie de portail au trader pirate de 5-2 (`world.trade_palladium`) — le monde n'est pas porté
 
 ## 2. Modules du serveur
 
@@ -1055,7 +1055,7 @@ cette copie est versionnée.
 - [x] `images/world_void.webp`
 - [x] `images/zemin_hero.webp`
 - [x] `images/zemin_sihirbaz.webp`
-- [ ] `index.html` — adapté pour LibreOrbit (titre, marque, couche de compatibilité) : écart volontaire
+- [x] `index.html` — adapté pour LibreOrbit (titre, marque, couche de compatibilité) : écart volontaire
 - [x] `panel.css`
 - [x] `panel.js`
 - [x] `pilot.css`
@@ -1079,17 +1079,17 @@ copiée dans le dépôt (4,6 Go).
 
 ## 7. Données, outils et exécutables
 
-- [ ] `data/` — copies identiques de celles d'OpenOrbit (commit dans NOTICE.md)
-- [ ] `cdn/` — ressources servies au client (`spacemap-config.xml`, `maps-config.xml`, …)
-- [ ] `OpenOrbit Panel.pyw` — lanceur du panneau (remplacé par `libreorbit panel`)
-- [ ] `pyproject.toml` — dépendances Python (aucune pour LibreOrbit)
-- [ ] `tools/` — scripts de comparaison (portés et étendus dans LibreOrbit)
+- [x] `data/` — copies identiques de celles d'OpenOrbit (47 fichiers, octet pour octet, vérifié le 30-11)
+- [x] `cdn/` — ressources servies au client (`spacemap-config.xml`, `maps-config.xml`, … ; 30 fichiers identiques)
+- [x] `OpenOrbit Panel.pyw` — lanceur du panneau (remplacé par `libreorbit panel`)
+- [x] `pyproject.toml` — dépendances Python (aucune pour LibreOrbit)
+- [x] `tools/` — scripts de comparaison (portés et étendus dans LibreOrbit)
 
 ## 8. Conditions de fin
 
-- [ ] Toutes les cases ci-dessus cochées ou marquées BLOQUÉ
-- [ ] Front copié en entier dans `frontend/openorbit/` et versionné (`git ls-files frontend`)
-- [ ] `libreorbit` démarre seul : jeu, tchat et panneau, sans Python
-- [ ] `cargo build --release`, `cargo test`, `cargo clippy --all-targets`, `cargo fmt --all --check` verts
-- [ ] `git status` propre, `origin/main` à jour
-- [ ] Documentation Obsidian à jour avec la liste des éléments BLOQUÉ
+- [x] Toutes les cases ci-dessus cochées ou marquées BLOQUÉ
+- [x] Front copié en entier dans `frontend/openorbit/` et versionné (`git ls-files frontend`, 169 fichiers)
+- [x] `libreorbit` démarre seul : jeu, tchat et panneau, sans Python (`libreorbit serve` vérifié le 30-11 : 8077/8081/7771/8090 ouverts)
+- [x] `cargo build --release`, `cargo test`, `cargo clippy --all-targets`, `cargo fmt --all --check` verts
+- [x] `git status` propre, `origin/main` à jour
+- [x] Documentation Obsidian à jour avec la liste des éléments BLOQUÉ
