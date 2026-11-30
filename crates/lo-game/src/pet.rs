@@ -351,6 +351,60 @@ pub fn heat_msg_for(items: &ItemData, p: &mut Profile, now: f64, active: bool) -
     )
 }
 
+/// The stored HEAT (`d['heat']`), without cooling.
+pub fn heat_now(p: &Profile) -> f64 {
+    stored_heat(p)
+}
+
+/// `HEAT['combat_sec']`: how long after a fight the combat rate still applies.
+pub fn heat_combat_sec(items: &ItemData) -> f64 {
+    pet(items)["heat"]["combat_sec"].as_f64().unwrap_or(5.0)
+}
+
+/// `add_heat`: changes the HEAT within [0, max], stamps `heat_time`; true when its level changed.
+pub fn add_heat(items: &ItemData, p: &mut Profile, now: f64, amount: f64) -> bool {
+    let rows = heat_rows(items).to_vec();
+    let max = rows
+        .last()
+        .and_then(|r| r["threshold"].as_f64())
+        .unwrap_or(0.0);
+    let before = stored_heat(p);
+    let old = heat_level(&rows, before);
+    let heat = (before + amount).clamp(0.0, max);
+    if let Some(d) = p.d["pet"].as_object_mut() {
+        d.insert("heat".into(), json!(heat));
+        d.insert("heat_time".into(), json!(now));
+    }
+    p.mark_dirty();
+    heat_level(&rows, heat) != old
+}
+
+/// `each_second`'s HEAT gain: the idle rate, the combat rate while fighting, the AI-AH protocol and the fitted
+/// gears/protocols (10 % per part).
+pub fn heat_gain(items: &ItemData, p: &mut Profile, fighting: bool) -> f64 {
+    let heat = pet(items)["heat"].clone();
+    let base = heat["gain_per_min"].as_f64().unwrap_or(0.0) / 60.0
+        + if fighting {
+            heat["combat_gain_sec"].as_f64().unwrap_or(0.0)
+        } else {
+            0.0
+        };
+    let lo = installed_gears(items, p);
+    let gears = lo.len();
+    let protocols = loadout_loots(items, p, "protocols").len();
+    base * (1.0 + proto(items, p, "heat")) * (1.0 + 0.1 * (gears + protocols) as f64)
+}
+
+/// `hp_msg`: the P.E.T.'s hit points and whether the repair gear is on.
+pub fn hp_msg(items: &ItemData, p: &mut Profile, now: f64) -> Msg {
+    let gear = record(p)["gear"].as_i64().unwrap_or(2);
+    (
+        "PetHitpointsUpdateCommand".to_string(),
+        json!({"hitpointsNow": hp_now(p) as i64, "hitpointsMax": hp_max(items, p, now),
+               "useRepairGear": gear == 9}),
+    )
+}
+
 /// `fuel_buy`: the shortcut's fuel and its uridium price (`service_price` of the panel).
 pub fn fuel_buy(items: &ItemData, settings: &Settings) -> (i64, i64) {
     let f = &pet(items)["fuel_buy"];
@@ -1185,6 +1239,27 @@ mod tests {
         assert_eq!(name, "PetFuelUpdateCommand");
         assert_eq!(fuel["petFuelNow"], 100000);
         assert_eq!(fuel["petFuelMax"], 100000);
+    }
+
+    #[test]
+    fn the_heat_rises_and_levels_up() {
+        let items = items();
+        let mut p = Profile::from_value(
+            "x.json",
+            json!({
+                "pet": {"uid": 7001, "level": 0, "heat": 74.9, "heat_time": 1000.0,
+                        "slot": {}},
+                "active_ship": "1",
+                "ships": {"1": {"lootId": "ship_goliath", "active_config": "1",
+                                "pet_config": {"1": {}}}},
+            }),
+        );
+        let gain = heat_gain(&items, &mut p, false);
+        assert!((gain - 1.8957 / 60.0).abs() < 1e-9, "{gain}");
+        assert!(add_heat(&items, &mut p, 1001.0, 0.2));
+        assert_eq!(heat_lv(&items, &mut p, 1001.0), 1);
+        assert!((heat_now(&p) - 75.1).abs() < 1e-9);
+        assert!(!add_heat(&items, &mut p, 1002.0, 0.1));
     }
 
     #[test]

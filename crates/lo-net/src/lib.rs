@@ -932,6 +932,11 @@ struct Session {
     pet_tick_at: f64,
     /// The P.E.T.'s next shot (`pet.next_shot`).
     pet_next_shot: f64,
+    /// The P.E.T.'s one-second tick (`pet.next_second`), its heat gauge and the last fight (`pet.last_fight`).
+    pet_next_second: f64,
+    pet_heat_sent: i64,
+    pet_next_heat_msg: f64,
+    pet_last_fight: f64,
     /// The session's Infiltration round and scores (`infiltration.py`).
     infiltration: Arc<Mutex<infiltration::Infiltration>>,
     /// The portal jump's countdown (`world.jump` -> `jump_done`).
@@ -1058,6 +1063,10 @@ impl Session {
             pet_next_fuel_msg: 0.0,
             pet_tick_at: 0.0,
             pet_next_shot: 0.0,
+            pet_next_second: 0.0,
+            pet_heat_sent: 0,
+            pet_next_heat_msg: 0.0,
+            pet_last_fight: 0.0,
             infiltration,
             jump: None,
             deferred_stats: None,
@@ -1546,6 +1555,41 @@ impl Session {
         if !msgs.is_empty() && self.write(self.game.encode_msgs(msgs)).is_err() {
             // the connection is gone; the session closes on its own
         }
+        // `pet.each_second`: HEAT rises while in space, faster in combat; the gauge goes out at most every 5 s and
+        // the level-up sends the gauge and the HP (HEAT's HP bonus).
+        if now >= self.pet_next_second {
+            self.pet_next_second = now + 1.0;
+            let combat = *self.combat_at.lock().unwrap_or_else(|e| e.into_inner());
+            let combat_sec = lo_game::pet::heat_combat_sec(&self.game.items);
+            let fighting = now - combat.max(self.pet_last_fight) < combat_sec;
+            let (leveled, heat, level, msgs) = {
+                let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                let gain = lo_game::pet::heat_gain(&self.game.items, &mut p, fighting);
+                let leveled = lo_game::pet::add_heat(&self.game.items, &mut p, now, gain);
+                let heat = lo_game::pet::heat_now(&p) as i64;
+                let level = lo_game::pet::heat_lv(&self.game.items, &mut p, now);
+                let mut msgs: Vec<Msg> = Vec::new();
+                if leveled {
+                    msgs.push(lo_game::pet::heat_msg(&self.game.items, &mut p, now));
+                    msgs.push(lo_game::pet::hp_msg(&self.game.items, &mut p, now));
+                } else if heat != self.pet_heat_sent && now >= self.pet_next_heat_msg {
+                    msgs.push(lo_game::pet::heat_msg(&self.game.items, &mut p, now));
+                }
+                (leveled, heat, level, msgs)
+            };
+            if leveled {
+                self.pet_heat_sent = heat;
+                self.pet_next_heat_msg = now + 5.0;
+                self.game
+                    .log(&format!("   P.E.T. HEAT level {level} ({heat} points)"));
+            } else if heat != self.pet_heat_sent {
+                self.pet_heat_sent = heat;
+                self.pet_next_heat_msg = now + 5.0;
+            }
+            if !msgs.is_empty() {
+                let _ = self.write(self.game.encode_msgs(msgs));
+            }
+        }
         // `pet.fight`: a fighting gear (`GUARD`/`COMBO_GUARD`) fires at the ship's target with the P.E.T.'s lasers.
         let (active, gear) = {
             let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
@@ -1581,6 +1625,7 @@ impl Session {
             return;
         }
         self.pet_next_shot = now + self.game.combat.laser_interval;
+        self.pet_last_fight = now;
         if let Some(link) = &self.map {
             let _ = link.handle.try_send(lo_world::MapCmd::PetAttack {
                 player: link.player,
@@ -1743,6 +1788,12 @@ impl Session {
         self.pet_next_fuel_msg = 0.0;
         self.pet_tick_at = now;
         self.pet_next_shot = now;
+        self.pet_next_second = now + 1.0;
+        self.pet_next_heat_msg = 0.0;
+        {
+            let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+            self.pet_heat_sent = lo_game::pet::heat_now(&p) as i64;
+        }
         let gear = {
             let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
             p.d["pet"].get("gear").and_then(Value::as_i64).unwrap_or(1)

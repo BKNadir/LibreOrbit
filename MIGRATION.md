@@ -477,6 +477,17 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   fmt/clippy/workspace/release verts. **Reste** : collecteurs/locators, Kamikaze/liens/balises, HEAT en vol,
   absorption du P.E.T. et sa destruction, hangar.
 
+- [x] **38. P.E.T. — HEAT en vol** — `lo-game::pet` expose `add_heat` (bornes 0..maximum, `heat_time`, niveau
+  changé), `heat_gain` (taux au repos, taux de combat en combat, protocole AI-AH, 10 % par gear/protocole),
+  `heat_combat_sec`, `heat_now` et `hp_msg`. La session, une fois par seconde (`pet.next_second`), calcule le gain
+  selon le combat (`combat_at` ou dernier tir du P.E.T. dans `combat_sec`) et l'ajoute : au changement de niveau,
+  journal `   P.E.T. HEAT level <n> (<points> points)`, `PetHeatUpdateCommand` et `PetHitpointsUpdateCommand`
+  (bonus de PV) ; sinon la jauge part au plus toutes les 5 s. Le tir de garde marque le dernier combat. Test
+  `lo-game` (gain au repos, passage du niveau 1 à 75) ; `pet_diff` **675 requêtes, 4 375 valeurs, 0 différence** ;
+  `game_diff login/ready` **382/382, 0 différence** ; scénarios réseau verts en série ;
+  fmt/clippy/workspace/release verts. **Reste** : `stats_msgs` du vaisseau au changement de niveau, collecteurs et
+  autres effets de gears, dégâts au P.E.T., hangar.
+
 ## Vérification contre le client DarkOrbit 1.1.119 (2026-11-29)
 
 Source : vault Obsidian, notes « Données du client … » (client extrait ; `maps-config.xml` et `spacemap-config.xml` de
