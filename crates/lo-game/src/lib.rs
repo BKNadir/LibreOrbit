@@ -22,6 +22,7 @@ pub mod clan;
 pub mod combat;
 pub mod combat_items;
 pub mod contacts;
+pub mod ctb;
 pub mod daily_rewards;
 pub mod dispatch;
 pub mod ebl;

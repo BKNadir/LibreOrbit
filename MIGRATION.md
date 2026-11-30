@@ -152,6 +152,19 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   (arène, Echoes, Vortex, Fiesta, World Boss, Mimesis) et le bundle d'entrée du changement de carte (assets retirés,
   fenêtres d'Assembly) — voir PARITY.md.
 
+- [x] **11. Capture the Beacon** — `lo-game::ctb` porte `capture_beacon.py` : données (`extra_events.json`),
+  `beacon(home, thief)` (1xy), zones, état horaire du profil (`ctb.slot`, `scores`, `winner`, `prize_until`,
+  `sim_next`), score/positions de connexion, attachement à l'entrée d'une X-2 (`CTBSetHomeZonesCommand`,
+  `CTBScoreUpdateCommand`, `AddBeaconCommand`), collecte par `CollectBoxRequest` (niveau 13, couleur, porteur unique,
+  attente d'arrivée de 8 s), livraison dans la zone de sa propre X-2, perte à la mort, retour à la maison et
+  livraisons simulées de l'heure. La session branche l'attachement au premier tick (comme `extra.attach`), le tick de
+  0,1 s (`ctb_tick`) et la collecte ; `change_map` envoie aussi les `AssetRemoveCommand` de l'ancienne carte.
+  Vérifié : `game_diff version,login,ready` toujours **380/380, 0 différence** ; après un saut 1-1 → 1-2 et
+  `ReadyRequest`, les messages CTB (`CTBSetHomeZones`, `CTBScoreUpdate`, `AddBeacon`) ne figurent plus parmi les
+  différences ; tests unitaires `ctb` (attachement, collecte, livraison, niveau). **Reste** : la lenteur du porteur
+  (effets de statut), les raids de bots (`bot/tactics.py`) et la révélation du camouflage ; le bundle d'entrée du
+  changement de carte et les événements du `ready` (Assembly, Battle Pass, EBL…) restent à part.
+
 ## Vérification contre le client DarkOrbit 1.1.119 (2026-11-29)
 
 Source : vault Obsidian, notes « Données du client … » (client extrait ; `maps-config.xml` et `spacemap-config.xml` de

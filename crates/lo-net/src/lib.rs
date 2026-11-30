@@ -136,6 +136,8 @@ pub struct Game {
     pub vortex: vortex::Vortex,
     /// The event systems' extra portals (`event_gate.entry_portals`, Fiesta, Mimesis, World Boss).
     pub event_portals: event_portals::EventPortals,
+    /// Capture the Beacon's data (`capture_beacon.py`).
+    pub ctb: ctb::CtbData,
     /// Eternal Black Light (`ebl.py`), the booster choice without a run.
     pub ebl: ebl::Ebl,
     /// Astral Ascension (`astral.py`), the first answers.
@@ -280,6 +282,7 @@ impl Game {
         let ebl = ebl::Ebl::load(&data)?;
         let vortex = vortex::Vortex::load(&data)?;
         let event_portals = event_portals::EventPortals::load(&data)?;
+        let ctb = ctb::CtbData::load(&data)?;
         let auction = auction::Auction::load(&data)?;
         let autopilot = autopilot::Autopilot::load(&data)?;
         let gates = gates::Gates::load(&data)?;
@@ -360,6 +363,7 @@ impl Game {
             ebl,
             vortex,
             event_portals,
+            ctb,
             auction,
             autopilot,
             gates,
@@ -713,6 +717,8 @@ struct Session {
     gate_ctx: Option<lo_game::gate_check::GateContext>,
     /// The portals the systems added at the world's start (sent as `JumpgateCreateCommand`).
     extra_gates: Vec<Value>,
+    /// Capture the Beacon: the carrier, the beacons at rest and the clicked one.
+    ctb: lo_game::ctb::Ctb,
     /// The client loaded its map: before its `ReadyRequest` the map task's packets are held back, as OpenOrbit
     /// builds the map's `World` only then.
     map_ready: Arc<std::sync::atomic::AtomicBool>,
@@ -803,6 +809,7 @@ impl Session {
             deferred_stats: None,
             gate_ctx: None,
             extra_gates: Vec::new(),
+            ctb: lo_game::ctb::Ctb::new(),
             map_ready: Arc::new(std::sync::atomic::AtomicBool::new(false)),
             near_gate: None,
             gate_peace: false,
@@ -946,7 +953,9 @@ impl Session {
                 }
                 // `world.step` -> `check_gates`.
                 _ = gates_tick.tick() => {
-                    self.check_gates(lo_core::pytime::now()).await;
+                    let now = lo_core::pytime::now();
+                    self.check_gates(now).await;
+                    self.ctb_tick(now).await;
                     continue;
                 }
             };
@@ -1206,7 +1215,14 @@ impl Session {
                     let _ = self.write(self.game.encode_msgs(gates));
                 }
                 self.check_gates(lo_core::pytime::now()).await;
+                let recorded_tail = !tail_rest.is_empty();
                 let _ = self.write(self.game.encode_msgs(tail_rest));
+                // The event systems' attach: the recorded 1-1 tail already carries it.
+                let attach = if recorded_tail {
+                    Vec::new()
+                } else {
+                    self.world_attach_msgs(lo_core::pytime::now())
+                };
                 let now = lo_core::pytime::now();
                 // game.py: ach_event('login') — the level completes the achievement counters. The notices come
                 // after the world started (the client drops ACG while its map is not loaded).
@@ -1247,7 +1263,7 @@ impl Session {
                 // world starts), not from the ready handler: a request the client sends right after the bundle is
                 // answered first, then the step's messages, in the step's order (`check_assets`, `stats_msgs`).
                 let stats = self.deferred_stats.take();
-                if !tail_assets.is_empty() || stats.is_some() {
+                if !tail_assets.is_empty() || stats.is_some() || !attach.is_empty() {
                     let mut bytes = if tail_assets.is_empty() {
                         Vec::new()
                     } else {
@@ -1255,6 +1271,9 @@ impl Session {
                     };
                     if let Some(stats) = stats {
                         bytes.extend(stats);
+                    }
+                    if !attach.is_empty() {
+                        bytes.extend(self.game.encode_msgs(attach));
                     }
                     let tx = self.tx.clone();
                     tokio::spawn(async move {
@@ -3822,6 +3841,36 @@ impl Session {
                 // The box is taken when the ship is close enough; the loot itself still comes later.
                 let h = d.msg.str("itemHash").unwrap_or("").to_string();
                 let now = lo_core::pytime::now();
+                // Capture the Beacon: a beacon at rest is a collectable (`AddBeaconCommand`), taken like a box.
+                if h.starts_with("CTB-") {
+                    let Some(pos) = self.map_pos().await else {
+                        return Ok(());
+                    };
+                    let game = self.game.clone();
+                    let map_id = {
+                        let p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                        p.d["position"]["mapId"].as_i64().unwrap_or(0)
+                    };
+                    let harvest = game.combat.harvest_distance;
+                    let msgs = {
+                        let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                        let dead = p.d["ship"]
+                            .get("hitPoints")
+                            .and_then(Value::as_f64)
+                            .unwrap_or(1.0)
+                            <= 0.0;
+                        let jumping = self.jump.is_some();
+                        let active = game.ctb.active(&game.cal, now);
+                        self.ctb.collect(
+                            &game.ctb, active, &mut p, map_id, &h, pos.x, pos.y, now, harvest,
+                            dead, jumping,
+                        )
+                    };
+                    if !msgs.is_empty() {
+                        let _ = self.write(self.game.encode_msgs(msgs));
+                    }
+                    return Ok(());
+                }
                 let Some(player) = self.map.as_ref().map(|l| l.player) else {
                     return Ok(());
                 };
@@ -5875,6 +5924,13 @@ impl Session {
                 player: link.player,
             });
         }
+        let (old, fac) = {
+            let p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+            (
+                p.d["position"]["mapId"].as_i64().unwrap_or(0),
+                p.d["pilot"].get("factionId").and_then(Value::as_i64),
+            )
+        };
         {
             let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
             p.d["position"]["mapId"] = json!(dest);
@@ -5889,7 +5945,10 @@ impl Session {
             p.mark_dirty();
         }
         game.save_profile();
-        let _ = self.write(game.encode_msgs(vec![("JumpToServerCommand".to_string(), json!({}))]));
+        // `change_map`: the old map's station and turret objects leave with `JumpToServerCommand`.
+        let mut leaving = game.templates.asset_removes(&game.links, old, fac);
+        leaving.push(("JumpToServerCommand".to_string(), json!({})));
+        let _ = self.write(game.encode_msgs(leaving));
         self.map_pending = true;
         self.enter_map(&game, dest, (x, y), now, false);
         // game.py: login_batch('entry', first=False), the new map's bundle without the popups.
@@ -6051,6 +6110,81 @@ impl Session {
         self.peace_void = void;
         self.equip_ready = Some(ready);
         let _ = self.write(self.game.encode_msgs(msgs));
+    }
+
+    /// The event systems' attach messages (`extra.attach`): Infiltration's score, Capture the Beacon's zones,
+    /// score and beacons at rest. The recorded 1-1 tail already carries them, so it is only used on other maps.
+    fn world_attach_msgs(&mut self, now: f64) -> Vec<Msg> {
+        let game = self.game.clone();
+        let map_id = {
+            let p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+            p.d["position"]["mapId"].as_i64().unwrap_or(0)
+        };
+        let mut msgs = Vec::new();
+        let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+        {
+            let inf = self.infiltration.lock().unwrap_or_else(|e| e.into_inner());
+            if lo_game::infiltration::Infiltration::active(&game.cal, now) {
+                if inf.has_round() {
+                    msgs.push(inf.status_cmd(now));
+                }
+                msgs.push(inf.score_cmd(&game.cal, &mut p, now));
+            }
+        }
+        let active = game.ctb.active(&game.cal, now);
+        msgs.extend(
+            self.ctb
+                .attach(&game.ctb, active, &mut p, &mut self.rng, map_id, now),
+        );
+        msgs
+    }
+
+    /// `capture_beacon.CaptureBeacon.tick`: the clicked beacon taken on arrival, the delivery in the zone, the
+    /// hourly simulated deliveries and a carrier's death.
+    async fn ctb_tick(&mut self, now: f64) {
+        if self.map_pending || self.map.is_none() {
+            return;
+        }
+        let Some(pos) = self.map_pos().await else {
+            return;
+        };
+        let game = self.game.clone();
+        let map_id = {
+            let p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+            p.d["position"]["mapId"].as_i64().unwrap_or(0)
+        };
+        let harvest = game.combat.harvest_distance;
+        let msgs = {
+            let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+            let dead = p.d["ship"]
+                .get("hitPoints")
+                .and_then(Value::as_f64)
+                .unwrap_or(1.0)
+                <= 0.0;
+            let jumping = self.jump.is_some();
+            let active = game.ctb.active(&game.cal, now);
+            let mut msgs = Vec::new();
+            if dead && self.ctb.carrying.is_some() {
+                msgs.extend(self.ctb.hero_killed(&mut p));
+            }
+            msgs.extend(self.ctb.tick(
+                &game.ctb,
+                active,
+                &mut p,
+                &mut self.rng,
+                map_id,
+                pos.x,
+                pos.y,
+                now,
+                harvest,
+                dead,
+                jumping,
+            ));
+            msgs
+        };
+        if !msgs.is_empty() {
+            let _ = self.write(self.game.encode_msgs(msgs));
+        }
     }
 
     /// Builds the map's world, joins its task and sends the entry packets (`game.py`'s login batch entry).

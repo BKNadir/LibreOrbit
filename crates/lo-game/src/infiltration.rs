@@ -100,6 +100,11 @@ impl Infiltration {
             .any(|(a, b)| a <= h && h < b)
     }
 
+    /// Whether a round is set up (`self.round`).
+    pub fn has_round(&self) -> bool {
+        self.round.is_some()
+    }
+
     /// `status_cmd`: the remaining commandos and the time left.
     pub fn status_cmd(&self, now: f64) -> Msg {
         match &self.round {
