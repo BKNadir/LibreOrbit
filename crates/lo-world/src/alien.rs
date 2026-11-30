@@ -45,6 +45,8 @@ pub struct AlienKind {
     pub keep: f64,
     /// Seconds before it comes back after death (0: it does not respawn).
     pub respawn: f64,
+    /// A system-managed object (the Spaceball): never moves on its own, never loses HP, never dies.
+    pub managed: bool,
 }
 
 /// An alien on the map.
@@ -79,6 +81,9 @@ impl AlienEntity {
         h: f64,
         ships: &[(PlayerId, Pos)],
     ) -> bool {
+        if self.kind.managed {
+            return false;
+        }
         if now < self.next_think {
             return false;
         }

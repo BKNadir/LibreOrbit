@@ -13,8 +13,8 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 - Requêtes du protocole : **306 / 308** cases cochées, 2 BLOQUÉES, soit **293 / 295** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
-- Modules Python : **40 complets**, 35 partiels,
-  40 à faire.
+- Modules Python : **40 complets**, 36 partiels,
+  39 à faire.
 
 ## 1. Protocole du serveur de jeu
 
@@ -567,7 +567,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [x] | `skill_tree.py` | 181 | lo-game::skill_tree (état, niveaux, prérequis, mods, bouclier, liste, conversion, montée de niveau, reset ; tests `cargo test -p lo-game skill_tree`) |
 | [x] | `skylab.py` | 623 | lo-game::skylab (page des modules, production hors ligne, événements d'une seconde, upgrades et achats instantanés, abandon, marche/arrêt, transport normal/rapide/fini, robots, reçus ; `tools/game_diff` skylab_* et tick) |
 | [~] | `social.py` | 150 | connexion (tchat local, bienvenue) ; requêtes à faire |
-| [ ] | `spaceball.py` | 245 | à porter |
+| [~] | `spaceball.py` | 245 | lo-game::spaceball : balle gérée sur 4-4 (npc `managed`, jamais détruite), buts par compagnie, score du jour, attachement et `SpaceBallInitializeScoreCommand`, `SpaceBallUpdateSpeed/ScoreCommand`, `msg_spaceball_company_scored`, boîtes `FROM_SPACEBALL` au but (contenu accordé par la session) ; `tools/game_diff --map=16` (balle identique, nom/modèle/position) ; restent les tirs des bots, les boîtes Mayhem de la Space Cup et l'asset CBS de la carte |
 | [x] | `status_effects.py` | 126 | lo-game::status_effects (`crates/lo-game/tests/status_effects.rs`, fixture de `tools/status_diff/gen_fixture.py` : effets, valeurs combinées, poison, expiration, retraits, bonus) |
 | [ ] | `stores.py` | 505 | à porter |
 | [x] | `synthesis.py` | 200 | lo-game::synthesis (listes, inventaire, onglet Assembly, recettes de canons/drives, Star Up : objets et ressources dépensés, remboursement 50 %, nouvelle instance par `particle.py`, listes et journal ; `tools/game_diff` synthesis_*) |

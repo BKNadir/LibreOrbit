@@ -138,6 +138,8 @@ pub struct Game {
     pub event_portals: event_portals::EventPortals,
     /// Capture the Beacon's data (`capture_beacon.py`).
     pub ctb: ctb::CtbData,
+    /// Spaceball's data (`spaceball.py`).
+    pub spaceball: spaceball::SpaceballData,
     /// Eternal Black Light (`ebl.py`), the booster choice without a run.
     pub ebl: ebl::Ebl,
     /// Astral Ascension (`astral.py`), the first answers.
@@ -283,6 +285,7 @@ impl Game {
         let vortex = vortex::Vortex::load(&data)?;
         let event_portals = event_portals::EventPortals::load(&data)?;
         let ctb = ctb::CtbData::load(&data)?;
+        let spaceball = spaceball::SpaceballData::load(&data)?;
         let auction = auction::Auction::load(&data)?;
         let autopilot = autopilot::Autopilot::load(&data)?;
         let gates = gates::Gates::load(&data)?;
@@ -364,6 +367,7 @@ impl Game {
             vortex,
             event_portals,
             ctb,
+            spaceball,
             auction,
             autopilot,
             gates,
@@ -501,6 +505,41 @@ impl Game {
             notice_distance: 0.0,
             keep: 0.0,
             respawn: 0.0,
+            managed: false,
+        })
+    }
+
+    /// The Spaceball's kind: a managed object, its model by the season, no damage and no reward.
+    fn ball_kind(&self, id: i64, model: &str) -> Option<lo_world::AlienKind> {
+        let tip = self.spaceball.npc();
+        let d = self.world_data.cfg["types"].get(tip)?.clone();
+        let mut create = lo_game::world::create_template(&self.world_ctx(), tip, id, false)?;
+        create["typeId"] = json!(model);
+        Some(lo_world::AlienKind {
+            name: d
+                .get("name")
+                .and_then(Value::as_str)
+                .unwrap_or("Spaceball")
+                .to_string(),
+            hp: d.get("hp").and_then(Value::as_i64).unwrap_or(100_000_000),
+            speed: 0.0,
+            damage: 0,
+            range: 0.0,
+            period: 1.0,
+            reward: lo_world::RewardDelta::default(),
+            create,
+            model: json!(model),
+            data: d,
+            friendly: false,
+            aggressive: false,
+            hunt: false,
+            passive: true,
+            hidden: false,
+            reward_multiplier: 1.0,
+            notice_distance: 0.0,
+            keep: 0.0,
+            respawn: 0.0,
+            managed: true,
         })
     }
 
@@ -721,6 +760,13 @@ struct Session {
     ctb: lo_game::ctb::Ctb,
     /// `world.check_assets`: the station objects and quest giver near the ship.
     station_assets: Option<lo_game::assets::StationAssets>,
+    /// Spaceball: the ball, its goals and the prize boxes the session grants.
+    spaceball: lo_game::spaceball::Spaceball,
+    ball_id: Arc<Mutex<Option<u64>>>,
+    ball_hits: Arc<Mutex<std::collections::VecDeque<(f64, i64, i64)>>>,
+    ball_goals: std::collections::BTreeMap<i64, (f64, f64, i64)>,
+    /// When the ball may be spawned (OpenOrbit waits one second after the world starts).
+    ball_next: f64,
     /// The client loaded its map: before its `ReadyRequest` the map task's packets are held back, as OpenOrbit
     /// builds the map's `World` only then.
     map_ready: Arc<std::sync::atomic::AtomicBool>,
@@ -813,6 +859,11 @@ impl Session {
             extra_gates: Vec::new(),
             ctb: lo_game::ctb::Ctb::new(),
             station_assets: None,
+            spaceball: lo_game::spaceball::Spaceball::new(),
+            ball_id: Arc::new(Mutex::new(None)),
+            ball_hits: Arc::new(Mutex::new(std::collections::VecDeque::new())),
+            ball_goals: std::collections::BTreeMap::new(),
+            ball_next: 0.0,
             map_ready: Arc::new(std::sync::atomic::AtomicBool::new(false)),
             near_gate: None,
             gate_peace: false,
@@ -959,6 +1010,7 @@ impl Session {
                     let now = lo_core::pytime::now();
                     self.check_gates(now).await;
                     self.ctb_tick(now).await;
+                    self.spaceball_tick(now).await;
                     self.assets_tick().await;
                     continue;
                 }
@@ -1089,7 +1141,8 @@ impl Session {
                             )
                             .unwrap_or_default()
                     };
-                    bundles::with_systems(&w, &mut p, quest, msgs, &mut grant, &log)
+                    let msgs = bundles::with_systems(&w, &mut p, quest, msgs, &mut grant, &log);
+                    game.spaceball.replace_login(msgs, &game.cal, &mut p, now)
                 };
                 self.send_bundle(msgs, "login bundle").await?;
                 self.map_pending = true;
@@ -1188,7 +1241,7 @@ impl Session {
                             .unwrap_or_else(|e| e.into_inner())
                             .login_msgs(&mut p, &game.rankings, now, &mut reward, &mut gain, &log),
                     );
-                    msgs
+                    game.spaceball.replace_login(msgs, &game.cal, &mut p, now)
                 };
                 msgs.extend(Self::event_state_msgs());
                 self.send_bundle(msgs, "ready bundle").await?;
@@ -1221,13 +1274,42 @@ impl Session {
                 self.check_gates(lo_core::pytime::now()).await;
                 let recorded_tail = !tail_rest.is_empty();
                 let _ = self.write(self.game.encode_msgs(tail_rest));
-                // The event systems' attach: the recorded 1-1 tail already carries it.
+                // The event systems' attach: the recorded 1-1 tail already carries it. It goes out before the
+                // achievement notices (`extra.attach` and the map's quest/hint in `start_world`).
                 let attach = if recorded_tail {
                     Vec::new()
                 } else {
                     self.world_attach_msgs(lo_core::pytime::now())
                 };
+                if !attach.is_empty() {
+                    let _ = self.write(self.game.encode_msgs(attach));
+                }
                 let now = lo_core::pytime::now();
+                // game.py: another company's map or 4-X: the PvP warning hint (once).
+                let pvp = {
+                    let map_name = self.game.links.name(map_id);
+                    let comp = self.game.links.company(map_id);
+                    let own = {
+                        let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                        p.d["pilot"].get("factionId").and_then(Value::as_i64)
+                    };
+                    (comp.is_some() && comp != own) || map_name.starts_with("4-")
+                };
+                if pvp {
+                    let hint = {
+                        let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                        let log = |s: &str| self.game.log(s);
+                        lo_game::tips::show(
+                            &self.game.settings,
+                            &mut p,
+                            lo_game::tips::PVP_WARNING,
+                            &log,
+                        )
+                    };
+                    if !hint.is_empty() {
+                        self.send_bundle(hint, "quest: map").await?;
+                    }
+                }
                 // game.py: ach_event('login') — the level completes the achievement counters. The notices come
                 // after the world started (the client drops ACG while its map is not loaded).
                 let ach = {
@@ -1268,7 +1350,7 @@ impl Session {
                 // answered first, then the step's messages, in the step's order (`check_assets`, `stats_msgs`).
                 let first_assets = self.assets_msgs().await;
                 let stats = self.deferred_stats.take();
-                if !first_assets.is_empty() || stats.is_some() || !attach.is_empty() {
+                if !first_assets.is_empty() || stats.is_some() {
                     let mut bytes = if first_assets.is_empty() {
                         Vec::new()
                     } else {
@@ -1276,9 +1358,6 @@ impl Session {
                     };
                     if let Some(stats) = stats {
                         bytes.extend(stats);
-                    }
-                    if !attach.is_empty() {
-                        bytes.extend(self.game.encode_msgs(attach));
                     }
                     let tx = self.tx.clone();
                     tokio::spawn(async move {
@@ -3876,6 +3955,86 @@ impl Session {
                     }
                     return Ok(());
                 }
+                // Spaceball's prize boxes: the session holds their contents and grants them.
+                if h.starts_with("SB-") {
+                    let Some(pos) = self.map_pos().await else {
+                        return Ok(());
+                    };
+                    let Some(bpos) = self
+                        .map_ask(|reply| lo_world::MapCmd::BoxPos {
+                            hash: h.clone(),
+                            reply,
+                        })
+                        .await
+                        .flatten()
+                    else {
+                        return Ok(());
+                    };
+                    let harvest = self.game.combat.harvest_distance;
+                    if bpos.distance(pos) > harvest {
+                        return Ok(());
+                    }
+                    let Some(contents) = self.spaceball.boxes.remove(&h) else {
+                        return Ok(());
+                    };
+                    if let Some(link) = &self.map {
+                        let _ = link.handle.try_send(lo_world::MapCmd::RemoveBox {
+                            player: link.player,
+                            hash: h.clone(),
+                        });
+                    }
+                    let msgs = {
+                        let game = self.game.clone();
+                        let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                        let mut msgs: Vec<Msg> = vec![(
+                            "RemoveCollectableCommand".to_string(),
+                            json!({"collected": true, "hash": h}),
+                        )];
+                        for (loot, n) in &contents {
+                            match loot.as_str() {
+                                "credits" | "currency_credits" => lo_game::ranks::gain_currency(
+                                    &mut p,
+                                    "credits",
+                                    *n,
+                                    Some("collect_bonusbox"),
+                                    "",
+                                ),
+                                "uridium" | "currency_uridium" => lo_game::ranks::gain_currency(
+                                    &mut p,
+                                    "uridium",
+                                    *n,
+                                    Some("collect_bonusbox"),
+                                    "",
+                                ),
+                                "currency_experience" => lo_game::ranks::gain_currency(
+                                    &mut p,
+                                    "ep",
+                                    *n,
+                                    Some("collect_bonusbox"),
+                                    "",
+                                ),
+                                "currency_honour" => lo_game::ranks::gain_currency(
+                                    &mut p,
+                                    "honourPoints",
+                                    *n,
+                                    Some("collect_bonusbox"),
+                                    "",
+                                ),
+                                _ => p.add_resource(loot, *n),
+                            }
+                            msgs.push((
+                                "LegacyModule".to_string(),
+                                json!({"message": format!("0|LM|ST|LOT|{loot}|{n}")}),
+                            ));
+                        }
+                        p.mark_dirty();
+                        msgs.extend(game.shop.money_msgs(&game.items, &p));
+                        msgs
+                    };
+                    let _ = self.write(self.game.encode_msgs(msgs));
+                    self.game.log(&format!("   Spaceball box {h}"));
+                    return Ok(());
+                }
                 let Some(player) = self.map.as_ref().map(|l| l.player) else {
                     return Ok(());
                 };
@@ -5998,7 +6157,8 @@ impl Session {
                         )
                         .unwrap_or_default()
                 };
-                bundles::with_systems(&w, &mut p, quest, msgs, &mut grant, &log)
+                let msgs = bundles::with_systems(&w, &mut p, quest, msgs, &mut grant, &log);
+                game.spaceball.replace_login(msgs, &game.cal, &mut p, now)
             };
             let count = msgs.len();
             let bytes = game.encode_msgs(msgs);
@@ -6230,6 +6390,197 @@ impl Session {
         }
     }
 
+    /// `spaceball.tick`: the ball appears one second after the world starts, heads for the company that dealt the
+    /// most damage in the last ten seconds, scores in its goal and drops the prize boxes there.
+    async fn spaceball_tick(&mut self, now: f64) {
+        if self.map_pending || self.map.is_none() {
+            return;
+        }
+        let game = self.game.clone();
+        let map_id = {
+            let p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+            p.d["position"]["mapId"].as_i64().unwrap_or(0)
+        };
+        let active = game.spaceball.active(&game.cal, now);
+        let on_map = map_id == game.spaceball.map();
+        if !on_map || !active {
+            let ball = *self.ball_id.lock().unwrap_or_else(|e| e.into_inner());
+            if let Some(id) = ball {
+                if let Some(link) = &self.map {
+                    let _ = link.handle.try_send(lo_world::MapCmd::RemoveAlien {
+                        id: lo_core::EntityId(id),
+                    });
+                }
+                *self.ball_id.lock().unwrap_or_else(|e| e.into_inner()) = None;
+                self.spaceball.owner = 0;
+                self.spaceball.speed = 0;
+                self.spaceball.hits.clear();
+                let _ = self.write(self.game.encode_msgs(vec![(
+                    "SpaceBallUpdateSpeedCommand".to_string(),
+                    json!({"factionId": 0, "speed": 0}),
+                )]));
+            }
+            return;
+        }
+        let ball = *self.ball_id.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(ball) = ball else {
+            if now < self.ball_next {
+                return;
+            }
+            let id = 150_400_001u64;
+            let model = game.spaceball.model(now);
+            let Some(kind) = game.ball_kind(id as i64, &model) else {
+                return;
+            };
+            let (w, h) = game.links.map_size(map_id);
+            let (sx, sy) = game.spaceball.start(w, h);
+            if let Some(link) = &self.map {
+                let _ = link.handle.try_send(lo_world::MapCmd::AddAlien {
+                    id: lo_core::EntityId(id),
+                    kind,
+                    pos: lo_world::Pos::new(sx, sy),
+                });
+            }
+            *self.ball_id.lock().unwrap_or_else(|e| e.into_inner()) = Some(id);
+            game.log(&format!(
+                "   Spaceball: the ball on {}",
+                game.links.name(map_id)
+            ));
+            self.ball_next = now + 1.0;
+            self.spaceball = lo_game::spaceball::Spaceball::new();
+            let msgs = {
+                let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                let company = p.d["pilot"]
+                    .get("factionId")
+                    .and_then(Value::as_i64)
+                    .unwrap_or(1);
+                game.spaceball.roll_day(&mut p, company, now);
+                vec![game.spaceball.init_cmd(&mut p, 0, 0)]
+            };
+            let _ = self.write(self.game.encode_msgs(msgs));
+            return;
+        };
+        {
+            let mut hits = self.ball_hits.lock().unwrap_or_else(|e| e.into_inner());
+            while let Some((t, c, d)) = hits.pop_front() {
+                self.spaceball.hit(c, d, t);
+            }
+        }
+        let (owner, speed) = self.spaceball.lead(now, game.spaceball.window_sec());
+        let mut msgs = Vec::new();
+        if (owner, speed) != (self.spaceball.owner, self.spaceball.speed) {
+            self.spaceball.owner = owner;
+            self.spaceball.speed = speed;
+            msgs.push((
+                "SpaceBallUpdateSpeedCommand".to_string(),
+                json!({"factionId": owner, "speed": speed}),
+            ));
+        }
+        let pos = self
+            .map_ask(|reply| lo_world::MapCmd::AlienPos {
+                id: lo_core::EntityId(ball),
+                reply,
+            })
+            .await
+            .flatten();
+        if let Some(pos) = pos {
+            if owner != 0 {
+                if let Some(&(gx, gy, gid)) = self.ball_goals.get(&owner) {
+                    if (pos.x - gx).hypot(pos.y - gy) <= game.spaceball.goal_radius() {
+                        msgs.extend(self.spaceball_goal(&game, owner, gx, gy, gid, now));
+                    } else {
+                        let speed_value = game
+                            .spaceball
+                            .speeds()
+                            .get(speed.max(1) as usize - 1)
+                            .copied()
+                            .unwrap_or(80.0);
+                        if let Some(link) = &self.map {
+                            let _ = link.handle.try_send(lo_world::MapCmd::MoveAlien {
+                                id: lo_core::EntityId(ball),
+                                to: lo_world::Pos::new(gx, gy),
+                                speed: speed_value,
+                            });
+                        }
+                    }
+                }
+            } else if let Some(link) = &self.map {
+                let _ = link.handle.try_send(lo_world::MapCmd::StopAlien {
+                    id: lo_core::EntityId(ball),
+                });
+            }
+        }
+        if !msgs.is_empty() {
+            let _ = self.write(self.game.encode_msgs(msgs));
+        }
+    }
+
+    /// `spaceball.goal`: the score, the announcement, the ball back to the middle and the prize boxes.
+    fn spaceball_goal(
+        &mut self,
+        game: &Arc<Game>,
+        owner: i64,
+        gx: f64,
+        gy: f64,
+        gid: i64,
+        now: f64,
+    ) -> Vec<Msg> {
+        let (w, h) = game.links.map_size(game.spaceball.map());
+        let (cx, cy) = game.spaceball.start(w, h);
+        let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+        let company = p.d["pilot"]
+            .get("factionId")
+            .and_then(Value::as_i64)
+            .unwrap_or(1);
+        game.spaceball.roll_day(&mut p, company, now);
+        game.spaceball.score(&mut p, owner);
+        let mut msgs = vec![game.spaceball.score_cmd(&mut p, owner, gid)];
+        msgs.push((
+            "SpaceBallUpdateSpeedCommand".to_string(),
+            json!({"factionId": 0, "speed": 0}),
+        ));
+        if let Some(link) = &self.map {
+            if let Some(ball) = *self.ball_id.lock().unwrap_or_else(|e| e.into_inner()) {
+                let _ = link.handle.try_send(lo_world::MapCmd::TeleportAlien {
+                    id: lo_core::EntityId(ball),
+                    pos: lo_world::Pos::new(cx, cy),
+                });
+            }
+        }
+        msgs.push(game.spaceball.scored_msg(&game.items, owner));
+        // One cargo box per prize around the goal (`goal`); the session grants its contents on collection.
+        let prizes = game.spaceball.prizes();
+        let life = now + game.spaceball.box_life_sec();
+        self.spaceball.seq += 1;
+        for (i, (loot, amount)) in prizes.iter().enumerate() {
+            let a = 2.0 * std::f64::consts::PI * i as f64 / prizes.len() as f64;
+            let hash = format!("SB-{}-{i}", self.spaceball.seq);
+            if let Some(link) = &self.map {
+                let _ = link.handle.try_send(lo_world::MapCmd::AddBox {
+                    hash: hash.clone(),
+                    tip: game.spaceball.box_type().to_string(),
+                    pos: lo_world::Pos::new(gx + a.cos() * 250.0, gy + a.sin() * 250.0),
+                    end_time: Some(life),
+                });
+            }
+            self.spaceball
+                .boxes
+                .insert(hash, vec![(loot.clone(), *amount)]);
+        }
+        self.spaceball.hits.clear();
+        self.spaceball.owner = 0;
+        self.spaceball.speed = 0;
+        game.log(&format!(
+            "   Spaceball: {} scored",
+            lo_game::spaceball::NAMES
+                .iter()
+                .find(|(c, _)| *c == owner)
+                .map(|(_, n)| *n)
+                .unwrap_or("")
+        ));
+        msgs
+    }
+
     /// `world.check_assets` at the ship's position: the station objects and the quest giver.
     async fn assets_msgs(&mut self) -> Vec<Msg> {
         let Some(pos) = self.map_pos().await else {
@@ -6313,6 +6664,19 @@ impl Session {
             game.links.company(map_id),
             fac,
         ));
+        // `spaceball.attach`: a new world; the ball is spawned one second later by the tick.
+        self.spaceball = lo_game::spaceball::Spaceball::new();
+        *self.ball_id.lock().unwrap_or_else(|e| e.into_inner()) = None;
+        self.ball_hits
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear();
+        self.ball_next = now + 1.0;
+        self.ball_goals = if map_id == game.spaceball.map() {
+            game.spaceball.goals(&game.links, map_id)
+        } else {
+            std::collections::BTreeMap::new()
+        };
         let mut w = world::MapPlan::new(&c, map_id, fac, station.as_ref(), &entry, now);
         w.start(&c, now);
         // Migration step 4: the session joins its map's task; the map owns the other ships and broadcasts moves.
@@ -6348,6 +6712,8 @@ impl Session {
             let inf2 = self.infiltration.clone();
             let combat2 = self.combat_at.clone();
             let ready2 = self.map_ready.clone();
+            let ball2 = self.ball_id.clone();
+            let hits2 = self.ball_hits.clone();
             tokio::spawn(async move {
                 while let Some(m) = out_rx.recv().await {
                     match m {
@@ -6358,6 +6724,42 @@ impl Session {
                                 continue;
                             }
                             for p in &packets {
+                                if p.class == "AttackHitCommand" {
+                                    let victim = p
+                                        .data
+                                        .get("victimId")
+                                        .and_then(Value::as_i64)
+                                        .unwrap_or(-1);
+                                    if *ball2.lock().unwrap_or_else(|e| e.into_inner())
+                                        == Some(victim.max(0) as u64)
+                                    {
+                                        let damage = p
+                                            .data
+                                            .get("damage")
+                                            .and_then(Value::as_i64)
+                                            .unwrap_or(0);
+                                        if damage > 0 {
+                                            let company = {
+                                                let p = game2
+                                                    .profile
+                                                    .lock()
+                                                    .unwrap_or_else(|e| e.into_inner());
+                                                p.d["pilot"]
+                                                    .get("factionId")
+                                                    .and_then(Value::as_i64)
+                                                    .unwrap_or(1)
+                                            };
+                                            hits2
+                                                .lock()
+                                                .unwrap_or_else(|e| e.into_inner())
+                                                .push_back((
+                                                    lo_core::pytime::now(),
+                                                    company,
+                                                    damage,
+                                                ));
+                                        }
+                                    }
+                                }
                                 if p.class == "ShipDestroyedCommand"
                                     && p.data.get("destroyedUserId").and_then(Value::as_i64)
                                         == attack2
@@ -6565,6 +6967,7 @@ impl Session {
                         .rng
                         .uniform(game.combat.respawn_sec.0, game.combat.respawn_sec.1)
                         * game.settings.multiplier("npc_respawn", None),
+                    managed: n.d.get("managed").is_some_and(truthy),
                 };
                 let (x, y) = n.mover.pos(now);
                 // Test hook: the scenario script reads the aliens' positions from gs.log.

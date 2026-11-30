@@ -253,6 +253,20 @@ pub async fn run_map(map_id: MapId, clock: Clock, mut rx: mpsc::Receiver<MapCmd>
                 Some(MapCmd::Repair { player }) => state.repair(player),
                 Some(MapCmd::ReloadShip { ship }) => state.reload(ship),
                 Some(MapCmd::Resync { player }) => state.resync(player, clock.now()),
+                Some(MapCmd::AlienPos { id, reply }) => {
+                    let _ = reply.send(state.alien_pos(id, clock.now()));
+                }
+                Some(MapCmd::MoveAlien { id, to, speed }) => {
+                    state.move_alien(id, to, speed, clock.now());
+                }
+                Some(MapCmd::StopAlien { id }) => state.stop_alien(id, clock.now()),
+                Some(MapCmd::TeleportAlien { id, pos }) => {
+                    state.teleport_alien(id, pos);
+                }
+                Some(MapCmd::BoxPos { hash, reply }) => {
+                    let _ = reply.send(state.box_pos(&hash));
+                }
+                Some(MapCmd::RemoveBox { player, hash }) => state.remove_box(player, &hash),
                 None => break,
             },
             _ = ticker.tick() => {

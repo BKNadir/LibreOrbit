@@ -188,4 +188,34 @@ pub enum MapCmd {
     Resync {
         player: PlayerId,
     },
+    /// An alien's position (the Spaceball).
+    AlienPos {
+        id: EntityId,
+        reply: tokio::sync::oneshot::Sender<Option<Pos>>,
+    },
+    /// Moves an alien (the Spaceball towards a goal) and sends its `MoveCommand` to the observers.
+    MoveAlien {
+        id: EntityId,
+        to: Pos,
+        speed: f64,
+    },
+    /// Stops an alien where it is (`world.stop_npc_motion`).
+    StopAlien {
+        id: EntityId,
+    },
+    /// Puts an alien at a position at once (a goal sends the ball back to the middle).
+    TeleportAlien {
+        id: EntityId,
+        pos: Pos,
+    },
+    /// A box's position (an event box the session grants itself).
+    BoxPos {
+        hash: String,
+        reply: tokio::sync::oneshot::Sender<Option<Pos>>,
+    },
+    /// Removes one of the player's boxes (an event box handled by the session).
+    RemoveBox {
+        player: PlayerId,
+        hash: String,
+    },
 }

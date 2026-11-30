@@ -187,6 +187,19 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   valeurs d'horloge tolérées ; journaux identiques (`map change`, `ready bundle`, `world`, ore clusters). Scénarios
   réseau verts en série.
 
+- [x] **14. Spaceball** — `lo-game::spaceball` porte `spaceball.py` : données (`extra_events.json`), buts par
+  compagnie (portails vers les X-5 sur 4-4), état du jour du profil (`scores`, `day`, `bonus_until`), attachement
+  (`SpaceBallInitializeScoreCommand`), `lead` (compagnie et vitesse 1-3 selon les dégâts des 10 dernières secondes),
+  score, `SpaceBallUpdateSpeed/ScoreCommand`, `msg_spaceball_company_scored`, retour de la balle au centre et boîtes
+  `FROM_SPACEBALL` au but (un lot par boîte, contenu accordé par la session à la collecte). Côté carte : un alien
+  `managed` (jamais détruit, jamais déplacé par l'IA) avec `MoveAlien`/`StopAlien`/`TeleportAlien`/`AlienPos`,
+  `BoxPos` et `RemoveBox` ; les tirs reçus remontent à la session par `AttackHitCommand`. Le remplacement du
+  `SpaceBallInitializeScoreCommand` enregistré (hors événement) est branché aux trois bundles. Vérifié :
+  `tools/game_diff --map=16` (nouvelle option) : balle identique (nom, modèle saisonnier, position), init/score
+  identiques ; `version,login,ready` reste **380/380, 0 différence**. **Reste** : les tirs des pilotes bots
+  (`bot/tactics.py`), les boîtes Mayhem de la Space Cup, l'asset CBS de 4-4 (`cbs.py`) et le bonus de la compagnie
+  gagnante dans `stats`.
+
 ## Vérification contre le client DarkOrbit 1.1.119 (2026-11-29)
 
 Source : vault Obsidian, notes « Données du client … » (client extrait ; `maps-config.xml` et `spacemap-config.xml` de

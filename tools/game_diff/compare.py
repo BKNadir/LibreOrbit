@@ -56,6 +56,8 @@ SKYLAB_UPGRADE = next((a.split('=', 1)[1] for a in sys.argv[6:] if a.startswith(
 PASSES_OLD = next((a.split('=', 1)[1] for a in sys.argv[6:] if a.startswith('--passes-old=')), None)
 # `--chromin-old=N`: N Chromin from an ended event (the one-second tick converts it to honor)
 CHROMIN_OLD = next((int(a.split('=', 1)[1]) for a in sys.argv[6:] if a.startswith('--chromin-old=')), None)
+# `--map=N`: start the test profile on this map (its center), e.g. 16 for 4-4 and Spaceball
+MAP = next((int(a.split('=', 1)[1]) for a in sys.argv[6:] if a.startswith('--map=')), None)
 # `--qfc-fixed`: a fixed record on the `--item` QFCs (the active ship, one 'damage' attribute), so the forge
 # and recycle windows can be compared (the fork rolls a record with the global `random` otherwise)
 QFC_FIXED = '--qfc-fixed' in sys.argv[6:]
@@ -277,7 +279,11 @@ def main():
             mod, sec = SKYLAB_UPGRADE.rsplit(':', 1)
             m = profile['skylab']['modules'].setdefault(mod, {'level': 0, 'enabled': True, 'upgrade': None})
             m['upgrade'] = time.time() + float(sec)
-    if ORES is not None or MONEY is not None or LOOT or BANK is not None or ITEMS or ARMORY is not None or ENERGY is not None or GATE_BUILT is not None or AJP or GATE_DONE or SKYLAB_LAST is not None or PASSES_OLD or CHROMIN_OLD is not None:
+    if MAP is not None:
+        npc = json.load(open(os.path.join(LO_ROOT, 'data', 'npc.json'), encoding='utf8'))
+        size = npc['maps'].get(str(MAP), {}).get('size') or npc['map_size'].get(str(MAP)) or [21000, 13100]
+        profile['position'] = {'mapId': MAP, 'x': size[0] // 2, 'y': size[1] // 2}
+    if MAP is not None or ORES is not None or MONEY is not None or LOOT or BANK is not None or ITEMS or ARMORY is not None or ENERGY is not None or GATE_BUILT is not None or AJP or GATE_DONE or SKYLAB_LAST is not None or PASSES_OLD or CHROMIN_OLD is not None:
         with open(profile_path, 'w', encoding='utf8') as fh:
             json.dump(profile, fh)
     py, pyl = run('python', base)
@@ -286,6 +292,21 @@ def main():
     tips = {'NormalTipsCommand', 'AgatusEventInfoCommand'}
     py = [m for m in py if m.get('name') not in tips]
     rs = [m for m in rs if m.get('name') not in tips]
+    # The Spaceball's uid is drawn by each server (OpenOrbit's random UID); its own messages are compared by shape.
+    def ball_ids(msgs):
+        return {m['fields'].get('userId') for m in msgs
+                if m.get('dir') == '<-' and m.get('fields') and m.get('name') == 'ShipCreateCommand'
+                and m['fields'].get('userName') == 'Spaceball'}
+    for msgs in (py, rs):
+        ids = ball_ids(msgs)
+        for m in msgs:
+            f = m.get('fields')
+            if isinstance(f, dict) and f.get('userId') in ids:
+                m['fields']['userId'] = '<ball>' if m.get('name') != 'ShipCreateCommand' else '<ball-create>'
+        for m in msgs:
+            f = m.get('fields')
+            if isinstance(f, dict) and m.get('name') == 'ShipCreateCommand' and f.get('userName') == 'Spaceball':
+                f['userId'] = '<ball-create>' 
     # messages aligned (difflib): a missing or extra message counts once instead of shifting everything after it
     a = [json.dumps(m, sort_keys=True) for m in py]
     b = [json.dumps(m, sort_keys=True) for m in rs]

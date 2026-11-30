@@ -55,6 +55,12 @@ impl Mover {
         (stop * 1000.0) as i64
     }
 
+    /// Stops at the current position (`world.stop_npc_motion`).
+    pub fn stop(&mut self, now: f64) {
+        let (x, y) = self.pos(now);
+        *self = Mover::new(x, y);
+    }
+
     /// The remaining time of an ongoing movement (`timeToTarget`, ms).
     pub fn ms_left(&self, now: f64) -> i64 {
         ((self.t1 - now) / CLIENT_TWEEN * 1000.0) as i64

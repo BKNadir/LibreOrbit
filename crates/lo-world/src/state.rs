@@ -516,6 +516,80 @@ impl MapState {
         }
     }
 
+    /// An alien's position at `now` (the Spaceball).
+    pub fn alien_pos(&self, id: EntityId, now: f64) -> Option<Pos> {
+        self.aliens.get(&id).map(|a| a.pos(now))
+    }
+
+    /// `world.spaceball`: moves the ball and sends its `MoveCommand` to the players that see it.
+    pub fn move_alien(&mut self, id: EntityId, to: Pos, speed: f64, now: f64) -> Option<i64> {
+        let ms = {
+            let a = self.aliens.get_mut(&id)?;
+            let ms = a.mover.go(to.x, to.y, speed, now, None);
+            a.goal = Some((to.x, to.y, ms));
+            ms
+        };
+        let observers: Vec<PlayerId> = self
+            .alien_visible
+            .iter()
+            .filter(|(_, a)| *a == id)
+            .map(|(p, _)| *p)
+            .collect();
+        let packet = OutPacket {
+            class: "MoveCommand",
+            data: json!({"userId": id.0, "x": to.x as i64, "y": to.y as i64, "timeToTarget": ms}),
+        };
+        for player in observers {
+            self.send_packets(player, vec![packet.clone()]);
+        }
+        Some(ms)
+    }
+
+    /// `world.stop_npc_motion`: the alien stays where it is.
+    pub fn stop_alien(&mut self, id: EntityId, now: f64) {
+        if let Some(a) = self.aliens.get_mut(&id) {
+            a.mover.stop(now);
+            a.goal = None;
+        }
+    }
+
+    /// `goal`: the ball back to the middle at once, with a zero-length `MoveCommand`.
+    pub fn teleport_alien(&mut self, id: EntityId, pos: Pos) {
+        let Some(a) = self.aliens.get_mut(&id) else {
+            return;
+        };
+        a.mover = Mover::new(pos.x, pos.y);
+        a.goal = Some((pos.x, pos.y, 0));
+        let observers: Vec<PlayerId> = self
+            .alien_visible
+            .iter()
+            .filter(|(_, x)| *x == id)
+            .map(|(p, _)| *p)
+            .collect();
+        let packet = OutPacket {
+            class: "MoveCommand",
+            data: json!({"userId": id.0, "x": pos.x as i64, "y": pos.y as i64, "timeToTarget": 0}),
+        };
+        for player in observers {
+            self.send_packets(player, vec![packet.clone()]);
+        }
+    }
+
+    /// A box's position (`BoxPos`).
+    pub fn box_pos(&self, hash: &str) -> Option<Pos> {
+        self.boxes.values().find(|b| b.hash == hash).map(|b| b.pos)
+    }
+
+    /// Removes one of the player's boxes (an event box whose reward the session grants) and tells the client.
+    pub fn remove_box(&mut self, player: PlayerId, hash: &str) {
+        let Some(id) = self.boxes.values().find(|b| b.hash == hash).map(|b| b.id) else {
+            return;
+        };
+        self.boxes.remove(&id);
+        self.box_visible.retain(|(_, h)| h != hash);
+        let _ = player;
+    }
+
     /// Whether a weapon may fire now.
     pub(crate) fn cooldown_ready(
         &self,

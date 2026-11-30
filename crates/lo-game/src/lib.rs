@@ -80,6 +80,7 @@ pub mod shop;
 pub mod skill_tree;
 pub mod skylab;
 pub mod social;
+pub mod spaceball;
 pub mod stats;
 pub mod status_effects;
 pub mod stores;

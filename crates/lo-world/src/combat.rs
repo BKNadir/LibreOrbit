@@ -77,6 +77,17 @@ impl MapState {
                 "cannonType": 0,
             }),
         };
+        // A managed object (the Spaceball) takes the hit but never loses HP or dies.
+        if self.aliens[&target].kind.managed {
+            let hp = self.aliens[&target].hp;
+            let packet = hit(hp, 0);
+            self.send_packets(player, vec![packet]);
+            self.mark_fired(player, weapon, now);
+            return AttackResult::Hit {
+                damage,
+                hp_left: hp,
+            };
+        }
         if hp_left > 0 {
             let mut reveal = false;
             if let Some(a) = self.aliens.get_mut(&target) {
