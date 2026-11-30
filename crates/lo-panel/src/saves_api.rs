@@ -3,6 +3,10 @@
 
 use lo_core::Layout;
 use lo_core::pytime;
+use lo_data::GameData;
+use lo_game::bundles::Templates;
+use lo_game::map_links::MapLinks;
+use lo_save::Profile;
 use regex::Regex;
 use serde_json::{Map, Value, json};
 use std::path::{Path, PathBuf};
@@ -421,6 +425,194 @@ fn new_id(layout: &Layout, name: &str) -> String {
         k += 1;
     }
     id
+}
+
+fn template_json(layout: &Layout, name: &str) -> Value {
+    layout
+        .template(name)
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .and_then(|s| serde_json::from_str::<Value>(&s).ok())
+        .unwrap_or_else(|| json!({}))
+}
+
+fn home_map(company: i64) -> i64 {
+    match company {
+        1 => 1,
+        2 => 5,
+        3 => 9,
+        _ => 5,
+    }
+}
+
+fn level_ep(layout: &Layout, level: i64) -> (i64, i64) {
+    let table = levels(layout);
+    let first = table.first().map(|(l, _)| *l).unwrap_or(1);
+    let last = table.last().map(|(l, _)| *l).unwrap_or(50);
+    let lv = level.max(first).min(last);
+    (
+        lv,
+        table
+            .iter()
+            .find(|(l, _)| *l == lv)
+            .map(|(_, ep)| *ep as i64)
+            .unwrap_or(0),
+    )
+}
+
+fn pilot_ok(name: &str) -> bool {
+    let chars: Vec<char> = name.chars().collect();
+    (3..=20).contains(&chars.len())
+        && chars.iter().all(|c| {
+            c.is_alphanumeric() || matches!(c, ' ' | '-' | '_' | '.' | '[' | ']' | '(' | ')')
+        })
+}
+
+fn number(body: &Value, key: &str) -> Result<Option<i64>, String> {
+    match body.get(key) {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(s)) if s.is_empty() => Ok(None),
+        Some(v) => v
+            .as_f64()
+            .filter(|f| f.is_finite())
+            .map(|f| Some(f as i64))
+            .ok_or_else(|| "Starting values must be numbers.".to_string()),
+    }
+}
+
+/// `/api/saves/new`: a new profile from the login seed (`profile_tool.py new`).
+pub fn create(layout: &Layout, body: &Value) -> Result<Value, String> {
+    let label = body
+        .get("name")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .trim();
+    let pilot = body
+        .get("pilot")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .trim();
+    if label.is_empty() {
+        return Err("Give the save a name.".into());
+    }
+    if !pilot_ok(pilot) {
+        return Err(
+            "The pilot name must be 3-20 characters (letters, digits, spaces, - _ . [ ] ( ) )."
+                .into(),
+        );
+    }
+    let company = body
+        .get("company")
+        .and_then(Value::as_i64)
+        .filter(|c| COMPANIES.iter().any(|(x, _)| x == c))
+        .ok_or_else(|| "Choose a company (MMO, EIC or VRU).".to_string())?;
+    let credits = number(body, "credits")?.map(|v| v.clamp(0, 1_000_000_000_000));
+    let uridium = number(body, "uridium")?.map(|v| v.clamp(0, 1_000_000_000_000));
+    let level = number(body, "level")?.map(|v| v.clamp(1, 50));
+    let honor = number(body, "honor")?.map(|v| v.clamp(0, 1_000_000_000_000));
+    let laser = number(body, "laser")?.map(|v| v.clamp(0, 1_000_000_000));
+    let rocket = number(body, "rocket")?.map(|v| v.clamp(0, 1_000_000_000));
+    let progressive = body
+        .get("progressive")
+        .is_some_and(lo_core::settings::truthy);
+    let campaign = body.get("campaign").is_some_and(lo_core::settings::truthy);
+    let id = new_id(layout, label);
+    let dir = layout.slot_dir(&id);
+    std::fs::create_dir_all(dir.join("backups")).map_err(|e| e.to_string())?;
+    let entry = template_json(layout, "login.json");
+    let seed = entry.get("seed").cloned().unwrap_or(Value::Null);
+    let path = dir.join("profile.json");
+    let mut p = Profile::load(&path, &seed, &lo_core::settings::Settings::unbound())
+        .map_err(|e| format!("{e:?}"))?;
+    let mid = home_map(company);
+    let station = (|| {
+        let data = GameData::new(layout.data.clone(), None);
+        let links = MapLinks::load(&data).ok()?;
+        let templates = Templates::new(
+            entry.clone(),
+            template_json(layout, "maps.json"),
+            template_json(layout, "responses.json"),
+            &links,
+        );
+        let st = templates.station(&links, mid, Some(company))?;
+        Some((
+            st.get("posX").and_then(Value::as_f64).unwrap_or(0.0),
+            st.get("posY").and_then(Value::as_f64).unwrap_or(0.0),
+        ))
+    })();
+    {
+        let d = p.d.as_object_mut().expect("profile");
+        let pilot_d = d
+            .get_mut("pilot")
+            .and_then(Value::as_object_mut)
+            .ok_or_else(|| "profile".to_string())?;
+        pilot_d.insert("userName".into(), json!(pilot));
+        pilot_d.insert("factionId".into(), json!(company));
+        if let Some(v) = credits {
+            pilot_d.insert("credits".into(), json!(v));
+        }
+        if let Some(v) = uridium {
+            pilot_d.insert("uridium".into(), json!(v));
+        }
+        if let Some(v) = level {
+            let (lv, ep) = level_ep(layout, v);
+            pilot_d.insert("level".into(), json!(lv));
+            pilot_d.insert("ep".into(), json!(ep));
+        }
+        if let Some(v) = honor {
+            pilot_d.insert("honourPoints".into(), json!(v));
+        }
+        let ammo = d
+            .entry("ammunition")
+            .or_insert_with(|| json!({}))
+            .as_object_mut()
+            .ok_or_else(|| "profile".to_string())?;
+        if let Some(v) = laser {
+            ammo.insert("ammunition_laser_lcb-10".into(), json!(v));
+        }
+        if let Some(v) = rocket {
+            ammo.insert("ammunition_rocket_r-310".into(), json!(v));
+        }
+        if let Some((x, y)) = station {
+            d.insert(
+                "position".into(),
+                json!({"mapId": mid, "x": x as i64, "y": y as i64}),
+            );
+        }
+        d.insert("created".into(), json!(now_text()));
+        if progressive {
+            d.insert("progressive".into(), json!(true));
+        }
+        if campaign {
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_secs() as i64)
+                .unwrap_or(0);
+            d.insert("campaign".into(), json!(now));
+        }
+    }
+    p.save(true).map_err(|e| format!("{e:?}"))?;
+    let meta = json!({"name": label, "created": now_text(), "not": ""});
+    let _ = std::fs::write(
+        dir.join("slot.json"),
+        serde_json::to_string(&meta).unwrap_or_default(),
+    );
+    if let Some(src) = body.get("settings_source").and_then(Value::as_str)
+        && exists(layout, src)
+    {
+        let from = layout.settings_path(Some(src));
+        if from.is_file() {
+            let _ = std::fs::copy(&from, dir.join("settings.json"));
+        }
+    }
+    if body.get("set_active").is_none_or(lo_core::settings::truthy) {
+        let mut cfg = layout.panel_config();
+        cfg.insert("active_save".into(), json!(id));
+        let _ = std::fs::write(
+            layout.panel_file(),
+            serde_json::to_string(&Value::Object(cfg)).unwrap_or_default(),
+        );
+    }
+    Ok(json!({"id": id}))
 }
 
 /// `/api/saves/active`.

@@ -11,9 +11,10 @@ use serde_json::{Map, Value, json};
 /// Ores that take cargo space (`Profile.CARGO_ORES`): Prometium … Palladium and Osmium; Xenomit (3) does not.
 pub const CARGO_ORES: [i64; 9] = [0, 1, 2, 4, 5, 6, 7, 8, 28];
 /// The windows added next to the Return of Hero item (`NEW_WINDOWS`): item id, title, width, height.
-pub const NEW_WINDOWS: [(&str, &str, i64, i64); 2] = [
+pub const NEW_WINDOWS: [(&str, &str, i64, i64); 3] = [
     ("apotheosis", "title_kristallon_apotheosis", 728, 460),
     ("recallBattlePass", "return_pass_name", 800, 440),
+    ("xeno_resonator", "title_resonator_restabilize", 529, 505),
 ];
 /// The drone's design slots (`DESIGN_KEYS` values).
 const DESIGN_KEYS: [&str; 2] = ["design", "appearance"];
@@ -586,13 +587,13 @@ fn add_windows(d: &mut Map<String, Value>) -> bool {
         let Some(items) = ui[b].get("featureBarItems").and_then(Value::as_array) else {
             continue;
         };
-        let Some(pos) = items
+        let reference = items
             .iter()
-            .position(|it| it.get("itemId").and_then(Value::as_str) == Some("return_of_hero"))
-        else {
+            .find(|it| it.get("itemId").and_then(Value::as_str) == Some("return_of_hero"))
+            .cloned();
+        let Some(reference) = reference else {
             continue;
         };
-        let reference = items[pos].clone();
         let have: Vec<Value> = ui
             .as_array()
             .into_iter()
@@ -629,10 +630,21 @@ fn add_windows(d: &mut Map<String, Value>) -> bool {
                     m.insert("baseKey".into(), json!(title));
                 }
             }
+            // Each new item goes right after the Return of Hero one: the next lands before the previous ones
+            // (`items.index(ref) + 1` recomputed in OpenOrbit).
+            let at = d["ui"]["featureBars"][b]["featureBarItems"]
+                .as_array()
+                .and_then(|items| {
+                    items.iter().position(|it| {
+                        it.get("itemId").and_then(Value::as_str) == Some("return_of_hero")
+                    })
+                })
+                .map(|p| p + 1)
+                .unwrap_or(0);
             d["ui"]["featureBars"][b]["featureBarItems"]
                 .as_array_mut()
                 .unwrap()
-                .insert(pos + 1, it);
+                .insert(at, it);
             added = true;
         }
     }

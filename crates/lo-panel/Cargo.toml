@@ -11,6 +11,9 @@ rust-version.workspace = true
 [dependencies]
 getrandom = "0.2"
 lo-core.workspace = true
+lo-save.workspace = true
+lo-game.workspace = true
+lo-data.workspace = true
 bytes.workspace = true
 chrono.workspace = true
 http-body-util.workspace = true

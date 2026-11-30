@@ -101,6 +101,7 @@ STEPS = [
     ("POST", "/api/saves/delete", {"id": "other"}),
     ("POST", "/api/saves/undo", {"file": "__last_file__"}),
     ("POST", "/api/saves/empty_trash", {}),
+    ("POST", "/api/saves/new", {"name": "New save", "pilot": "Newbie", "company": 1, "credits": 1234, "level": 5, "set_active": False}),
     ("GET", "/api/saves", None),
 ]
 
@@ -200,7 +201,10 @@ def main():
         print("%d steps, %d differences" % (len(STEPS), diffs))
         sys.exit(1 if diffs else 0)
     finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+        if '--keep' in sys.argv[4:]:
+            print("kept: %s" % tmp)
+        else:
+            shutil.rmtree(tmp, ignore_errors=True)
 
 
 if __name__ == "__main__":

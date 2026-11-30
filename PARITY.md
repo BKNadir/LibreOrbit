@@ -722,7 +722,7 @@ CORS `OPTIONS`, journal `http.log` / `unknown.log`.
 ## 4. Panneau — API HTTP (`server/panel/panel.py`)
 
 148 points d'accès. Le panneau Rust (`lo-panel`) sert le front local, `/api/ping` et les
-réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, comparés par `tools/panel_diff` : 23 étapes,
+réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, comparés par `tools/panel_diff` : 24 étapes,
 0 différence) ; le reste
 répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 `frontend/openorbit/` (versionné).
@@ -822,7 +822,7 @@ répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 - [ ] `/api/protocol/apply`
 - [ ] `/api/protocol/generate`
 - [ ] `/api/rosetta/install`
-- [x] `/api/saves` — liste et résumés (pilote, compagnie, niveau et seuils, vaisseau, carte, EP/honneur/crédits/uridium, clan, drones, P.E.T.), sauvegarde active, corbeille, compagnies ; `tools/panel_diff` (23 étapes, 0 différence)
+- [x] `/api/saves` — liste et résumés (pilote, compagnie, niveau et seuils, vaisseau, carte, EP/honneur/crédits/uridium, clan, drones, P.E.T.), sauvegarde active, corbeille, compagnies ; `tools/panel_diff` (24 étapes, 0 différence)
 - [x] `/api/saves/active` — change la sauvegarde active dans `panel.json` (id inconnu refusé) ; `tools/panel_diff`
 - [ ] `/api/saves/admin`
 - [x] `/api/saves/copy` — copie d'une sauvegarde (profil, réglages, web settings, identifiant `slugify`) ; `tools/panel_diff`
@@ -830,7 +830,7 @@ répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 - [x] `/api/saves/empty_trash` — suppression définitive (un fichier ou toute la corbeille) ; `tools/panel_diff`
 - [ ] `/api/saves/export`
 - [ ] `/api/saves/import`
-- [ ] `/api/saves/new`
+- [x] `/api/saves/new` — profil neuf depuis le seed (`Profile::load` : `_migrate` compris), pilote/compagnie/valeurs de départ, station de la carte d'accueil, `slot.json`, réglages source et sauvegarde active ; `tools/panel_diff` (profil identique octet pour octet, taille comprise)
 - [x] `/api/saves/note` — note de la sauvegarde (`slot.json` `not`, 500 caractères) ; `tools/panel_diff`
 - [x] `/api/saves/rename` — nom de la sauvegarde (`slot.json`, 60 caractères, vide refusé) ; `tools/panel_diff`
 - [x] `/api/saves/undo` — restauration depuis la corbeille sous un nouvel identifiant ; `tools/panel_diff`

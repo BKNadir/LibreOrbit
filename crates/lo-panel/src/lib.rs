@@ -220,6 +220,7 @@ impl Panel {
                     "/api/settings/export_code" => settings_api::export_code(&layout, &b),
                     "/api/settings/import_check" => settings_api::import_check(&layout, &b),
                     "/api/settings/import_template" => settings_api::import_template(&layout, &b),
+                    "/api/saves/new" => saves_api::create(&layout, &b),
                     "/api/saves/active" => saves_api::set_active(&layout, &b),
                     "/api/saves/rename" => saves_api::rename(&layout, &b),
                     "/api/saves/note" => saves_api::set_note(&layout, &b),
