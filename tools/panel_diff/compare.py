@@ -157,6 +157,8 @@ STEPS = [
     ("POST", "/api/panel_settings", {"values": {"unknown": 1}}),
     ("POST", "/api/client/auto", {}),
     ("POST", "/api/client/close", {}),
+    ("POST", "/api/multi/open", {"record": "main"}),
+    ("POST", "/api/multi/open", {"record": "missing"}),
     ("POST", "/api/multi/close", {"record": "main"}),
     ("POST", "/api/multi/close_all", {}),
     ("GET", "/api/settings", None),

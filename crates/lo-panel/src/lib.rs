@@ -317,6 +317,22 @@ impl Panel {
                     "/api/friend/leave" => Err("You are not on a friend's server.".into()),
                     "/api/client/close" => Ok(client_api::close_client()),
                     // No extra client can be open in the standalone panel (`multi_client.MultiClient`).
+                    "/api/multi/open" => {
+                        let id = b.get("record").and_then(|v| v.as_str()).unwrap_or("");
+                        if !crate::saves_api::slots(&layout).iter().any(|s| s == id) {
+                            Err("Save not found.".into())
+                        } else if !panel_settings(&self.save)
+                            .get("multi_client")
+                            .is_some_and(lo_core::settings::truthy)
+                        {
+                            Err(
+                                "Multi-client is off: you can turn it on on the Client page."
+                                    .into(),
+                            )
+                        } else {
+                            Err("First start the game (or just the server) with PLAY: extra clients connect to the same server.".into())
+                        }
+                    }
                     "/api/multi/close" => Err("No extra client is open with this save.".into()),
                     "/api/multi/close_all" => Ok(serde_json::json!({"clients": [], "last": {}})),
                     "/api/client/auto" => {

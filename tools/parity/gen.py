@@ -641,7 +641,7 @@ def main():
     a('## 4. Panneau — API HTTP (`server/panel/panel.py`)')
     a('')
     a(f"{len(panel_endpoints())} points d'accès. Le panneau Rust (`lo-panel`) sert le front local, `/api/ping` et les")
-    a("réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, `/api/calendar`, `/api/events`, `/api/status`, `/api/backups*`, `/api/ports`, `/api/worlds*` (dont sections `maps`/`alien_spawns`/`auction`/`boxes`/`economy`/`events`/`gates`/`quests`/`shop`, quête, carte, écritures et code de partage de l'éditeur), comparés par `tools/panel_diff` : 137 étapes,")
+    a("réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, `/api/calendar`, `/api/events`, `/api/status`, `/api/backups*`, `/api/ports`, `/api/worlds*` (dont sections `maps`/`alien_spawns`/`auction`/`boxes`/`economy`/`events`/`gates`/`quests`/`shop`, quête, carte, écritures et code de partage de l'éditeur), comparés par `tools/panel_diff` : 139 étapes,")
     a("0 différence) ; le reste")
     a("répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans")
     a("`frontend/openorbit/` (versionné).")
@@ -719,6 +719,9 @@ def main():
     for e in ('/api/friend/host', '/api/friend/join', '/api/friend/test', '/api/friend/kick', '/api/friend/leave'):
         blocked_panel[e] = ("serveur ami (`friends.py`) non porté : sans hôte, `kick`/`leave` renvoient les mêmes erreurs que le fork ; "
                             "hôte, invitation et test d'adresse demandent le serveur de jeu en mode ami et le client")
+    blocked_panel['/api/multi/open'] = ("gestionnaire de processus non porté : les refus sans serveur (sauvegarde inconnue, multi-client "
+                                       "désactivé, « First start the game… ») sont identiques et comparés ; ouvrir un client "
+                                       "supplémentaire demande le serveur en mode multi-session et le client")
     for e in panel_endpoints():
         note = done_panel.get(e)
         why = blocked_panel.get(e)
