@@ -6443,7 +6443,41 @@ impl Session {
                             )),
                             false,
                         ),
-                        None => (None, false),
+                        // the player's own P.E.T. (`pet.selection_msg`)
+                        None => match self
+                            .map_ask(|reply| lo_world::MapCmd::PetSelection {
+                                player: self
+                                    .map
+                                    .as_ref()
+                                    .map(|l| l.player)
+                                    .unwrap_or(lo_core::PlayerId(0)),
+                                id: tid,
+                                reply,
+                            })
+                            .await
+                            .flatten()
+                        {
+                            Some((hp, hp_max, shield, shield_max)) => {
+                                let stype = {
+                                    let mut p =
+                                        self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                                    lo_game::pet::ship_type(&self.game.items, &mut p)
+                                };
+                                (
+                                    Some((
+                                        "ShipSelectionCommand".to_string(),
+                                        json!({
+                                            "userId": tid, "shipType": stype, "shield": shield,
+                                            "shieldMax": shield_max, "hitpoints": hp,
+                                            "hitpointsMax": hp_max, "nanoHull": 0,
+                                            "maxNanoHull": 0, "shieldSkill": false,
+                                        }),
+                                    )),
+                                    false,
+                                )
+                            }
+                            None => (None, false),
+                        },
                     },
                 };
                 if let Some(sel) = sel {

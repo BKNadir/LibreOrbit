@@ -584,6 +584,13 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   fmt/clippy/workspace/release verts. **Reste** : dégâts des aliens au P.E.T. (`multi_target`), Kamikaze,
   balises, Heat Release, Trade Pod, hangar.
 
+- [x] **50. P.E.T. — sélection de l'unité** — `MapCmd::PetSelection` renvoie les PV/bouclier du P.E.T. du joueur et
+  leurs maxima ; `ShipSelectRequest` sur l'identifiant du P.E.T. envoie `ShipSelectionCommand` avec son type
+  (`pet.ship_type`) et ses valeurs (`pet.selection_msg`). Test `lo-world` (propriétaire, mauvais id, autre joueur).
+  `pet_diff` **675 requêtes, 4 375 valeurs, 0 différence** ; `game_diff login/ready` **380/380, 0 différence**
+  (fenêtre d'Apothéose refermée) ; scénarios réseau verts en série ; fmt/clippy/workspace/release verts. **Reste** :
+  Kamikaze, balises, Heat Release, Trade Pod, `stats_msgs` HEAT, hangar.
+
 ## Vérification contre le client DarkOrbit 1.1.119 (2026-11-29)
 
 Source : vault Obsidian, notes « Données du client … » (client extrait ; `maps-config.xml` et `spacemap-config.xml` de

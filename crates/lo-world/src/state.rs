@@ -894,6 +894,13 @@ impl MapState {
         Some((x, y))
     }
 
+    /// The player's own P.E.T. for its selection (`pet.selection_msg`).
+    pub fn pet_selection(&self, player: PlayerId, id: i64) -> Option<(i64, i64, i64, i64)> {
+        let owner = self.by_player.get(&player).copied()?;
+        let pet = self.pets.get(&owner)?;
+        (pet.id == id).then_some((pet.hp, pet.max_hp, pet.shield, pet.max_shield))
+    }
+
     /// HP Link on/off (`pet.link_end`).
     pub fn pet_link(&mut self, player: PlayerId, linked: bool) {
         if let Some(owner) = self.by_player.get(&player).copied()
@@ -3058,6 +3065,29 @@ mod tests {
             .move_ship(PlayerId(7), Pos::new(100.0, 0.0), None, 0.0)
             .unwrap();
         assert_eq!(ms, 1000);
+    }
+
+    #[test]
+    fn the_owner_selects_its_pet() {
+        let mut s = MapState::new(1);
+        let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
+        s.join(
+            ShipSnapshot {
+                player: PlayerId(7),
+                name: "p".into(),
+                map: 1,
+                pos: Pos::new(0.0, 0.0),
+                speed: 300.0,
+                hp: 100,
+                shield: 0,
+                faction: 0,
+            },
+            tx,
+        );
+        let _ = s.pet_activate(PlayerId(7), 7001, 300.0, 150.0, 600.0, 80, 100, 20, 50, 1.0);
+        assert_eq!(s.pet_selection(PlayerId(7), 7001), Some((80, 100, 20, 50)));
+        assert_eq!(s.pet_selection(PlayerId(7), 7002), None);
+        assert_eq!(s.pet_selection(PlayerId(8), 7001), None);
     }
 
     #[test]

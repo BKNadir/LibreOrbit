@@ -280,6 +280,12 @@ pub enum MapCmd {
     LocatorTargets {
         reply: tokio::sync::oneshot::Sender<(Vec<i64>, Vec<i64>)>,
     },
+    /// The player's own P.E.T. for its selection (`pet.selection_msg`): HP/shield and their maxima.
+    PetSelection {
+        player: PlayerId,
+        id: i64,
+        reply: tokio::sync::oneshot::Sender<Option<(i64, i64, i64, i64)>>,
+    },
     /// The nearest spot of a locator's target, within the gear's range (`pet.locate_target`).
     LocatorSpot {
         player: PlayerId,
