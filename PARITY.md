@@ -722,7 +722,7 @@ CORS `OPTIONS`, journal `http.log` / `unknown.log`.
 ## 4. Panneau — API HTTP (`server/panel/panel.py`)
 
 148 points d'accès. Le panneau Rust (`lo-panel`) sert le front local, `/api/ping` et les
-réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, `/api/calendar`, `/api/events`, `/api/status`, `/api/backups*`, `/api/ports`, comparés par `tools/panel_diff` : 45 étapes,
+réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, `/api/calendar`, `/api/events`, `/api/status`, `/api/backups*`, `/api/ports`, `/api/worlds*`, comparés par `tools/panel_diff` : 49 étapes,
 0 différence) ; le reste
 répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 `frontend/openorbit/` (versionné).
@@ -857,7 +857,7 @@ répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 - [ ] `/api/update`
 - [ ] `/api/update/check`
 - [ ] `/api/update/install`
-- [ ] `/api/world`
+- [x] `/api/world` — résumé d'un monde (standard avec les patches du brouillon, ou monde personnalisé : nom, description, couverture, changements par section, utilisateurs) ; `tools/panel_diff`
 - [ ] `/api/world/code`
 - [ ] `/api/world/copy`
 - [ ] `/api/world/create`
@@ -874,7 +874,7 @@ répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 - [ ] `/api/world/server_restart`
 - [ ] `/api/world/undo`
 - [ ] `/api/world/update`
-- [ ] `/api/worlds`
+- [x] `/api/worlds` — liste des mondes (standard en tête, mondes personnalisés par date), couvertures, sauvegardes et leur monde, sessions utilisatrices ; `tools/panel_diff` (49 étapes, 0 différence)
 
 ## 5. Tchat (`chat.py`)
 

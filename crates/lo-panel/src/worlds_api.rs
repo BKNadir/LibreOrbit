@@ -1,0 +1,228 @@
+//! `panel.py`'s `/api/worlds` and `/api/world`: the World Editor's store (`worlds.py`) — the standard world (with the
+//! draft's patches) and the custom worlds in `save/worlds/`. The editor's writes and sections come next.
+
+use lo_core::Layout;
+use serde_json::{Map, Value, json};
+
+pub const STANDARD: &str = "standard";
+const COVERS: [&str; 8] = [
+    "standard", "nebula", "crimson", "ice", "mining", "crystal", "toxic", "void",
+];
+const SECTIONS: [(&str, &[(&str, &str)]); 9] = [
+    (
+        "maps",
+        &[
+            ("npc.json", "/maps/"),
+            ("map_layout.json", "/maps/"),
+            ("items.json", "/ores/"),
+        ],
+    ),
+    ("alien_spawns", &[("npc.json", "/types/")]),
+    (
+        "quests",
+        &[
+            ("quests.json", "/quests/"),
+            ("quest_extras.json", "/quests/"),
+        ],
+    ),
+    ("shop", &[("shop", "/products/")]),
+    ("auction", &[("social.json", "/auction/")]),
+    (
+        "boxes",
+        &[("npc.json", "/bonus_box"), ("boxes.json", "/boxes/")],
+    ),
+    ("gates", &[("gates.json", "/gates/")]),
+    ("events", &[("events.json", "/events/")]),
+    (
+        "economy",
+        &[("levels.json", "/levels"), ("ranks.json", "/")],
+    ),
+];
+
+fn folder(layout: &Layout) -> std::path::PathBuf {
+    layout.save.join("worlds")
+}
+
+fn valid(did: &str) -> bool {
+    !did.is_empty()
+        && did.len() <= 40
+        && did
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+}
+
+fn read_file(p: &std::path::Path) -> Option<Map<String, Value>> {
+    std::fs::read_to_string(p)
+        .ok()
+        .and_then(|s| serde_json::from_str::<Value>(&s).ok())
+        .and_then(|v| v.as_object().cloned())
+}
+
+fn patches(layout: &Layout, did: &str) -> Map<String, Value> {
+    if did == STANDARD {
+        return read_file(&folder(layout).join("_draft.json"))
+            .and_then(|d| d.get("patches").and_then(Value::as_object).cloned())
+            .unwrap_or_default();
+    }
+    read_file(&folder(layout).join(format!("{did}.json")))
+        .and_then(|d| d.get("patches").and_then(Value::as_object).cloned())
+        .unwrap_or_default()
+}
+
+fn counts(patches: &Map<String, Value>) -> Map<String, Value> {
+    let mut out: Map<String, Value> = SECTIONS
+        .iter()
+        .map(|(k, _)| ((*k).to_string(), json!(0)))
+        .collect();
+    for (file, rows) in patches {
+        let Some(rows) = rows.as_object() else {
+            continue;
+        };
+        for route in rows.keys() {
+            for (section, prefixes) in SECTIONS {
+                if prefixes
+                    .iter()
+                    .any(|(f, p)| f == file && route.starts_with(p))
+                {
+                    let n = out[section].as_i64().unwrap_or(0) + 1;
+                    out.insert(section.to_string(), json!(n));
+                    break;
+                }
+            }
+        }
+    }
+    out
+}
+
+/// `world_users`: world id -> the saves that use it (the standard world when unset or missing).
+fn world_users(layout: &Layout) -> std::collections::HashMap<String, Vec<Value>> {
+    let mut out: std::collections::HashMap<String, Vec<Value>> = std::collections::HashMap::new();
+    for e in crate::saves_api::list(layout) {
+        let w = e.get("world").and_then(Value::as_str).unwrap_or(STANDARD);
+        let world =
+            if w == STANDARD || (valid(w) && folder(layout).join(format!("{w}.json")).is_file()) {
+                w.to_string()
+            } else {
+                STANDARD.to_string()
+            };
+        out.entry(world).or_default().push(json!({
+            "id": e["id"], "name": e["name"], "pilot": e["pilot"],
+        }));
+    }
+    out
+}
+
+/// `summary`.
+fn summary(layout: &Layout, did: &str) -> Result<Value, String> {
+    let p = patches(layout, did);
+    let users = world_users(layout);
+    let mine = users.get(did).cloned().unwrap_or_default();
+    if did == STANDARD {
+        let n = counts(&p);
+        let total: i64 = n.values().filter_map(Value::as_i64).sum();
+        return Ok(json!({
+            "id": STANDARD,
+            "name": "Standard world",
+            "description": "The game's own content. It can't be edited: save your changes as a new world.",
+            "cover": "standard",
+            "standard": true,
+            "created": Value::Null,
+            "update": Value::Null,
+            "changes": total,
+            "sections": n,
+            "users": mine,
+        }));
+    }
+    let d = read_file(&folder(layout).join(format!("{did}.json")))
+        .ok_or_else(|| "World not found.".to_string())?;
+    let n = counts(&p);
+    let total: i64 = n.values().filter_map(Value::as_i64).sum();
+    let cover = d
+        .get("cover")
+        .and_then(Value::as_str)
+        .filter(|c| COVERS.contains(c))
+        .unwrap_or("nebula");
+    Ok(json!({
+        "id": did,
+        "name": d.get("name").and_then(Value::as_str).unwrap_or(did),
+        "description": d.get("description").and_then(Value::as_str).unwrap_or(""),
+        "cover": cover,
+        "standard": false,
+        "created": d.get("created").cloned().unwrap_or(Value::Null),
+        "update": d.get("update").cloned().unwrap_or(Value::Null),
+        "changes": total,
+        "sections": n,
+        "users": mine,
+    }))
+}
+
+/// `entries`: the standard world first, then the custom ones by update time.
+fn entries(layout: &Layout) -> Vec<Value> {
+    let mut out = Vec::new();
+    if let Ok(rd) = std::fs::read_dir(folder(layout)) {
+        let mut custom: Vec<(String, Value)> = Vec::new();
+        for e in rd.filter_map(Result::ok) {
+            let Some(name) = e.file_name().to_str().map(str::to_string) else {
+                continue;
+            };
+            let Some(did) = name.strip_suffix(".json") else {
+                continue;
+            };
+            if did.starts_with('_') || !valid(did) {
+                continue;
+            }
+            if let Ok(v) = summary(layout, did) {
+                let update = v
+                    .get("update")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_string();
+                custom.push((update, v));
+            }
+        }
+        custom.sort_by(|a, b| b.0.cmp(&a.0));
+        out.extend(custom.into_iter().map(|(_, v)| v));
+    }
+    if let Ok(std) = summary(layout, STANDARD) {
+        out.insert(0, std);
+    }
+    out
+}
+
+/// `/api/worlds`.
+pub fn worlds(layout: &Layout) -> Value {
+    let saves: Vec<Value> = crate::saves_api::list(layout)
+        .into_iter()
+        .map(|s| {
+            let w = s.get("world").and_then(Value::as_str).unwrap_or(STANDARD);
+            let world = if w == STANDARD || valid(w) {
+                w
+            } else {
+                STANDARD
+            };
+            json!({"id": s["id"], "name": s["name"], "pilot": s["pilot"], "company": s["company"],
+                   "level": s["level"], "world": world, "active": s["active"]})
+        })
+        .collect();
+    json!({"entries": entries(layout), "covers": COVERS, "server_running": false,
+           "server_world": Value::Null, "saves": saves})
+}
+
+/// `/api/world?world=`.
+pub fn world(layout: &Layout, query: &str) -> Result<Value, String> {
+    let did = query
+        .split('&')
+        .find_map(|p| p.strip_prefix("world="))
+        .filter(|w| !w.is_empty())
+        .unwrap_or(STANDARD)
+        .to_string();
+    if did != STANDARD && !(valid(&did) && folder(layout).join(format!("{did}.json")).is_file()) {
+        return Err("World not found.".into());
+    }
+    let mut v = summary(layout, &did)?;
+    if let Some(m) = v.as_object_mut() {
+        m.insert("server_in_this_world".into(), json!(false));
+        m.insert("restart_needed".into(), json!(false));
+    }
+    Ok(v)
+}

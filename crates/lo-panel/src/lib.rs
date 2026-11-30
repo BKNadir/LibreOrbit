@@ -17,6 +17,7 @@ mod ports_api;
 mod saves_api;
 mod settings_api;
 mod status_api;
+mod worlds_api;
 
 /// The panel's port (`panel.py`'s `PORT`).
 pub const PORT: u16 = 8077;
@@ -321,6 +322,29 @@ impl Panel {
                     "application/json; charset=utf-8",
                     serde_json::to_vec(&settings_api::api_settings(&layout)).unwrap_or_default(),
                 );
+            }
+            if path == "/api/worlds" {
+                let layout = self.layout();
+                return reply(
+                    StatusCode::OK,
+                    "application/json; charset=utf-8",
+                    serde_json::to_vec(&worlds_api::worlds(&layout)).unwrap_or_default(),
+                );
+            }
+            if path == "/api/world" {
+                let layout = self.layout();
+                return match worlds_api::world(&layout, req.uri().query().unwrap_or("")) {
+                    Ok(v) => reply(
+                        StatusCode::OK,
+                        "application/json; charset=utf-8",
+                        serde_json::to_vec(&v).unwrap_or_default(),
+                    ),
+                    Err(e) => reply(
+                        StatusCode::BAD_REQUEST,
+                        "application/json; charset=utf-8",
+                        serde_json::json!({"error": e}).to_string().into_bytes(),
+                    ),
+                };
             }
             if path == "/api/ports" {
                 return reply(
