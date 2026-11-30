@@ -1137,6 +1137,32 @@ impl Session {
         msgs
     }
 
+    /// `quest.tick`: every 5 s — the event's end, the 14-day limit, a quest's duration, the time-limit display and
+    /// the daily/weekly list refresh.
+    async fn quest_tick(&mut self) {
+        // The world loop only ticks once the player's map is built (`game.tick` runs from it).
+        if self.map.is_none() {
+            return;
+        }
+        let game = self.game.clone();
+        let now = lo_core::pytime::now();
+        let log = |s: &str| game.log(s);
+        let msgs = {
+            let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+            let ctx = quest::QuestCtx {
+                data: &game.quests,
+                links: &game.links,
+                cal: &game.cal,
+                settings: &game.settings,
+                now,
+            };
+            self.quest.tick(&ctx, &mut p, now, &log)
+        };
+        if !msgs.is_empty() {
+            let _ = self.send_bundle(msgs, "quest: tick").await;
+        }
+    }
+
     /// The map's game events: the ordered progression systems (counters, achievements), then the active quests
     /// (`game.py`'s `ach_event`/`quest_event`). The session alone writes the profile and grants the rewards.
     async fn on_events(&mut self, events: Vec<lo_core::GameEvent>) {
@@ -1220,6 +1246,9 @@ impl Session {
         // `world.check_gates` runs on the world's 0.1 s step; the position is the map task's.
         let mut gates_tick = tokio::time::interval(std::time::Duration::from_millis(100));
         gates_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        // `quest.tick` (timed quests, the 5 s list refresh).
+        let mut quest_tick = tokio::time::interval(std::time::Duration::from_secs(5));
+        quest_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         loop {
             let jump_at = self.jump.as_ref().map(|j| j.at);
             let n = tokio::select! {
@@ -1259,6 +1288,11 @@ impl Session {
                 // progression systems and grants the quests' rewards.
                 Some(events) = self.events_rx.recv() => {
                     self.on_events(events).await;
+                    continue;
+                }
+                // `quest.tick`: timed quests, the 14-day limit, the 5 s list refresh.
+                _ = quest_tick.tick() => {
+                    self.quest_tick().await;
                     continue;
                 }
             };

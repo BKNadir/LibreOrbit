@@ -335,12 +335,16 @@ bytes)`).
 `quest.py` (conditions ON_MAP/MISCELLANEOUS/COORDINATES, endurance, dégâts, quêteur, barre d'objets, assets,
 Skylab, PvP), `complete` (période, meilleur temps/score, `done`, titre, carnet de bord, multiplicateur QR-01/NQR-B01
 sauf uridium et jours Premium, récompenses par `shop.reward`), puis `QuestCompleted` revient au bus (`ranks.event`
-`quest` et succès). Vérification : `cargo test -p lo-game --test quest_engine` (acceptation, événement du donneur,
-récompense, annulation, quête inconnue) et `tools/game_diff … "version,login,ready,quest_accept:2,quest_cancel:2,
-quest_accept:999999"` — messages identiques octet pour octet et mêmes lignes de journal. Restent : restrictions
-(`broken`, mort, dégâts), minuteur `tick` (échéances, astuce de temps), événement `asset` à l'arrivée sur un objet
-de station, `quest_state_events` après acceptation et rafraîchissement des offres. Tant que la fenêtre de l'Apotheosis est
-ouverte, le journal du fork contient en plus `Kristallon Apotheosis: collection started` (`apotheosis.ensure`,
+`quest` et succès). `broken` applique les restrictions (mort, joueur/compagnie/alien interdits, munitions, plafond
+de dégâts avec envoi intermédiaire limité à une seconde) et `fail` retire la quête, ses marques et la liste
+(`QuestFailedCommand`). `tick`, appelé toutes les 5 s par la session, ferme les quêtes d'un événement fini, celles
+d'un hebdomadaire de plus de 14 jours ou d'une durée écoulée, met à jour l'affichage du temps (`HASTE`) et
+rafraîchit la liste quand les offres changent. Vérification : `cargo test -p lo-game --test quest_engine`
+(acceptation, événement du donneur, récompense, annulation, quête inconnue, restriction de mort) et
+`tools/game_diff … "version,login,ready,quest_accept:2,quest_cancel:2,quest_accept:999999"` — messages identiques
+octet pour octet et mêmes lignes de journal. Restent : événement `asset` à l'arrivée sur un objet de station et
+`quest_state_events` après acceptation (objet dans la barre, niveaux Skylab). Tant que la fenêtre de l'Apotheosis
+est ouverte, le journal du fork contient en plus `Kristallon Apotheosis: collection started` (`apotheosis.ensure`,
 module non porté) : les messages des deux côtés restent identiques ; `tools/game_diff … --event=none` isole les
 systèmes d'événement et montre les attachements encore inconditionnels (CTB, Spaceball, Infiltration) à corriger.
 

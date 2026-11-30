@@ -51,8 +51,9 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   `ranks::event`, id `npc_id`, morts par cause) et `Achievements` (`Achievement.event`). La carte publie
   `SessionMsg::Events` ; la tâche de carte les renvoie à la session par un canal, qui applique le bus puis le
   moteur de quêtes (`Quests::accept`/`event`/`complete`/`cancel`, `QuestCompleted` renvoyé au bus). La session
-  seule écrit le profil et paie les récompenses (`shop.reward`). **Reste à faire** : passes, quotidiennes et
-  astuces comme abonnés, restrictions et minuteur des quêtes.
+  seule écrit le profil et paie les récompenses (`shop.reward`) ; `broken`/`fail` couvrent les restrictions et
+  `tick` (5 s) les échéances et la liste. **Reste à faire** : passes, quotidiennes et astuces comme abonnés,
+  événement `asset` et `quest_state_events`.
 - [x] **8. Scénario solo vert** (simulation) — `lo-testkit::scenario` : les 10 étapes passent sur `MapState`/
   `MapRegistry` à horloge fixe. **Reste à faire** : le même scénario sur le réseau (client simulé → serveur) et la
   comparaison avec OpenOrbit.

@@ -417,6 +417,10 @@ pub struct Quests {
     pub trade: Option<(Value, Value)>,
     pub marks: BTreeMap<i64, BTreeSet<i64>>,
     pub offer: Option<BTreeSet<i64>>,
+    /// When the 5 s tick runs next (`quest.py`'s `next_tick`).
+    pub next_tick: f64,
+    /// The last time an intermediate restriction value was sent, per condition (`quest_tracker.LAST_SENT`).
+    pub last_sent: HashMap<i64, f64>,
 }
 
 fn st(p: &Profile) -> &Value {
@@ -1038,6 +1042,222 @@ impl Quests {
         msgs
     }
 
+    /// `fail`: drops a quest with its marks, `QuestFailedCommand` and the list (`quest.py`).
+    fn fail(
+        &mut self,
+        c: &QuestCtx,
+        p: &mut Profile,
+        qid: i64,
+        why: &str,
+        log: &dyn Fn(&str),
+    ) -> Vec<Msg> {
+        if !Self::is_active(p, qid) {
+            return Vec::new();
+        }
+        if let Some(a) = p.d["quests"]["active"].as_object_mut() {
+            a.remove(&qid.to_string());
+        }
+        p.mark_dirty();
+        let name = c
+            .data
+            .quests
+            .get(&qid)
+            .and_then(|q| q["name"].as_str())
+            .unwrap_or("");
+        log(&format!("   quest failed: {qid} {name} ({why})"));
+        let mut msgs: Vec<Msg> = self
+            .marks
+            .remove(&qid)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|n| {
+                (
+                    "RemoveMinimapMark".to_string(),
+                    json!({"uid": format!("quest_{qid}_{n}")}),
+                )
+            })
+            .collect();
+        msgs.push(("QuestFailedCommand".to_string(), json!({"id": qid})));
+        msgs.push(self.list_cmd(c, p));
+        msgs
+    }
+
+    /// `broken`: the restrictions (death, forbidden player/alien/company, ammunition, damage cap) -> failed quests.
+    pub fn broken(
+        &mut self,
+        c: &QuestCtx,
+        p: &mut Profile,
+        kind: &str,
+        kw: &Map<String, Value>,
+        log: &dyn Fn(&str),
+    ) -> Vec<Msg> {
+        let mut msgs = Vec::new();
+        let ids: Vec<i64> = active(p)
+            .iter()
+            .filter_map(|q| q.parse::<i64>().ok())
+            .collect();
+        for qid in ids {
+            let Some(q) = c.data.quests.get(&qid) else {
+                continue;
+            };
+            let failed = q["failed"].as_array().cloned().unwrap_or_default();
+            for f in &failed {
+                let mut hit = false;
+                match f["type"].as_str().unwrap_or("") {
+                    "damage" if kind == "damage_taken" => {
+                        let Some(cond) = conditions(&q["root"])
+                            .into_iter()
+                            .find(|c| c["type"].as_i64() == Some(AVOID_DAMAGE))
+                        else {
+                            continue;
+                        };
+                        let cid = cond["id"].as_i64().unwrap_or(0);
+                        let count = kw.get("count").and_then(num).unwrap_or(0.0) as i64;
+                        let cur = p.d["quests"]["active"][qid.to_string()]
+                            .get(cid.to_string())
+                            .and_then(num)
+                            .unwrap_or(0.0)
+                            + count as f64;
+                        p.d["quests"]["active"][qid.to_string()][cid.to_string()] = json!(cur);
+                        p.mark_dirty();
+                        let cap = f["cap"].as_f64().unwrap_or(0.0);
+                        hit = cur >= cap;
+                        if !hit {
+                            let last = self.last_sent.get(&cid).copied().unwrap_or(0.0);
+                            if c.now - last >= crate::quest_tracker::THROTTLE_SEC {
+                                self.last_sent.insert(cid, c.now);
+                                msgs.push(crate::quest_tracker::cond_update(
+                                    cid,
+                                    json!(cur),
+                                    true,
+                                    false,
+                                ));
+                            }
+                        }
+                    }
+                    "death" => hit = kind == "death",
+                    "player_damage" => {
+                        hit = kind == "damage_player"
+                            && kw.get("count").and_then(num).unwrap_or(0.0) > 0.0;
+                    }
+                    "player" => {
+                        hit = kind == "kill_player"
+                            && f.get("company")
+                                .zip(kw.get("faction"))
+                                .is_some_and(|(a, b)| a == b);
+                    }
+                    "kills" => {
+                        hit = kind == "kill"
+                            && f.get("npc")
+                                .and_then(Value::as_array)
+                                .zip(kw.get("npc"))
+                                .is_some_and(|(a, b)| a.contains(b));
+                    }
+                    "ammunition"
+                        if kind == "ammo" && kw.get("count").and_then(num).unwrap_or(0.0) > 0.0 =>
+                    {
+                        let cls = f["ammo_class"].as_str().unwrap_or("");
+                        let ammo = crate::quest_tracker::ammo_kind(
+                            kw.get("loot").and_then(Value::as_str).unwrap_or(""),
+                        );
+                        hit = if cls == "0" {
+                            matches!(ammo.as_str(), "1" | "2" | "3")
+                        } else {
+                            ammo == cls
+                        };
+                    }
+                    _ => {}
+                }
+                if hit {
+                    msgs.extend(self.fail(
+                        c,
+                        p,
+                        qid,
+                        &format!("restriction: {}", f["type"].as_str().unwrap_or("")),
+                        log,
+                    ));
+                    break;
+                }
+            }
+        }
+        msgs
+    }
+
+    /// `tick`: every 5 s — the event's end, the 14-day limit, the quest's duration and the time-limit display
+    /// (`quest.py`'s `tick`).
+    pub fn tick(
+        &mut self,
+        c: &QuestCtx,
+        p: &mut Profile,
+        now: f64,
+        log: &dyn Fn(&str),
+    ) -> Vec<Msg> {
+        if now < self.next_tick {
+            return Vec::new();
+        }
+        self.next_tick = now + 5.0;
+        let mut msgs = Vec::new();
+        if self
+            .offer
+            .as_ref()
+            .is_some_and(|o| &c.data.offered(now) != o)
+        {
+            msgs.push(self.list_cmd(c, p));
+        }
+        let ids: Vec<i64> = active(p)
+            .iter()
+            .filter_map(|q| q.parse::<i64>().ok())
+            .collect();
+        for qid in ids {
+            if !Self::is_active(p, qid) {
+                continue;
+            }
+            let Some(q) = c.data.quests.get(&qid) else {
+                continue;
+            };
+            if q.get("event").is_some_and(truthy) && !c.data.event_open(c.cal, q, now) {
+                msgs.extend(self.fail(c, p, qid, "event over", log));
+                continue;
+            }
+            let weekly = q
+                .get("pool")
+                .filter(|pool| pool.get("difficulty").is_some())
+                .is_some_and(|pool| pool["type"] != "daily");
+            if weekly {
+                let accept = p.d["quests"]["active"][qid.to_string()]
+                    .get(ACCEPT)
+                    .and_then(num)
+                    .unwrap_or(now);
+                if now - accept > 14.0 * 86400.0 {
+                    msgs.extend(self.fail(c, p, qid, "14 days passed", log));
+                    continue;
+                }
+            }
+            if let Some(dur) = q.get("duration_sec").and_then(num) {
+                let start = p.d["quests"]["active"][qid.to_string()]
+                    .get(START)
+                    .and_then(num)
+                    .unwrap_or(now);
+                if now - start >= dur {
+                    msgs.extend(self.fail(c, p, qid, "time is up", log));
+                    continue;
+                }
+            }
+            for cond in conditions(&q["root"]) {
+                if cond["type"].as_i64() == Some(HASTE) {
+                    let value = Self::elapsed_ms(c, p, qid, &cond["targetValue"]);
+                    msgs.push(crate::quest_tracker::cond_update(
+                        cond["id"].as_i64().unwrap_or(0),
+                        json!(value),
+                        true,
+                        false,
+                    ));
+                }
+            }
+        }
+        msgs
+    }
+
     /// `event`: a game event advances the active quests (`quest.py`'s `event`, with the quest-specific `matches`).
     #[allow(clippy::too_many_arguments)]
     pub fn event(
@@ -1051,6 +1271,15 @@ impl Quests {
         log: &dyn Fn(&str),
     ) -> QuestEvents {
         let mut out = QuestEvents::default();
+        // "without dying" quests and the other restrictions fail before the event advances (a group member's kill
+        // counts but does not break them).
+        if matches!(
+            kind,
+            "kill" | "kill_player" | "damage_taken" | "damage_player" | "ammo" | "death"
+        ) && !kw.get("group").is_some_and(truthy)
+        {
+            out.msgs.extend(self.broken(c, p, kind, kw, log));
+        }
         let ids: Vec<i64> = active(p)
             .iter()
             .filter_map(|q| q.parse::<i64>().ok())

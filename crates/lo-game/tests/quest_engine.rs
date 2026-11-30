@@ -137,6 +137,46 @@ fn cancelling_a_running_quest_removes_it() {
 }
 
 #[test]
+fn dying_fails_a_quest_with_a_death_restriction() {
+    let (_data, quests, links, cal, settings) = fixture();
+    let ctx = QuestCtx {
+        data: &quests,
+        links: &links,
+        cal: &cal,
+        settings: settings.as_ref(),
+        now: 1_800_000_000.0,
+    };
+    let mut p = profile();
+    p.d["pilot"]["level"] = json!(21);
+    let mut quest = Quests {
+        map_id: Some(1),
+        ..Quests::default()
+    };
+    let mut grant = |_p: &mut Profile, _l: &str, _n: i64| Vec::new();
+    quest.accept(&ctx, &mut p, 121012, 1.0, &mut grant, &|_| {});
+    assert!(
+        p.d["quests"]["active"].get("121012").is_some(),
+        "quest not accepted: {}",
+        p.d["quests"]
+    );
+    let res = quest.event(
+        &ctx,
+        &mut p,
+        "death",
+        &serde_json::Map::new(),
+        1.0,
+        &mut grant,
+        &|_| {},
+    );
+    assert!(
+        res.msgs.iter().any(|(n, _)| n == "QuestFailedCommand"),
+        "no failure message: {:?}",
+        res.msgs
+    );
+    assert!(p.d["quests"]["active"].get("121012").is_none());
+}
+
+#[test]
 fn accepting_an_unknown_quest_only_sends_the_list() {
     let (_data, quests, links, cal, settings) = fixture();
     let ctx = QuestCtx {
