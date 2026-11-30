@@ -952,6 +952,8 @@ struct Session {
     pet_rep_state: Option<bool>,
     /// HP Link's end (`pet.link_end`).
     pet_link_end: f64,
+    /// HP Link's cooldown end (`pet.ready[HP_LINK]`).
+    pet_link_ready: f64,
     /// The P.E.T.'s target while its laser salvo plays (`pet.shooting`).
     pet_shooting: Option<i64>,
     /// The session's Infiltration round and scores (`infiltration.py`).
@@ -1091,6 +1093,7 @@ impl Session {
             pet_csr_ready: 0.0,
             pet_rep_state: None,
             pet_link_end: 0.0,
+            pet_link_ready: 0.0,
             pet_shooting: None,
             infiltration,
             jump: None,
@@ -1986,15 +1989,19 @@ impl Session {
         let Some(me) = self.map.as_ref().map(|l| l.player) else {
             return Ok(false);
         };
-        let uid = {
-            let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
-            lo_game::pet::uid(&p)
+        let (uid, speed, hp, max_hp, shield, max_shield) = {
+            let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+            let items = &self.game.items;
+            (
+                lo_game::pet::uid(&p),
+                lo_game::pet::speed(&p),
+                lo_game::pet::hp_now(&p) as i64,
+                lo_game::pet::hp_max_now(items, &mut p, now),
+                lo_game::pet::shield_now(&p) as i64,
+                lo_game::pet::shield_max_now(items, &mut p, now),
+            )
         };
         let follow = lo_game::pet::follow_distance(&self.game.items);
-        let speed = {
-            let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
-            lo_game::pet::speed(&p)
-        };
         let Some(pos) = self
             .map_ask(|reply| lo_world::MapCmd::PetActivate {
                 player: me,
@@ -2002,6 +2009,10 @@ impl Session {
                 speed,
                 follow,
                 laser_range: self.game.combat.laser_range,
+                hp,
+                max_hp,
+                shield,
+                max_shield,
                 reply,
             })
             .await
@@ -2247,6 +2258,14 @@ impl Session {
         }
         self.pet_active
             .store(false, std::sync::atomic::Ordering::SeqCst);
+        if self.pet_link_end > 0.0 {
+            self.pet_link_end = 0.0;
+            let cooldown = {
+                let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                lo_game::pet::gear_value(&self.game.items, &mut p, 16, "cooldown_sec")
+            };
+            self.pet_link_ready = lo_core::pytime::now() + cooldown;
+        }
         self.game.log(&format!("   P.E.T. stopped ({msg})"));
         Ok(())
     }
@@ -5019,6 +5038,9 @@ impl Session {
                         if self.pet_link_end > 0.0 && t != 16 {
                             self.pet_link_end = 0.0;
                             p.d["pet"]["gear"] = json!(2);
+                            let cooldown =
+                                lo_game::pet::gear_value(items, &mut p, 16, "cooldown_sec");
+                            self.pet_link_ready = lo_core::pytime::now() + cooldown;
                             p.mark_dirty();
                             msgs.push(lo_game::pet::link_visual(&p, false, ship));
                             msgs.push(lo_game::pet::select_msg(&p));
@@ -5036,7 +5058,11 @@ impl Session {
                         let chosen = self.pet_locate.get(&current).copied();
                         msgs.push(lo_game::pet::select_msg_opt(&p, chosen));
                         // G-HPL1 selected in space: the link starts and its visual opens
-                        if t == 16 && usable.contains(&t) && self.pet_link_end == 0.0 {
+                        if t == 16
+                            && usable.contains(&t)
+                            && self.pet_link_end == 0.0
+                            && lo_core::pytime::now() >= self.pet_link_ready
+                        {
                             let duration =
                                 lo_game::pet::gear_value(items, &mut p, 16, "duration_sec");
                             self.pet_link_end = lo_core::pytime::now() + duration;
@@ -5045,6 +5071,12 @@ impl Session {
                         msgs
                     };
                     self.write(self.game.encode_msgs(msgs))?;
+                    if let Some(link) = &self.map {
+                        let _ = link.handle.try_send(lo_world::MapCmd::PetLink {
+                            player: link.player,
+                            linked: self.pet_link_end > 0.0,
+                        });
+                    }
                     if matches!(t, 2 | 12) {
                         self.pet_next_shot = 0.0;
                     }
@@ -8844,6 +8876,40 @@ impl Session {
                                 ));
                                 msgs.push(init);
                             }
+                            if tx2.send(game2.encode_msgs(msgs)).is_err() {
+                                break;
+                            }
+                        }
+                        lo_world::SessionMsg::PetDamaged { hp, shield } => {
+                            let mut p = game2.profile.lock().unwrap_or_else(|e| e.into_inner());
+                            p.d["pet"]["hp"] = json!(hp);
+                            p.d["pet"]["shield"] = json!(shield);
+                            p.mark_dirty();
+                        }
+                        lo_world::SessionMsg::PetDestroyed { id } => {
+                            // `pet.destroyed`: the unit explodes, the window shows the repair button.
+                            let msgs = {
+                                let mut p = game2.profile.lock().unwrap_or_else(|e| e.into_inner());
+                                p.d["pet"]["destroyed"] = json!(true);
+                                p.d["pet"]["hp"] = json!(0);
+                                p.d["pet"]["shield"] = json!(0);
+                                p.mark_dirty();
+                                vec![
+                                    (
+                                        "ShipDestroyedCommand".to_string(),
+                                        json!({"destroyedUserId": id, "explosionTypeId": 0}),
+                                    ),
+                                    ("ShipRemoveCommand".to_string(), json!({"userId": id})),
+                                    (
+                                        "PetIsDestroyedCommand".to_string(),
+                                        json!({"destroyedType": 0}),
+                                    ),
+                                    lo_game::pet::init_msg(&p),
+                                    lo_game::pet::repair_button(&game2.items, &p, &game2.settings),
+                                ]
+                            };
+                            pet2.store(false, std::sync::atomic::Ordering::SeqCst);
+                            game2.log("   P.E.T. destroyed");
                             if tx2.send(game2.encode_msgs(msgs)).is_err() {
                                 break;
                             }

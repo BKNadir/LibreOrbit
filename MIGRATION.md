@@ -573,6 +573,17 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   fmt/clippy/workspace/release verts. **Reste** : transfert des dégâts de HP Link et de son cooldown (240 s),
   Kamikaze, balises, Heat Release, Trade Pod, dégâts au P.E.T., hangar.
 
+- [x] **49. P.E.T. — HP Link, transfert des dégâts** — la carte porte les PV/bouclier du P.E.T. (`PetActivate`) et
+  `MapCmd::PetLink` ; `hit` déduit les dégâts de coque du vaisseau lié des PV du P.E.T. (`pet.link_take`), envoie
+  `SessionMsg::PetDamaged` (profil mis à jour) et, à zéro PV, retire l'unité et `PetDestroyed` (la session marque
+  le P.E.T. détruit et envoie `ShipDestroyedCommand`, `ShipRemoveCommand`, `PetIsDestroyedCommand`,
+  l'initialisation et le bouton de réparation, journal `   P.E.T. destroyed`). Le lien se ferme au changement de
+  gear, à la fin de la durée ou à l'arrêt, et pose le cooldown de 240 s (`pet.ready[HP_LINK]`) qui empêche de le
+  rouvrir. Test `lo-world` (transfert, destruction, dégâts restants au vaisseau). `pet_diff` **675 requêtes, 4 375
+  valeurs, 0 différence** ; `game_diff login/ready` **382/382, 0 différence** ; scénarios réseau verts en série ;
+  fmt/clippy/workspace/release verts. **Reste** : dégâts des aliens au P.E.T. (`multi_target`), Kamikaze,
+  balises, Heat Release, Trade Pod, hangar.
+
 ## Vérification contre le client DarkOrbit 1.1.119 (2026-11-29)
 
 Source : vault Obsidian, notes « Données du client … » (client extrait ; `maps-config.xml` et `spacemap-config.xml` de

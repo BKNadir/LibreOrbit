@@ -790,6 +790,26 @@ impl MapState {
         let absorbed = ship.shield.min(left);
         ship.shield -= absorbed;
         left -= absorbed;
+        // HP Link (`pet.link_take`): the hull damage goes to the linked P.E.T. first; when its HP runs out it is
+        // destroyed and the ship takes the rest.
+        let mut pet_hit: Option<(i64, i64, Option<i64>)> = None;
+        if left > 0
+            && let Some(pet) = self.pets.get_mut(&id)
+            && pet.linked
+        {
+            let taken = left.min(pet.hp.max(0));
+            pet.hp -= taken;
+            left -= taken;
+            let dead = if pet.hp <= 0 { Some(pet.id) } else { None };
+            pet_hit = Some((pet.hp, pet.shield, dead));
+        }
+        if let Some((hp, shield, dead)) = pet_hit {
+            let _ = ship.out.send(SessionMsg::PetDamaged { hp, shield });
+            if let Some(pid) = dead {
+                self.pets.remove(&id);
+                let _ = ship.out.send(SessionMsg::PetDestroyed { id: pid });
+            }
+        }
         ship.hp = (ship.hp - left).max(0);
         let (hp, shield) = (ship.hp, ship.shield);
         if hp > 0 {
@@ -829,6 +849,7 @@ impl MapState {
 
     /// A P.E.T. launches `follow` away from its ship, at a random angle (`pet.launch`); it replaces this
     /// owner's previous one. Returns the spot it appears at.
+    #[allow(clippy::too_many_arguments)]
     pub fn pet_activate(
         &mut self,
         player: PlayerId,
@@ -836,6 +857,10 @@ impl MapState {
         speed: f64,
         follow: f64,
         laser_range: f64,
+        hp: i64,
+        max_hp: i64,
+        shield: i64,
+        max_shield: i64,
         now: f64,
     ) -> Option<(f64, f64)> {
         let owner = self.by_player.get(&player).copied()?;
@@ -859,9 +884,23 @@ impl MapState {
                 ore_until: 0.0,
                 ore_delay: 0.0,
                 laser_range,
+                hp,
+                max_hp,
+                shield,
+                max_shield,
+                linked: false,
             },
         );
         Some((x, y))
+    }
+
+    /// HP Link on/off (`pet.link_end`).
+    pub fn pet_link(&mut self, player: PlayerId, linked: bool) {
+        if let Some(owner) = self.by_player.get(&player).copied()
+            && let Some(pet) = self.pets.get_mut(&owner)
+        {
+            pet.linked = linked;
+        }
     }
 
     /// The P.E.T.'s selected gear (`pet.select`), with the collector gear's range.
@@ -2950,6 +2989,13 @@ pub struct PetEntity {
     pub ore_delay: f64,
     /// The P.E.T.'s laser range.
     pub laser_range: f64,
+    /// The P.E.T.'s hull and shield (HP Link takes damage from them).
+    pub hp: i64,
+    pub max_hp: i64,
+    pub shield: i64,
+    pub max_shield: i64,
+    /// HP Link on: hull damage to the ship goes to the P.E.T. (`pet.link_take`).
+    pub linked: bool,
 }
 
 /// A portal from this map to another one.
@@ -3012,6 +3058,50 @@ mod tests {
             .move_ship(PlayerId(7), Pos::new(100.0, 0.0), None, 0.0)
             .unwrap();
         assert_eq!(ms, 1000);
+    }
+
+    #[test]
+    fn hp_link_takes_the_ships_damage() {
+        let mut s = MapState::new(1);
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        s.join(
+            ShipSnapshot {
+                player: PlayerId(7),
+                name: "p".into(),
+                map: 1,
+                pos: Pos::new(0.0, 0.0),
+                speed: 300.0,
+                hp: 100,
+                shield: 0,
+                faction: 0,
+            },
+            tx,
+        );
+        let _ = s.pet_activate(PlayerId(7), 7001, 300.0, 150.0, 600.0, 10, 10, 0, 0, 1.0);
+        s.pet_link(PlayerId(7), true);
+        let (died, _, _) = s.hit(PlayerId(7), 6, 1.0, None, 4);
+        assert!(!died);
+        assert_eq!(s.ship(PlayerId(7)).map(|s| s.hp), Some(100));
+        let (died, _, _) = s.hit(PlayerId(7), 6, 2.0, None, 4);
+        assert!(!died);
+        // 4 of the 6 went to the P.E.T. before it was destroyed; the ship takes the other 2.
+        assert_eq!(s.ship(PlayerId(7)).map(|s| s.hp), Some(98));
+        let mut damaged = false;
+        let mut destroyed = false;
+        while let Ok(msg) = rx.try_recv() {
+            match msg {
+                SessionMsg::PetDamaged { hp, .. } => {
+                    assert!(hp >= 0);
+                    damaged = true;
+                }
+                SessionMsg::PetDestroyed { id } => {
+                    assert_eq!(id, 7001);
+                    destroyed = true;
+                }
+                _ => {}
+            }
+        }
+        assert!(damaged && destroyed);
     }
 
     #[test]
@@ -3096,7 +3186,7 @@ mod tests {
             tx,
         );
         let _b = s.spawn_box(Pos::new(1400.0, 1000.0), crate::msg::RewardDelta::default());
-        let _ = s.pet_activate(PlayerId(7), 7001, 300.0, 150.0, 600.0, 1.0);
+        let _ = s.pet_activate(PlayerId(7), 7001, 300.0, 150.0, 600.0, 100, 100, 0, 0, 1.0);
         s.pet_gear(PlayerId(7), 4, 700.0, 0.5);
         s.step(2.0);
         for t in 3..40 {
@@ -3126,7 +3216,7 @@ mod tests {
             tx,
         );
         let _o = s.spawn_ore(Pos::new(1400.0, 1000.0), lo_core::OreKind::Palladium, 50);
-        let _ = s.pet_activate(PlayerId(7), 7001, 300.0, 150.0, 600.0, 1.0);
+        let _ = s.pet_activate(PlayerId(7), 7001, 300.0, 150.0, 600.0, 100, 100, 0, 0, 1.0);
         s.pet_gear(PlayerId(7), 5, 700.0, 0.5);
         s.step(2.0);
         for t in 3..40 {
@@ -3165,7 +3255,7 @@ mod tests {
             },
             Pos::new(1100.0, 1000.0),
         );
-        let _ = s.pet_activate(PlayerId(7), 7001, 300.0, 150.0, 600.0, 1.0);
+        let _ = s.pet_activate(PlayerId(7), 7001, 300.0, 150.0, 600.0, 100, 100, 0, 0, 1.0);
         s.pet_gear(PlayerId(7), 2, 0.0, 0.5);
         s.pet_attack(PlayerId(7), alien, 50, 2.0);
         assert_eq!(s.alien_hp(alien), Some(50));
@@ -3236,7 +3326,7 @@ mod tests {
             tx,
         );
         let pos = s
-            .pet_activate(PlayerId(7), 7001, 300.0, 150.0, 600.0, 1.0)
+            .pet_activate(PlayerId(7), 7001, 300.0, 150.0, 600.0, 100, 100, 0, 0, 1.0)
             .expect("the pet's spot");
         assert!((pos.0 - 1000.0).hypot(pos.1 - 1000.0) - 150.0 < 1.0);
         // The ship moves; the P.E.T. follows behind it.

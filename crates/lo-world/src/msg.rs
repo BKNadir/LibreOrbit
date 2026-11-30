@@ -60,6 +60,15 @@ pub enum SessionMsg {
         victim_loot: String,
         victim_faction: i64,
     },
+    /// The P.E.T. took damage (HP Link): the session writes its HP/shield to the profile.
+    PetDamaged {
+        hp: i64,
+        shield: i64,
+    },
+    /// The P.E.T. was destroyed by HP Link: the session marks it and sends the repair button.
+    PetDestroyed {
+        id: i64,
+    },
     /// The alien's EMP pulse (`alien.emp`): the target is lost, the minimap jams (the session sends the text
     /// protocol's `EMP`/`EMAL` and the deselection).
     Emp {
@@ -257,6 +266,10 @@ pub enum MapCmd {
         follow: f64,
         /// The P.E.T.'s laser range (`npc.json` combat).
         laser_range: f64,
+        hp: i64,
+        max_hp: i64,
+        shield: i64,
+        max_shield: i64,
         /// The spot the P.E.T. appears at (next to the ship), answered to the session.
         reply: tokio::sync::oneshot::Sender<(f64, f64)>,
     },
@@ -274,6 +287,11 @@ pub enum MapCmd {
         ore: Option<i64>,
         range: f64,
         reply: tokio::sync::oneshot::Sender<Option<(f64, f64)>>,
+    },
+    /// HP Link on/off (`pet.link_end`): while linked, hull damage to the ship goes to the P.E.T.
+    PetLink {
+        player: PlayerId,
+        linked: bool,
     },
     /// The P.E.T.'s repair beam heals the ship (`pet.each_second`, G-CSR2): the map's ship HP follows.
     HealShip {
