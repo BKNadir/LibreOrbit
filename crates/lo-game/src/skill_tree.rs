@@ -176,6 +176,31 @@ impl SkillTree {
         )
     }
 
+    /// `pilot_points`: the Pilot tab of the character editor — the points, the log disks, the price of the next point
+    /// (-1 at the cap) and the cap.
+    pub fn pilot_points(&self, p: &mut Profile, cap: Option<i64>) -> Value {
+        let cap = cap.unwrap_or(Self::CAP);
+        let tbl = self.y["log_disk"].as_array().cloned().unwrap_or_default();
+        let st = state(p).clone();
+        let n = st["converted"].as_i64().unwrap_or(0);
+        let total = (tbl.len() as i64).max(cap);
+        let required = if n >= total {
+            -1
+        } else {
+            tbl.get(n as usize)
+                .or_else(|| tbl.last())
+                .and_then(Value::as_i64)
+                .unwrap_or(0)
+        };
+        json!({
+            "points": st["points"].as_i64().unwrap_or(0),
+            "converted": n,
+            "log_disks": Self::logs(p),
+            "required": required,
+            "cap": total,
+        })
+    }
+
     /// `convert`: one pilot point for the log disks (`ConvertResearchPointsRequest`).
     pub fn convert(&self, p: &mut Profile, log: &dyn Fn(&str)) -> Msg {
         let need = self.required(p);
