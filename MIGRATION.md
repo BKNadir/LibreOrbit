@@ -304,6 +304,10 @@ complet, bots.
   (`5511c73`) — vaisseaux admin/modérateur utilisables, audit complet, contenu du client 1.1.119 — sans que
   `shop.rs` suive. L'écart porte sur l'ordre/les prix d'une catégorie ; il n'est pas causé par la migration et sera
   traité avec les modules de la boutique.
+- `profile_diff` — 53 différences sur 60 cas, constatées le 30-11 après les changements de panneau (sans rapport avec
+  eux) : `quests.force_runs` absent côté Rust, mois de `rank.ay` différents, titres d'achievements et `other_items` :
+  à traiter avec les modules quêtes/rangs/achievements. `settings_diff` (1 278 600 valeurs), `map_diff` (411 660),
+  `ship_module_diff` et `pet_diff` restent à 0.
 - `game_diff shoplists` — la catégorie `extras` diffère sur les produits d'apparition d'événement (`captain_captain-generic`
   présent dans le fork, deux entrées de plus, `isActiveEventItem`/prix décalés). Le code de la boutique n'a pas été
   touché par `check_gates` ; l'écart dépend des apparitions d'événement de la période et sera traité avec
