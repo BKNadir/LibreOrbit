@@ -431,7 +431,33 @@ impl MapState {
                 continue;
             }
             if x.flee.is_none() {
-                if x.hp <= 0 || (x.hp as f64) >= x.max_hp as f64 * ratio {
+                // `flee_repair` (Terror Mimesis): flees at each HP ratio, once per ratio; the others use the
+                // map's low-HP ratio (`alien.flees`).
+                if let Some(fr) = x.abilities.get("flee_repair") {
+                    let ratios: Vec<f64> = fr["ratios"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .map(f)
+                        .collect();
+                    let crossed: Vec<f64> = ratios
+                        .iter()
+                        .copied()
+                        .filter(|r| {
+                            x.hp > 0
+                                && (x.hp as f64) <= (x.max_hp as f64) * r
+                                && !x.ab.contains_key(&format!("flee_{r}"))
+                        })
+                        .collect();
+                    if crossed.is_empty() {
+                        continue;
+                    }
+                    if let Some(a) = self.aliens.get_mut(&id) {
+                        for r in &crossed {
+                            a.ab.insert(format!("flee_{r}"), now);
+                        }
+                    }
+                } else if x.hp <= 0 || (x.hp as f64) >= x.max_hp as f64 * ratio {
                     continue;
                 }
                 let Some(player) = x.engaged else {
