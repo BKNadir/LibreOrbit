@@ -411,6 +411,15 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   fmt/clippy/workspace/release verts. **Reste** : récompenses PvP (`player_combat.on_kill` : honneur/EP par
   compteur quotidien, pénalité de compagnie), roquettes PvP, clans/groupes et zones de paix (DMZ), `XCP`.
 
+- [x] **31. PvP — roquettes** — `AttackRocketRequest` sur un joueur passe par `player_combat.rocket` : mêmes
+  vérifications que le laser (`pvp_allowed`), roquette ordinaire seulement (les roquettes spéciales n'ont pas
+  encore d'effet côté joueur et sont ignorées), `MapCmd::Attack` avec le type 0 et le même chemin de dégâts/mort que
+  le laser (`attack_ship`). Simplifié : pas de temps de vol ni de groupe de recharge côté carte (le laser et la
+  roquette du joueur appliquent déjà les dégâts immédiatement), et les dégâts PvP utilisent `damage` (le
+  `pvp_damage` de la BDR-1211 viendra avec les valeurs PvP). `game_diff login/ready` **382/382, 0 différence**,
+  scénarios réseau verts en série, fmt/clippy/workspace/release verts. **Reste** : récompenses PvP, roquettes
+  spéciales, clans/groupes/zones de paix, `XCP`.
+
 ## Vérification contre le client DarkOrbit 1.1.119 (2026-11-29)
 
 Source : vault Obsidian, notes « Données du client … » (client extrait ; `maps-config.xml` et `spacemap-config.xml` de

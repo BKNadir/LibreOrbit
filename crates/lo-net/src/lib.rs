@@ -1517,6 +1517,46 @@ impl Session {
         }
     }
 
+    /// `player_combat.attack_error`'s checks that need neither clans, groups nor peace zones: the panel's
+    /// `company_pvp`, the company's start maps and the one-time friendly-fire warning.
+    fn pvp_allowed(&mut self, target_faction: i32) -> std::io::Result<bool> {
+        let (own_faction, map_id) = {
+            let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+            (
+                p.d["pilot"]
+                    .get("factionId")
+                    .and_then(Value::as_i64)
+                    .unwrap_or(0),
+                p.d["position"]["mapId"].as_i64().unwrap_or(1),
+            )
+        };
+        let same_company = target_faction != 0 && target_faction as i64 == own_faction;
+        if !same_company {
+            return Ok(true);
+        }
+        let name = self.game.links.name(map_id);
+        let start_map = matches!(name.split('-').next_back(), Some("1") | Some("2"))
+            && self.game.links.company(map_id) == Some(own_faction);
+        let deny = if !self.game.settings.switch("company_pvp") {
+            Some("friendlyfire_disabled")
+        } else if start_map {
+            Some("no_attack_on_start_maps")
+        } else {
+            None
+        };
+        if let Some(key) = deny {
+            let (n, m) = self.game.items.legacy(&format!("0|A|STM|{key}"));
+            self.write(self.game.encode_msgs(vec![(n.to_string(), m)]))?;
+            return Ok(false);
+        }
+        if !self.friend_warned {
+            self.friend_warned = true;
+            let (n, m) = self.game.items.legacy("0|A|STM|friendlyfire");
+            self.write(self.game.encode_msgs(vec![(n.to_string(), m)]))?;
+        }
+        Ok(true)
+    }
+
     /// `pet.launch`: the P.E.T. comes out passive at `follow_distance` from the ship; its messages and values are
     /// sent and the map starts following it. False when it cannot launch (dead ship, destroyed P.E.T., no fuel).
     async fn pet_launch(&mut self) -> std::io::Result<bool> {
@@ -5068,51 +5108,15 @@ impl Session {
                     .flatten()
                 {
                     // another player (`player_combat.attack_error`, the checks that do not need clans/groups/DMZ)
-                    let (uid, own_faction, map_id, level, start_map) = {
+                    let uid = {
                         let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
-                        let faction = p.d["pilot"]
-                            .get("factionId")
-                            .and_then(Value::as_i64)
-                            .unwrap_or(0);
-                        let map_id = p.d["position"]["mapId"].as_i64().unwrap_or(1);
-                        let name = self.game.links.name(map_id);
-                        let start_map =
-                            matches!(name.split('-').next_back(), Some("1") | Some("2"))
-                                && self.game.links.company(map_id) == Some(faction);
-                        (
-                            p.user_id().unwrap_or(0).max(0),
-                            faction,
-                            map_id,
-                            p.d["pilot"]
-                                .get("level")
-                                .and_then(Value::as_i64)
-                                .unwrap_or(1),
-                            start_map,
-                        )
+                        p.user_id().unwrap_or(0).max(0)
                     };
-                    let _ = (map_id, level);
                     if !alive || tid == uid {
                         return Ok(());
                     }
-                    let same_company = faction != 0 && faction as i64 == own_faction;
-                    if same_company {
-                        let deny = if !self.game.settings.switch("company_pvp") {
-                            Some("friendlyfire_disabled")
-                        } else if start_map {
-                            Some("no_attack_on_start_maps")
-                        } else {
-                            None
-                        };
-                        if let Some(key) = deny {
-                            let (n, m) = self.game.items.legacy(&format!("0|A|STM|{key}"));
-                            self.write(self.game.encode_msgs(vec![(n.to_string(), m)]))?;
-                            return Ok(());
-                        }
-                        if !self.friend_warned {
-                            self.friend_warned = true;
-                            let (n, m) = self.game.items.legacy("0|A|STM|friendlyfire");
-                            self.write(self.game.encode_msgs(vec![(n.to_string(), m)]))?;
-                        }
+                    if !self.pvp_allowed(faction)? {
+                        return Ok(());
                     }
                     *self.combat_at.lock().unwrap_or_else(|e| e.into_inner()) =
                         lo_core::pytime::now();
@@ -5154,6 +5158,62 @@ impl Session {
                 if hostile {
                     // `attacked`: the rocket can miss where it is fired, so the pilot counts as fighting for the
                     // out-of-combat window even between two shots.
+                    let now = lo_core::pytime::now();
+                    *self.combat_at.lock().unwrap_or_else(|e| e.into_inner()) = now;
+                    self.attack_until = self.attack_until.max(now + 5.0);
+                    let weapon = {
+                        let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                        lo_game::combat::rocket_weapon(
+                            &self.game.items,
+                            &p,
+                            &self.game.world_data.cfg,
+                            &mut self.rng,
+                            &self.game.combat,
+                        )
+                    };
+                    if let (Some(w), Some(link)) = (weapon, &self.map) {
+                        let _ = link.handle.try_send(lo_world::MapCmd::Attack {
+                            player: link.player,
+                            target: lo_core::EntityId(tid as u64),
+                            weapon: lo_world::Weapon {
+                                damage: w.damage,
+                                range: w.range,
+                                cooldown: w.cooldown,
+                                attack_type: w.attack_type,
+                            },
+                        });
+                    }
+                } else if let Some((alive, faction, _name)) = self
+                    .map_ask(|reply| lo_world::MapCmd::ShipInfo {
+                        id: lo_core::EntityId(tid.max(0) as u64),
+                        reply,
+                    })
+                    .await
+                    .flatten()
+                {
+                    // `player_combat.rocket`: an ordinary rocket at another player (special rockets have no
+                    // player-side effect yet and are ignored)
+                    let uid = {
+                        let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                        p.user_id().unwrap_or(0).max(0)
+                    };
+                    if !alive || tid == uid || !self.pvp_allowed(faction)? {
+                        return Ok(());
+                    }
+                    let special = {
+                        let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                        let ammo = p.d["selected"]
+                            .get("rocket")
+                            .and_then(Value::as_str)
+                            .unwrap_or("")
+                            .to_string();
+                        self.game.items.e["rockets"][ammo.as_str()]
+                            .get("special")
+                            .is_some_and(|v| v.as_bool().unwrap_or(false))
+                    };
+                    if special {
+                        return Ok(());
+                    }
                     let now = lo_core::pytime::now();
                     *self.combat_at.lock().unwrap_or_else(|e| e.into_inner()) = now;
                     self.attack_until = self.attack_until.max(now + 5.0);
