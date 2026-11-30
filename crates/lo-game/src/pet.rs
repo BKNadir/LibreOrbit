@@ -333,12 +333,17 @@ fn py_round2(x: f64) -> f64 {
 
 /// `heat_msg()`: the HEAT gauge of the P.E.T. window (sent even when inactive).
 pub fn heat_msg(items: &ItemData, p: &mut Profile, now: f64) -> (String, Value) {
+    heat_msg_for(items, p, now, false)
+}
+
+/// The HEAT gauge with the P.E.T.'s state (`active`: heating or steady, otherwise cooling or steady).
+pub fn heat_msg_for(items: &ItemData, p: &mut Profile, now: f64, active: bool) -> (String, Value) {
     let h = heat(items, p, now);
     let rows = heat_rows(items);
     (
         "PetHeatUpdateCommand".to_string(),
         json!({
-            "heatState": heat_state(items, p, now, false),
+            "heatState": heat_state(items, p, now, active),
             "petHeatAmountMax": heat_cap(rows, h),
             "heatLevel": heat_level(rows, h) as i64,
             "petHeatAmount": py_round2(h),
@@ -736,6 +741,24 @@ pub fn lasers(items: &ItemData, p: &mut Profile, now: f64) -> Vec<String> {
     out
 }
 
+/// `fuel_msg()`: the fuel gauge.
+pub fn fuel_msg(items: &ItemData, p: &Profile) -> Msg {
+    (
+        "PetFuelUpdateCommand".to_string(),
+        json!({"petFuelNow": fuel(p) as i64, "petFuelMax": max_fuel(items) as i64}),
+    )
+}
+
+/// `fuel_per_min()`: the level's rate, the AI-FU protocol, the HEAT level and the panel's multiplier (the gears'
+/// multipliers come with the gears).
+pub fn fuel_per_min(items: &ItemData, p: &mut Profile, now: f64, settings: &Settings) -> f64 {
+    let row = level_row(items, level(p));
+    let base = row["fuel_per_min"].as_f64().unwrap_or(0.0);
+    let proto = proto(items, p, "fuel");
+    let heat = heat_lv(items, p, now) as f64;
+    base * (1.0 + proto) * (1.0 + 0.05 * heat) * settings.multiplier("pet_fuel", None)
+}
+
 pub fn next_xp_now(items: &ItemData, p: &Profile) -> Value {
     next_xp(items, p)
 }
@@ -770,7 +793,7 @@ pub fn status_msg(items: &ItemData, p: &mut Profile, now: f64) -> Msg {
             "petExperiencePointsUntilNextLevel": next,
             "petHitPoints": hp as i64, "petHitPointsMax": max_hp,
             "petShieldEnergyNow": shield as i64, "petShieldEnergyMax": max_shield,
-            "petCurrentFuel": fuel_now as i64, "petMaxFuel": max_fuel(items),
+            "petCurrentFuel": fuel_now as i64, "petMaxFuel": max_fuel(items) as i64,
             "petSpeed": speed(p), "petName": name, "petLootId": "",
         }),
     )
@@ -907,6 +930,52 @@ mod tests {
         let items = items();
         let mut p = Profile::from_value("x.json", json!({}));
         assert!(login_msgs(&items, &Settings::unbound(), &mut p, 1000.0).is_empty());
+    }
+
+    #[test]
+    fn the_space_messages_carry_the_pets_values() {
+        let items = items();
+        let mut p = Profile::from_value(
+            "x.json",
+            json!({
+                "pet": {"uid": 7001, "name": "Rex", "level": 0, "ep": 0, "hp": 50000,
+                        "shield": 0, "fuel": 100000, "destroyed": false, "gear": 1,
+                        "slot": {}, "heat": 0.0, "heat_time": 1000.0},
+                "pilot": {"userId": 7}, "active_ship": "1",
+                "ships": {"1": {"lootId": "ship_goliath", "active_config": "1",
+                                "pet_config": {"1": {}}}},
+            }),
+        );
+        let (name, init) = init_msg(&p);
+        assert_eq!(name, "PetInitializationCommand");
+        assert_eq!(init["hasPet"], true);
+        assert_eq!(init["hasFuel"], true);
+        assert_eq!(init["petIsAlive"], true);
+        let (name, status) = status_msg(&items, &mut p, 1000.0);
+        assert_eq!(name, "PetStatusCommand");
+        assert_eq!(status["petId"], 7001);
+        assert_eq!(status["petName"], "Rex");
+        assert_eq!(status["petHitPoints"], 50000);
+        assert_eq!(status["petHitPointsMax"], 50000);
+        assert_eq!(status["petCurrentFuel"], 100000);
+        assert_eq!(status["petMaxFuel"], 100000);
+        assert_eq!(
+            status["petSpeed"],
+            p.d["ship"]["speed"].as_f64().unwrap_or(300.0)
+        );
+        let (name, activation) = activation_msg(&items, &mut p, 1500.0, 2500.0);
+        assert_eq!(name, "PetHeroActivationCommand");
+        assert_eq!(activation["petId"], 7001);
+        assert_eq!(activation["petName"], "Rex");
+        assert_eq!(activation["x"], 1500);
+        assert_eq!(activation["y"], 2500);
+        // level 0 costs 5 fuel a minute, no protocol and no HEAT
+        let rate = fuel_per_min(&items, &mut p, 1000.0, &Settings::unbound());
+        assert_eq!(rate, 5.0);
+        let (name, fuel) = fuel_msg(&items, &p);
+        assert_eq!(name, "PetFuelUpdateCommand");
+        assert_eq!(fuel["petFuelNow"], 100000);
+        assert_eq!(fuel["petFuelMax"], 100000);
     }
 
     #[test]

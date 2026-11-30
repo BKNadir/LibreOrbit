@@ -897,6 +897,11 @@ struct Session {
     death: Arc<Mutex<Option<DeathCtx>>>,
     /// The P.E.T. is in space (`pet.active`).
     pet_active: Arc<std::sync::atomic::AtomicBool>,
+    /// Its fuel tick (`pet.fuel_clock`), the gauge's last value and its 10 s limit.
+    pet_fuel_clock: f64,
+    pet_fuel_sent: i64,
+    pet_next_fuel_msg: f64,
+    pet_tick_at: f64,
     /// The session's Infiltration round and scores (`infiltration.py`).
     infiltration: Arc<Mutex<infiltration::Infiltration>>,
     /// The portal jump's countdown (`world.jump` -> `jump_done`).
@@ -1015,6 +1020,10 @@ impl Session {
             kill_screen: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
             death: Arc::new(Mutex::new(None)),
             pet_active: Arc::new(std::sync::atomic::AtomicBool::new(false)),
+            pet_fuel_clock: 0.0,
+            pet_fuel_sent: 0,
+            pet_next_fuel_msg: 0.0,
+            pet_tick_at: 0.0,
             infiltration,
             jump: None,
             deferred_stats: None,
@@ -1378,6 +1387,7 @@ impl Session {
                 // `world.step` -> `check_gates`.
                 _ = gates_tick.tick() => {
                     let now = lo_core::pytime::now();
+                    self.pet_tick(now);
                     self.check_gates(now).await;
                     self.ctb_tick(now).await;
                     self.spaceball_tick(now).await;
@@ -1412,6 +1422,96 @@ impl Session {
             }
         }
         self.close().await;
+    }
+
+    /// `pet.tick`'s fuel: the P.E.T. uses its level's rate per minute while in space; the gauge goes out at most
+    /// every 10 s, a warning comes at 10 % and an empty tank stops it.
+    fn pet_tick(&mut self, now: f64) {
+        let active = self.pet_active.load(std::sync::atomic::Ordering::SeqCst);
+        let dt = if !active || self.pet_tick_at == 0.0 {
+            0.0
+        } else {
+            (now - self.pet_tick_at).min(5.0)
+        };
+        self.pet_tick_at = now;
+        if !active {
+            return;
+        }
+        let dead = {
+            let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+            p.d["ship"]
+                .get("hitPoints")
+                .and_then(Value::as_i64)
+                .unwrap_or(1)
+                <= 0
+        };
+        if dead {
+            return;
+        }
+        let rate = {
+            let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+            lo_game::pet::fuel_per_min(&self.game.items, &mut p, now, &self.game.settings)
+        };
+        self.pet_fuel_clock += rate * dt / 60.0;
+        if self.pet_fuel_clock < 1.0 {
+            return;
+        }
+        let used = self.pet_fuel_clock.floor() as i64;
+        self.pet_fuel_clock -= used as f64;
+        let max_fuel = lo_game::pet::max_fuel(&self.game.items);
+        let (before, after, init) = {
+            let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+            let before = lo_game::pet::fuel(&p);
+            let after = (before as i64 - used).max(0) as f64;
+            p.d["pet"]["fuel"] = json!(after as i64);
+            p.mark_dirty();
+            (before, after, lo_game::pet::init_msg(&p))
+        };
+        let mut msgs: Vec<Msg> = Vec::new();
+        if after <= 0.0 {
+            let fuel_msg = {
+                let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                lo_game::pet::fuel_msg(&self.game.items, &p)
+            };
+            msgs.push(fuel_msg);
+            msgs.push(("PetOutOfFuelCommand".to_string(), json!({})));
+            msgs.push(init);
+            let (init, pid) = {
+                let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                (lo_game::pet::init_msg(&p), lo_game::pet::uid(&p))
+            };
+            msgs.push(("PetDeactivationCommand".to_string(), json!({"petId": pid})));
+            msgs.push(("ShipRemoveCommand".to_string(), json!({"userId": pid})));
+            msgs.push(init);
+            msgs.push((
+                "LegacyModule".to_string(),
+                json!({"message": "0|A|STM|msg_pet_out_of_fuel"}),
+            ));
+            self.pet_active
+                .store(false, std::sync::atomic::Ordering::SeqCst);
+            if let Some(link) = &self.map {
+                let _ = link.handle.try_send(lo_world::MapCmd::PetDeactivate {
+                    player: link.player,
+                });
+            }
+            self.game.log("   P.E.T. stopped (msg_pet_out_of_fuel)");
+        } else {
+            if after <= max_fuel * 0.1 && before > max_fuel * 0.1 {
+                msgs.push((
+                    "LegacyModule".to_string(),
+                    json!({"message": "0|A|STM|msg_pet_running_out_of_fuel"}),
+                ));
+            }
+            if after as i64 != self.pet_fuel_sent && now >= self.pet_next_fuel_msg {
+                self.pet_fuel_sent = after as i64;
+                self.pet_next_fuel_msg = now + 10.0;
+                let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                msgs.push(lo_game::pet::fuel_msg(&self.game.items, &p));
+            }
+        }
+        if !msgs.is_empty() && self.write(self.game.encode_msgs(msgs)).is_err() {
+            // the connection is gone; the session closes on its own
+        }
     }
 
     /// `world.jump_done`: the countdown is over, the session changes map.
@@ -4179,7 +4279,7 @@ impl Session {
                     else {
                         return Ok(());
                     };
-                    let (activation, status, logline) = {
+                    let (activation, status, heat, logline, fuel_now) = {
                         let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
                         // a freshly launched P.E.T. comes out passive (`pet.request`)
                         p.d["pet"]["gear"] = json!(1);
@@ -4187,6 +4287,8 @@ impl Session {
                         let items = &self.game.items;
                         let activation = lo_game::pet::activation_msg(items, &mut p, pos.0, pos.1);
                         let status = lo_game::pet::status_msg(items, &mut p, now);
+                        let heat = lo_game::pet::heat_msg_for(items, &mut p, now, true);
+                        let fuel_now = lo_game::pet::fuel(&p);
                         let lasers = lo_game::pet::lasers(items, &mut p, now).len();
                         let logline = format!(
                             "   P.E.T. launched: level {}, HP {}/{}, shield {}, fuel {}, {} lasers, gear 1",
@@ -4194,14 +4296,15 @@ impl Session {
                             lo_game::pet::hp_now(&p) as i64,
                             lo_game::pet::hp_max_now(items, &mut p, now),
                             lo_game::pet::shield_now(&p) as i64,
-                            lo_game::pet::fuel(&p) as i64,
+                            fuel_now as i64,
                             lasers
                         );
-                        (activation, status, logline)
+                        (activation, status, heat, logline, fuel_now)
                     };
                     let msgs = vec![
                         activation,
                         status,
+                        heat,
                         (
                             "LegacyModule".to_string(),
                             json!({"message": "0|A|STM|msg_pet_activated"}),
@@ -4210,6 +4313,10 @@ impl Session {
                     self.write(self.game.encode_msgs(msgs))?;
                     self.pet_active
                         .store(true, std::sync::atomic::Ordering::SeqCst);
+                    self.pet_fuel_sent = fuel_now as i64;
+                    self.pet_fuel_clock = 0.0;
+                    self.pet_next_fuel_msg = 0.0;
+                    self.pet_tick_at = now;
                     self.game.log(&logline);
                 } else if kind == 1 || kind == 2 {
                     if !active {

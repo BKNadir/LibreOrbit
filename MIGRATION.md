@@ -356,6 +356,19 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   réseau verts en série ; fmt/clippy/workspace/release verts. **Reste** : gears et raccourcis
   (`PetGearActivationRequest`), carburant et HEAT en vol, collecte, combat, réparation/relance, XP/niveaux.
 
+- [x] **26. P.E.T. — carburant en vol et HEAT au lancement** — `lo-game::pet` expose `fuel_msg`,
+  `fuel_per_min` (taux du niveau × protocole AI-FU × `1 + 0,05 × niveau HEAT` × multiplicateur `pet_fuel` du
+  panneau ; les multiplicateurs des gears viendront avec eux) et `heat_msg_for` (état HEATING/STABLE quand le
+  P.E.T. est en l'air). La session consomme le carburant sur son tick de 100 ms (`pet.fuel_clock`), écrit le
+  profil, envoie la jauge au plus toutes les 10 s, l'avertissement à 10 % (`msg_pet_running_out_of_fuel`) et, à
+  sec, `PetFuelUpdateCommand`, `PetOutOfFuelCommand`, l'initialisation puis l'arrêt complet
+  (`PetDeactivationCommand`, `ShipRemoveCommand`, `msg_pet_out_of_fuel`). Le lancement envoie aussi
+  `PetHeatUpdateCommand` avec l'état actif et initialise la jauge de carburant. Test `lo-game` (messages
+  d'espace : valeurs, `petMaxFuel` entier, taux de carburant du niveau 0) ; `pet_diff` **675 requêtes, 4 375
+  valeurs, 0 différence** ; `game_diff login/ready` **380/380, 0 différence** ; scénarios réseau verts en série ;
+  fmt/clippy/workspace/release verts. **Reste** : gears et raccourcis, collecte, combat, réparation/relance,
+  XP/niveaux, hangar.
+
 ## Vérification contre le client DarkOrbit 1.1.119 (2026-11-29)
 
 Source : vault Obsidian, notes « Données du client … » (client extrait ; `maps-config.xml` et `spacemap-config.xml` de
