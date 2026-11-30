@@ -93,6 +93,8 @@ STEPS = [
     ("GET", "/api/worlds", None),
     ("POST", "/api/world/discard_draft", {}),
     ("POST", "/api/world/undo", {"world": "standard", "section": "maps"}),
+    ("POST", "/api/world/code", {"world": "test_world"}),
+    ("POST", "/api/world/code", {"world": "standard"}),
     ("POST", "/api/world/delete", {"id": "test_world"}),
     ("GET", "/api/worlds", None),
     ("GET", "/api/world/section?section=maps", None),
@@ -226,6 +228,13 @@ def normalize(path, r):
             r["decoded"] = "<undecodable: %s>" % e
     if path.endswith("import_check"):
         r.pop("code", None)
+    if path.endswith("world/code") and "code" in r:
+        try:
+            rest = r.pop("code").split(":", 1)[1]
+            r["decoded"] = json.loads(zlib.decompress(base64.urlsafe_b64decode(rest + "=" * (-len(rest) % 4))))
+            r["decoded"]["date"] = "<time>"
+        except Exception as e:
+            r["decoded"] = "<undecodable: %s>" % e
     return r
 
 

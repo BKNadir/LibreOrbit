@@ -1,6 +1,7 @@
 //! `panel.py`'s `/api/worlds` and `/api/world`: the World Editor's store (`worlds.py`) — the standard world (with the
 //! draft's patches) and the custom worlds in `save/worlds/`. The editor's writes and sections come next.
 
+use base64::Engine;
 use lo_core::Layout;
 use serde_json::{Map, Value, json};
 
@@ -260,6 +261,13 @@ fn now_text() -> String {
 fn read_world(layout: &Layout, did: &str) -> Result<Map<String, Value>, String> {
     if did == STANDARD {
         let mut d = read_file(&folder(layout).join("_draft.json")).unwrap_or_default();
+        d.entry("name".to_string())
+            .or_insert_with(|| json!("Standard world"));
+        d.entry("description".to_string()).or_insert_with(|| {
+            json!("The game's own content. It can't be edited: save your changes as a new world.")
+        });
+        d.entry("cover".to_string())
+            .or_insert_with(|| json!("standard"));
         d.insert("id".into(), json!(STANDARD));
         return Ok(d);
     }
@@ -500,6 +508,66 @@ pub fn copy_world(layout: &Layout, body: &Value) -> Result<Value, String> {
 pub fn discard_draft(layout: &Layout) -> Value {
     let _ = std::fs::remove_file(folder(layout).join("_draft.json"));
     worlds(layout)
+}
+
+/// `data_signature`: the first 12 hex digits of each standard file's SHA-1 (the real files only, not "shop").
+fn data_signature(layout: &Layout, patches: &Map<String, Value>) -> Value {
+    use sha1::{Digest, Sha1};
+    let mut out = Map::new();
+    for f in patches.keys() {
+        let p = layout.data.join(f);
+        if !p.is_file() {
+            continue;
+        }
+        if let Ok(bytes) = std::fs::read(&p) {
+            let mut h = Sha1::new();
+            h.update(&bytes);
+            let hex: String = h.finalize().iter().map(|b| format!("{b:02x}")).collect();
+            out.insert(f.clone(), json!(&hex[..12]));
+        }
+    }
+    Value::Object(out)
+}
+
+/// `export`: the world to share (name, description, cover, the data it was prepared with, section counts, patches).
+fn world_export(layout: &Layout, did: &str) -> Result<Value, String> {
+    let d = read_world(layout, did)?;
+    let p = patches(layout, did);
+    Ok(json!({
+        "openorbit_world": 1,
+        "name": d.get("name").cloned().unwrap_or(Value::Null),
+        "description": d.get("description").cloned().unwrap_or_else(|| json!("")),
+        "cover": d.get("cover").cloned().unwrap_or_else(|| json!("nebula")),
+        "date": now_text(),
+        "data": data_signature(layout, &p),
+        "sections": counts(&p),
+        "patches": Value::Object(p),
+    }))
+}
+
+/// `/api/world/code`: the share code (`OODUNYA1:` + base64url(zlib(export))).
+pub fn code(layout: &Layout, body: &Value) -> Result<Value, String> {
+    let did = body
+        .get("world")
+        .and_then(Value::as_str)
+        .filter(|w| !w.is_empty())
+        .unwrap_or(STANDARD);
+    if did != STANDARD && !(valid(did) && folder(layout).join(format!("{did}.json")).is_file()) {
+        return Err("World not found.".into());
+    }
+    let export = world_export(layout, did)?;
+    let raw = serde_json::to_string(&export).unwrap_or_default();
+    use flate2::Compression;
+    use flate2::write::ZlibEncoder;
+    use std::io::Write;
+    let mut enc = ZlibEncoder::new(Vec::new(), Compression::best());
+    let _ = enc.write_all(raw.as_bytes());
+    let z = enc.finish().unwrap_or_default();
+    let code = format!(
+        "OODUNYA1:{}",
+        base64::engine::general_purpose::URL_SAFE.encode(z)
+    );
+    Ok(json!({"code": code}))
 }
 
 /// `/api/world/undo`: revert one change or a whole section.

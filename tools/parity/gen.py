@@ -641,7 +641,7 @@ def main():
     a('## 4. Panneau — API HTTP (`server/panel/panel.py`)')
     a('')
     a(f"{len(panel_endpoints())} points d'accès. Le panneau Rust (`lo-panel`) sert le front local, `/api/ping` et les")
-    a("réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, `/api/calendar`, `/api/events`, `/api/status`, `/api/backups*`, `/api/ports`, `/api/worlds*` (dont sections `maps`/`alien_spawns`/`auction`/`boxes`/`economy`/`events`/`quests`, quête, carte et écritures de l'éditeur), comparés par `tools/panel_diff` : 80 étapes,")
+    a("réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, `/api/calendar`, `/api/events`, `/api/status`, `/api/backups*`, `/api/ports`, `/api/worlds*` (dont sections `maps`/`alien_spawns`/`auction`/`boxes`/`economy`/`events`/`quests`, quête, carte, écritures et code de partage de l'éditeur), comparés par `tools/panel_diff` : 82 étapes,")
     a("0 différence) ; le reste")
     a("répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans")
     a("`frontend/openorbit/` (versionné).")
@@ -673,6 +673,7 @@ def main():
         '/api/world/delete': "monde vers `save/worlds/_trash/`, les sauvegardes qui l'utilisaient repassent au standard ; `tools/panel_diff`",
         '/api/world/copy': "copie d'un monde (ou nouveau monde vide pour le standard), statut calculé avant la création comme le fork ; `tools/panel_diff`",
         '/api/world/discard_draft': "suppression du brouillon du monde standard ; `tools/panel_diff`",
+        '/api/world/code': "code de partage `OODUNYA1:` + base64url(zlib(export)) : nom, description, couverture, date, empreintes SHA-1 des données, comptes par section et patches (comparé décodé) ; `tools/panel_diff` (82 étapes, 0 différence)",
         '/api/world/undo': "annulation d'un changement (fichier + route) ou d'une section entière, élagage des apparitions ; `tools/panel_diff`",
         '/api/world/map': "canevas d'une carte de l'éditeur : taille, aliens (nom, icône, agressivité), boîtes, portails (positions du monde, déplacés), station, structure, zones sûres, tanières, obstacles, layout, valeurs standard et changements, minerais ; `tools/panel_diff` (59 étapes, 0 différence, cartes 1 et 16)",
         '/api/world/items': "liste de choix d'objets : objets du client (`client_items.json`) et monnaies, triés ; `tools/panel_diff` (51 étapes, 0 différence)",

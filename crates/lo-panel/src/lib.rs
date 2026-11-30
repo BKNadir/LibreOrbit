@@ -236,6 +236,7 @@ impl Panel {
                     "/api/world/copy" => worlds_api::copy_world(&layout, &b),
                     "/api/world/discard_draft" => Ok(worlds_api::discard_draft(&layout)),
                     "/api/world/undo" => worlds_api::undo(&layout, &b),
+                    "/api/world/code" => worlds_api::code(&layout, &b),
                     "/api/backups/buy" => saves_api::buy(&layout, &b),
                     "/api/backups/restore" => saves_api::restore(&layout, &b),
                     "/api/backups/delete" => saves_api::delete_backup(&layout, &b),
