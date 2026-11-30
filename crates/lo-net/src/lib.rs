@@ -948,6 +948,8 @@ struct Session {
     /// G-CSR2's repair window and cooldown (`pet.csr_end`/`pet.csr_ready`).
     pet_csr_end: f64,
     pet_csr_ready: f64,
+    /// G-REP's button state last sent (`pet.rep_state`): on while the P.E.T. is hurt.
+    pet_rep_state: Option<bool>,
     /// The P.E.T.'s target while its laser salvo plays (`pet.shooting`).
     pet_shooting: Option<i64>,
     /// The session's Infiltration round and scores (`infiltration.py`).
@@ -1085,6 +1087,7 @@ impl Session {
             pet_next_locate: 0.0,
             pet_csr_end: 0.0,
             pet_csr_ready: 0.0,
+            pet_rep_state: None,
             pet_shooting: None,
             infiltration,
             jump: None,
@@ -1684,6 +1687,19 @@ impl Session {
                     p.d["pet"]["hp"] = json!(hp as i64);
                     p.mark_dirty();
                     out.push(lo_game::pet::hp_msg(items, &mut p, now));
+                }
+                // G-REP's button: on while the P.E.T. is hurt (`pet.each_second`)
+                if lo_game::pet::installed_gears(items, &mut p).contains_key(&9) {
+                    let hurt = lo_game::pet::hp_now(&p)
+                        < lo_game::pet::hp_max_now(items, &mut p, now) as f64;
+                    if self.pet_rep_state != Some(hurt) {
+                        self.pet_rep_state = Some(hurt);
+                        out.push((
+                            "PetGearActivationChangeCommand".to_string(),
+                            json!({"gearType": {"_": "PetGearTypeModule", "typeValue": 9},
+                                   "active": hurt}),
+                        ));
+                    }
                 }
                 let shield = lo_game::pet::shield_now(&p);
                 let max_shield = lo_game::pet::shield_max_now(items, &mut p, now);

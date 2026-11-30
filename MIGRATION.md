@@ -558,6 +558,12 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   fmt/clippy/workspace/release verts. **Reste** : Kamikaze, HP Link, balises, Heat Release, Trade Pod, dégâts au
   P.E.T., hangar.
 
+- [x] **47. P.E.T. — bouton du G-REP** — chaque seconde, si le gear 9 est installé, `PetGearActivationChangeCommand`
+  (`gearType` 9) part quand l'état change : actif tant que le P.E.T. est blessé, inactif une fois plein
+  (`pet.each_second`). `pet_diff` **675 requêtes, 4 375 valeurs, 0 différence** ; `game_diff login/ready`
+  **382/382, 0 différence** ; scénarios réseau verts en série ; fmt/clippy/workspace/release verts. **Reste** :
+  Kamikaze, HP Link, balises, Heat Release, Trade Pod, dégâts au P.E.T., hangar.
+
 ## Vérification contre le client DarkOrbit 1.1.119 (2026-11-29)
 
 Source : vault Obsidian, notes « Données du client … » (client extrait ; `maps-config.xml` et `spacemap-config.xml` de
