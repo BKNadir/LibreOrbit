@@ -356,6 +356,31 @@ impl Profile {
         out
     }
 
+    /// Where each item is fitted (`item_places`): item id -> (ship id, the configs it sits in).
+    pub fn item_places(
+        &self,
+    ) -> std::collections::HashMap<i64, (String, std::collections::BTreeSet<String>)> {
+        let mut out: std::collections::HashMap<i64, (String, std::collections::BTreeSet<String>)> =
+            std::collections::HashMap::new();
+        for (sid, s) in self.d["ships"].as_object().into_iter().flatten() {
+            let mut cids: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+            for k in ["configs", "drone_config", "drone_design", "pet_config"] {
+                if let Some(m) = s.get(k).and_then(Value::as_object) {
+                    cids.extend(m.keys().cloned());
+                }
+            }
+            for cid in cids {
+                for i in self.ship_items(Some(sid), Some(&cid)) {
+                    out.entry(i)
+                        .or_insert_with(|| (sid.clone(), std::collections::BTreeSet::new()))
+                        .1
+                        .insert(cid.clone());
+                }
+            }
+        }
+        out
+    }
+
     /// Item ids fitted in any config of any ship (`equipped_ids`).
     pub fn equipped_ids(&self) -> HashSet<i64> {
         self.hangar_map().keys().copied().collect()
@@ -541,5 +566,35 @@ impl Profile {
             .filter(|d| !d.is_empty())
             .map(str::to_string)
             .unwrap_or_else(|| s["lootId"].as_str().unwrap_or("").to_string())
+    }
+}
+
+#[cfg(test)]
+mod place_tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn ship_items_and_item_places() {
+        let d = json!({"ships": {"1": {
+            "lootId": "ship_liberator", "active_config": "1",
+            "configs": {"1": {"laser": [10, 11]}, "2": {"laser": [10]}},
+            "drone_config": {"1": {"9": [12]}},
+            "drone_design": {"2": {"9": {"design": 13}}},
+            "pet_config": {"1": {"gears": [14]}}
+        }}});
+        let p = Profile::from_value("x.json", d);
+        assert_eq!(p.ship_items(Some("1"), Some("1")), vec![10, 11, 12, 14]);
+        assert_eq!(p.ship_items(Some("1"), Some("2")), vec![10, 13]);
+        let places = p.item_places();
+        assert_eq!(places[&10].0, "1");
+        assert_eq!(
+            places[&10].1.iter().cloned().collect::<Vec<_>>(),
+            vec!["1", "2"]
+        );
+        assert_eq!(places[&11].1.iter().cloned().collect::<Vec<_>>(), vec!["1"]);
+        assert_eq!(places[&12].1.iter().cloned().collect::<Vec<_>>(), vec!["1"]);
+        assert_eq!(places[&13].1.iter().cloned().collect::<Vec<_>>(), vec!["2"]);
+        assert_eq!(places[&14].1.iter().cloned().collect::<Vec<_>>(), vec!["1"]);
     }
 }
