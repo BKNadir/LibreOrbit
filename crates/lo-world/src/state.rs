@@ -162,6 +162,8 @@ pub struct MapState {
     pub(crate) capsule_types: Vec<String>,
     /// `items.json`'s `rockets` (Hexor's special rockets: uid, damage, effect).
     pub(crate) rockets: Value,
+    /// The P.E.T.s in space, by owner ship.
+    pub(crate) pets: HashMap<EntityId, PetEntity>,
     /// `combat_items.launcher_ammo`'s ECO-10 type (the launcher salvo's `rocketType`).
     pub(crate) launcher_type: i64,
 }
@@ -206,6 +208,7 @@ impl MapState {
             capsule_types: Vec::new(),
             rockets: Value::Null,
             launcher_type: 1,
+            pets: HashMap::new(),
         }
     }
 
@@ -298,6 +301,7 @@ impl MapState {
             return;
         };
         self.ships.remove(&id);
+        self.pets.remove(&id);
         self.visible.retain(|(a, b)| *a != id && *b != id);
         let packet = OutPacket {
             class: "ShipRemoveCommand",
@@ -698,6 +702,8 @@ impl MapState {
             return (false, hp, shield);
         }
         ship.alive = false;
+        // the P.E.T. stops with its owner (`pet.hero_died`)
+        self.pets.remove(&id);
         let _ = ship.out.send(SessionMsg::Damaged { hp, shield });
         let (killer, killer_name) = killer
             .map(|(id, name)| (Some(id), name))
@@ -720,6 +726,91 @@ impl MapState {
         };
         self.events.push(GameEvent::Died { player, by });
         (true, hp, shield)
+    }
+
+    /// A P.E.T. launches `follow` away from its ship, at a random angle (`pet.launch`); it replaces this
+    /// owner's previous one. Returns the spot it appears at.
+    pub fn pet_activate(
+        &mut self,
+        player: PlayerId,
+        id: i64,
+        speed: f64,
+        follow: f64,
+        now: f64,
+    ) -> Option<(f64, f64)> {
+        let owner = self.by_player.get(&player).copied()?;
+        let hero = self.ships.get(&owner)?.pos(now);
+        let a = self.rng.uniform(0.0, std::f64::consts::TAU);
+        let (x, y) = (hero.x + a.cos() * follow, hero.y + a.sin() * follow);
+        self.pets.insert(
+            owner,
+            PetEntity {
+                id,
+                owner,
+                mover: Mover::new(x, y),
+                speed,
+                follow,
+                next_follow: now,
+            },
+        );
+        Some((x, y))
+    }
+
+    /// The P.E.T. stops (`pet.deactivate`).
+    pub fn pet_deactivate(&mut self, player: PlayerId) {
+        if let Some(owner) = self.by_player.get(&player).copied() {
+            self.pets.remove(&owner);
+        }
+    }
+
+    /// The P.E.T.s follow their ships (`pet.follow`): behind the ship while it moves, at `follow` from where
+    /// it will stand when it is still.
+    fn pet_step(&mut self, now: f64) {
+        let ships: HashMap<EntityId, Mover> = self
+            .ships
+            .values()
+            .map(|s| (s.id, s.mover.clone()))
+            .collect();
+        let mut moves: Vec<(EntityId, i64, f64, f64, i64)> = Vec::new();
+        for pet in self.pets.values_mut() {
+            if now < pet.next_follow {
+                continue;
+            }
+            let Some(h) = ships.get(&pet.owner) else {
+                continue;
+            };
+            let (px, py) = pet.mover.pos(now);
+            let (tx, ty, speed) = if h.t1 > now {
+                let (hx, hy) = h.pos(now + 1.0);
+                let (dx, dy) = (h.x1 - h.x0, h.y1 - h.y0);
+                let n = dx.hypot(dy).max(1e-9);
+                let (tx, ty) = (hx - dx / n * pet.follow, hy - dy / n * pet.follow);
+                let speed = ((tx - px).hypot(ty - py) / 1.0).min(pet.speed * 1.5);
+                (tx, ty, speed)
+            } else {
+                let a = (py - h.y1).atan2(px - h.x1);
+                let (tx, ty) = (h.x1 + a.cos() * pet.follow, h.y1 + a.sin() * pet.follow);
+                if (tx - pet.mover.x1).hypot(ty - pet.mover.y1) < 80.0
+                    && (tx - px).hypot(ty - py) < 400.0
+                {
+                    pet.next_follow = now + 0.5;
+                    continue;
+                }
+                let far = (px - h.x1).hypot(py - h.y1) > 700.0;
+                (tx, ty, pet.speed * if far { 1.5 } else { 1.0 })
+            };
+            let ms = pet.mover.go(tx, ty, speed.max(1.0), now, Some((px, py)));
+            pet.next_follow = now + 0.5;
+            moves.push((pet.owner, pet.id, tx, ty, ms));
+        }
+        for (owner, id, x, y, ms) in moves {
+            if let Some(ship) = self.ships.get(&owner) {
+                let _ = ship.out.send(SessionMsg::Packets(vec![OutPacket {
+                    class: "MoveCommand",
+                    data: json!({"userId": id, "x": x as i64, "y": y as i64, "timeToTarget": ms}),
+                }]));
+            }
+        }
     }
 
     /// Puts a destroyed ship back at `pos` with the death screen's values (`world.kill_screen_repair`).
@@ -1040,6 +1131,8 @@ impl MapState {
             .map(|s| (s.player, s.id, s.pos(now)))
             .collect();
         let ship_pos: Vec<(PlayerId, Pos)> = ships.iter().map(|(p, _, pos)| (*p, *pos)).collect();
+        // The P.E.T.s follow their ships (`pet.follow`).
+        self.pet_step(now);
         // The on-the-spot repair's protection ends when its time runs out (`world.end_invuln`).
         let expired_protection: Vec<PlayerId> = self
             .ships
@@ -2467,6 +2560,18 @@ fn salvo_time(dist: f64, count: i64) -> f64 {
         }
 }
 
+/// A P.E.T. in space (`pet.py`): its own entity, following its owner's ship.
+#[derive(Debug, Clone)]
+pub struct PetEntity {
+    pub id: i64,
+    pub owner: EntityId,
+    pub mover: Mover,
+    pub speed: f64,
+    /// `PET['follow_distance']`.
+    pub follow: f64,
+    pub next_follow: f64,
+}
+
 /// A portal from this map to another one.
 #[derive(Clone, Debug)]
 pub struct Portal {
@@ -2527,6 +2632,55 @@ mod tests {
             .move_ship(PlayerId(7), Pos::new(100.0, 0.0), None, 0.0)
             .unwrap();
         assert_eq!(ms, 1000);
+    }
+
+    #[test]
+    fn a_pet_follows_its_ship() {
+        let mut s = MapState::new(1);
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        s.join(
+            ShipSnapshot {
+                player: PlayerId(7),
+                name: "p".into(),
+                map: 1,
+                pos: Pos::new(1000.0, 1000.0),
+                speed: 300.0,
+                hp: 100,
+                shield: 0,
+                faction: 0,
+            },
+            tx,
+        );
+        let pos = s
+            .pet_activate(PlayerId(7), 7001, 300.0, 150.0, 1.0)
+            .expect("the pet's spot");
+        assert!((pos.0 - 1000.0).hypot(pos.1 - 1000.0) - 150.0 < 1.0);
+        // The ship moves; the P.E.T. follows behind it.
+        s.move_ship(PlayerId(7), Pos::new(2000.0, 1000.0), None, 1.0);
+        s.step(1.2);
+        let mut move_msgs = Vec::new();
+        while let Ok(msg) = rx.try_recv() {
+            if let SessionMsg::Packets(ps) = msg {
+                for p in ps {
+                    if p.class == "MoveCommand" && p.data["userId"] == json!(7001) {
+                        move_msgs.push(p.data.clone());
+                    }
+                }
+            }
+        }
+        assert!(!move_msgs.is_empty(), "the P.E.T. did not move");
+        let x = move_msgs[0]["x"].as_i64().unwrap_or(0);
+        assert!(x < 2000, "it should stay behind the ship: {move_msgs:?}");
+        // A second launch replaces it; a deactivation removes it.
+        s.pet_deactivate(PlayerId(7));
+        s.step(1.8);
+        let mut still_moving = false;
+        while let Ok(msg) = rx.try_recv() {
+            if let SessionMsg::Packets(ps) = msg {
+                still_moving |= ps.iter().any(|p| p.class == "MoveCommand");
+            }
+        }
+        assert!(!still_moving);
     }
 
     #[test]

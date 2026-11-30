@@ -498,8 +498,8 @@ fn next_xp(items: &ItemData, p: &Profile) -> Value {
     }
 }
 
-/// `proto('hp')`: the AI-HP protocol's bonus (N.O.V.A. modifiers not ported).
-fn proto_hp(items: &ItemData, p: &mut Profile) -> f64 {
+/// `proto(key)`: the AI protocols' bonus (AI-HP, AI-SH; N.O.V.A. modifiers not ported).
+fn proto(items: &ItemData, p: &mut Profile, key: &str) -> f64 {
     let ids = config_ids(p, "protocols");
     let protocols = pet(items)["protocols"].clone();
     let mut sum = 0.0;
@@ -516,10 +516,14 @@ fn proto_hp(items: &ItemData, p: &mut Profile) -> f64 {
             (loot.to_string(), lv)
         };
         if let Some(info) = protocols.get(loot.as_str()) {
-            sum += at_level_value(info, "hp", lv);
+            sum += at_level_value(info, key, lv);
         }
     }
     sum
+}
+
+fn proto_hp(items: &ItemData, p: &mut Profile) -> f64 {
+    proto(items, p, "hp")
 }
 
 fn per_heat(items: &ItemData, p: &Profile) -> f64 {
@@ -590,6 +594,210 @@ pub fn heat_lv(items: &ItemData, p: &mut Profile, now: f64) -> i64 {
         .cloned()
         .unwrap_or_default();
     heat_level(&rows, points) as i64
+}
+
+// ---------------------------------------------------------------- in space (`pet.py`: launch, stop, follow)
+
+/// The profile's P.E.T. record (`self.d`).
+fn record(p: &Profile) -> &Value {
+    &p.d["pet"]
+}
+
+/// `pid`: the P.E.T.'s entity id in space (7001; the per-player id is for friend servers only).
+pub fn uid(p: &Profile) -> i64 {
+    record(p)["uid"].as_i64().unwrap_or(7001)
+}
+
+pub fn name(p: &Profile) -> String {
+    record(p)["name"].as_str().unwrap_or("P.E.T.").to_string()
+}
+
+pub fn level(p: &Profile) -> i64 {
+    num(&record(p)["level"]).unwrap_or(0.0) as i64
+}
+
+pub fn fuel(p: &Profile) -> f64 {
+    num(&record(p)["fuel"]).unwrap_or(0.0)
+}
+
+pub fn destroyed(p: &Profile) -> bool {
+    truthy(&record(p)["destroyed"])
+}
+
+pub fn max_fuel(items: &ItemData) -> f64 {
+    pet(items)["max_fuel"].as_f64().unwrap_or(0.0)
+}
+
+/// `speed()`: the P.E.T. follows at the ship's speed.
+pub fn speed(p: &Profile) -> f64 {
+    p.d["ship"]["speed"].as_f64().unwrap_or(300.0)
+}
+
+pub fn follow_distance(items: &ItemData) -> f64 {
+    pet(items)["follow_distance"].as_f64().unwrap_or(150.0)
+}
+
+pub fn hp_now(p: &Profile) -> f64 {
+    num(&record(p)["hp"]).unwrap_or(0.0)
+}
+
+pub fn shield_now(p: &Profile) -> f64 {
+    num(&record(p)["shield"]).unwrap_or(0.0)
+}
+
+/// `hp_max()`: the base HP, its G-HP1 upgrades, the AI-HP protocol and HEAT's bonus.
+pub fn hp_max_now(items: &ItemData, p: &mut Profile, now: f64) -> i64 {
+    hp_max(items, p, now)
+}
+
+/// `shield_max()`: the generators' shield (HEAT's PX01 bonus and their upgrade levels), with the level's
+/// shield share and the AI-SH protocol.
+pub fn shield_max_now(items: &ItemData, p: &mut Profile, now: f64) -> i64 {
+    let heat = heat_lv(items, p, now);
+    let row = level_row(items, level(p));
+    let ids = config_ids(p, "generators");
+    let table = &items.e["shield_generators"];
+    let px = pet(items)["heat"]["px01"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    let mut total = 0.0;
+    for iid in ids {
+        let Some(loot) = p.d["items"]
+            .get(iid.to_string())
+            .and_then(Value::as_str)
+            .map(str::to_string)
+        else {
+            continue;
+        };
+        let Some(g) = table.get(&loot) else {
+            continue;
+        };
+        let base = g["shield"].as_f64().unwrap_or(0.0);
+        let bonus = if heat >= 1 && loot.ends_with("-px01") {
+            px.get((heat - 1) as usize).and_then(num).unwrap_or(0.0)
+        } else {
+            0.0
+        };
+        let ulv =
+            p.d.get("upgrade_level")
+                .and_then(|m| m.get(iid.to_string()))
+                .and_then(num)
+                .unwrap_or(0.0) as i64;
+        total += base
+            * (1.0 + bonus)
+            * crate::upgrades::factor(items, &loot, ulv, crate::upgrades::SHIELD);
+    }
+    let proto_shield = proto(items, p, "shield");
+    (total * (1.0 + row["shield"].as_f64().unwrap_or(0.0) + proto_shield)) as i64
+}
+
+/// `design()`: the equipped look.
+fn design(items: &ItemData, p: &mut Profile) -> Option<String> {
+    loadout_loots(items, p, "visual").into_iter().next()
+}
+
+/// `ship_type()`: the design's `game.xml` type, otherwise by level.
+pub fn ship_type(items: &ItemData, p: &mut Profile) -> i64 {
+    if let Some(d) = design(items, p)
+        && let Some(t) = pet(items)["designs"].get(&d).and_then(Value::as_i64)
+    {
+        return t;
+    }
+    let lv = level(p);
+    pet(items)["ship_type"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .rev()
+        .find(|r| {
+            r.get(0)
+                .and_then(Value::as_i64)
+                .is_some_and(|need| lv >= need)
+        })
+        .and_then(|r| r.get(1).and_then(Value::as_i64))
+        .unwrap_or(0)
+}
+
+/// `lasers()`: the fitted lasers and those in the HEAT slot (from its level on).
+pub fn lasers(items: &ItemData, p: &mut Profile, now: f64) -> Vec<String> {
+    let mut out = loadout_loots(items, p, "lasers");
+    let heat = heat_lv(items, p, now);
+    let slot_level = pet(items)["heat"]["slot_level"].as_i64().unwrap_or(4);
+    if heat >= slot_level {
+        let table = &items.e["lasers"];
+        for loot in loadout_loots(items, p, "heat") {
+            if loot.starts_with("equipment_weapon_laser_") && table.get(&loot).is_some() {
+                out.push(loot);
+            }
+        }
+    }
+    out.retain(|l| items.e["lasers"].get(l).is_some());
+    out
+}
+
+pub fn next_xp_now(items: &ItemData, p: &Profile) -> Value {
+    next_xp(items, p)
+}
+
+/// `init_msg`: the P.E.T. window's buttons.
+pub fn init_msg(p: &Profile) -> Msg {
+    let own = owned(p);
+    (
+        "PetInitializationCommand".to_string(),
+        json!({"hasPet": own, "hasFuel": own && fuel(p) > 0.0, "petIsAlive": own && !destroyed(p)}),
+    )
+}
+
+/// `status_msg`: the P.E.T. window's values.
+pub fn status_msg(items: &ItemData, p: &mut Profile, now: f64) -> Msg {
+    let pid = uid(p);
+    let level = level(p);
+    let max_hp = hp_max(items, p, now);
+    let max_shield = shield_max_now(items, p, now);
+    let next = next_xp(items, p);
+    let (hp, shield, fuel_now, name, ep) = (
+        hp_now(p),
+        shield_now(p),
+        fuel(p),
+        name(p),
+        num(&record(p)["ep"]).unwrap_or(0.0),
+    );
+    (
+        "PetStatusCommand".to_string(),
+        json!({
+            "petId": pid, "petLevel": level, "petExperiencePoints": ep,
+            "petExperiencePointsUntilNextLevel": next,
+            "petHitPoints": hp as i64, "petHitPointsMax": max_hp,
+            "petShieldEnergyNow": shield as i64, "petShieldEnergyMax": max_shield,
+            "petCurrentFuel": fuel_now as i64, "petMaxFuel": max_fuel(items),
+            "petSpeed": speed(p), "petName": name, "petLootId": "",
+        }),
+    )
+}
+
+/// `activation_msg`: the P.E.T. unit in space (`PetHeroActivationCommand`).
+pub fn activation_msg(items: &ItemData, p: &mut Profile, x: f64, y: f64) -> Msg {
+    let owner = p.user_id().unwrap_or(0).max(0);
+    let (pid, lvl, nm, faction, stype) = (
+        uid(p),
+        level(p),
+        name(p),
+        p.d["pilot"]
+            .get("factionId")
+            .and_then(Value::as_i64)
+            .unwrap_or(1),
+        ship_type(items, p),
+    );
+    (
+        "PetHeroActivationCommand".to_string(),
+        json!({
+            "ownerId": owner, "petId": pid, "shipType": stype, "expansionStage": 1,
+            "petName": nm, "factionId": faction, "clanId": 0, "petLevel": lvl,
+            "clanTag": "", "x": x as i64, "y": y as i64, "petSpeed": speed(p),
+            "minimapStrategyModule": {"_": "MinimapStrategyModule", "minimapStrategy": 0},
+        }),
+    )
 }
 
 pub fn view(items: &ItemData, settings: &Settings, p: &mut Profile, now: f64) -> Value {

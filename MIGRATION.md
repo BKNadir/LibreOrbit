@@ -341,6 +341,21 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   se lève au premier tir (`end_invuln(force=True)`, journal `attack protection ended`). **Reste** : le
   rechargement complet du client après renaissance (`reload_msgs`), PvP, `XCP`.
 
+- [x] **25. P.E.T. — lancement, arrêt et suivi en espace** — `lo-game::pet` expose les valeurs dérivées du profil
+  (`uid`, `level`, `name`, `fuel`, `hp`/`shield` courants, `hp_max` avec les G-HP1 et l'AI-HP, `shield_max` avec
+  les générateurs, leurs niveaux et le bonus PX01, `ship_type` par design ou niveau, `next_xp`, `lasers`) et les
+  messages `PetInitializationCommand`, `PetStatusCommand`, `PetHeroActivationCommand`. `PetRequest`
+  LAUNCH/DEACTIVATE/TOGGLE : lancement (P.E.T. passif, position à `follow_distance` du vaisseau décidée par la
+  carte et renvoyée à la session, `0|A|STM|msg_pet_activated`), refus si détruit (`msg_pet_is_dead` + bouton de
+  réparation) ou sans carburant (`msg_pet_no_fuel_to_launch`), arrêt
+  (`PetDeactivationCommand`, `ShipRemoveCommand`, initialisation, `msg_pet_deactivated`) et arrêt automatique à la
+  mort du vaisseau. `lo-world` porte l'entité P.E.T. (`MapCmd::PetActivate`/`PetDeactivate`) qui suit son
+  vaisseau (`pet.follow` : derrière lui en mouvement, à `follow_distance` à l'arrêt, `MoveCommand` du P.E.T.) et
+  disparaît avec lui au départ ou à la mort. Test `lo-world` (suivi derrière le vaisseau, arrêt) ; `pet_diff`
+  **675 requêtes, 4 375 valeurs, 0 différence** ; `game_diff login/ready` **380/380, 0 différence** ; scénarios
+  réseau verts en série ; fmt/clippy/workspace/release verts. **Reste** : gears et raccourcis
+  (`PetGearActivationRequest`), carburant et HEAT en vol, collecte, combat, réparation/relance, XP/niveaux.
+
 ## Vérification contre le client DarkOrbit 1.1.119 (2026-11-29)
 
 Source : vault Obsidian, notes « Données du client … » (client extrait ; `maps-config.xml` et `spacemap-config.xml` de

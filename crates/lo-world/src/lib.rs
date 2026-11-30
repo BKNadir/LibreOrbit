@@ -166,6 +166,18 @@ pub async fn run_map(map_id: MapId, clock: Clock, mut rx: mpsc::Receiver<MapCmd>
                     box_sight,
                     box_drop,
                 }) => state.configure(sight, harvest, box_sight, box_drop),
+                Some(MapCmd::PetActivate {
+                    player,
+                    id,
+                    speed,
+                    follow,
+                    reply,
+                }) => {
+                    if let Some(pos) = state.pet_activate(player, id, speed, follow, clock.now()) {
+                        let _ = reply.send(pos);
+                    }
+                }
+                Some(MapCmd::PetDeactivate { player }) => state.pet_deactivate(player),
                 Some(MapCmd::Respawn {
                     player,
                     pos,

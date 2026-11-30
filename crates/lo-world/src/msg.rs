@@ -226,6 +226,18 @@ pub enum MapCmd {
     Repair {
         player: PlayerId,
     },
+    /// A P.E.T. in space (`pet.py`): it follows its owner's ship from `(x, y)`.
+    PetActivate {
+        player: PlayerId,
+        id: i64,
+        speed: f64,
+        follow: f64,
+        /// The spot the P.E.T. appears at (next to the ship), answered to the session.
+        reply: tokio::sync::oneshot::Sender<(f64, f64)>,
+    },
+    PetDeactivate {
+        player: PlayerId,
+    },
     /// The death screen's repair: put the ship back alive at `pos` with these values (the session wrote the
     /// profile); `protection_sec` is the in-place repair's attack protection.
     Respawn {

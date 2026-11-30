@@ -895,6 +895,8 @@ struct Session {
     kill_screen: std::sync::Arc<std::sync::atomic::AtomicBool>,
     /// The death screen's context: where the ship died, the map's portals and the offered (kind, price) pairs.
     death: Arc<Mutex<Option<DeathCtx>>>,
+    /// The P.E.T. is in space (`pet.active`).
+    pet_active: Arc<std::sync::atomic::AtomicBool>,
     /// The session's Infiltration round and scores (`infiltration.py`).
     infiltration: Arc<Mutex<infiltration::Infiltration>>,
     /// The portal jump's countdown (`world.jump` -> `jump_done`).
@@ -1012,6 +1014,7 @@ impl Session {
             selected: Arc::new(Mutex::new(None)),
             kill_screen: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
             death: Arc::new(Mutex::new(None)),
+            pet_active: Arc::new(std::sync::atomic::AtomicBool::new(false)),
             infiltration,
             jump: None,
             deferred_stats: None,
@@ -4092,8 +4095,153 @@ impl Session {
                 // a Clan Battle Station asset: cbs.py is not ported, the fork answers nothing for other assets
                 Ok(())
             }
-            "PetRequest" | "PetGearActivationRequest" => {
-                // no P.E.T.: the fork returns without a word
+            "PetRequest" => {
+                // `pet.request`: launch, stop and the toggle; the gear shortcuts and the repair/fuel buttons come later.
+                let kind = d.msg.int("petRequestType").unwrap_or(-1);
+                let now = lo_core::pytime::now();
+                let (owned, dead, fuel, destroyed, uid) = {
+                    let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    (
+                        lo_game::pet::owned(&p),
+                        p.d["ship"]
+                            .get("hitPoints")
+                            .and_then(Value::as_i64)
+                            .unwrap_or(1)
+                            <= 0,
+                        lo_game::pet::fuel(&p),
+                        lo_game::pet::destroyed(&p),
+                        lo_game::pet::uid(&p),
+                    )
+                };
+                if !owned {
+                    return Ok(());
+                }
+                let active = self.pet_active.load(std::sync::atomic::Ordering::SeqCst);
+                if kind == 0 || (kind == 2 && !active) {
+                    if dead {
+                        return Ok(());
+                    }
+                    if destroyed {
+                        let (button, init) = {
+                            let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                            (
+                                lo_game::pet::repair_button(
+                                    &self.game.items,
+                                    &p,
+                                    &self.game.settings,
+                                ),
+                                lo_game::pet::init_msg(&p),
+                            )
+                        };
+                        let msgs = vec![
+                            button,
+                            (
+                                "LegacyModule".to_string(),
+                                json!({"message": "0|A|STM|msg_pet_is_dead"}),
+                            ),
+                            init,
+                        ];
+                        self.write(self.game.encode_msgs(msgs))?;
+                        return Ok(());
+                    }
+                    if fuel <= 0.0 {
+                        let init = {
+                            let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                            lo_game::pet::init_msg(&p)
+                        };
+                        let msgs = vec![
+                            (
+                                "LegacyModule".to_string(),
+                                json!({"message": "0|A|STM|msg_pet_no_fuel_to_launch"}),
+                            ),
+                            init,
+                        ];
+                        self.write(self.game.encode_msgs(msgs))?;
+                        return Ok(());
+                    }
+                    let Some(me) = self.map.as_ref().map(|l| l.player) else {
+                        return Ok(());
+                    };
+                    let follow = lo_game::pet::follow_distance(&self.game.items);
+                    let speed = {
+                        let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                        lo_game::pet::speed(&p)
+                    };
+                    let Some(pos) = self
+                        .map_ask(|reply| lo_world::MapCmd::PetActivate {
+                            player: me,
+                            id: uid,
+                            speed,
+                            follow,
+                            reply,
+                        })
+                        .await
+                    else {
+                        return Ok(());
+                    };
+                    let (activation, status, logline) = {
+                        let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                        // a freshly launched P.E.T. comes out passive (`pet.request`)
+                        p.d["pet"]["gear"] = json!(1);
+                        p.mark_dirty();
+                        let items = &self.game.items;
+                        let activation = lo_game::pet::activation_msg(items, &mut p, pos.0, pos.1);
+                        let status = lo_game::pet::status_msg(items, &mut p, now);
+                        let lasers = lo_game::pet::lasers(items, &mut p, now).len();
+                        let logline = format!(
+                            "   P.E.T. launched: level {}, HP {}/{}, shield {}, fuel {}, {} lasers, gear 1",
+                            lo_game::pet::level(&p),
+                            lo_game::pet::hp_now(&p) as i64,
+                            lo_game::pet::hp_max_now(items, &mut p, now),
+                            lo_game::pet::shield_now(&p) as i64,
+                            lo_game::pet::fuel(&p) as i64,
+                            lasers
+                        );
+                        (activation, status, logline)
+                    };
+                    let msgs = vec![
+                        activation,
+                        status,
+                        (
+                            "LegacyModule".to_string(),
+                            json!({"message": "0|A|STM|msg_pet_activated"}),
+                        ),
+                    ];
+                    self.write(self.game.encode_msgs(msgs))?;
+                    self.pet_active
+                        .store(true, std::sync::atomic::Ordering::SeqCst);
+                    self.game.log(&logline);
+                } else if kind == 1 || kind == 2 {
+                    if !active {
+                        return Ok(());
+                    }
+                    let (init, pid) = {
+                        let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                        (lo_game::pet::init_msg(&p), lo_game::pet::uid(&p))
+                    };
+                    let msgs = vec![
+                        ("PetDeactivationCommand".to_string(), json!({"petId": pid})),
+                        ("ShipRemoveCommand".to_string(), json!({"userId": pid})),
+                        init,
+                        (
+                            "LegacyModule".to_string(),
+                            json!({"message": "0|A|STM|msg_pet_deactivated"}),
+                        ),
+                    ];
+                    self.write(self.game.encode_msgs(msgs))?;
+                    if let Some(link) = &self.map {
+                        let _ = link.handle.try_send(lo_world::MapCmd::PetDeactivate {
+                            player: link.player,
+                        });
+                    }
+                    self.pet_active
+                        .store(false, std::sync::atomic::Ordering::SeqCst);
+                    self.game.log("   P.E.T. stopped (msg_pet_deactivated)");
+                }
+                Ok(())
+            }
+            "PetGearActivationRequest" => {
+                // the P.E.T.'s gears are not ported yet: the fork answers nothing for an unknown gear either
                 Ok(())
             }
             "QuestGiverApproachedRequest" => {
@@ -7418,6 +7566,7 @@ impl Session {
             let selected2 = self.selected.clone();
             let kill2 = self.kill_screen.clone();
             let death2 = self.death.clone();
+            let pet2 = self.pet_active.clone();
             let inf2 = self.infiltration.clone();
             let combat2 = self.combat_at.clone();
             let ready2 = self.map_ready.clone();
@@ -7705,6 +7854,22 @@ impl Session {
                                     "options": options.clone(),
                                 }),
                             ));
+                            // the P.E.T. stops with its ship (`pet.hero_died`: deactivate).
+                            if pet2.swap(false, std::sync::atomic::Ordering::SeqCst) {
+                                let (pid, init) = {
+                                    let p = game2.profile.lock().unwrap_or_else(|e| e.into_inner());
+                                    (lo_game::pet::uid(&p), lo_game::pet::init_msg(&p))
+                                };
+                                msgs.push((
+                                    "PetDeactivationCommand".to_string(),
+                                    json!({"petId": pid}),
+                                ));
+                                msgs.push((
+                                    "ShipRemoveCommand".to_string(),
+                                    json!({"userId": pid}),
+                                ));
+                                msgs.push(init);
+                            }
                             if tx2.send(game2.encode_msgs(msgs)).is_err() {
                                 break;
                             }
