@@ -110,6 +110,51 @@ impl Panel {
         }
     }
 
+    /// `open_folder` validates the folder and creates the saves/logs ones; the Rust panel has no native file
+    /// manager to open (the browser is the window), so it only answers.
+    fn open_folder(
+        &self,
+        layout: &lo_core::Layout,
+        logs: &Path,
+        body: &serde_json::Value,
+    ) -> Result<serde_json::Value, String> {
+        let what = body.get("what").and_then(|v| v.as_str()).unwrap_or("");
+        let slot = || -> Result<(), String> {
+            let id = body.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            if !crate::saves_api::slots(layout).iter().any(|s| s == id) {
+                return Err("Save not found.".into());
+            }
+            Ok(())
+        };
+        match what {
+            "record" => {
+                slot()?;
+                if let Some(id) = body.get("id").and_then(|v| v.as_str()) {
+                    let _ = std::fs::create_dir_all(layout.slot_dir(id));
+                }
+            }
+            "backup" => {
+                slot()?;
+                if let Some(id) = body.get("id").and_then(|v| v.as_str()) {
+                    let _ = std::fs::create_dir_all(layout.slot_dir(id).join("backups"));
+                }
+            }
+            "project" | "client" | "server" => {
+                if !layout.root.is_dir() {
+                    return Err("Folder doesn't exist.".into());
+                }
+            }
+            "saves" => {
+                let _ = std::fs::create_dir_all(layout.slots());
+            }
+            "logs" => {
+                let _ = std::fs::create_dir_all(logs);
+            }
+            _ => return Err("Unknown folder.".into()),
+        }
+        Ok(serde_json::json!({}))
+    }
+
     /// This panel's save layout (`OO_SAVE_DIR` and the installation root), for the settings endpoints.
     fn layout(&self) -> lo_core::Layout {
         let mut layout = lo_core::Layout::at(&*self.root);
@@ -255,6 +300,8 @@ impl Panel {
                     "/api/settings/import_template" => settings_api::import_template(&layout, &b),
                     "/api/events" => events_api::set_events(&layout, &b),
                     "/api/saves/world" => worlds_api::set_save_world(&layout, &b),
+                    "/api/open_folder" => self.open_folder(&layout, &self.logs, &b),
+                    "/api/donate" | "/api/discord" => Ok(serde_json::json!({})),
                     "/api/world/create" => worlds_api::create_world(&layout, &b),
                     "/api/world/update" => worlds_api::update_world(&layout, &b),
                     "/api/world/delete" => worlds_api::delete_world(&layout, &b),

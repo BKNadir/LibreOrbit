@@ -288,6 +288,11 @@ Source : vault Obsidian, notes « Données du client … » (client extrait ; `m
 Ensuite, hors jalon, dans l'ordre de la note : P.E.T. en jeu, panneau, client, modules restants par famille, tchat
 complet, bots.
 
+- Panneau : `/api/open_folder`, `/api/donate` et `/api/discord` répondent `{}` et valident le dossier demandé, mais
+  n'ouvrent ni gestionnaire de fichiers ni navigateur (le panneau Rust n'a pas de fenêtre native ; le navigateur est
+  l'interface). OpenOrbit lance `xdg-open`/le navigateur et échoue sans lui (500 dans un environnement sans `xdg-open`) :
+  ces points ne sont pas comparés ni cochés dans PARITY.md.
+
 ## Écarts connus (préexistants à la migration)
 
 - `inventory_diff` — `shop_list` : le fork a fait évoluer `server/shop.py` après le commit de référence
