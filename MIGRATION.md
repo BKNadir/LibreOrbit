@@ -128,6 +128,30 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   normalisée dans `compare.py`). `map_sim` couvre caché/passif/révélation/×2. Reste un test réseau dédié aux
   commandos (le scénario solo ne les rencontre pas forcément).
 
+- [x] **10. `world.check_gates` et portails extras** — `lo-game::gate_check` porte `check_gates` : portail le plus
+  proche (`JUMP_RADIUS` 600), zones de paix (portails, donneurs de quêtes, `map_layout.safe_zones`, DMZ de 4-5),
+  `station_at`/`in_station` (avec `portal_hangar` et le délai hors combat de `out_of_combat_sec`), `hero_fighting` ;
+  `BeaconCommand` (via `LoginMarkers::beacon`, donc le profil et l'équipement), `EquipReadyCommand` + texte
+  `msg_equip_*`, `MapAssetActionAvailableCommand` du portail quitté/approché et l'astuce `JUMP_GATES`. La position
+  vient de la tâche de carte (`MapCmd::PositionOf`, interpolée), le profil reste à la session ; le contrôle tourne au
+  tick de 0,1 s et se tait pendant le saut et avant le `ReadyRequest` (comme OpenOrbit, qui ne construit le monde
+  qu'alors). `world.jump` utilise désormais le portail annoncé par `check_gates` (et non la cible du `MoveRequest`) ;
+  le saut retient `position.at_portal` pour la balise d'entrée. Les portails extras (`world.extra_gates`) sont
+  produits par `lo-game::extra_portals` (`fit_gate`, `design_spot`, marges et écartement), `arena.rs`
+  (Voyagers/Trinity), `expedition.rs` (Echoes), `vortex.rs` et `event_portals.rs` (portes d'événement, Fiesta,
+  Mimesis, World Boss) ; ils remplacent le tail enregistré de 1-1 et apparaissent sur toutes les cartes. La carte
+  n'annonce plus rien avant le `ReadyRequest` : ses paquets sont retenus puis `MapCmd::Resync` les renvoie (aliens,
+  boîtes, minerais, mines, autres vaisseaux) ; les assets de station et les valeurs du vaisseau partent sur le premier
+  tick (0,1 s), après la réponse aux requêtes immédiates du client. `tools/game_diff` `version,login,ready` :
+  **380/380, 0 différence** (dont les quatre portails extras identiques octet pour octet et la balise de 1-1) ;
+  après un saut vers 1-2, les balises et disponibilités de portail sont identiques. `network_scenario` : les deux
+  tests passent en série (`--ignored --test-threads=1`), le client simulé renvoie désormais `ReadyRequest` après le
+  changement de carte comme le vrai client.
+  **Reste** : `check_assets` des objets de station (assets de la carte), la radiation, les portails de galaxy gates /
+  astral / EBL / apotheosis / labyrinthe (leurs runs ne sont pas portés), les fenêtres des portails windowed
+  (arène, Echoes, Vortex, Fiesta, World Boss, Mimesis) et le bundle d'entrée du changement de carte (assets retirés,
+  fenêtres d'Assembly) — voir PARITY.md.
+
 ## Vérification contre le client DarkOrbit 1.1.119 (2026-11-29)
 
 Source : vault Obsidian, notes « Données du client … » (client extrait ; `maps-config.xml` et `spacemap-config.xml` de
@@ -163,3 +187,7 @@ complet, bots.
   (`5511c73`) — vaisseaux admin/modérateur utilisables, audit complet, contenu du client 1.1.119 — sans que
   `shop.rs` suive. L'écart porte sur l'ordre/les prix d'une catégorie ; il n'est pas causé par la migration et sera
   traité avec les modules de la boutique.
+- `game_diff shoplists` — la catégorie `extras` diffère sur les produits d'apparition d'événement (`captain_captain-generic`
+  présent dans le fork, deux entrées de plus, `isActiveEventItem`/prix décalés). Le code de la boutique n'a pas été
+  touché par `check_gates` ; l'écart dépend des apparitions d'événement de la période et sera traité avec
+  `event_appearances`/`nova` dans le module de la boutique. `hangar` et les autres catégories restent à 0.

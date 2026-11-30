@@ -28,6 +28,46 @@ impl Arena {
         )
     }
 
+    /// `Arena.portals`: the mode's portal in the company's X-1/X-8 (voyagers then trinity).
+    pub fn portals(
+        &self,
+        links: &crate::map_links::MapLinks,
+        p: &Profile,
+        map_id: i64,
+        station: Option<&Value>,
+    ) -> Vec<Value> {
+        use crate::extra_portals::{MAP_H, MAP_W};
+        let fac = p.d["pilot"].get("factionId").and_then(Value::as_i64);
+        let cls = links.map_class(map_id);
+        if links.company(map_id) != fac {
+            return Vec::new();
+        }
+        let mut out = Vec::new();
+        for (key, slot) in [("voyagers", 1i64), ("trinity", 2i64)] {
+            let d = &self.d[key];
+            let mut entry = d["entry"].as_array().into_iter().flatten();
+            if !entry.any(|e| e.as_str() == Some(cls.as_str())) {
+                continue;
+            }
+            let x = MAP_W / 2 + 200 - (2 - slot) * 1400;
+            let mut y = 3000i64;
+            if let Some(s) = station {
+                let (sx, sy) = (
+                    s["posX"].as_f64().unwrap_or(0.0),
+                    s["posY"].as_f64().unwrap_or(0.0),
+                );
+                if (x as f64 - sx).hypot(y as f64 - sy) < 2500.0 {
+                    y = MAP_H - y;
+                }
+            }
+            out.push(json!({
+                "gateId": 153_900_000 + slot, "x": x, "y": y, "target": 0,
+                "designId": d["portal"], "gate": key, "windowed": key, "entry": cls,
+            }));
+        }
+        out
+    }
+
     fn today(now: f64) -> String {
         lo_core::pytime::localtime(now as i64)
             .map(|t| t.at.date().to_string())

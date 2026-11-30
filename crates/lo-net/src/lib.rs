@@ -134,6 +134,8 @@ pub struct Game {
     pub event_requests: event_requests::EventRequests,
     /// The Vortex of Greed's window and shop.
     pub vortex: vortex::Vortex,
+    /// The event systems' extra portals (`event_gate.entry_portals`, Fiesta, Mimesis, World Boss).
+    pub event_portals: event_portals::EventPortals,
     /// Eternal Black Light (`ebl.py`), the booster choice without a run.
     pub ebl: ebl::Ebl,
     /// Astral Ascension (`astral.py`), the first answers.
@@ -277,6 +279,7 @@ impl Game {
         let astral = astral::Astral::load(&data)?;
         let ebl = ebl::Ebl::load(&data)?;
         let vortex = vortex::Vortex::load(&data)?;
+        let event_portals = event_portals::EventPortals::load(&data)?;
         let auction = auction::Auction::load(&data)?;
         let autopilot = autopilot::Autopilot::load(&data)?;
         let gates = gates::Gates::load(&data)?;
@@ -356,6 +359,7 @@ impl Game {
             astral,
             ebl,
             vortex,
+            event_portals,
             auction,
             autopilot,
             gates,
@@ -373,6 +377,76 @@ impl Game {
             loot,
             profile: Mutex::new(profile),
         })
+    }
+
+    /// `world.extra_gates`: the portals the systems add to the map (arena, Echoes, events), placed by `fit_gate`.
+    fn extra_portals(
+        &self,
+        map_id: i64,
+        p: &Profile,
+        station: Option<&Value>,
+        now: f64,
+    ) -> Vec<Value> {
+        let fac = p.d["pilot"].get("factionId").and_then(Value::as_i64);
+        let (w, h) = self.links.map_size(map_id);
+        let mut gates: Vec<Value> = self
+            .links
+            .gates(map_id, fac)
+            .into_iter()
+            .map(|g| Value::Object(g.clone()))
+            .collect();
+        // `world.start`: the event gates, then the modes' portals, then the event systems' (`extra_events.systems`).
+        let mut candidates = self.event_portals.event_entries(
+            &self.links,
+            p,
+            &self.cal,
+            &self.settings,
+            map_id,
+            fac,
+            now,
+        );
+        candidates.extend(self.arena.portals(&self.links, p, map_id, station));
+        candidates.extend(self.expedition.portals(&self.links, p, map_id));
+        candidates.extend(self.event_portals.fiesta(
+            &self.links,
+            p,
+            &self.cal,
+            map_id,
+            station,
+            now,
+        ));
+        candidates.extend(
+            self.vortex
+                .portals(&self.links, &self.cal, p, map_id, station, now),
+        );
+        candidates.extend(self.event_portals.world_boss(
+            &self.links,
+            p,
+            &self.cal,
+            &self.settings,
+            map_id,
+            station,
+            now,
+        ));
+        candidates.extend(self.event_portals.mimesis(
+            &self.links,
+            p,
+            &self.cal,
+            map_id,
+            station,
+            now,
+        ));
+        let mut out = Vec::new();
+        for g in candidates {
+            let design = g["designId"]
+                .as_i64()
+                .and_then(|d| self.links.layout.design_pos(map_id, d))
+                .map(|(x, y)| (x.as_f64().unwrap_or(0.0), y.as_f64().unwrap_or(0.0)));
+            let g = lo_game::extra_portals::fit_gate(design, w, h, &gates, g);
+            gates.push(g.clone());
+            out.push(g);
+        }
+        out
     }
 
     /// The kind of a dynamically spawned alien (Infiltration's commandos): passive, hidden, with its multiplier.
@@ -635,6 +709,24 @@ struct Session {
     /// The ship's recalculated values (`shop.apply_stats`) held until the ready notices are sent, as OpenOrbit sends
     /// them on the world's first tick, after `check_gates`.
     deferred_stats: Option<Vec<u8>>,
+    /// `world.check_gates`: the map's portals and peace zones, rebuilt on every map change.
+    gate_ctx: Option<lo_game::gate_check::GateContext>,
+    /// The portals the systems added at the world's start (sent as `JumpgateCreateCommand`).
+    extra_gates: Vec<Value>,
+    /// The client loaded its map: before its `ReadyRequest` the map task's packets are held back, as OpenOrbit
+    /// builds the map's `World` only then.
+    map_ready: Arc<std::sync::atomic::AtomicBool>,
+    /// The portal the ship was last announced near (`world.near_gate`).
+    near_gate: Option<i64>,
+    /// `gate_peace`, `station_inside`, `peace_void` and `equip_ready`: the last state `check_gates` announced.
+    gate_peace: bool,
+    station_inside: Option<bool>,
+    peace_void: bool,
+    equip_ready: Option<bool>,
+    /// When the ship last gave or took a hit (`world.last_combat`); the world's loop updates it too.
+    combat_at: Arc<Mutex<f64>>,
+    /// The pilot's last offensive action (`world.attack_until`, `hero_fighting`).
+    attack_until: f64,
 }
 
 /// The alien the lasers keep firing at, with the shot computed from the real data.
@@ -655,6 +747,8 @@ struct JumpState {
     at: f64,
     dest: i64,
     arrive: (f64, f64),
+    /// The landing is next to the destination's return portal (`position.at_portal`), not an explicit point.
+    at_portal: bool,
 }
 
 impl Session {
@@ -707,6 +801,16 @@ impl Session {
             infiltration,
             jump: None,
             deferred_stats: None,
+            gate_ctx: None,
+            extra_gates: Vec::new(),
+            map_ready: Arc::new(std::sync::atomic::AtomicBool::new(false)),
+            near_gate: None,
+            gate_peace: false,
+            station_inside: None,
+            peace_void: false,
+            equip_ready: None,
+            combat_at: Arc::new(Mutex::new(0.0)),
+            attack_until: 0.0,
         }
     }
 
@@ -811,6 +915,9 @@ impl Session {
         self.game.log(&format!("connect {}", py_addr(self.addr)));
         let mut framer = Framer::new(true);
         let mut buf = vec![0u8; 65536];
+        // `world.check_gates` runs on the world's 0.1 s step; the position is the map task's.
+        let mut gates_tick = tokio::time::interval(std::time::Duration::from_millis(100));
+        gates_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         loop {
             let jump_at = self.jump.as_ref().map(|j| j.at);
             let n = tokio::select! {
@@ -835,6 +942,11 @@ impl Session {
                     }
                 } => {
                     self.finish_jump();
+                    continue;
+                }
+                // `world.step` -> `check_gates`.
+                _ = gates_tick.tick() => {
+                    self.check_gates(lo_core::pytime::now()).await;
                     continue;
                 }
             };
@@ -862,7 +974,7 @@ impl Session {
             return;
         };
         let now = lo_core::pytime::now();
-        self.change_map(j.dest, j.arrive.0, j.arrive.1, now);
+        self.change_map(j.dest, j.arrive.0, j.arrive.1, j.at_portal, now);
     }
 
     /// The connection ended: the world loop stops, the profile is saved (`close_session`).
@@ -972,6 +1084,8 @@ impl Session {
             }
             "ReadyRequest" if self.map_pending => {
                 self.map_pending = false;
+                self.map_ready
+                    .store(true, std::sync::atomic::Ordering::SeqCst);
                 self.ready_n += 1;
                 let mut msgs = {
                     let game = self.game.clone();
@@ -1071,31 +1185,28 @@ impl Session {
                     let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
                     p.d["position"]["mapId"].as_i64().unwrap_or(1)
                 };
-                let (tail_before, tail_after) = lo_game::ready_tail::ready_tail_parts(map_id);
-                let _ = self.write(self.game.encode_msgs(tail_before));
-                if self.map.is_none() {
+                let (tail_rest, tail_assets) = lo_game::ready_tail::ready_tail_parts(map_id);
+                // `world.start`: the map's own state, then the extra portals, then `check_gates`, then the event
+                // systems' state.
+                let had_map = self.map.is_some();
+                if !had_map {
                     self.start_world();
+                } else if let Some(link) = &self.map {
+                    // `world.resend`: the client cleared the map on the change; announce it again.
+                    let _ = link.handle.try_send(lo_world::MapCmd::Resync {
+                        player: link.player,
+                    });
                 }
-                // `world.check_gates` on entering: the equipment-ready state. The recorded 1-1 tail already has it;
-                // other maps get it from the real station/position until `check_gates` is ported.
-                if map_id != 1 {
-                    let ready = {
-                        let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
-                        self.at_station(&p)
-                    };
-                    let (n, m) = self.game.items.legacy(&format!(
-                        "0|n|MSG|3|2|{}|",
-                        if ready {
-                            "msg_equip_ready"
-                        } else {
-                            "msg_equip_not_ready"
-                        }
-                    ));
-                    let _ = self.write(self.game.encode_msgs(vec![
-                        ("EquipReadyCommand".to_string(), json!({"ready": ready})),
-                        (n.to_string(), m),
-                    ]));
+                let gates: Vec<Msg> = self
+                    .extra_gates
+                    .iter()
+                    .filter_map(lo_game::extra_portals::jumpgate_create)
+                    .collect();
+                if !gates.is_empty() {
+                    let _ = self.write(self.game.encode_msgs(gates));
                 }
+                self.check_gates(lo_core::pytime::now()).await;
+                let _ = self.write(self.game.encode_msgs(tail_rest));
                 let now = lo_core::pytime::now();
                 // game.py: ach_event('login') — the level completes the achievement counters. The notices come
                 // after the world started (the client drops ACG while its map is not loaded).
@@ -1132,8 +1243,25 @@ impl Session {
                 if !tips.is_empty() {
                     self.send_bundle(tips, "event notice").await?;
                 }
-                let _ = self.write(self.game.encode_msgs(tail_after));
-                self.flush_stats();
+                // The station's map assets and the recalculated ship values come from `world.step` (0.1 s after the
+                // world starts), not from the ready handler: a request the client sends right after the bundle is
+                // answered first, then the step's messages, in the step's order (`check_assets`, `stats_msgs`).
+                let stats = self.deferred_stats.take();
+                if !tail_assets.is_empty() || stats.is_some() {
+                    let mut bytes = if tail_assets.is_empty() {
+                        Vec::new()
+                    } else {
+                        self.game.encode_msgs(tail_assets)
+                    };
+                    if let Some(stats) = stats {
+                        bytes.extend(stats);
+                    }
+                    let tx = self.tx.clone();
+                    tokio::spawn(async move {
+                        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+                        let _ = tx.send(bytes);
+                    });
+                }
                 Ok(())
             }
             // game.py: `self.shop.handles(name, f)` -> `send(resp, 'shop/hangar: %s' % name)`
@@ -3896,6 +4024,8 @@ impl Session {
                     .flatten();
                 let hostile = npc.as_ref().is_some_and(|n| n.alive && !n.friendly);
                 if hostile {
+                    *self.combat_at.lock().unwrap_or_else(|e| e.into_inner()) =
+                        lo_core::pytime::now();
                     let name = npc.map(|n| n.name).unwrap_or_default();
                     let weapon = {
                         let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
@@ -3934,6 +4064,11 @@ impl Session {
                     .flatten()
                     .is_some_and(|n| n.alive && !n.friendly);
                 if hostile {
+                    // `attacked`: the rocket can miss where it is fired, so the pilot counts as fighting for the
+                    // out-of-combat window even between two shots.
+                    let now = lo_core::pytime::now();
+                    *self.combat_at.lock().unwrap_or_else(|e| e.into_inner()) = now;
+                    self.attack_until = self.attack_until.max(now + 5.0);
                     let weapon = {
                         let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
                         lo_game::combat::rocket_weapon(
@@ -3989,7 +4124,7 @@ impl Session {
                         let (x, y) = self.game.links.arrival(map_id, home, fac);
                         (x.as_f64().unwrap_or(0.0), y.as_f64().unwrap_or(0.0))
                     });
-                self.change_map(home, pos.0, pos.1, now);
+                self.change_map(home, pos.0, pos.1, false, now);
                 Ok(())
             }
             "KillScreenRepairRequest" => {
@@ -4050,6 +4185,7 @@ impl Session {
                         home,
                         x.as_f64().unwrap_or(0.0),
                         y.as_f64().unwrap_or(0.0),
+                        false,
                         now,
                     );
                 }
@@ -4062,7 +4198,7 @@ impl Session {
                 if self.jump.is_some() {
                     return Ok(());
                 }
-                let (map_id, fac, level, x, y) = {
+                let (map_id, fac, level, dead) = {
                     let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
                     (
                         p.d["position"]["mapId"].as_i64().unwrap_or(1),
@@ -4071,26 +4207,31 @@ impl Session {
                             .get("level")
                             .and_then(Value::as_i64)
                             .unwrap_or(1),
-                        p.d["position"]["x"].as_f64().unwrap_or(0.0),
-                        p.d["position"]["y"].as_f64().unwrap_or(0.0),
+                        p.d["ship"]
+                            .get("hitPoints")
+                            .and_then(Value::as_f64)
+                            .unwrap_or(1.0)
+                            <= 0.0,
                     )
                 };
-                let gates = self.game.links.gates(map_id, fac);
-                let near = gates
-                    .iter()
-                    .filter_map(|g| {
-                        let gx = g.get("x")?.as_f64()?;
-                        let gy = g.get("y")?.as_f64()?;
-                        let d = (gx - x).hypot(gy - y);
-                        (d <= lo_game::map_links::JUMP_RADIUS).then_some((d, *g))
+                // `world.jump` uses the portal `check_gates` announced as nearby, not the profile's move target.
+                let gate = self.near_gate.and_then(|id| {
+                    self.gate_ctx.as_ref().and_then(|gc| {
+                        gc.gates
+                            .iter()
+                            .find(|g| g["gateId"].as_i64() == Some(id))
+                            .cloned()
                     })
-                    .min_by(|a, b| a.0.total_cmp(&b.0));
-                let Some((_, gate)) = near else {
-                    let (n, m) = self.game.items.legacy("0|A|STM|jumpgate_failed_no_gate");
-                    self.write(self.game.encode_msgs(vec![(n.to_string(), m)]))?;
+                });
+                let Some(gate) = gate else {
+                    if !dead {
+                        let (n, m) = self.game.items.legacy("0|A|STM|jumpgate_failed_no_gate");
+                        self.write(self.game.encode_msgs(vec![(n.to_string(), m)]))?;
+                    }
                     self.game.log("   no jump: not near a portal");
                     return Ok(());
                 };
+                let gate = gate.as_object().cloned().unwrap_or_default();
                 let gate_id = gate.get("gateId").and_then(Value::as_i64).unwrap_or(0);
                 let target = gate.get("target").and_then(Value::as_i64).unwrap_or(0);
                 // a gate-run portal (`gate`) has no level requirement
@@ -4143,13 +4284,38 @@ impl Session {
                     ));
                     return Ok(());
                 }
-                let (ax, ay) = match gate.get("arrival").and_then(Value::as_array) {
-                    Some(a) if a.len() >= 2 => {
-                        (a[0].as_f64().unwrap_or(0.0), a[1].as_f64().unwrap_or(0.0))
+                // `change_map`: an explicit arrival, the destination's station, a random spot, or else next to the
+                // return portal (which the entry beacon announces as `at_portal`).
+                let (ax, ay, at_portal) = match gate.get("arrival") {
+                    Some(Value::Array(a)) if a.len() >= 2 => (
+                        a[0].as_f64().unwrap_or(0.0),
+                        a[1].as_f64().unwrap_or(0.0),
+                        false,
+                    ),
+                    Some(Value::String(s)) if s == "station" => {
+                        match self.game.templates.station(&self.game.links, target, fac) {
+                            Some(st) => (
+                                st["posX"].as_f64().unwrap_or(0.0),
+                                st["posY"].as_f64().unwrap_or(0.0),
+                                false,
+                            ),
+                            None => {
+                                let (ax, ay) = self.game.links.arrival(map_id, target, fac);
+                                (
+                                    ax.as_f64().unwrap_or(0.0),
+                                    ay.as_f64().unwrap_or(0.0),
+                                    false,
+                                )
+                            }
+                        }
+                    }
+                    Some(Value::String(s)) if s == "random" => {
+                        let (x, y) = self.game.links.random_arrival(target, &mut self.rng);
+                        (x as f64, y as f64, false)
                     }
                     _ => {
                         let (ax, ay) = self.game.links.arrival(map_id, target, fac);
-                        (ax.as_f64().unwrap_or(0.0), ay.as_f64().unwrap_or(0.0))
+                        (ax.as_f64().unwrap_or(0.0), ay.as_f64().unwrap_or(0.0), true)
                     }
                 };
                 self.write(self.game.encode_msgs(vec![(
@@ -4166,6 +4332,7 @@ impl Session {
                     at: now + lo_game::map_links::JUMP_DELAY_SEC,
                     dest: target,
                     arrive: (ax, ay),
+                    at_portal,
                 });
                 Ok(())
             }
@@ -5639,6 +5806,23 @@ impl Session {
         }
     }
 
+    /// The ship's position on the map, with the movement interpolated at the current time (`world.hero_pos`).
+    async fn map_pos(&self) -> Option<lo_world::Pos> {
+        let link = self.map.as_ref()?;
+        let (reply, rx) = tokio::sync::oneshot::channel();
+        if !link
+            .handle
+            .send(lo_world::MapCmd::PositionOf {
+                player: link.player,
+                reply,
+            })
+            .await
+        {
+            return None;
+        }
+        rx.await.ok().flatten()
+    }
+
     /// Asks the map a question and waits for its answer; `None` when the session is not on a map.
     async fn map_ask<T>(
         &self,
@@ -5681,8 +5865,10 @@ impl Session {
     }
 
     /// Portal jump (`game.change_map`): leaves the old map, `JumpToServerCommand`, then the new map's entry.
-    fn change_map(&mut self, dest: i64, x: f64, y: f64, now: f64) {
+    fn change_map(&mut self, dest: i64, x: f64, y: f64, at_portal: bool, now: f64) {
         let game = self.game.clone();
+        self.map_ready
+            .store(false, std::sync::atomic::Ordering::SeqCst);
         *self.attack.lock().unwrap_or_else(|e| e.into_inner()) = None;
         if let Some(link) = self.map.take() {
             let _ = link.handle.try_send(lo_world::MapCmd::Leave {
@@ -5694,6 +5880,12 @@ impl Session {
             p.d["position"]["mapId"] = json!(dest);
             p.d["position"]["x"] = json!(x as i64);
             p.d["position"]["y"] = json!(y as i64);
+            // `change_map`: the entry beacon announces a landing next to the return portal (`at_portal`).
+            if at_portal {
+                p.d["position"]["at_portal"] = json!(true);
+            } else if let Some(pos) = p.d["position"].as_object_mut() {
+                pos.shift_remove("at_portal");
+            }
             p.mark_dirty();
         }
         game.save_profile();
@@ -5717,18 +5909,153 @@ impl Session {
             self.menu = menu;
             let _ = self.write(game.encode_msgs(msgs));
         }
+        // `change_map`: `at_portal` only feeds the entry beacon; it is not part of the saved profile.
+        {
+            let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+            if let Some(pos) = p.d["position"].as_object_mut() {
+                pos.shift_remove("at_portal");
+            }
+            p.mark_dirty();
+        }
     }
 
-    /// Sends the ship's recalculated values held by `enter_map` (`shop.apply_stats`).
-    fn flush_stats(&mut self) {
-        if let Some(stats) = self.deferred_stats.take() {
-            let _ = self.write(stats);
+    /// `world.check_gates`: on entering or leaving a portal or a safe zone, and when the equipment-ready state
+    /// changes, the beacon goes out with the portal's availability and the equipment notice.
+    async fn check_gates(&mut self, now: f64) {
+        // `world.step`: no gate check while the jump countdown runs, and no world before the client's
+        // `ReadyRequest` starts it (OpenOrbit builds the new map's World only then).
+        if self.jump.is_some() || self.map_pending || self.map.is_none() {
+            return;
         }
+        let Some(pos) = self.map_pos().await else {
+            return;
+        };
+        let (gid, peace, inside, here, station, old_gate, new_gate, last_combat) = {
+            let Some(gc) = self.gate_ctx.as_ref() else {
+                return;
+            };
+            let near = gc.near_gate(pos.x, pos.y);
+            let gid = near.and_then(|g| g["gateId"].as_i64());
+            let peace = gc.near_gate_peace(pos.x, pos.y, now)
+                || gc.near_giver_peace(pos.x, pos.y)
+                || gc.in_safe(pos.x, pos.y);
+            let inside = gc.station_at(pos.x, pos.y).is_some();
+            let station = gc.beacon_station(pos.x, pos.y);
+            let old_gate = self.near_gate.and_then(|id| {
+                gc.gates
+                    .iter()
+                    .find(|g| g["gateId"].as_i64() == Some(id))
+                    .cloned()
+            });
+            let new_gate = near.cloned();
+            (
+                gid,
+                peace,
+                inside,
+                gc.in_station_here(pos.x, pos.y, now),
+                station,
+                old_gate,
+                new_gate,
+                *self.combat_at.lock().unwrap_or_else(|e| e.into_inner()),
+            )
+        };
+        let (dead, jumping, attacking, out_of_combat) = {
+            let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+            (
+                p.d["ship"]
+                    .get("hitPoints")
+                    .and_then(Value::as_f64)
+                    .unwrap_or(1.0)
+                    <= 0.0,
+                self.jump.is_some(),
+                self.attack
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .is_some(),
+                self.game
+                    .items
+                    .e
+                    .get("out_of_combat_sec")
+                    .and_then(Value::as_f64)
+                    .unwrap_or(5.0),
+            )
+        };
+        let void = !dead && !jumping && (attacking || now < self.attack_until);
+        let ready = !dead && !jumping && now - last_combat >= out_of_combat && here;
+        if gid == self.near_gate
+            && peace == self.gate_peace
+            && self.station_inside == Some(inside)
+            && void == self.peace_void
+            && self.equip_ready == Some(ready)
+        {
+            return;
+        }
+        let was = self.equip_ready;
+        let seed = self
+            .game
+            .templates
+            .entry
+            .get("seed")
+            .cloned()
+            .unwrap_or(Value::Null);
+        let msgs = {
+            let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+            let beacon = self.game.markers.beacon(
+                &mut p,
+                &seed,
+                lo_game::login_markers::BeaconState {
+                    station,
+                    near_gate: gid.is_some(),
+                    pos: Some((pos.x, pos.y)),
+                    repairing: false,
+                    gate_peace: peace,
+                    radiation: false,
+                    void,
+                },
+            );
+            let mut msgs: Vec<Msg> = vec![("BeaconCommand".to_string(), Value::Object(beacon))];
+            if was != Some(ready) {
+                msgs.push(("EquipReadyCommand".to_string(), json!({"ready": ready})));
+                let (n, m) = self.game.items.legacy(&format!(
+                    "0|n|MSG|3|2|{}|",
+                    if ready {
+                        "msg_equip_ready"
+                    } else {
+                        "msg_equip_not_ready"
+                    }
+                ));
+                msgs.push((n.to_string(), m));
+            }
+            if gid != self.near_gate {
+                for (gate, near) in [(&old_gate, false), (&new_gate, true)] {
+                    if let Some(Value::Object(fields)) = gate {
+                        let (n, m) = self.game.links.gate_available(fields, near);
+                        msgs.push((n.to_string(), m));
+                    }
+                }
+                if new_gate.is_some() {
+                    let log = |s: &str| self.game.log(s);
+                    msgs.extend(lo_game::tips::show(
+                        &self.game.settings,
+                        &mut p,
+                        lo_game::tips::JUMP_GATES,
+                        &log,
+                    ));
+                }
+            }
+            msgs
+        };
+        self.near_gate = gid;
+        self.gate_peace = peace;
+        self.station_inside = Some(inside);
+        self.peace_void = void;
+        self.equip_ready = Some(ready);
+        let _ = self.write(self.game.encode_msgs(msgs));
     }
 
     /// Builds the map's world, joins its task and sends the entry packets (`game.py`'s login batch entry).
     /// `defer_stats`: hold the ship's recalculated values until the ready notices are sent (OpenOrbit sends them on
-    /// the world's first tick, after `check_gates`); the caller then calls [`Session::flush_stats`].
+    /// the world's first tick, after `check_gates`); the ready handler sends them with the step's messages.
     fn enter_map(
         &mut self,
         game: &Arc<Game>,
@@ -5747,8 +6074,35 @@ impl Session {
                     .unwrap_or(300.0),
             )
         };
-        let c = game.world_ctx();
+        // `world.check_gates`: a new World on every map change, so the portal and station state starts over.
         let station = game.templates.station(&game.links, map_id, fac);
+        let mut world_gates =
+            lo_game::gate_check::WorldGates::from_template(&game.links, map_id, fac);
+        let extras = {
+            let p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+            game.extra_portals(map_id, &p, station.as_ref(), now)
+        };
+        for g in &extras {
+            world_gates.add(g.clone());
+        }
+        self.extra_gates = extras;
+        self.gate_ctx = Some(lo_game::gate_check::GateContext::build(
+            &game.templates,
+            &game.links,
+            &game.settings,
+            map_id,
+            fac,
+            world_gates.gates,
+            now,
+        ));
+        self.near_gate = None;
+        self.gate_peace = false;
+        self.station_inside = None;
+        self.peace_void = false;
+        self.equip_ready = None;
+        *self.combat_at.lock().unwrap_or_else(|e| e.into_inner()) = 0.0;
+        self.attack_until = 0.0;
+        let c = game.world_ctx();
         let entry = game
             .templates
             .world_msgs(&game.links, map_id, "entry", None);
@@ -5785,10 +6139,17 @@ impl Session {
             let tx2 = self.tx.clone();
             let attack2 = self.attack.clone();
             let inf2 = self.infiltration.clone();
+            let combat2 = self.combat_at.clone();
+            let ready2 = self.map_ready.clone();
             tokio::spawn(async move {
                 while let Some(m) = out_rx.recv().await {
                     match m {
                         lo_world::SessionMsg::Packets(packets) => {
+                            // No map packets before the client's `ReadyRequest`; the map re-announces its state
+                            // then (`MapCmd::Resync`).
+                            if !ready2.load(std::sync::atomic::Ordering::SeqCst) {
+                                continue;
+                            }
                             for p in &packets {
                                 if p.class == "ShipDestroyedCommand"
                                     && p.data.get("destroyedUserId").and_then(Value::as_i64)
@@ -5809,6 +6170,8 @@ impl Session {
                             }
                         }
                         lo_world::SessionMsg::Damaged { hp, shield } => {
+                            *combat2.lock().unwrap_or_else(|e| e.into_inner()) =
+                                lo_core::pytime::now();
                             let mut p = game2.profile.lock().unwrap_or_else(|e| e.into_inner());
                             p.d["ship"]["hitPoints"] = json!(hp);
                             p.d["ship"]["shield"] = json!(shield);

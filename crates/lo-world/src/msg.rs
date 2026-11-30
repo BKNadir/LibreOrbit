@@ -184,4 +184,8 @@ pub enum MapCmd {
     ReloadShip {
         ship: ShipSnapshot,
     },
+    /// The client loaded its map (`ReadyRequest`): announce what this player should see again (`world.resend`).
+    Resync {
+        player: PlayerId,
+    },
 }

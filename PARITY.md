@@ -13,8 +13,8 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 - Requêtes du protocole : **306 / 308** cases cochées, 2 BLOQUÉES, soit **293 / 295** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
-- Modules Python : **40 complets**, 27 partiels,
-  48 à faire.
+- Modules Python : **40 complets**, 34 partiels,
+  41 à faire.
 
 ## 1. Protocole du serveur de jeu
 
@@ -471,7 +471,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [~] | `admin_mode.py` | 120 | rang admin, apparence et filtres de vaisseau, rôle de tchat ; panneau à faire |
 | [ ] | `alien.py` | 956 | à porter |
 | [ ] | `apotheosis.py` | 632 | à porter |
-| [ ] | `arena.py` | 442 | à porter |
+| [~] | `arena.py` | 442 | portails de Voyagers et Trinity en X-1/X-8 (`world.extra_gates`) ; fenêtres, entrées et runs à faire |
 | [x] | `armory.py` | 200 | lo-game::armory (`tools/game_diff` armory_*) |
 | [x] | `assembly.py` | 431 | lo-game::assembly (`tools/game_diff` asm_* ; liste de connexion, onglet Upgrade et filtres compris) |
 | [ ] | `astral.py` | 511 | à porter |
@@ -492,18 +492,18 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [~] | `daily_rewards.py` | 266 | fenêtres, connexion et réclamations (Mini Client, Monthly Deluxe, Unity) ; progression des quêtes Unity (`quest_tracker`) et achat de l'abonnement à faire |
 | [x] | `dispatch.py` | 308 | lo-game::dispatch (`tools/game_diff` dispatch_*, liste, envoi, accélération, coupon, slot, collecte et paquet, portes) ; `slot_info` remplace le message enregistré de la connexion |
 | [ ] | `ebl.py` | 302 | à porter |
-| [ ] | `echoes.py` | 482 | à porter |
+| [~] | `echoes.py` | 482 | portail d'entrée en X-1 et portails du hall ; roster, run et niveaux à faire |
 | [x] | `event_appearances.py` | 92 | lo-game::event_appearances (`tools/calendar_diff`) |
 | [x] | `event_calendar.py` | 597 | lo-game::event_calendar (`tools/calendar_diff`) |
 | [x] | `event_end.py` | 127 | lo-game::event_end (`crates/lo-game/tests/event_end.rs`, fixture de `tools/eventend_diff/gen_fixture.py` : conversions en honneur, processeurs supprimés, Byte Remnant différé, titre du Labyrinthe) ; le tick d'une seconde est lancé au démarrage du monde |
-| [ ] | `event_gate.py` | 644 | à porter |
+| [~] | `event_gate.py` | 644 | portails d'entrée des portes d'événement (`entry_portals`, règles de disponibilité) et de Fiesta, Mimesis, World Boss ; fenêtres et vagues à faire |
 | [ ] | `event_maps.py` | 449 | à porter |
 | [x] | `event_points.py` | 165 | lo-game::event_points (`crates/lo-game/tests/event_points.rs`, fixture de `tools/points_diff/gen_fixture.py` : points, seuils, récompenses, kills, portes, participation, fin d'événement) ; le tick de 5 s est lancé au démarrage du monde |
 | [x] | `event_schedule.py` | 121 | lo-game::event_schedule (`crates/lo-game/tests/event_schedule.rs`, fixture de `tools/schedule_diff/gen_fixture.py` : intervalles, sections, sessions des contenus majeurs, choix manuels, prochains intervalles) |
-| [~] | `extra_events.py` | 186 | Fiesta, Vortex, boutiques d'événement, Galactic Trek et missions urgentes hors état, TDM/Sector Control ; événements ouverts et runs à faire |
+| [~] | `extra_events.py` | 186 | Fiesta, Vortex (fenêtre, boutique, portail), World Boss et Mimesis (portail), boutiques d'événement, Galactic Trek et missions urgentes hors état, TDM/Sector Control ; événements ouverts et runs à faire |
 | [x] | `extras.py` | 127 | lo-game::extras (équipement, propriétés, bonus, facteurs cargo/roquettes/mines, utilisations et charges, munitions attachées, usage) |
 | [x] | `fever.py` | 177 | lo-game::fever (créneaux hebdomadaires, fenêtre et compte à rebours, vaisseau et carte, effets lus par `stats`, commandes et tick ; fixture `fever`, 336 instants) |
-| [ ] | `fiesta.py` | 180 | à porter |
+| [~] | `fiesta.py` | 180 | points et fenêtre d'entrée, portail X-1 ; niveaux et run à faire |
 | [ ] | `galactic_strife.py` | 510 | à porter |
 | [ ] | `galaxy_gates.py` | 1352 | à porter |
 | [ ] | `galaxy_trek.py` | 284 | à porter |
@@ -526,7 +526,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [x] | `mail.py` | 317 | lo-game::mail (`tools/game_diff` mail_*) |
 | [x] | `map_layout.py` | 253 | lo-game::map_layout (`tools/map_diff`) |
 | [x] | `map_links.py` | 460 | lo-game::map_links (`tools/map_diff`) |
-| [ ] | `mimesis.py` | 575 | à porter |
+| [~] | `mimesis.py` | 575 | portail Escort X-1/X-8 ; créneaux et run à faire |
 | [ ] | `mimesis_chest.py` | 117 | à porter |
 | [x] | `mode_passes.py` | 128 | lo-game::mode_passes (fenêtres Voyagers/Trinity, points et ratio VIP, statuts, réclamation simple et tout-réclamer, achat VIP, OS Trinity, report du mois précédent `pay_carry` ; `tools/game_diff` voyagers_* et `--passes-old`) |
 | [x] | `monthly_rankings.py` | 144 | lo-game::monthly_rankings (`crates/lo-game/tests/monthly_rankings.rs`, fixture de `tools/monthly_diff/gen_fixture.py` : enregistrement du mois, lignes et tableau, paiement d'un mois fini, titres de set) ; login et tick d'une minute branchés (sans bots, le joueur seul est classé) |
@@ -577,10 +577,10 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [ ] | `title_hunt.py` | 376 | à porter |
 | [ ] | `upgrades.py` | 438 | à porter |
 | [ ] | `urgent_quests.py` | 282 | à porter |
-| [ ] | `vortex.py` | 615 | à porter |
+| [~] | `vortex.py` | 615 | fenêtre Strike and Exit, boutique et portail X-1 ; run et boutique VIP à faire |
 | [x] | `web.py` | 530 | lo-web (`tools/web_diff`) |
-| [~] | `world.py` | 4806 | aliens, boîtes, minerais, déplacement ; combat et le reste à faire |
-| [ ] | `world_boss.py` | 871 | à porter |
+| [~] | `world.py` | 4806 | aliens, boîtes, minerais, déplacement, `check_gates` (balise, zones de paix, `EquipReady`), portails extras et start/resend de la carte ; combat, assets de station, radiation et le reste à faire |
+| [~] | `world_boss.py` | 871 | classements et portail temporaire X-1/X-8 ; raid de la Forteresse à faire |
 | [ ] | `bot/__init__.py` | 11 | à porter |
 | [ ] | `bot/abilities.py` | 1223 | à porter |
 | [ ] | `bot/abstract_sim.py` | 324 | à porter |

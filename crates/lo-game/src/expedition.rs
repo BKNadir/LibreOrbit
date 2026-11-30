@@ -36,6 +36,40 @@ impl Expedition {
         )
     }
 
+    /// `Echoes.portals`: the entrance in the company's X-1 and the Command Hall's portals.
+    pub fn portals(
+        &self,
+        links: &crate::map_links::MapLinks,
+        p: &lo_save::Profile,
+        map_id: i64,
+    ) -> Vec<Value> {
+        let fac = p.d["pilot"].get("factionId").and_then(Value::as_i64);
+        let home = crate::extra_portals::home_map(fac);
+        let entry = self.d["entry"].as_str().unwrap_or("X-1");
+        let mut out = Vec::new();
+        if links.map_class(map_id) == entry && map_id == home {
+            let (w, h) = links.map_size(map_id);
+            out.push(json!({
+                "gateId": 155_900_000, "x": w / 2 + 710, "y": h / 2 - 240,
+                "target": self.d["hall"], "designId": self.d["portal"], "gate": "echoes",
+                "windowed": "echoes_entry", "arrival": [10000, 6300],
+            }));
+        } else if Some(map_id) == self.d["hall"].as_i64() {
+            out.extend([
+                json!({"gateId": 155_900_001, "x": 9270, "y": 6480, "target": 0,
+                       "designId": 301, "gate": "echoes", "windowed": "echoes_start",
+                       "tooltip": "window_dse_title", "in_place": true}),
+                json!({"gateId": 155_900_002, "x": 9910, "y": 6840, "target": 0,
+                       "gate": "echoes", "windowed": "echoes_ship",
+                       "tooltip": "window_dse_choose_ship_info", "in_place": true}),
+                json!({"gateId": 155_900_003, "x": 10650, "y": 6220, "target": 0,
+                       "designId": 1, "gate": "echoes", "windowed": "echoes_exit",
+                       "tooltip": "ttip_jumpgate", "hint_target": home, "in_place": true}),
+            ]);
+        }
+        out
+    }
+
     fn period(now: f64) -> String {
         lo_core::pytime::localtime(now as i64)
             .map(|t| t.at.format("%Y-%m").to_string())

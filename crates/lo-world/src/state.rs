@@ -916,6 +916,35 @@ impl MapState {
         );
     }
 
+    /// The client loaded the map (`world.resend`): forget what this player was already shown, so the next refresh
+    /// announces the aliens, boxes, ores, mines and other ships again.
+    pub fn resync(&mut self, player: PlayerId, now: f64) {
+        let Some(id) = self.by_player.get(&player).copied() else {
+            return;
+        };
+        self.visible.retain(|(a, _)| *a != id);
+        self.alien_visible.retain(|(p, _)| *p != player);
+        self.box_visible.retain(|(p, _)| *p != player);
+        self.ore_visible.retain(|(p, _)| *p != player);
+        if !self.mines.is_empty()
+            && let Some(s) = self.ships.get(&id)
+        {
+            let packets = self
+                .mines
+                .iter()
+                .map(|m| OutPacket {
+                    class: "AddMineCommand",
+                    data: json!({"hash": m.hash, "x": m.pos.x as i64, "y": m.pos.y as i64,
+                                 "typeId": m.type_id, "maxSkill1": false, "maxSkill5b": false}),
+                })
+                .collect();
+            let _ = s.out.send(SessionMsg::Packets(packets));
+        }
+        self.refresh_visibility(now);
+        self.refresh_aliens(now, &HashSet::new());
+        self.refresh_items(now);
+    }
+
     /// Sends only the visibility changes since the last call.
     pub fn refresh_visibility(&mut self, now: f64) {
         let ships: Vec<(EntityId, Pos)> = self.ships.values().map(|s| (s.id, s.pos(now))).collect();

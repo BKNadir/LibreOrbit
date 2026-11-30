@@ -222,7 +222,8 @@ fn green_key_is_bought_and_a_keyed_box_collected() {
     let out = dir.join("key.jsonl");
     // Map 5 (2-1) has no keyed box; its portal leads to map 6 (2-2), which does.
     probe(
-        "version,login,ready,jump,wait:4,settings:Gameplay,loot_key:90",
+        // After `JumpToServerCommand` the client reloads and sends `ReadyRequest`; the new map's world starts then.
+        "version,login,ready,jump,wait:4,ready,wait:1,settings:Gameplay,loot_key:90",
         &out,
     );
     let got = messages(&out);

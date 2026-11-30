@@ -1151,16 +1151,19 @@ fn main() {
                     }
                 }
                 if let Some((x, y)) = gate {
+                    // The client flies to the portal; the probe reports the arrival at once (`positionX/Y` is the
+                    // ship's current position, not the start of the trip) so that both servers see it in the
+                    // portal's radius before `JumpRequest`.
                     p.send(
                         Struct::new("MoveRequest")
-                            .with("positionX", p.pos.0)
-                            .with("positionY", p.pos.1)
+                            .with("positionX", x)
+                            .with("positionY", y)
                             .with("targetX", x)
                             .with("targetY", y),
                     );
                     p.pos = (x, y);
-                    // Let the server record the position before the jump request.
-                    p.read(Some(Duration::from_millis(300)));
+                    // Let the world's next tick run `check_gates` (0.1 s) before the jump request.
+                    p.read(Some(Duration::from_millis(600)));
                 }
                 p.send(Struct::new("JumpRequest"));
             }

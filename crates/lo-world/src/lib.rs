@@ -252,6 +252,7 @@ pub async fn run_map(map_id: MapId, clock: Clock, mut rx: mpsc::Receiver<MapCmd>
                 }
                 Some(MapCmd::Repair { player }) => state.repair(player),
                 Some(MapCmd::ReloadShip { ship }) => state.reload(ship),
+                Some(MapCmd::Resync { player }) => state.resync(player, clock.now()),
                 None => break,
             },
             _ = ticker.tick() => {

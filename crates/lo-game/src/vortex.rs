@@ -29,6 +29,49 @@ impl Vortex {
         self.d["event"].as_str().unwrap_or("vortex_of_greed")
     }
 
+    /// `vortex.active`: the Trial of Terrors window is open.
+    pub fn active(&self, cal: &EventCalendar, now: f64) -> bool {
+        cal.active(now).contains(self.event())
+    }
+
+    /// `Vortex.portals`: the windowed X-1 portal while the event runs.
+    pub fn portals(
+        &self,
+        links: &crate::map_links::MapLinks,
+        cal: &EventCalendar,
+        p: &Profile,
+        map_id: i64,
+        station: Option<&Value>,
+        now: f64,
+    ) -> Vec<Value> {
+        let Some(station) = station else {
+            return Vec::new();
+        };
+        let fac = p.d["pilot"].get("factionId").and_then(Value::as_i64);
+        if !self.active(cal, now)
+            || links.map_class(map_id) != self.d["entry"].as_str().unwrap_or("X-1")
+            || links.company(map_id) != fac
+        {
+            return Vec::new();
+        }
+        let (sx, sy) = (
+            station["posX"].as_f64().unwrap_or(0.0),
+            station["posY"].as_f64().unwrap_or(0.0),
+        );
+        let (cx, cy) = (
+            (crate::extra_portals::MAP_W / 2) as f64,
+            (crate::extra_portals::MAP_H / 2) as f64,
+        );
+        let x = (sx + (cx - sx) * 0.45) as i64;
+        let y = (sy + (cy - sy) * 0.45 - 900.0) as i64;
+        vec![json!({
+            "gateId": 151_900_092, "x": x, "y": y, "target": 0,
+            "designId": self.d["portal_design"].as_i64().unwrap_or(1),
+            "windowed": "vortex",
+            "tooltip": self.d["tooltip"].as_str().unwrap_or("ttip_jumpgate_sae"),
+        })]
+    }
+
     /// `session`: (open, start, end, double, next start).
     fn session(
         &self,
