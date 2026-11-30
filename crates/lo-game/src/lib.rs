@@ -18,6 +18,7 @@ pub mod battle_pass;
 pub mod booster;
 pub mod bundles;
 pub mod cbs;
+pub mod cbs_assets;
 pub mod chromin;
 pub mod clan;
 pub mod combat;

@@ -140,6 +140,8 @@ pub struct Game {
     pub ctb: ctb::CtbData,
     /// Spaceball's data (`spaceball.py`).
     pub spaceball: spaceball::SpaceballData,
+    /// The Clan Battle Stations' asteroids (`cbs.json`).
+    pub cbs_assets: cbs_assets::CbsAssets,
     /// Eternal Black Light (`ebl.py`), the booster choice without a run.
     pub ebl: ebl::Ebl,
     /// Astral Ascension (`astral.py`), the first answers.
@@ -286,6 +288,7 @@ impl Game {
         let event_portals = event_portals::EventPortals::load(&data)?;
         let ctb = ctb::CtbData::load(&data)?;
         let spaceball = spaceball::SpaceballData::load(&data)?;
+        let cbs_assets = cbs_assets::CbsAssets::load(&data)?;
         let auction = auction::Auction::load(&data)?;
         let autopilot = autopilot::Autopilot::load(&data)?;
         let gates = gates::Gates::load(&data)?;
@@ -368,6 +371,7 @@ impl Game {
             event_portals,
             ctb,
             spaceball,
+            cbs_assets,
             auction,
             autopilot,
             gates,
@@ -1283,6 +1287,16 @@ impl Session {
                 };
                 if !attach.is_empty() {
                     let _ = self.write(self.game.encode_msgs(attach));
+                }
+                // The map's CBS asteroids (`show_assets`; vacant ones here).
+                let cbs = {
+                    let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    self.game
+                        .cbs_assets
+                        .vacant_msgs(&self.game.links, map_id, &p)
+                };
+                if !cbs.is_empty() {
+                    let _ = self.write(self.game.encode_msgs(cbs));
                 }
                 let now = lo_core::pytime::now();
                 // game.py: another company's map or 4-X: the PvP warning hint (once).
@@ -6334,6 +6348,14 @@ impl Session {
                 msgs.push(inf.score_cmd(&game.cal, &mut p, now));
             }
         }
+        let company = p.d["pilot"]
+            .get("factionId")
+            .and_then(Value::as_i64)
+            .unwrap_or(1);
+        if map_id == game.spaceball.map() && game.spaceball.active(&game.cal, now) {
+            game.spaceball.roll_day(&mut p, company, now);
+            msgs.push(game.spaceball.init_cmd(&mut p, 0, 0));
+        }
         let active = game.ctb.active(&game.cal, now);
         msgs.extend(
             self.ctb
@@ -6448,16 +6470,6 @@ impl Session {
             ));
             self.ball_next = now + 1.0;
             self.spaceball = lo_game::spaceball::Spaceball::new();
-            let msgs = {
-                let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
-                let company = p.d["pilot"]
-                    .get("factionId")
-                    .and_then(Value::as_i64)
-                    .unwrap_or(1);
-                game.spaceball.roll_day(&mut p, company, now);
-                vec![game.spaceball.init_cmd(&mut p, 0, 0)]
-            };
-            let _ = self.write(self.game.encode_msgs(msgs));
             return;
         };
         {

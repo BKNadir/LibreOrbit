@@ -200,6 +200,14 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   (`bot/tactics.py`), les boîtes Mayhem de la Space Cup, l'asset CBS de 4-4 (`cbs.py`) et le bonus de la compagnie
   gagnante dans `stats`.
 
+- [x] **15. Astéroïdes CBS vacants** — `lo-game::cbs_assets` porte la partie de `cbs.show_assets`/`refresh_changed`
+  qui annonce un astéroïde sans station : `AssetCreateCommand` type 35 (`userName`, `assetId` 157000000 + uid × 100,
+  design 1, position en pourcentage de la carte). La session les envoie au démarrage du monde, après l'attachement des
+  événements et avant l'astuce PvP, comme dans `start_world`. `tools/game_diff --map=16` devient **0 différence**
+  (347/347) ; l'option `--map` ignore en revanche la population aléatoire d'aliens de chaque serveur (ids, positions,
+  tirs), non comparable, et normalise l'uid de la balle. **Reste** : stations construites, modules et satellites,
+  déflecteur, clans, combat de la station.
+
 ## Vérification contre le client DarkOrbit 1.1.119 (2026-11-29)
 
 Source : vault Obsidian, notes « Données du client … » (client extrait ; `maps-config.xml` et `spacemap-config.xml` de

@@ -13,8 +13,8 @@ Légende : `[x]` identique · `[~]` partiel · `[ ]` à faire · `[!]` BLOQUÉ (
 
 - Requêtes du protocole : **306 / 308** cases cochées, 2 BLOQUÉES, soit **293 / 295** requêtes distinctes (une requête traitée par deux modules a deux cases).
 - Protocole texte (`LegacyModule`) : **4 / 6** clés faites.
-- Modules Python : **40 complets**, 36 partiels,
-  39 à faire.
+- Modules Python : **40 complets**, 37 partiels,
+  38 à faire.
 
 ## 1. Protocole du serveur de jeu
 
@@ -481,7 +481,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [~] | `battle_pass.py` | 309 | connexion (fenêtres de la passe, état et quêtes, échange de clés), collecte et paiement des récompenses, échange de clés, filtres et progression des quêtes (`event`, mesures type 7/89 et Cloak identiques au fork) ; les appels par les événements du monde, `p.ach`, l'achat dans la boutique et la condition de la Passe Saison restent à brancher |
 | [~] | `booster.py` | 136 | partie profil |
 | [~] | `capture_beacon.py` | 306 | lo-game::ctb : balises au repos, zones et score à l'entrée d'une X-2, collecte (niveau 13, couleur), livraison dans la zone, perte à la mort, livraisons simulées de l'heure ; tests unitaires ; la lenteur du porteur et les raids de bots restent à faire |
-| [ ] | `cbs.py` | 2101 | à porter |
+| [~] | `cbs.py` | 2101 | refus des requêtes ; astéroïdes vacants annoncés sur leur carte (`AssetCreateCommand` type 35, `tools/game_diff --map=16` : 0 différence) ; stations construites, modules, déflecteur, clans et combats à faire |
 | [x] | `chat.py` | 633 | lo-chat (`crates/lo-chat/tests/against_openorbit.rs`, fixture de `tools/chat_diff/gen_fixture.py` : poignée de main, InitConnector, enregistrements, authentification, message de salon, chuchotement ; salons privés, annonces et rapports couverts par les tests de socket) — le serveur est lancé par le serveur de jeu |
 | [~] | `chromin.py` | 123 | compteur de connexion, gain avec plafond (excédent -> crédits pendant l'événement), fin d'événement -> honneur, tick d'une seconde (`tools/game_diff` `--chromin-old`) ; boîtes lâchées par les aliens des portes à faire avec le monde |
 | [ ] | `clan.py` | 1598 | à porter |

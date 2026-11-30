@@ -292,6 +292,27 @@ def main():
     tips = {'NormalTipsCommand', 'AgatusEventInfoCommand'}
     py = [m for m in py if m.get('name') not in tips]
     rs = [m for m in rs if m.get('name') not in tips]
+    # With --map the test targets a map's own objects (an event): the random alien population of each server
+    # (ids, spots and behaviour) is not comparable, so its messages are dropped. The Spaceball (below) is kept.
+    if MAP is not None:
+        def drop_npcs(msgs):
+            ids = {m['fields'].get('userId') for m in msgs
+                   if m.get('dir') == '<-' and m.get('name') == 'ShipCreateCommand'
+                   and (m.get('fields') or {}).get('npc') and (m.get('fields') or {}).get('userName') != 'Spaceball'}
+            out = []
+            for m in msgs:
+                f = m.get('fields') or {}
+                n = m.get('name')
+                if n == 'ShipCreateCommand' and f.get('npc') and f.get('userName') != 'Spaceball':
+                    continue
+                if n in ('MoveCommand', 'ShipRemoveCommand', 'ShipDeselectionCommand') and f.get('userId') in ids:
+                    continue
+                if n in ('AttackHitCommand', 'ShipDestroyedCommand') and (f.get('attackerId') in ids or f.get('victimId') in ids or f.get('destroyedUserId') in ids):
+                    continue
+                out.append(m)
+            return out
+        py = drop_npcs(py)
+        rs = drop_npcs(rs)
     # The Spaceball's uid is drawn by each server (OpenOrbit's random UID); its own messages are compared by shape.
     def ball_ids(msgs):
         return {m['fields'].get('userId') for m in msgs
