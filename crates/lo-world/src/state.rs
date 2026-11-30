@@ -450,6 +450,48 @@ impl MapState {
         Some((portal.to, portal.at))
     }
 
+    /// `world.radiation_tick`: hull damage straight to the hull (no shield), with the client's radiation hit; at
+    /// zero HP the ship dies with radiation as the cause.
+    pub fn radiation_hit(&mut self, player: PlayerId, amount: i64, _now: f64) -> (bool, i64, i64) {
+        let Some(id) = self.by_player.get(&player).copied() else {
+            return (false, 0, 0);
+        };
+        let Some(ship) = self.ships.get_mut(&id) else {
+            return (false, 0, 0);
+        };
+        if !ship.alive {
+            return (true, ship.hp, ship.shield);
+        }
+        ship.hp = (ship.hp - amount.max(0)).max(0);
+        let (hp, shield) = (ship.hp, ship.shield);
+        let _ = ship.out.send(SessionMsg::Packets(vec![OutPacket {
+            class: "AttackHitCommand",
+            data: json!({
+                "attackType": {"_": "AttackTypeModule", "attackTypeValue": 3},
+                "attackerId": 0,
+                "victimId": id.0,
+                "victimHitpoints": hp,
+                "victimShield": shield,
+                "victimNanoHull": 0,
+                "damage": amount.max(0),
+                "skilled": false,
+                "strike": false,
+                "cannonType": 0,
+            }),
+        }]));
+        let _ = ship.out.send(SessionMsg::Damaged { hp, shield });
+        if hp > 0 {
+            return (false, hp, shield);
+        }
+        ship.alive = false;
+        let _ = ship.out.send(SessionMsg::Died { killer: None });
+        self.events.push(GameEvent::Died {
+            player,
+            by: Some(lo_core::KillerKind::Radiation),
+        });
+        (true, hp, shield)
+    }
+
     /// `world.info_request`: the client asks about an entity it does not know (`i|<id>`). In view: the alien's
     /// create (and its move) to that player; already seen: the create alone, as the recording does.
     pub fn show_alien(&mut self, player: PlayerId, id: EntityId, now: f64) {
@@ -1223,6 +1265,38 @@ mod tests {
             .move_ship(PlayerId(7), Pos::new(100.0, 0.0), None, 0.0)
             .unwrap();
         assert_eq!(ms, 1000);
+    }
+
+    #[test]
+    fn radiation_damages_the_hull_and_kills_with_its_cause() {
+        let mut s = MapState::new(1);
+        let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
+        s.join(
+            ShipSnapshot {
+                player: PlayerId(7),
+                name: "p".into(),
+                map: 1,
+                pos: Pos::new(0.0, 0.0),
+                speed: 100.0,
+                hp: 100,
+                shield: 50,
+                faction: 0,
+            },
+            tx,
+        );
+        let (died, hp, shield) = s.radiation_hit(PlayerId(7), 30, 0.0);
+        assert!(!died);
+        assert_eq!((hp, shield), (70, 50));
+        let (died, hp, _) = s.radiation_hit(PlayerId(7), 80, 1.0);
+        assert!(died);
+        assert_eq!(hp, 0);
+        assert!(s.events.iter().any(|e| matches!(
+            e,
+            GameEvent::Died {
+                by: Some(lo_core::KillerKind::Radiation),
+                ..
+            }
+        )));
     }
 
     #[test]

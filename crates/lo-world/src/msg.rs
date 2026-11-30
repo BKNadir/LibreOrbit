@@ -196,6 +196,11 @@ pub enum MapCmd {
     Resync {
         player: PlayerId,
     },
+    /// Radiation outside the map boundary: hull damage (the shield does not absorb it).
+    Radiation {
+        player: PlayerId,
+        amount: i64,
+    },
     /// The old text protocol's `i|<id>`: the client asks about an entity it does not know (`world.info_request`).
     ShowAlien {
         player: PlayerId,

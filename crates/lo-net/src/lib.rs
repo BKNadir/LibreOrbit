@@ -200,6 +200,8 @@ pub struct Game {
     pub chat: Mutex<Option<Arc<lo_chat::Chat>>>,
     /// The maps' tasks (`world.py`): one per map, reached only through their channels.
     pub maps: lo_world::MapRegistry,
+    /// Radiation outside the map (`world.radiation_tick`).
+    pub radiation: lo_game::radiation::RadiationCfg,
     /// The game events bus: the rank counters and the achievements. The quests run right after it in the
     /// session (they need the quest giver, the marks and the session's random for their rewards).
     pub progressions: Mutex<progression::Bus>,
@@ -248,6 +250,7 @@ impl Game {
         let ranks = ranks::Ranks::load(&data)?;
         let quests = quest::QuestData::load(&data)?;
         let world_data = world::WorldData::load(&data)?;
+        let radiation = lo_game::radiation::RadiationCfg::load(&world_data.cfg["combat"]);
         let ship_modules = ship_module::ShipModules::load(&data)?;
         let particle = particle::Particle::load(&data)?;
         let shop = shop::Shop::load(&data)?;
@@ -383,7 +386,8 @@ impl Game {
             skill_tree,
             chat: Mutex::new(None),
             maps: lo_world::MapRegistry::new(),
-            progressions: Mutex::new(progression::Bus::with_systems(Some(ach))),
+            radiation,
+            progressions: Mutex::new(progression::Bus::with_systems(None)),
             store: lo_store::JsonFileStore::new(layout.save.clone()),
             lasers,
             combat,
@@ -821,6 +825,13 @@ struct Session {
     ready_n: u32,
     /// The last config switch (`shop.last_config`, 5 s apart).
     last_config: f64,
+    /// The map's size (`world.map_w/map_h`): outside it is the radiation zone.
+    map_size: (i64, i64),
+    /// Since when the ship is outside the map (`world.radiation_since`), and the next damage second.
+    radiation_since: Option<f64>,
+    next_radiation: f64,
+    /// The radiation flag in the last beacon.
+    beacon_radiation: bool,
     /// Categories whose shop list already went with the hangar (`Shop.sent_lists`).
     sent_lists: std::collections::HashSet<String>,
     /// The exit countdown (`game.logout_timer`).
@@ -941,6 +952,10 @@ impl Session {
             welcomed: false,
             ready_n: 0,
             last_config: 0.0,
+            map_size: (0, 0),
+            radiation_since: None,
+            next_radiation: 0.0,
+            beacon_radiation: false,
             sent_lists: std::collections::HashSet::new(),
             logout: None,
             logged_out: Arc::new(tokio::sync::Notify::new()),
@@ -1210,6 +1225,25 @@ impl Session {
                         )
                         .unwrap_or_default()
                 };
+                // game.py's ach_event: the passes run before the quests (season, Battle Pass, Unity rewards).
+                let map_id = p.d["position"].get("mapId").and_then(Value::as_i64);
+                out.extend(game.season.event(kind, &kw, &game.cal, &mut p, now, &log));
+                out.extend(game.battle_pass.event(
+                    kind,
+                    &kw,
+                    map_id,
+                    &game.cal,
+                    &game.settings,
+                    &game.items,
+                    &mut p,
+                    now,
+                    &mut reward,
+                    &log,
+                ));
+                out.extend(
+                    game.daily_rewards
+                        .unity_event(kind, &kw, &game.cal, &mut p, now, &log),
+                );
                 let progressed = self
                     .quest
                     .event(&ctx, &mut p, kind, &kw, mult, &mut reward, &log);
@@ -1225,8 +1259,25 @@ impl Session {
                             now,
                             &log,
                         ));
+                        let (_, m) = game.achievement.event(
+                            "quest",
+                            &lo_game::achievement::Kw::default(),
+                            &mut p,
+                            now,
+                            &log,
+                        );
+                        out.extend(m);
                     }
                 }
+                // achievements come last (game.py's ach_event returns self.achievement.event(kind, **kw)).
+                let (_, amsgs) = game.achievement.event(
+                    kind,
+                    &progression::achievement_kw(ev),
+                    &mut p,
+                    now,
+                    &log,
+                );
+                out.extend(amsgs);
             }
             out
         };
@@ -6616,6 +6667,46 @@ impl Session {
                     .unwrap_or(5.0),
             )
         };
+        // Radiation outside the map boundary (`world.radiation_tick`).
+        let (w, h) = self.map_size;
+        let outside = !(0.0 <= pos.x && pos.x <= w as f64 && 0.0 <= pos.y && pos.y <= h as f64);
+        let mut radiation_warning = false;
+        if dead {
+            self.radiation_since = None;
+        } else if outside {
+            if self.radiation_since.is_none() {
+                self.radiation_since = Some(now);
+                self.next_radiation = now + 1.0;
+                radiation_warning = true;
+                self.game.log(&format!(
+                    "   radiation zone ({},{})",
+                    pos.x as i64, pos.y as i64
+                ));
+            } else if now >= self.next_radiation {
+                self.next_radiation += 1.0;
+                let elapsed = now - self.radiation_since.unwrap_or(now);
+                let mult = self.game.settings.multiplier("radiation", None);
+                let hit_max = {
+                    let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    p.d["ship"]
+                        .get("hitMax")
+                        .and_then(Value::as_f64)
+                        .unwrap_or(0.0) as i64
+                };
+                let dmg = self.game.radiation.damage(hit_max, elapsed, mult);
+                if dmg > 0
+                    && let Some(link) = self.map.as_ref()
+                {
+                    let _ = link.handle.try_send(lo_world::MapCmd::Radiation {
+                        player: link.player,
+                        amount: dmg,
+                    });
+                }
+            }
+        } else if self.radiation_since.take().is_some() {
+            self.game.log("   left the radiation zone");
+        }
+        let radiation = self.radiation_since.is_some();
         let void = !dead && !jumping && (attacking || now < self.attack_until);
         let ready = !dead && !jumping && now - last_combat >= out_of_combat && here;
         if gid == self.near_gate
@@ -6623,6 +6714,8 @@ impl Session {
             && self.station_inside == Some(inside)
             && void == self.peace_void
             && self.equip_ready == Some(ready)
+            && radiation == self.beacon_radiation
+            && !radiation_warning
         {
             return;
         }
@@ -6645,11 +6738,30 @@ impl Session {
                     pos: Some((pos.x, pos.y)),
                     repairing: false,
                     gate_peace: peace,
-                    radiation: false,
+                    radiation,
                     void,
                 },
             );
             let mut msgs: Vec<Msg> = vec![("BeaconCommand".to_string(), Value::Object(beacon))];
+            if radiation_warning {
+                msgs.push((
+                    "MessageCommand".to_string(),
+                    json!({
+                        "displayTarget": 2,
+                        "displayStyle": 0,
+                        "messageModule": {
+                            "_": "WildcardMessageModule",
+                            "message": {
+                                "_": "MessageKeyListWildcardModule",
+                                "wildCardReplacements": [],
+                                "baseKey": "msg_radiation_warning",
+                                "baseKeyType": {"_": "ReplacementTypeModule", "typeValue": 5},
+                                "textStyle": 0,
+                            },
+                        },
+                    }),
+                ));
+            }
             if was != Some(ready) {
                 msgs.push(("EquipReadyCommand".to_string(), json!({"ready": ready})));
                 let (n, m) = self.game.items.legacy(&format!(
@@ -6686,6 +6798,7 @@ impl Session {
         self.station_inside = Some(inside);
         self.peace_void = void;
         self.equip_ready = Some(ready);
+        self.beacon_radiation = radiation;
         let _ = self.write(self.game.encode_msgs(msgs));
     }
 
@@ -7050,6 +7163,10 @@ impl Session {
             std::collections::BTreeMap::new()
         };
         let mut w = world::MapPlan::new(&c, map_id, fac, station.as_ref(), &entry, now);
+        self.map_size = (w.map_w, w.map_h);
+        self.radiation_since = None;
+        self.next_radiation = 0.0;
+        self.beacon_radiation = false;
         w.start(&c, now);
         // Migration step 4: the session joins its map's task; the map owns the other ships and broadcasts moves.
         {

@@ -197,6 +197,17 @@ pub fn event_kw(ev: &GameEvent) -> (&'static str, Map<String, Value>) {
     (kind, kw)
 }
 
+/// The arguments `Achievement.event` reads from a game event.
+pub fn achievement_kw(ev: &GameEvent) -> crate::achievement::Kw {
+    crate::achievement::Kw {
+        value: match ev {
+            GameEvent::PlayTime { seconds, .. } => i64::from(*seconds) / 60,
+            _ => 0,
+        },
+        ..Default::default()
+    }
+}
+
 /// The achievements (`Achievement.event`): a game event advances its counters and levels.
 pub struct Achievements(Arc<Achievement>);
 
@@ -208,14 +219,7 @@ impl Progression for Achievements {
         now: f64,
         log: &dyn Fn(&str),
     ) -> Vec<Msg> {
-        let kw = crate::achievement::Kw {
-            value: match ev {
-                GameEvent::PlayTime { seconds, .. } => i64::from(*seconds) / 60,
-                _ => 0,
-            },
-            ..Default::default()
-        };
-        let (_, msgs) = self.0.event(kind(ev), &kw, p, now, log);
+        let (_, msgs) = self.0.event(kind(ev), &achievement_kw(ev), p, now, log);
         msgs
     }
 }

@@ -68,6 +68,7 @@ pub mod progression;
 pub mod qfc;
 pub mod quest;
 pub mod quest_tracker;
+pub mod radiation;
 pub mod rankings;
 pub mod ranks;
 pub mod ready_tail;

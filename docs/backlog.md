@@ -55,13 +55,13 @@ les fonctions pures reçoivent une fixture `tools/<module>_diff/gen_fixture.py` 
 | `Progression` — quêtes réelles | `quest.py` 589 | **noyau fait** (accept/event/complete/cancel, restrictions, minuteur 5 s, récompenses, bus) ; restent `asset` et `quest_state_events` | `cargo test -p lo-game --test quest_engine` + `game_diff quest_*` | `GameEvent`, `Counters`/`Achievements` |
 | `Progression` — démarrage de l'Apotheosis au journal | `apotheosis.py` 632 | à porter (ligne de journal manquante tant que sa fenêtre est ouverte) | `game_diff login` (journal) | `event_calendar`, monde |
 | `Progression` — succès et titres | `achievement.py` 434 | partiel | test `achievement` + étape `game_diff achievements` | événements du monde |
-| `Progression` — passes | `battle_pass.py` 309, `season.py` 721, `mode_passes.py` | partiel | étapes `game_diff battle_pass_*`, `season_*`, `voyagers_*` | `GameEvent`, boutique |
+| `Progression` — passes | `battle_pass.py` 309, `season.py` 721, `mode_passes.py` | **appelés par la session** (Season Pass, Battle Pass, quêtes Unity avant les quêtes, succès après) ; restent leurs appels internes (`p.ach('quest')` des passes) | étapes `game_diff battle_pass_*`, `season_*`, `voyagers_*` | `GameEvent`, boutique |
 | `Progression` — quotidiennes et astuces | `daily_rewards.py` 266, `tips.py` | partiel | étapes `daily_*`, test `tips` | `quest_tracker`, niveau |
 | `status_effects` appliqués | `lo-core::status_effects` | **appliqué** (gel/lenteur, bonus de dégâts, invulnérabilité, poison, expiration, `MapCmd::Effect`) ; sources d'`alien.py` et perte de précision à faire | tests `lo-world` (gel, lenteur, poison) | combat, `player_combat` |
 | PvP, mort, respawn, `i`/`XCP` | `player_combat.py` 228 | `i` porté (comparaison à faire) ; PvP et `XCP` à porter | étape `game_diff pvp` + scénario réseau | `clan.py`, `world.py`, `legacy_protocol` |
 | Reste d'`alien.py` | 956 | partiel | test `abilities` étendu | `world.py` |
 | Capsules, rocket, singularité, disparition, mines, EMP, rayon, vitesse, soins | `alien.py` | à porter | fixture `alien` + étape `game_diff ability` | `world.py` |
-| Reste de `world.py` : radiation, portails galaxy/astral/EBL/apothéose/labyrinthe, `event_maps` | `world.py` 4806, `event_maps.py` 449 | partiel | `game_diff ready`/`jump`/`--map` | `galaxy_gates.py`, `event_gate.py` |
+| Reste de `world.py` : portails galaxy/astral/EBL/apothéose/labyrinthe, `event_maps` | `world.py` 4806, `event_maps.py` 449 | partiel ; **radiation faite** (hors carte, dégâts à la coque, `inRadiationZone`, avertissement, mort par radiation) | `game_diff ready`/`jump`/`--map` | `galaxy_gates.py`, `event_gate.py` |
 | Événements de monde : `low`, `invasion`, `mimesis`, `plutus`, `apotheosis`, `world_boss` | `low.py` 326, `invasion.py` 126, `mimesis.py` 575, `plutus_experiments.py` 233, `apotheosis.py` 632, `world_boss.py` 871 | à porter / partiel | étapes `game_diff` par événement, `--event` du calendrier | `event_gate.py`, `galaxy_gates.py`, `pve_common.py` |
 | P.E.T. en jeu | `pet.py` 1879 | partiel (connexion) | étape `game_diff pet_*` + scénario réseau | combat, monde |
 

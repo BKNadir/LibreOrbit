@@ -389,6 +389,16 @@ Sans portail à proximité, `JumpRequest` renvoie le texte du fork `jumpgate_fai
 Vérification : `tools/game_diff … "version,login,ready,jump,attack_abort,attack_abort"` — message et journal
 identiques.
 
+## Radiation hors carte (`world.radiation_tick`)
+
+Sortir des limites de la carte (`0 ≤ x ≤ map_w`, `0 ≤ y ≤ map_h`) entre en zone de radiation : le beacon passe
+`inRadiationZone`, le client reçoit `msg_radiation_warning`, puis chaque seconde 1 % des PV maximaux à la coque
+(le bouclier n'absorbe pas), montant jusqu'à 5 % (`radiation_percent`/`radiation_increase_sec`) et multiplié par
+le réglage `radiation` du panneau. Le client reçoit l'`AttackHitCommand` de type 3 (radiation, attaquant 0) ;
+à zéro PV la mort a la radiation pour cause (`counters.death_by_radiation`). Revenir dans la carte journalise
+`left the radiation zone` et renvoie le beacon. Vérification : `cargo test -p lo-game radiation` (montée et
+plafond), `cargo test -p lo-world radiation` (coque, mort et cause) ; le scénario réseau ne sort pas des limites.
+
 ## Réparation immédiate (`InstantRepairRequest`)
 
 Les assets de carte (stations de réparation) ne sont pas portés : la requête tombe donc sur le refus du fork

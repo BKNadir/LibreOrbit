@@ -52,8 +52,10 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   `SessionMsg::Events` ; la tâche de carte les renvoie à la session par un canal, qui applique le bus puis le
   moteur de quêtes (`Quests::accept`/`event`/`complete`/`cancel`, `QuestCompleted` renvoyé au bus). La session
   seule écrit le profil et paie les récompenses (`shop.reward`) ; `broken`/`fail` couvrent les restrictions et
-  `tick` (5 s) les échéances et la liste. **Reste à faire** : passes, quotidiennes et astuces comme abonnés,
-  événement `asset` et `quest_state_events`.
+  `tick` (5 s) les échéances et la liste. Les passes (Season Pass, Battle Pass, quêtes Unity des récompenses
+  quotidiennes) sont appelés après les compteurs et avant les quêtes, puis les succès, dans l'ordre de
+  `game.py`'s `ach_event`. **Reste à faire** : astuces (`event_tips`), événement `asset` et
+  `quest_state_events`.
 - [x] **8. Scénario solo vert** (simulation) — `lo-testkit::scenario` : les 10 étapes passent sur `MapState`/
   `MapRegistry` à horloge fixe. **Reste à faire** : le même scénario sur le réseau (client simulé → serveur) et la
   comparaison avec OpenOrbit.
@@ -150,7 +152,7 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   après un saut vers 1-2, les balises et disponibilités de portail sont identiques. `network_scenario` : les deux
   tests passent en série (`--ignored --test-threads=1`), le client simulé renvoie désormais `ReadyRequest` après le
   changement de carte comme le vrai client.
-  **Reste** : la radiation, les portails de galaxy gates /
+  **Reste** : les portails de galaxy gates /
   astral / EBL / apotheosis / labyrinthe (leurs runs ne sont pas portés), les fenêtres des portails windowed
   (arène, Echoes, Vortex, Fiesta, World Boss, Mimesis) et le bundle d'entrée du changement de carte (assets retirés,
   fenêtres d'Assembly) — voir PARITY.md.
