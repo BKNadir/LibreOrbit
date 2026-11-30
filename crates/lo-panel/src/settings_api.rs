@@ -83,7 +83,7 @@ fn write_templates(path: &Path, v: &Value) -> std::io::Result<()> {
 }
 
 fn templates_path(layout: &Layout) -> PathBuf {
-    layout.root.join("save").join("settings_templates.json")
+    layout.save.join("settings_templates.json")
 }
 
 /// `SAV.slots()`: the folders with a profile, in order.
