@@ -208,6 +208,57 @@ pub fn worlds(layout: &Layout) -> Value {
            "server_world": Value::Null, "saves": saves})
 }
 
+/// `/api/saves/world`: the save's default world (PLAY opens with it; the standard world clears it).
+pub fn set_save_world(layout: &Layout, body: &Value) -> Result<Value, String> {
+    let sid = body.get("id").and_then(Value::as_str).unwrap_or("");
+    let did = body
+        .get("world")
+        .and_then(Value::as_str)
+        .unwrap_or(STANDARD);
+    if !crate::saves_api::slots(layout).iter().any(|s| s == sid) {
+        return Err("Save not found.".into());
+    }
+    if did != STANDARD && !(valid(did) && folder(layout).join(format!("{did}.json")).is_file()) {
+        return Err("World not found.".into());
+    }
+    let meta = layout.slot_dir(sid).join("slot.json");
+    let mut m = read_file(&meta).unwrap_or_default();
+    // `set_meta(world=None)` keeps the key with null for the standard world.
+    m.insert(
+        "world".into(),
+        if did == STANDARD {
+            Value::Null
+        } else {
+            json!(did)
+        },
+    );
+    let _ = std::fs::write(
+        &meta,
+        serde_json::to_string(&Value::Object(m)).unwrap_or_default(),
+    );
+    Ok(worlds(layout))
+}
+
+/// `/api/world/items`: the item picker's list (the client's items plus the currencies).
+pub fn items(layout: &Layout) -> Value {
+    let mut set: std::collections::BTreeSet<String> =
+        std::fs::read_to_string(layout.data.join("client_items.json"))
+            .ok()
+            .and_then(|s| serde_json::from_str::<Value>(&s).ok())
+            .and_then(|v| v.get("items").and_then(Value::as_object).cloned())
+            .map(|m| m.keys().cloned().collect())
+            .unwrap_or_default();
+    for c in [
+        "currency_credits",
+        "currency_uridium",
+        "currency_honour",
+        "currency_experience",
+    ] {
+        set.insert(c.to_string());
+    }
+    json!({"items": set.into_iter().collect::<Vec<_>>()})
+}
+
 /// `/api/world?world=`.
 pub fn world(layout: &Layout, query: &str) -> Result<Value, String> {
     let did = query

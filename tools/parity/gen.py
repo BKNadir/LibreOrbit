@@ -641,7 +641,7 @@ def main():
     a('## 4. Panneau — API HTTP (`server/panel/panel.py`)')
     a('')
     a(f"{len(panel_endpoints())} points d'accès. Le panneau Rust (`lo-panel`) sert le front local, `/api/ping` et les")
-    a("réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, `/api/calendar`, `/api/events`, `/api/status`, `/api/backups*`, `/api/ports`, `/api/worlds*`, comparés par `tools/panel_diff` : 49 étapes,")
+    a("réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, `/api/calendar`, `/api/events`, `/api/status`, `/api/backups*`, `/api/ports`, `/api/worlds*`, comparés par `tools/panel_diff` : 51 étapes,")
     a("0 différence) ; le reste")
     a("répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans")
     a("`frontend/openorbit/` (versionné).")
@@ -664,9 +664,11 @@ def main():
         '/api/settings/import_template': "enregistre un code vérifié comme modèle (nom existant sans `overwrite` refusé) ; `tools/panel_diff`",
         '/api/saves': "liste et résumés (pilote, compagnie, niveau et seuils, vaisseau, carte, EP/honneur/crédits/uridium, clan, drones, P.E.T.), sauvegarde active, corbeille, compagnies ; `tools/panel_diff` (27 étapes, 0 différence)",
         '/api/saves/new': "profil neuf depuis le seed (`Profile::load` : `_migrate` compris), pilote/compagnie/valeurs de départ, station de la carte d'accueil, `slot.json`, réglages source et sauvegarde active ; `tools/panel_diff` (profil identique octet pour octet, taille comprise)",
+        '/api/saves/world': "monde par défaut de la sauvegarde (standard : clé `world` à null) et liste des mondes ; `tools/panel_diff`",
         '/api/saves/admin': "réglages administrateur de la sauvegarde (schéma du groupe `manager`, valeurs du profil avec défauts, écriture des seules clés admin, `in_use`) ; `tools/panel_diff`",
         '/api/calendar': "calendrier des événements (`event_calendar`/`event_schedule`) : périodes et plages actives, sessions nommées, prochaine période, catégories, fonctionnalités, conflits et événement supprimé, état du panneau et tri ; `tools/panel_diff` (35 étapes, 0 différence)",
         '/api/worlds': "liste des mondes (standard en tête, mondes personnalisés par date), couvertures, sauvegardes et leur monde, sessions utilisatrices ; `tools/panel_diff` (49 étapes, 0 différence)",
+        '/api/world/items': "liste de choix d'objets : objets du client (`client_items.json`) et monnaies, triés ; `tools/panel_diff` (51 étapes, 0 différence)",
         '/api/world': "résumé d'un monde (standard avec les patches du brouillon, ou monde personnalisé : nom, description, couverture, changements par section, utilisateurs) ; `tools/panel_diff`",
         '/api/ports': "ports des serveurs tenus par un autre processus : écoute lue dans `/proc/net/tcp`/`tcp6`, propriétaire par inode et `/proc/<pid>/fd`, nom et ligne de commande par `ps`, indicateur « ours » ; `tools/panel_diff` (45 étapes, 0 différence, cas sans serveur) — le cas occupé dépend de la machine",
         '/api/backups': "copies de sécurité avec leur résumé, le résumé de la sauvegarde et les réglages du panneau ; `tools/panel_diff` (44 étapes, 0 différence)",

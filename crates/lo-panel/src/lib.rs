@@ -229,6 +229,7 @@ impl Panel {
                     "/api/settings/import_check" => settings_api::import_check(&layout, &b),
                     "/api/settings/import_template" => settings_api::import_template(&layout, &b),
                     "/api/events" => events_api::set_events(&layout, &b),
+                    "/api/saves/world" => worlds_api::set_save_world(&layout, &b),
                     "/api/backups/buy" => saves_api::buy(&layout, &b),
                     "/api/backups/restore" => saves_api::restore(&layout, &b),
                     "/api/backups/delete" => saves_api::delete_backup(&layout, &b),
@@ -329,6 +330,14 @@ impl Panel {
                     StatusCode::OK,
                     "application/json; charset=utf-8",
                     serde_json::to_vec(&worlds_api::worlds(&layout)).unwrap_or_default(),
+                );
+            }
+            if path == "/api/world/items" {
+                let layout = self.layout();
+                return reply(
+                    StatusCode::OK,
+                    "application/json; charset=utf-8",
+                    serde_json::to_vec(&worlds_api::items(&layout)).unwrap_or_default(),
                 );
             }
             if path == "/api/world" {

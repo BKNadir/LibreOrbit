@@ -85,6 +85,8 @@ STEPS = [
     ("GET", "/api/world", None),
     ("GET", "/api/world?world=standard", None),
     ("GET", "/api/world?world=missing", None),
+    ("GET", "/api/world/items", None),
+    ("POST", "/api/saves/world", {"id": "main", "world": "standard"}),
     ("GET", "/api/settings", None),
     ("POST", "/api/settings", {"values": {"npc_damage": 0.5, "credits": 3.5, "unknown_key": 1}}),
     ("GET", "/api/settings", None),

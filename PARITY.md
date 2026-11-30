@@ -722,7 +722,7 @@ CORS `OPTIONS`, journal `http.log` / `unknown.log`.
 ## 4. Panneau — API HTTP (`server/panel/panel.py`)
 
 148 points d'accès. Le panneau Rust (`lo-panel`) sert le front local, `/api/ping` et les
-réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, `/api/calendar`, `/api/events`, `/api/status`, `/api/backups*`, `/api/ports`, `/api/worlds*`, comparés par `tools/panel_diff` : 49 étapes,
+réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, `/api/calendar`, `/api/events`, `/api/status`, `/api/backups*`, `/api/ports`, `/api/worlds*`, comparés par `tools/panel_diff` : 51 étapes,
 0 différence) ; le reste
 répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 `frontend/openorbit/` (versionné).
@@ -834,7 +834,7 @@ répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 - [x] `/api/saves/note` — note de la sauvegarde (`slot.json` `not`, 500 caractères) ; `tools/panel_diff`
 - [x] `/api/saves/rename` — nom de la sauvegarde (`slot.json`, 60 caractères, vide refusé) ; `tools/panel_diff`
 - [x] `/api/saves/undo` — restauration depuis la corbeille sous un nouvel identifiant ; `tools/panel_diff`
-- [ ] `/api/saves/world`
+- [x] `/api/saves/world` — monde par défaut de la sauvegarde (standard : clé `world` à null) et liste des mondes ; `tools/panel_diff`
 - [ ] `/api/season_banners`
 - [ ] `/api/seasons`
 - [ ] `/api/server/restart`
@@ -865,7 +865,7 @@ répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 - [ ] `/api/world/discard_draft`
 - [ ] `/api/world/export`
 - [ ] `/api/world/import`
-- [ ] `/api/world/items`
+- [x] `/api/world/items` — liste de choix d'objets : objets du client (`client_items.json`) et monnaies, triés ; `tools/panel_diff` (51 étapes, 0 différence)
 - [ ] `/api/world/map`
 - [ ] `/api/world/new_quest`
 - [ ] `/api/world/patch`
