@@ -221,6 +221,17 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   lueur/essaim, rocket, singularité, disparition, mines, EMP, rayon de mort, vitesse égale au joueur, soins,
   `explode_on_contact` et `flee_repair`.
 
+- [x] **17. Panneau — réglages du jeu** — `lo-panel::settings_api` porte `/api/settings` (schéma, groupes,
+  valeurs, défauts, presets, modèles, sauvegardes du profil actif, écriture nettoyée), `/api/settings/reset`,
+  `/settings/presets`, `/settings/copy`, `/settings/save_template`, `/settings/delete_template`, `/settings/export_code`,
+  `/settings/import_check` et `/settings/import_template`. Le schéma embarqué est réexporté du fork
+  (`tools/settings_diff/export_schema.py`, 163 réglages) et `settings_diff` reste à **0 différence** (403 documents,
+  1 278 600 valeurs). Nouvel outil `tools/panel_diff/compare.py` : les deux panneaux sur la même sauvegarde, jeton et
+  POST avec `Origin`, **12 étapes, 0 différence** (les octets zlib du code d'export sont comparés décodés : les deux
+  bibliothèques ne compriment pas à l'identique). **Reste** : `/api/settings/export_file` et `/import_file` (dialogues
+  natifs, à adapter à un panneau sans fenêtre), la traduction des libellés (le panneau reste en anglais) et les autres
+  points d'accès.
+
 ## Vérification contre le client DarkOrbit 1.1.119 (2026-11-29)
 
 Source : vault Obsidian, notes « Données du client … » (client extrait ; `maps-config.xml` et `spacemap-config.xml` de

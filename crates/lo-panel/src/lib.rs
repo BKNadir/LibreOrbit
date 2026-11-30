@@ -11,6 +11,8 @@ use hyper::{Method, Request, Response, StatusCode};
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
+mod settings_api;
+
 /// The panel's port (`panel.py`'s `PORT`).
 pub const PORT: u16 = 8077;
 /// The panel's version (`panel.py`'s `VERSION`).
@@ -97,6 +99,13 @@ impl Panel {
             port: Arc::new(std::sync::atomic::AtomicU16::new(0)),
             token: Arc::new(token),
         }
+    }
+
+    /// This panel's save layout (`OO_SAVE_DIR` and the installation root), for the settings endpoints.
+    fn layout(&self) -> lo_core::Layout {
+        let mut layout = lo_core::Layout::at(&*self.root);
+        layout.save = (*self.save).clone();
+        layout
     }
 
     async fn handle(&self, req: Request<Incoming>) -> Response<Full<Bytes>> {
@@ -197,11 +206,39 @@ impl Panel {
                         ),
                     };
                 }
-                return reply(
-                    StatusCode::NOT_FOUND,
-                    "application/json; charset=utf-8",
-                    br#"{"error":"not ported"}"#.to_vec(),
-                );
+                let layout = self.layout();
+                let result = match path.as_str() {
+                    "/api/settings" => Ok(settings_api::save(&layout, &b)),
+                    "/api/settings/reset" => Ok(settings_api::reset(&layout, &b)),
+                    "/api/settings/presets" => settings_api::preset(&layout, &b),
+                    "/api/settings/copy" => settings_api::copy(&layout, &b),
+                    "/api/settings/save_template" => settings_api::save_template(&layout, &b),
+                    "/api/settings/delete_template" => {
+                        Ok(settings_api::delete_template(&layout, &b))
+                    }
+                    "/api/settings/export_code" => settings_api::export_code(&layout, &b),
+                    "/api/settings/import_check" => settings_api::import_check(&layout, &b),
+                    "/api/settings/import_template" => settings_api::import_template(&layout, &b),
+                    _ => {
+                        return reply(
+                            StatusCode::NOT_FOUND,
+                            "application/json; charset=utf-8",
+                            br#"{"error":"not ported"}"#.to_vec(),
+                        );
+                    }
+                };
+                return match result {
+                    Ok(v) => reply(
+                        StatusCode::OK,
+                        "application/json; charset=utf-8",
+                        serde_json::to_vec(&v).unwrap_or_default(),
+                    ),
+                    Err(e) => reply(
+                        StatusCode::BAD_REQUEST,
+                        "application/json; charset=utf-8",
+                        serde_json::json!({"error": e}).to_string().into_bytes(),
+                    ),
+                };
             }
             if path == "/api/panel_settings" {
                 return reply(
@@ -248,6 +285,14 @@ impl Panel {
                     StatusCode::OK,
                     "application/json; charset=utf-8",
                     serde_json::to_vec(&languages(&self.front)).unwrap_or_default(),
+                );
+            }
+            if path == "/api/settings" {
+                let layout = self.layout();
+                return reply(
+                    StatusCode::OK,
+                    "application/json; charset=utf-8",
+                    serde_json::to_vec(&settings_api::api_settings(&layout)).unwrap_or_default(),
                 );
             }
             // the endpoint is not ported yet: the interface sees a 404 instead of an empty answer

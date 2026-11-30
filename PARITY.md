@@ -721,8 +721,9 @@ CORS `OPTIONS`, journal `http.log` / `unknown.log`.
 
 ## 4. Panneau — API HTTP (`server/panel/panel.py`)
 
-148 points d'accès. Le panneau Rust (`lo-panel`) sert le front local et `/api/ping` ;
-les autres points répondent 404 tant qu'ils ne sont pas portés. Les interfaces statiques sont dans
+148 points d'accès. Le panneau Rust (`lo-panel`) sert le front local, `/api/ping` et les
+réglages du jeu (`/api/settings*`, comparés par `tools/panel_diff` : 12 étapes, 0 différence) ; le reste
+répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 `frontend/openorbit/` (versionné).
 
 - [x] `/api/about` — mêmes clés et mêmes version, discord, langue et `old_shortcut` que `panel.py` ; les chemins, le port et le champ python diffèrent par nature (installation Rust)
@@ -837,17 +838,17 @@ les autres points répondent 404 tant qu'ils ne sont pas portés. Les interfaces
 - [ ] `/api/seasons`
 - [ ] `/api/server/restart`
 - [ ] `/api/server/stop`
-- [ ] `/api/settings`
-- [ ] `/api/settings/copy`
-- [ ] `/api/settings/delete_template`
-- [ ] `/api/settings/export_code`
+- [x] `/api/settings` — schéma, groupes, valeurs, défauts, presets, modèles et sauvegardes du profil actif, et écriture nettoyée (`lo-core::settings`) ; `tools/panel_diff` (12 étapes, 0 différence)
+- [x] `/api/settings/copy` — copie les réglages d'une autre sauvegarde, réglages admin du profil actif conservés ; `tools/panel_diff`
+- [x] `/api/settings/delete_template` — supprime un modèle utilisateur ; `tools/panel_diff`
+- [x] `/api/settings/export_code` — code `OOT1.` + base64url(zlib({n,v})) ; le contenu décodé est comparé par `tools/panel_diff` (les octets zlib diffèrent)
 - [ ] `/api/settings/export_file`
-- [ ] `/api/settings/import_check`
+- [x] `/api/settings/import_check` — lit un code, écarte les clés inconnues, refuse les mauvais types, borne les nombres ; `tools/panel_diff`
 - [ ] `/api/settings/import_file`
-- [ ] `/api/settings/import_template`
-- [ ] `/api/settings/presets`
-- [ ] `/api/settings/reset`
-- [ ] `/api/settings/save_template`
+- [x] `/api/settings/import_template` — enregistre un code vérifié comme modèle (nom existant sans `overwrite` refusé) ; `tools/panel_diff`
+- [x] `/api/settings/presets` — applique un preset (choix d'événement et réglages admin conservés) ; `tools/panel_diff`
+- [x] `/api/settings/reset` — vide les clés demandées (ou toutes hors réglages admin) et réécrit le fichier ; `tools/panel_diff`
+- [x] `/api/settings/save_template` — enregistre les valeurs non par défaut sous un nom ; `tools/panel_diff`
 - [ ] `/api/shortcut`
 - [ ] `/api/show`
 - [ ] `/api/status`

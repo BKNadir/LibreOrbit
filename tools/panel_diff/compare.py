@@ -1,0 +1,176 @@
+"""Compares LibreOrbit's panel with OpenOrbit's: the same save, the same token, the settings endpoints' JSON.
+
+Usage: python3 -I compare.py <OpenOrbit checkout> <libreorbit executable> <LibreOrbit root>
+"""
+import base64, difflib, json, os, re, shutil, socket, subprocess, sys, tempfile, time, urllib.request, zlib
+
+OO, EXE, LO_ROOT = (os.path.abspath(a) for a in sys.argv[1:4])
+PY_PORT, RS_PORT = 8083, 8084
+
+
+def free(port):
+    try:
+        socket.create_connection(("127.0.0.1", port), 0.2).close()
+        return False
+    except OSError:
+        return True
+
+
+def wait(port, proc, timeout=40):
+    end = time.time() + timeout
+    while time.time() < end:
+        if proc.poll() is not None:
+            err = proc.stderr.read().decode("utf8", "replace") if proc.stderr else ""
+            raise SystemExit("panel exited: %s\n%s" % (proc.returncode, err[-2000:]))
+        try:
+            if token(port):
+                return
+        except Exception:
+            pass
+        time.sleep(0.1)
+    raise SystemExit("%s did not open" % port)
+
+
+def token(port):
+    html = urllib.request.urlopen("http://127.0.0.1:%d/index.html" % port, timeout=10).read().decode("utf8")
+    m = re.search(r'name="panel-token" content="([0-9a-f]+)"', html)
+    return m.group(1) if m else None
+
+
+def call(port, token, path, body=None):
+    req = urllib.request.Request("http://127.0.0.1:%d%s" % (port, path), method="POST" if body is not None else "GET")
+    req.add_header("X-Panel-Token", token)
+    data = None
+    if body is not None:
+        data = json.dumps(body).encode("utf8")
+        req.add_header("Content-Type", "application/json")
+        req.add_header("Origin", "http://127.0.0.1:%d" % port)
+    try:
+        with urllib.request.urlopen(req, data=data, timeout=20) as r:
+            return json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        return {"__status": e.code, **json.loads(e.read() or b"{}")}
+
+
+def save(root):
+    p = os.path.join(root, "save")
+    slot = os.path.join(p, "slots", "main")
+    os.makedirs(slot)
+    subprocess.run([sys.executable, "-I", os.path.join(OO, "server", "panel", "profile_tool.py"), "new",
+                    os.path.join(slot, "profile.json"), "Tester", "1"], check=True, capture_output=True)
+    other = os.path.join(p, "slots", "other")
+    os.makedirs(other)
+    subprocess.run([sys.executable, "-I", os.path.join(OO, "server", "panel", "profile_tool.py"), "new",
+                    os.path.join(other, "profile.json"), "Other", "1"], check=True, capture_output=True)
+    with open(os.path.join(other, "settings.json"), "w", encoding="utf8") as fh:
+        json.dump({"npc_damage": 3.0, "credits": 2.0}, fh)
+    with open(os.path.join(p, "panel.json"), "w", encoding="utf8") as fh:
+        json.dump({"active_save": "main", "lang": "en", "setup_done": True}, fh)
+    return p
+
+
+def start(kind, save_dir, port, logs):
+    env = dict(os.environ, OO_SAVE_DIR=save_dir)
+    if kind == "python":
+        cmd = [sys.executable, "-I", os.path.join(OO, "server", "panel", "panel.py"), "--no-window", "--port=%d" % port]
+    else:
+        cmd = [EXE, "panel", "--port=%d" % port, "--frontend=%s" % os.path.join(LO_ROOT, "frontend", "openorbit")]
+    return subprocess.Popen(cmd, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+
+
+STEPS = [
+    ("GET", "/api/settings", None),
+    ("POST", "/api/settings", {"values": {"npc_damage": 0.5, "credits": 3.5, "unknown_key": 1}}),
+    ("GET", "/api/settings", None),
+    ("POST", "/api/settings/reset", {"keys": ["npc_damage"]}),
+    ("POST", "/api/settings/presets", {"name": "casual"}),
+    ("POST", "/api/settings/copy", {"source": "other"}),
+    ("POST", "/api/settings/save_template", {"name": "mine", "description": "test"}),
+    ("POST", "/api/settings/export_code", {"name": "mine"}),
+    ("POST", "/api/settings/import_check", {"code": "__last_code__"}),
+    ("POST", "/api/settings/import_template", {"code": "__last_code__", "name": "imported"}),
+    ("POST", "/api/settings/delete_template", {"name": "mine"}),
+    ("GET", "/api/settings", None),
+]
+
+
+def decode_code(code):
+    rest = code.split(".", 1)[1]
+    raw = zlib.decompress(base64.urlsafe_b64decode(rest + "=" * (-len(rest) % 4)))
+    return json.loads(raw)
+
+
+def normalize(path, r):
+    """The settings code's compression bytes are each zlib's; the decoded template is what matters."""
+    if not isinstance(r, dict):
+        return r
+    r = json.loads(json.dumps(r))
+    if path.endswith("export_code") and "code" in r:
+        try:
+            r["decoded"] = decode_code(r.pop("code"))
+        except Exception as e:
+            r["decoded"] = "<undecodable: %s>" % e
+    if path.endswith("import_check"):
+        r.pop("code", None)
+    return r
+
+
+def main():
+    for port in (PY_PORT, RS_PORT):
+        if not free(port):
+            raise SystemExit("port %d is in use" % port)
+    tmp = tempfile.mkdtemp(prefix="lo_panel_")
+    try:
+        base = save(tmp)
+        results = {}
+        for kind, port in (("python", PY_PORT), ("rust", RS_PORT)):
+            save_dir = os.path.join(tmp, kind)
+            shutil.copytree(base, save_dir)
+            log = os.path.join(tmp, "%s.log" % kind)
+            proc = start(kind, save_dir, port, log)
+            try:
+                wait(port, proc)
+                tok = token(port)
+                if not tok:
+                    raise SystemExit("%s: no panel token" % kind)
+                out = []
+                ctx = {}
+                for method, path, body in STEPS:
+                    body = json.loads(json.dumps(body).replace("__last_code__", ctx.get("code", ""))) if body else None
+                    r = call(port, tok, path, body if method == "POST" else None)
+                    if path.endswith("export_code") and isinstance(r, dict):
+                        ctx["code"] = r.get("code")
+                    out.append((method + " " + path, normalize(path, r)))
+                results[kind] = out
+            finally:
+                proc.terminate()
+                try:
+                    proc.wait(5)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                time.sleep(0.5)
+        diffs = 0
+        for (step, a), (_, b) in zip(results["python"], results["rust"]):
+            if a == b:
+                continue
+            # The panel's own fields depend on the installation (version, paths, pid) and the manager.
+            for k in ("server_running",):
+                if isinstance(a, dict) and isinstance(b, dict):
+                    a.pop(k, None)
+                    b.pop(k, None)
+            if a == b:
+                continue
+            diffs += 1
+            print("DIFF %s" % step)
+            sa = json.dumps(a, indent=1, sort_keys=True).splitlines()
+            sb = json.dumps(b, indent=1, sort_keys=True).splitlines()
+            for line in list(difflib.unified_diff(sa, sb, "python", "rust", lineterm=""))[:40]:
+                print(line)
+        print("%d steps, %d differences" % (len(STEPS), diffs))
+        sys.exit(1 if diffs else 0)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    main()

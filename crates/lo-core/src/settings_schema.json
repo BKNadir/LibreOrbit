@@ -491,6 +491,15 @@
    "apply_mode": "instant"
   },
   {
+   "key": "cbs_instant",
+   "name": "Instant battle station",
+   "group": "combat",
+   "type": "bool",
+   "default": false,
+   "description": "Your own Clan Battle Station is built at once: its modules are installed and the station is finished without waiting (bot clans still take their time).",
+   "apply_mode": "instant"
+  },
+  {
    "key": "cbs_deflector",
    "name": "Battle station shields",
    "group": "combat",
@@ -1356,6 +1365,19 @@
    "apply_mode": "instant"
   },
   {
+   "key": "skill_points_max",
+   "name": "Pilot points (most)",
+   "group": "world",
+   "type": "number",
+   "default": 50,
+   "min": 50,
+   "max": 200,
+   "cap": 1000,
+   "unit": "",
+   "description": "How many pilot points (skill tree) log disks can be turned into (game value 50). The points past 50 cost the last price, 3,202 log disks each.",
+   "apply_mode": "instant"
+  },
+  {
    "key": "max_quests",
    "name": "Quests at the same time",
    "group": "world",
@@ -1412,6 +1434,24 @@
    "default": true,
    "description": "After leaving a clan you cannot found or join another clan for 48 hours; the clan name/tag can only be changed every 48 hours. When off there is no waiting time.",
    "apply_mode": "instant"
+  },
+  {
+   "key": "clan_unlimited",
+   "name": "Clans without member limit",
+   "group": "world",
+   "type": "bool",
+   "default": true,
+   "description": "A clan can have any number of members (yours and the bot clans). When off, at most 50 members per clan, as in the game.",
+   "apply_mode": "instant"
+  },
+  {
+   "key": "mod_ships_players",
+   "name": "Moderator ships for players",
+   "group": "world",
+   "type": "bool",
+   "default": false,
+   "description": "Players can own and fly the moderator ships (Admin and Police). When off, only a save in admin mode can. Bots never get them.",
+   "apply_mode": "login"
   },
   {
    "key": "gate_part",

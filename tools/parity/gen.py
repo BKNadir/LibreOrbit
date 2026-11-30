@@ -640,8 +640,9 @@ def main():
     a('')
     a('## 4. Panneau — API HTTP (`server/panel/panel.py`)')
     a('')
-    a(f"{len(panel_endpoints())} points d'accès. Le panneau Rust (`lo-panel`) sert le front local et `/api/ping` ;")
-    a("les autres points répondent 404 tant qu'ils ne sont pas portés. Les interfaces statiques sont dans")
+    a(f"{len(panel_endpoints())} points d'accès. Le panneau Rust (`lo-panel`) sert le front local, `/api/ping` et les")
+    a("réglages du jeu (`/api/settings*`, comparés par `tools/panel_diff` : 12 étapes, 0 différence) ; le reste")
+    a("répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans")
     a("`frontend/openorbit/` (versionné).")
     a('')
     done_panel = {
@@ -651,6 +652,15 @@ def main():
         '/api/log': "même réponse que `panel.py` (fichier, taille, dernières lignes, liste des journaux), comparée sur un dossier de journaux temporaire ; test unitaire `lo-panel`",
         '/api/about': "mêmes clés et mêmes version, discord, langue et `old_shortcut` que `panel.py` ; les chemins, le port et le champ python diffèrent par nature (installation Rust)",
         '/api/log/clear': "vide le journal (mêmes noms acceptés, mêmes refus « Unknown log. » et journal ouvert) ; test HTTP `lo-panel` (200, 403, 400)",
+        '/api/settings': "schéma, groupes, valeurs, défauts, presets, modèles et sauvegardes du profil actif, et écriture nettoyée (`lo-core::settings`) ; `tools/panel_diff` (12 étapes, 0 différence)",
+        '/api/settings/reset': "vide les clés demandées (ou toutes hors réglages admin) et réécrit le fichier ; `tools/panel_diff`",
+        '/api/settings/presets': "applique un preset (choix d'événement et réglages admin conservés) ; `tools/panel_diff`",
+        '/api/settings/copy': "copie les réglages d'une autre sauvegarde, réglages admin du profil actif conservés ; `tools/panel_diff`",
+        '/api/settings/save_template': "enregistre les valeurs non par défaut sous un nom ; `tools/panel_diff`",
+        '/api/settings/delete_template': "supprime un modèle utilisateur ; `tools/panel_diff`",
+        '/api/settings/export_code': "code `OOT1.` + base64url(zlib({n,v})) ; le contenu décodé est comparé par `tools/panel_diff` (les octets zlib diffèrent)",
+        '/api/settings/import_check': "lit un code, écarte les clés inconnues, refuse les mauvais types, borne les nombres ; `tools/panel_diff`",
+        '/api/settings/import_template': "enregistre un code vérifié comme modèle (nom existant sans `overwrite` refusé) ; `tools/panel_diff`",
     }
     for e in panel_endpoints():
         note = done_panel.get(e)
