@@ -279,8 +279,9 @@ impl Ranks {
             .filter(|v| lo_core::settings::truthy(v))
             .map_or(1, |v| int(Some(v)));
         let month = &day[..7.min(day.len())];
+        // only a month that is over pays (`prev < day[:7]`).
         let monthly = prev.as_ref().is_some_and(|pr| {
-            pr != month && active_month(st.get("history").unwrap_or(&json!({})), pr)
+            pr.as_str() < month && active_month(st.get("history").unwrap_or(&json!({})), pr)
         });
         let ep = int(p.d["pilot"].get("ep"));
         let honor = int(p.d["pilot"].get("honourPoints"));
@@ -288,7 +289,12 @@ impl Ranks {
         st.insert("day".into(), json!(day));
         st.insert("points".into(), json!(points));
         st.insert("rank".into(), json!(rank));
-        st.insert("ay".into(), json!(month));
+        // `ay = max(prev or '', day[:7])`: a clock set back to an earlier month keeps the later one.
+        let ay = match &prev {
+            Some(p) if p.as_str() > month => p.clone(),
+            _ => month.to_string(),
+        };
+        st.insert("ay".into(), json!(ay));
         let hist = obj(st.entry("history").or_insert_with(|| json!({})));
         hist.insert(
             day.clone(),

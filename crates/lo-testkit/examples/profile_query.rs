@@ -115,7 +115,7 @@ fn main() {
             qs.trade = Some((t[0].clone(), t[1].clone()));
         }
         let quest: Vec<Value> = qs
-            .login_msgs(&qc, &p)
+            .login_msgs(&qc, &mut p)
             .into_iter()
             .map(|(n, f)| json!([n, f]))
             .collect();

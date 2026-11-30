@@ -3693,7 +3693,7 @@ impl Session {
                 ));
                 let msgs = {
                     let game = self.game.clone();
-                    let p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
                     let now = lo_core::pytime::now();
                     let ctx = quest::QuestCtx {
                         data: &game.quests,
@@ -3703,7 +3703,7 @@ impl Session {
                         now,
                     };
                     let (n, m) = game.items.legacy("0|A|STM|msg_maybe_quest_at_nyx");
-                    vec![(n.to_string(), m), self.quest.list_cmd(&ctx, &p)]
+                    vec![(n.to_string(), m), self.quest.list_cmd(&ctx, &mut p)]
                 };
                 self.send_bundle(msgs, "quest: far away").await
             }
@@ -3723,7 +3723,7 @@ impl Session {
                 // not next to the giver: the quest list (in quiet send terms it is logged as 'quest giver')
                 let msgs = {
                     let game = self.game.clone();
-                    let p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
                     let now = lo_core::pytime::now();
                     let ctx = quest::QuestCtx {
                         data: &game.quests,
@@ -3732,7 +3732,7 @@ impl Session {
                         settings: &game.settings,
                         now,
                     };
-                    vec![self.quest.list_cmd(&ctx, &p)]
+                    vec![self.quest.list_cmd(&ctx, &mut p)]
                 };
                 self.send_bundle(msgs, "quest giver").await
             }
@@ -5509,7 +5509,7 @@ impl Session {
                         settings: &game.settings,
                         now,
                     };
-                    vec![self.quest.list_cmd(&ctx, &p)]
+                    vec![self.quest.list_cmd(&ctx, &mut p)]
                 };
                 self.send_quiet(msgs)
             }

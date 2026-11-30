@@ -310,10 +310,11 @@ complet, bots.
   (12 069 375), `forced conflicts + passes` (10 597 524), `--event all` (15 364 047) et `--event none` (10 371 458) ;
   le scénario `passes` (avec `forced` et `world`) est ensuite passé à **0** : 32 825 855 valeurs comparées. Tous les
   scénarios de `calendar_diff --quick` sont donc à 0.
-- `profile_diff` — 53 différences sur 60 cas, constatées le 30-11 après les changements de panneau (sans rapport avec
-  eux) : `quests.force_runs` absent côté Rust, mois de `rank.ay` différents, titres d'achievements et `other_items` :
-  à traiter avec les modules quêtes/rangs/achievements. `settings_diff` (1 278 600 valeurs), `map_diff` (411 660),
-  `ship_module_diff` et `pet_diff` restent à 0.
+- `profile_diff` — corrigé le 30-11 : `quests.force_runs` manquait (le calcul de période d'une quête répétable ne
+  maintenait pas l'état des quêtes forcées), `rank.ay` était écrasé au lieu de garder le mois le plus récent
+  (`max(prev, mois)`) et le paiement mensuel se déclenchait aussi quand le mois enregistré était dans le futur
+  (`prev < mois` requis). **60 cas, 3 486 011 valeurs, 0 différence.** `settings_diff` (1 278 600 valeurs), `map_diff`
+  (411 660), `ship_module_diff`, `pet_diff`, `calendar_diff --quick` et `panel_diff` restent à 0.
 - `game_diff shoplists` — la catégorie `extras` diffère sur les produits d'apparition d'événement (`captain_captain-generic`
   présent dans le fork, deux entrées de plus, `isActiveEventItem`/prix décalés). Le code de la boutique n'a pas été
   touché par `check_gates` ; l'écart dépend des apparitions d'événement de la période et sera traité avec

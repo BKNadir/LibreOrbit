@@ -448,7 +448,7 @@ impl Quests {
     }
 
     /// Is the quest in the list (`visible`).
-    pub fn visible(c: &QuestCtx, p: &Profile, qid: i64, offer: &BTreeSet<i64>) -> bool {
+    pub fn visible(c: &QuestCtx, p: &mut Profile, qid: i64, offer: &BTreeSet<i64>) -> bool {
         let q = &c.data.quests[&qid];
         let act = Self::is_active(p, qid);
         if truthy(&q["off"]) && !act {
@@ -479,8 +479,58 @@ impl Quests {
         q.get("company_excluded") != Some(&fac) && *q.get("company").unwrap_or(&fac) == fac
     }
 
-    /// Is the quest finished (`done`).
-    pub fn done(c: &QuestCtx, p: &Profile, qid: &Value) -> bool {
+    /// `Quests.rkey`: the repeating quest's period, keeping the save's forced runs (`force_runs`) and dropping the ones
+    /// whose event has closed.
+    fn rkey(c: &QuestCtx, p: &mut Profile, qid: i64) -> String {
+        let stale: Vec<String> = {
+            let runs = p.d["quests"]
+                .as_object()
+                .and_then(|q| q.get("force_runs"))
+                .and_then(Value::as_object)
+                .cloned()
+                .unwrap_or_default();
+            runs.keys()
+                .filter(|k| !c.cal.is_active(k.as_str(), c.now))
+                .cloned()
+                .collect()
+        };
+        if p.d["quests"].get("force_runs").is_none() {
+            p.d["quests"]["force_runs"] = json!({});
+        }
+        if let Some(runs) = p.d["quests"]["force_runs"].as_object_mut() {
+            for k in &stale {
+                runs.remove(k);
+            }
+        }
+        let q = &c.data.quests[&qid];
+        if q["repeat"] == "daily" {
+            return date(c.now).format("%Y-%m-%d").to_string();
+        }
+        for k in QuestData::events(q) {
+            if c.cal.event(k).is_some() && c.cal.is_active(k, c.now) {
+                if let Some((a, _)) = c.cal.period(k, c.now) {
+                    return (a.trunc() as i64).to_string();
+                }
+                let mut runs = p.d["quests"]["force_runs"]
+                    .as_object_mut()
+                    .cloned()
+                    .unwrap_or_default();
+                let since = runs
+                    .entry(k.to_string())
+                    .or_insert_with(|| json!(c.now.trunc() as i64))
+                    .clone();
+                p.d["quests"]["force_runs"] = Value::Object(runs);
+                let since = since
+                    .as_i64()
+                    .or_else(|| since.as_f64().map(|f| f as i64))
+                    .unwrap_or(c.now.trunc() as i64);
+                return format!("force:{since}");
+            }
+        }
+        "force".into()
+    }
+
+    pub fn done(c: &QuestCtx, p: &mut Profile, qid: &Value) -> bool {
         let n = num(qid);
         if st(p)["done"]
             .as_array()
@@ -499,7 +549,7 @@ impl Quests {
         let key = if truthy(&q["pool"]) {
             c.data.period_key(id, c.now)
         } else if truthy(&q["repeat"]) {
-            c.data.repeat_key(c.cal, id, c.now)
+            Self::rkey(c, p, id)
         } else {
             return false;
         };
@@ -533,7 +583,7 @@ impl Quests {
     }
 
     /// (state, missing requirements) (`status`).
-    pub fn status(c: &QuestCtx, p: &Profile, qid: i64) -> (i64, Vec<Value>) {
+    pub fn status(c: &QuestCtx, p: &mut Profile, qid: i64) -> (i64, Vec<Value>) {
         let q = &c.data.quests[&qid];
         if Self::done(c, p, &json!(qid)) {
             return (COMPLETED, Vec::new());
@@ -600,7 +650,7 @@ impl Quests {
             .collect()
     }
 
-    fn slim(c: &QuestCtx, p: &Profile, qid: i64) -> Value {
+    fn slim(c: &QuestCtx, p: &mut Profile, qid: i64) -> Value {
         let q = &c.data.quests[&qid];
         let (s, miss) = Self::status(c, p, qid);
         module(
@@ -673,15 +723,14 @@ impl Quests {
     }
 
     /// `QuestListCommand` (`list_cmd`).
-    pub fn list_cmd(&mut self, c: &QuestCtx, p: &Profile) -> Msg {
+    pub fn list_cmd(&mut self, c: &QuestCtx, p: &mut Profile) -> Msg {
         let offer = c.data.offered(c.now);
-        let list: Vec<Value> = c
-            .data
-            .quests
-            .keys()
-            .filter(|q| Self::visible(c, p, **q, &offer))
-            .map(|q| Self::slim(c, p, *q))
-            .collect();
+        let mut list: Vec<Value> = Vec::new();
+        for q in c.data.quests.keys().copied().collect::<Vec<_>>() {
+            if Self::visible(c, p, q, &offer) {
+                list.push(Self::slim(c, p, q));
+            }
+        }
         self.offer = Some(offer);
         (
             "QuestListCommand".into(),
@@ -820,7 +869,7 @@ impl Quests {
     }
 
     /// On login and on a map change: the active quests, the list and the marks on this map (`login_msgs`).
-    pub fn login_msgs(&mut self, c: &QuestCtx, p: &Profile) -> Vec<Msg> {
+    pub fn login_msgs(&mut self, c: &QuestCtx, p: &mut Profile) -> Vec<Msg> {
         self.marks.clear();
         let ids: Vec<i64> = active(p)
             .iter()
@@ -838,7 +887,7 @@ impl Quests {
             .collect();
         msgs.push(self.list_cmd(c, p));
         for q in ids {
-            msgs.extend(self.mark_msgs(c, p, q));
+            msgs.extend(self.mark_msgs(c, &*p, q));
         }
         msgs
     }
