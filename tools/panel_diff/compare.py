@@ -82,6 +82,7 @@ STEPS = [
     ("GET", "/api/client", None),
     ("GET", "/api/status", None),
     ("GET", "/api/ports", None),
+    ("GET", "/api/supporters", None),
     ("POST", "/api/show", {}),
     ("POST", "/api/closed", {}),
     ("GET", "/api/worlds", None),

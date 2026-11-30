@@ -18,6 +18,7 @@ mod ports_api;
 mod saves_api;
 mod settings_api;
 mod status_api;
+mod supporters_api;
 mod worlds_api;
 
 /// The panel's port (`panel.py`'s `PORT`).
@@ -486,6 +487,13 @@ impl Panel {
                         serde_json::json!({"error": e}).to_string().into_bytes(),
                     ),
                 };
+            }
+            if path == "/api/supporters" {
+                return reply(
+                    StatusCode::OK,
+                    "application/json; charset=utf-8",
+                    serde_json::to_vec(&supporters_api::supporters()).unwrap_or_default(),
+                );
             }
             if path == "/api/ports" {
                 return reply(

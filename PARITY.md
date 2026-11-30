@@ -722,7 +722,7 @@ CORS `OPTIONS`, journal `http.log` / `unknown.log`.
 ## 4. Panneau — API HTTP (`server/panel/panel.py`)
 
 148 points d'accès. Le panneau Rust (`lo-panel`) sert le front local, `/api/ping` et les
-réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, `/api/calendar`, `/api/events`, `/api/status`, `/api/backups*`, `/api/ports`, `/api/worlds*` (dont sections `maps`/`alien_spawns`/`auction`/`boxes`/`economy`/`events`/`gates`/`quests`, quête, carte, écritures et code de partage de l'éditeur), comparés par `tools/panel_diff` : 94 étapes,
+réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, `/api/calendar`, `/api/events`, `/api/status`, `/api/backups*`, `/api/ports`, `/api/worlds*` (dont sections `maps`/`alien_spawns`/`auction`/`boxes`/`economy`/`events`/`gates`/`quests`, quête, carte, écritures et code de partage de l'éditeur), comparés par `tools/panel_diff` : 95 étapes,
 0 différence) ; le reste
 répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 `frontend/openorbit/` (versionné).
@@ -853,7 +853,7 @@ répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 - [ ] `/api/shortcut`
 - [x] `/api/show` — `{}` sans jeton (comme `panel.py`) ; pas de fenêtre native côté Rust (le navigateur est la fenêtre), écart volontaire ; `tools/panel_diff`
 - [x] `/api/status` — état du panneau seul : processus et ports (lecture de `/proc/net/tcp`), sauvegarde active et `world_info`, compteurs, résumé des réglages, événements annuels ouverts, avertissements (client absent, Wine/Proton, port 80 Linux), préparation, ami, multi-client et état du panneau ; `tools/panel_diff` (36 étapes, 0 différence) — le gestionnaire de processus d'OpenOrbit n'existe pas côté Rust, les états viennent des ports
-- [ ] `/api/supporters`
+- [x] `/api/supporters` — noms récents des soutiens Buy Me a Coffee (visibles seulement, dédoublonnés, cache 10 min, liste vide hors ligne) ; `tools/panel_diff` (95 étapes, 0 différence, appel réseau réel)
 - [ ] `/api/update`
 - [ ] `/api/update/check`
 - [ ] `/api/update/install`
