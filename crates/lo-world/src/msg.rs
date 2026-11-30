@@ -34,6 +34,10 @@ pub enum SessionMsg {
     },
     Died {
         killer: Option<EntityId>,
+        /// The killer's name (`ShipDestroyedCommand`'s `killerName` in the death screen).
+        killer_name: String,
+        /// `DestructionTypeModule.cause`: 0 a player, 1 an alien, 2 radiation, 4 anything else.
+        cause: i32,
     },
     /// The ship's values after an alien's hit; the session writes them to the profile.
     Damaged {

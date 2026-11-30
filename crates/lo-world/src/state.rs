@@ -573,7 +573,11 @@ impl MapState {
             return (false, hp, shield);
         }
         ship.alive = false;
-        let _ = ship.out.send(SessionMsg::Died { killer: None });
+        let _ = ship.out.send(SessionMsg::Died {
+            killer: None,
+            killer_name: String::new(),
+            cause: 2,
+        });
         self.events.push(GameEvent::Died {
             player,
             by: Some(lo_core::KillerKind::Radiation),
@@ -651,11 +655,19 @@ impl MapState {
 
     /// Applies damage (shield first); at zero HP the player dies and `Died` is emitted.
     pub fn damage(&mut self, player: PlayerId, amount: i64) -> bool {
-        self.hit(player, amount, lo_core::pytime::now()).0
+        self.hit(player, amount, lo_core::pytime::now(), None, 4).0
     }
 
-    /// Applies damage and returns `(died, hp left, shield left)`; the session keeps the profile in step.
-    pub(crate) fn hit(&mut self, player: PlayerId, amount: i64, now: f64) -> (bool, i64, i64) {
+    /// Applies damage and returns `(died, hp left, shield left)`; the session keeps the profile in step. `killer`
+    /// names the alien that dealt it and `cause` is the death screen's `DestructionTypeModule.cause`.
+    pub(crate) fn hit(
+        &mut self,
+        player: PlayerId,
+        amount: i64,
+        now: f64,
+        killer: Option<(EntityId, String)>,
+        cause: i32,
+    ) -> (bool, i64, i64) {
         let Some(id) = self.by_player.get(&player).copied() else {
             return (false, 0, 0);
         };
@@ -682,8 +694,24 @@ impl MapState {
         }
         ship.alive = false;
         let _ = ship.out.send(SessionMsg::Damaged { hp, shield });
-        let _ = ship.out.send(SessionMsg::Died { killer: None });
-        self.events.push(GameEvent::Died { player, by: None });
+        let (killer, killer_name) = killer
+            .map(|(id, name)| (Some(id), name))
+            .unwrap_or((None, String::new()));
+        let _ = ship.out.send(SessionMsg::Died {
+            killer,
+            killer_name,
+            cause,
+        });
+        // `ranks.py`'s reason: radiation, an enemy or anything else.
+        let by = match (cause, killer) {
+            (2, _) => Some(lo_core::KillerKind::Radiation),
+            (1, Some(id)) => self
+                .aliens
+                .get(&id)
+                .map(|a| lo_core::KillerKind::Alien(a.kind.name.clone())),
+            _ => None,
+        };
+        self.events.push(GameEvent::Died { player, by });
         (true, hp, shield)
     }
 
@@ -1011,6 +1039,7 @@ impl MapState {
             if alien.kind.passive || alien.engaged.is_none() || now < alien.next_shot {
                 continue;
             }
+            let aname = alien.kind.name.clone();
             let (apos, damage, range, period) = (
                 alien.pos(now),
                 ((alien.kind.damage.max(0) as f64)
@@ -1031,7 +1060,7 @@ impl MapState {
             if let Some(a) = self.aliens.get_mut(&id) {
                 a.next_shot = now + period;
             }
-            let (died, hp, shield) = self.hit(*player, damage, now);
+            let (died, hp, shield) = self.hit(*player, damage, now, Some((id, aname)), 1);
             self.send_packets(
                 *player,
                 vec![OutPacket {
@@ -1173,6 +1202,7 @@ impl MapState {
             let engaged = a.engaged;
             let effect = a.rocket_effect.clone();
             let tip = a.kind.tip.clone();
+            let aname = a.kind.name.clone();
             if let Some(a) = self.aliens.get_mut(id) {
                 a.ab.remove("rocket_pending");
                 a.rocket_effect = None;
@@ -1216,7 +1246,7 @@ impl MapState {
             if damage <= 0 {
                 continue;
             }
-            let (died, hp, shield) = self.hit(*player, damage, now);
+            let (died, hp, shield) = self.hit(*player, damage, now, Some((*id, aname)), 1);
             self.send_packets(
                 *player,
                 vec![OutPacket {
@@ -1414,9 +1444,14 @@ impl MapState {
                 Some(edge) => (base * (1.0 - (1.0 - edge) * (dist / radius).min(1.0))) as i64,
                 None => base as i64,
             };
+            let aname = self
+                .aliens
+                .get(&id)
+                .map(|a| a.kind.name.clone())
+                .unwrap_or_default();
             self.aliens.remove(&id);
             self.forget_alien(id, PlayerId(u64::MAX));
-            let (died, hp, shield) = self.hit(*player, damage, now);
+            let (died, hp, shield) = self.hit(*player, damage, now, Some((id, aname)), 1);
             let mut packets = vec![OutPacket {
                 class: "AttackHitCommand",
                 data: json!({
@@ -1502,6 +1537,7 @@ impl MapState {
             let Some(a) = self.aliens.get(id) else {
                 continue;
             };
+            let aname = a.kind.name.clone();
             let pending = a.ab.get("bomb_pending").copied().unwrap_or(0.0);
             if pending == 0.0 || now < pending {
                 continue;
@@ -1518,7 +1554,7 @@ impl MapState {
             if let Some(a) = self.aliens.get_mut(id) {
                 a.ab.remove("bomb_pending");
             }
-            let (died, hp, shield) = self.hit(*player, damage, now);
+            let (died, hp, shield) = self.hit(*player, damage, now, Some((*id, aname)), 1);
             self.send_packets(
                 *player,
                 vec![OutPacket {
@@ -1650,7 +1686,12 @@ impl MapState {
                 a.ab.insert("sing_remaining".into(), remaining - damage as f64);
             }
             if damage > 0 {
-                let (died, hp, shield) = self.hit(*player, damage, now);
+                let aname = self
+                    .aliens
+                    .get(id)
+                    .map(|a| a.kind.name.clone())
+                    .unwrap_or_default();
+                let (died, hp, shield) = self.hit(*player, damage, now, Some((*id, aname)), 1);
                 self.send_packets(
                     *player,
                     vec![OutPacket {
@@ -1893,6 +1934,7 @@ impl MapState {
             if pos.distance(apos) <= distance {
                 continue;
             }
+            let aname = a.kind.name.clone();
             let interval = beam
                 .get("interval_sec")
                 .and_then(Value::as_f64)
@@ -1902,7 +1944,7 @@ impl MapState {
                 a.ab.insert("beam".into(), now + interval);
             }
             let damage = (base * self.rng.uniform(0.8, 1.2)).round() as i64;
-            let (died, hp, shield) = self.hit(*player, damage, now);
+            let (died, hp, shield) = self.hit(*player, damage, now, Some((id, aname)), 1);
             self.send_packets(
                 *player,
                 vec![OutPacket {
@@ -2407,6 +2449,57 @@ mod tests {
             .move_ship(PlayerId(7), Pos::new(100.0, 0.0), None, 0.0)
             .unwrap();
         assert_eq!(ms, 1000);
+    }
+
+    #[test]
+    fn a_player_death_carries_its_killer_and_cause() {
+        let mut s = MapState::new(1);
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        s.join(
+            ShipSnapshot {
+                player: PlayerId(7),
+                name: "p".into(),
+                map: 1,
+                pos: Pos::new(0.0, 0.0),
+                speed: 300.0,
+                hp: 10,
+                shield: 0,
+                faction: 0,
+            },
+            tx,
+        );
+        s.add_alien(
+            EntityId(9),
+            AlienKind {
+                name: "Streuner".into(),
+                ..AlienKind::default()
+            },
+            Pos::new(500.0, 0.0),
+        );
+        let (died, _, _) = s.hit(
+            PlayerId(7),
+            50,
+            1.0,
+            Some((EntityId(9), "Streuner".into())),
+            1,
+        );
+        assert!(died);
+        let mut seen = None;
+        while let Ok(msg) = rx.try_recv() {
+            if let SessionMsg::Died {
+                killer,
+                killer_name,
+                cause,
+            } = msg
+            {
+                seen = Some((killer, killer_name, cause));
+            }
+        }
+        assert_eq!(seen, Some((Some(EntityId(9)), "Streuner".to_string(), 1)));
+        assert!(s.events.iter().any(|e| matches!(
+            e,
+            GameEvent::Died { by: Some(lo_core::KillerKind::Alien(n)), .. } if n == "Streuner"
+        )));
     }
 
     #[test]

@@ -866,6 +866,8 @@ struct Session {
     attack: Arc<Mutex<Option<AttackTarget>>>,
     /// The client's selected entity (`world.target`), cleared by an EMP pulse.
     selected: Arc<Mutex<Option<i64>>>,
+    /// Whether a death screen was already shown (`world.kill_screen_shown`): the next one clears its options first.
+    kill_screen: std::sync::Arc<std::sync::atomic::AtomicBool>,
     /// The session's Infiltration round and scores (`infiltration.py`).
     infiltration: Arc<Mutex<infiltration::Infiltration>>,
     /// The portal jump's countdown (`world.jump` -> `jump_done`).
@@ -981,6 +983,7 @@ impl Session {
             map: None,
             attack: Arc::new(Mutex::new(None)),
             selected: Arc::new(Mutex::new(None)),
+            kill_screen: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
             infiltration,
             jump: None,
             deferred_stats: None,
@@ -7244,6 +7247,7 @@ impl Session {
             let tx2 = self.tx.clone();
             let attack2 = self.attack.clone();
             let selected2 = self.selected.clone();
+            let kill2 = self.kill_screen.clone();
             let inf2 = self.infiltration.clone();
             let combat2 = self.combat_at.clone();
             let ready2 = self.map_ready.clone();
@@ -7414,15 +7418,31 @@ impl Session {
                                 }
                             }
                         }
-                        lo_world::SessionMsg::Died { .. } => {
-                            // game.py's death screen: the free repair at the station is the option it shows.
-                            let msgs = vec![(
+                        lo_world::SessionMsg::Died {
+                            killer_name, cause, ..
+                        } => {
+                            // game.py's death screen: the free repair at the station is the option it shows; a
+                            // second screen clears the options the client still holds (`world.hero_death`).
+                            let mut msgs = Vec::new();
+                            if kill2.swap(true, std::sync::atomic::Ordering::SeqCst) {
+                                msgs.push((
+                                    "KillScreenUpdateCommand".to_string(),
+                                    json!({"options": []}),
+                                ));
+                            }
+                            let shown = if killer_name.is_empty() {
+                                "?".to_string()
+                            } else {
+                                killer_name.clone()
+                            };
+                            game2.log(&format!("   player destroyed ({shown}): death screen"));
+                            msgs.push((
                                 "KillScreenPostCommand".to_string(),
                                 json!({
-                                    "killerName": "",
+                                    "killerName": killer_name,
                                     "killerEpppLink": "",
                                     "playerShipAlias": "",
-                                    "cause": {"_": "DestructionTypeModule", "cause": 0},
+                                    "cause": {"_": "DestructionTypeModule", "cause": cause},
                                     "options": [{
                                         "_": "KillScreenOptionModule",
                                         "repairType": {"_": "KillScreenOptionTypeModule", "repairTypeValue": 1},
@@ -7435,7 +7455,7 @@ impl Session {
                                         "buttonKey": {"_": "MessageLocalizedWildcardCommand", "baseKey": "btn_killscreen_repair_for_free", "baseKeyType": {"_": "ReplacementTypeModule", "typeValue": 5}, "wildCardReplacements": []},
                                     }],
                                 }),
-                            )];
+                            ));
                             if tx2.send(game2.encode_msgs(msgs)).is_err() {
                                 break;
                             }

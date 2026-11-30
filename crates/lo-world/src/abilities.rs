@@ -452,7 +452,8 @@ impl MapState {
             return;
         }
         let damage = p.get("damage").and_then(Value::as_i64).unwrap_or(0);
-        let (died, hp, shield) = self.hit(player, damage, now);
+        let (died, hp, shield) =
+            self.hit(player, damage, now, Some((attacker, kind.name.clone())), 1);
         let mut packets = vec![crate::msg::OutPacket {
             class: "AttackHitCommand",
             data: json!({
@@ -713,7 +714,8 @@ impl MapState {
         };
         let pos = dead.pos(now);
         let ship = self.ship_id_of(player);
-        let (died, hp, shield) = self.hit(player, damage, now);
+        let (died, hp, shield) =
+            self.hit(player, damage, now, Some((id, dead.kind.name.clone())), 1);
         if let Some(ship) = ship {
             self.send_packets(
                 player,
