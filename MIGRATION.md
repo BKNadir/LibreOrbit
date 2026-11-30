@@ -602,6 +602,12 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   0 différence** ; scénarios réseau verts en série ; fmt/clippy/workspace/release verts. **Reste** : Kamikaze,
   balises, Trade Pod, `stats_msgs` HEAT, hangar.
 
+- [x] **52. P.E.T. — raccourcis de gear** — `pet.gear_request` est extrait dans `pet_gear_select` et `PetRequest`
+  HOTKEY_GUARD (3) / HOTKEY_REPAIR_SHIP (5) y passent avec `launch_into` : le gear 12 (Combo Guard) s'il est
+  installé sinon 2, ou le 11 (Combo Repair) sinon 9 ; un P.E.T. arrêté est d'abord lancé. `pet_diff` **675 requêtes,
+  4 375 valeurs, 0 différence** ; `game_diff login/ready` **380/380, 0 différence** ; scénarios réseau verts en
+  série ; fmt/clippy/workspace/release verts. **Reste** : Kamikaze, balises, Trade Pod, `stats_msgs` HEAT, hangar.
+
 ## Vérification contre le client DarkOrbit 1.1.119 (2026-11-29)
 
 Source : vault Obsidian, notes « Données du client … » (client extrait ; `maps-config.xml` et `spacemap-config.xml` de

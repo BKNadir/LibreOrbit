@@ -2026,6 +2026,121 @@ impl Session {
         Ok(true)
     }
 
+    /// `pet.gear_request`/`launch_into`: a gear shortcut; an off P.E.T. launches in it.
+    async fn pet_gear_select(&mut self, t: i64, opt: i64) -> std::io::Result<()> {
+        let (owned, usable) = {
+            let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+            (
+                lo_game::pet::owned(&p),
+                lo_game::pet::gear_list(&self.game.items, &mut p)
+                    .into_iter()
+                    .filter(|(_, _, ok)| *ok)
+                    .map(|(t, _, _)| t)
+                    .collect::<Vec<i64>>(),
+            )
+        };
+        if !owned {
+            return Ok(());
+        }
+        let active = self.pet_active.load(std::sync::atomic::Ordering::SeqCst);
+        if !active && usable.contains(&t) && !self.pet_launch().await? {
+            return Ok(());
+        }
+        if self.pet_active.load(std::sync::atomic::Ordering::SeqCst) {
+            let msgs = {
+                let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                let items = &self.game.items;
+                let ship = p.user_id().unwrap_or(0).max(0);
+                let mut msgs: Vec<Msg> = Vec::new();
+                // another gear selected: HP Link ends early (`pet.end_link`)
+                if self.pet_link_end > 0.0 && t != 16 {
+                    self.pet_link_end = 0.0;
+                    p.d["pet"]["gear"] = json!(2);
+                    let cooldown = lo_game::pet::gear_value(items, &mut p, 16, "cooldown_sec");
+                    self.pet_link_ready = lo_core::pytime::now() + cooldown;
+                    p.mark_dirty();
+                    msgs.push(lo_game::pet::link_visual(&p, false, ship));
+                    msgs.push(lo_game::pet::select_msg(&p));
+                    msgs.push((
+                        "PetGearActivationChangeCommand".to_string(),
+                        json!({"gearType": {"_": "PetGearTypeModule", "typeValue": 16},
+                                       "active": false}),
+                    ));
+                }
+                if usable.contains(&t) {
+                    p.d["pet"]["gear"] = json!(t);
+                    p.mark_dirty();
+                }
+                let current = p.d["pet"].get("gear").and_then(Value::as_i64).unwrap_or(2);
+                let chosen = self.pet_locate.get(&current).copied();
+                msgs.push(lo_game::pet::select_msg_opt(&p, chosen));
+                // another gear selected: Heat Release ends early (`pet.end_release`)
+                if self.pet_release_end > 0.0 && t != 20 {
+                    self.pet_release_end = 0.0;
+                    let cooldown = lo_game::pet::gear_value(items, &mut p, 20, "cooldown_sec");
+                    self.pet_release_ready = lo_core::pytime::now() + cooldown;
+                    p.d["pet"]["gear"] = json!(2);
+                    p.mark_dirty();
+                    msgs.push(lo_game::pet::release_visual(&p, false));
+                    msgs.push(lo_game::pet::select_msg(&p));
+                    msgs.push((
+                        "PetGearActivationChangeCommand".to_string(),
+                        json!({"gearType": {"_": "PetGearTypeModule", "typeValue": 20},
+                                       "active": false}),
+                    ));
+                }
+                // G-HPL1 selected in space: the link starts and its visual opens
+                if t == 16
+                    && usable.contains(&t)
+                    && self.pet_link_end == 0.0
+                    && lo_core::pytime::now() >= self.pet_link_ready
+                {
+                    let duration = lo_game::pet::gear_value(items, &mut p, 16, "duration_sec");
+                    self.pet_link_end = lo_core::pytime::now() + duration;
+                    msgs.push(lo_game::pet::link_visual(&p, true, ship));
+                }
+                // G-HR1 selected in space with heat and off cooldown: the release starts
+                if t == 20
+                    && usable.contains(&t)
+                    && self.pet_release_end == 0.0
+                    && lo_core::pytime::now() >= self.pet_release_ready
+                    && lo_game::pet::heat_now(&p) > 0.0
+                {
+                    let duration = lo_game::pet::gear_value(items, &mut p, 20, "duration_sec");
+                    self.pet_release_end = lo_core::pytime::now() + duration;
+                    msgs.push(lo_game::pet::release_visual(&p, true));
+                }
+                msgs
+            };
+            self.write(self.game.encode_msgs(msgs))?;
+            if let Some(link) = &self.map {
+                let _ = link.handle.try_send(lo_world::MapCmd::PetLink {
+                    player: link.player,
+                    linked: self.pet_link_end > 0.0,
+                });
+            }
+            if matches!(t, 2 | 12) {
+                self.pet_next_shot = 0.0;
+            }
+            if matches!(t, 6 | 7) && opt > 0 {
+                self.pet_locate.insert(t, opt);
+            }
+            let range = {
+                let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                lo_game::pet::gear_value(&self.game.items, &mut p, t, "range")
+            };
+            if let Some(link) = &self.map {
+                let _ = link.handle.try_send(lo_world::MapCmd::PetGear {
+                    player: link.player,
+                    gear: t,
+                    range,
+                    ore_delay: lo_game::pet::ore_delay(&self.game.items),
+                });
+            }
+        }
+        Ok(())
+    }
+
     /// `pet.launch`: the P.E.T. comes out passive at `follow_distance` from the ship; its messages and values are
     /// sent and the map starts following it. False when it cannot launch (dead ship, destroyed P.E.T., no fuel).
     async fn pet_launch(&mut self) -> std::io::Result<bool> {
@@ -5080,6 +5195,20 @@ impl Session {
                     self.pet_repair()?;
                 } else if kind == 6 {
                     self.pet_buy_fuel()?;
+                } else if kind == 3 || kind == 5 {
+                    // `launch_into`: the shortcut's gear (combo versions when fitted)
+                    let (wanted, fallback) = if kind == 3 { (12, 2) } else { (11, 9) };
+                    let t = {
+                        let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                        if lo_game::pet::installed_gears(&self.game.items, &mut p)
+                            .contains_key(&wanted)
+                        {
+                            wanted
+                        } else {
+                            fallback
+                        }
+                    };
+                    self.pet_gear_select(t, 0).await?;
                 } else if kind == 0 || (kind == 2 && !active) {
                     if self.pet_launch().await? {
                         let msgs = vec![(
@@ -5097,128 +5226,13 @@ impl Session {
                 Ok(())
             }
             "PetGearActivationRequest" => {
-                // `pet.gear_request`: a gear shortcut; an off P.E.T. launches in it (`launch_into`).
                 let t = d
                     .msg
                     .module("gearTypeToActivate")
                     .and_then(|m| m.int("typeValue"))
                     .unwrap_or(0);
                 let opt = d.msg.int("optParam").unwrap_or(0);
-                let (owned, usable) = {
-                    let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
-                    (
-                        lo_game::pet::owned(&p),
-                        lo_game::pet::gear_list(&self.game.items, &mut p)
-                            .into_iter()
-                            .filter(|(_, _, ok)| *ok)
-                            .map(|(t, _, _)| t)
-                            .collect::<Vec<i64>>(),
-                    )
-                };
-                if !owned {
-                    return Ok(());
-                }
-                let active = self.pet_active.load(std::sync::atomic::Ordering::SeqCst);
-                if !active && usable.contains(&t) && !self.pet_launch().await? {
-                    return Ok(());
-                }
-                if self.pet_active.load(std::sync::atomic::Ordering::SeqCst) {
-                    let msgs = {
-                        let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
-                        let items = &self.game.items;
-                        let ship = p.user_id().unwrap_or(0).max(0);
-                        let mut msgs: Vec<Msg> = Vec::new();
-                        // another gear selected: HP Link ends early (`pet.end_link`)
-                        if self.pet_link_end > 0.0 && t != 16 {
-                            self.pet_link_end = 0.0;
-                            p.d["pet"]["gear"] = json!(2);
-                            let cooldown =
-                                lo_game::pet::gear_value(items, &mut p, 16, "cooldown_sec");
-                            self.pet_link_ready = lo_core::pytime::now() + cooldown;
-                            p.mark_dirty();
-                            msgs.push(lo_game::pet::link_visual(&p, false, ship));
-                            msgs.push(lo_game::pet::select_msg(&p));
-                            msgs.push((
-                                "PetGearActivationChangeCommand".to_string(),
-                                json!({"gearType": {"_": "PetGearTypeModule", "typeValue": 16},
-                                       "active": false}),
-                            ));
-                        }
-                        if usable.contains(&t) {
-                            p.d["pet"]["gear"] = json!(t);
-                            p.mark_dirty();
-                        }
-                        let current = p.d["pet"].get("gear").and_then(Value::as_i64).unwrap_or(2);
-                        let chosen = self.pet_locate.get(&current).copied();
-                        msgs.push(lo_game::pet::select_msg_opt(&p, chosen));
-                        // another gear selected: Heat Release ends early (`pet.end_release`)
-                        if self.pet_release_end > 0.0 && t != 20 {
-                            self.pet_release_end = 0.0;
-                            let cooldown =
-                                lo_game::pet::gear_value(items, &mut p, 20, "cooldown_sec");
-                            self.pet_release_ready = lo_core::pytime::now() + cooldown;
-                            p.d["pet"]["gear"] = json!(2);
-                            p.mark_dirty();
-                            msgs.push(lo_game::pet::release_visual(&p, false));
-                            msgs.push(lo_game::pet::select_msg(&p));
-                            msgs.push((
-                                "PetGearActivationChangeCommand".to_string(),
-                                json!({"gearType": {"_": "PetGearTypeModule", "typeValue": 20},
-                                       "active": false}),
-                            ));
-                        }
-                        // G-HPL1 selected in space: the link starts and its visual opens
-                        if t == 16
-                            && usable.contains(&t)
-                            && self.pet_link_end == 0.0
-                            && lo_core::pytime::now() >= self.pet_link_ready
-                        {
-                            let duration =
-                                lo_game::pet::gear_value(items, &mut p, 16, "duration_sec");
-                            self.pet_link_end = lo_core::pytime::now() + duration;
-                            msgs.push(lo_game::pet::link_visual(&p, true, ship));
-                        }
-                        // G-HR1 selected in space with heat and off cooldown: the release starts
-                        if t == 20
-                            && usable.contains(&t)
-                            && self.pet_release_end == 0.0
-                            && lo_core::pytime::now() >= self.pet_release_ready
-                            && lo_game::pet::heat_now(&p) > 0.0
-                        {
-                            let duration =
-                                lo_game::pet::gear_value(items, &mut p, 20, "duration_sec");
-                            self.pet_release_end = lo_core::pytime::now() + duration;
-                            msgs.push(lo_game::pet::release_visual(&p, true));
-                        }
-                        msgs
-                    };
-                    self.write(self.game.encode_msgs(msgs))?;
-                    if let Some(link) = &self.map {
-                        let _ = link.handle.try_send(lo_world::MapCmd::PetLink {
-                            player: link.player,
-                            linked: self.pet_link_end > 0.0,
-                        });
-                    }
-                    if matches!(t, 2 | 12) {
-                        self.pet_next_shot = 0.0;
-                    }
-                    if matches!(t, 6 | 7) && opt > 0 {
-                        self.pet_locate.insert(t, opt);
-                    }
-                    let range = {
-                        let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
-                        lo_game::pet::gear_value(&self.game.items, &mut p, t, "range")
-                    };
-                    if let Some(link) = &self.map {
-                        let _ = link.handle.try_send(lo_world::MapCmd::PetGear {
-                            player: link.player,
-                            gear: t,
-                            range,
-                            ore_delay: lo_game::pet::ore_delay(&self.game.items),
-                        });
-                    }
-                }
-                Ok(())
+                self.pet_gear_select(t, opt).await
             }
             "QuestGiverApproachedRequest" => {
                 let giver = d.msg.int("questGiverId").unwrap_or(0);
