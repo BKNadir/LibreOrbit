@@ -315,6 +315,7 @@ impl Panel {
                     "/api/world/discard_draft" => Ok(worlds_api::discard_draft(&layout)),
                     "/api/world/undo" => worlds_api::undo(&layout, &b),
                     "/api/world/code" => worlds_api::code(&layout, &b),
+                    "/api/world/new_quest" => worlds_api::new_quest(&layout, &b),
                     "/api/backups/buy" => saves_api::buy(&layout, &b),
                     "/api/backups/restore" => saves_api::restore(&layout, &b),
                     "/api/backups/delete" => saves_api::delete_backup(&layout, &b),

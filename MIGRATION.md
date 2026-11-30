@@ -236,7 +236,7 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   compagnie, niveau et seuils `levels.json`, vaisseau, carte (`spacemap-config.xml`), EP/honneur/crédits/uridium,
   clan, drones, P.E.T., taille, sauvegarde active, corbeille, compagnies), `/api/saves/active`, `/rename`, `/note`,
   `/copy` (identifiant `slugify`, profil/réglages/web settings), `/delete` (corbeille datée, active suivante),
-  `/undo` et `/empty_trash`. `tools/panel_diff` couvre maintenant **90 étapes, 0 différence** (horodatages
+  `/undo` et `/empty_trash`. `tools/panel_diff` couvre maintenant **92 étapes, 0 différence** (horodatages
   normalisés). **`/api/saves/new`** aussi : profil neuf par `Profile::load` (`_migrate` compris), valeurs de départ,
   station d'accueil, meta et réglages source ; le profil écrit est identique octet pour octet à `profile_tool.py new`
   (taille comprise). Corrigé au passage : la fenêtre `xeno_resonator` manquait à `Profile::migrate` et les nouvelles
@@ -292,6 +292,10 @@ complet, bots.
   n'ouvrent ni gestionnaire de fichiers ni navigateur (le panneau Rust n'a pas de fenêtre native ; le navigateur est
   l'interface). OpenOrbit lance `xdg-open`/le navigateur et échoue sans lui (500 dans un environnement sans `xdg-open`) :
   ces points ne sont pas comparés ni cochés dans PARITY.md.
+
+- Données : 37 fichiers de `data/` étaient identiques en JSON mais pas octet pour octet au fork ; le code de partage
+  d'un monde signe les octets (SHA-1), donc ils ont été recopiés depuis `../OpenOrbit-patch/server/data` (aucun
+  changement de contenu, vérifié JSON égal) pour que les empreintes correspondent.
 
 ## Écarts connus (préexistants à la migration)
 

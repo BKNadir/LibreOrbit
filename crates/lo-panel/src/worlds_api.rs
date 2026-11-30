@@ -1390,6 +1390,301 @@ fn quest_summary(qid: &str, q: &Value, file: &str, patches: &Map<String, Value>)
     })
 }
 
+fn map_match(x: &str) -> String {
+    if x.starts_with('@') || x.chars().all(|c| c.is_ascii_digit()) {
+        x.to_string()
+    } else {
+        format!("@{x}")
+    }
+}
+
+fn sub_map(cid: i64, maps: &[Value]) -> Value {
+    let id = if cid * 10 + 7 < 2i64.pow(31) {
+        cid * 10 + 7
+    } else {
+        cid + 50
+    };
+    json!({"_": "QuestConditionModule", "id": id,
+           "matches": maps.iter().map(|m| map_match(&match m {
+               Value::String(s) => s.clone(),
+               other => other.to_string(),
+           })).collect::<Vec<_>>(),
+           "type": 77})
+}
+
+fn condition(cid: i64, kind: i64, matches: &[Value], target: i64, maps: Option<&[Value]>) -> Value {
+    json!({
+        "_": "QuestElementModule",
+        "questCase": {"_": "QuestCaseModule", "id": 0, "active": false, "mandatory": false,
+                      "ordered": false, "mandatoryCount": 0, "modifier": []},
+        "condition": {"_": "QuestConditionModule", "id": cid,
+                      "matches": matches.iter().map(|m| match m {
+                          Value::String(s) => s.clone(),
+                          other => other.to_string(),
+                      }).collect::<Vec<_>>(),
+                      "type": kind, "displayType": kind, "targetValue": target, "mandatory": true,
+                      "state": {"_": "QuestConditionStateModule", "currentValue": 0,
+                                "active": true, "completed": false},
+                      "subConditions": maps.map(|m| vec![sub_map(cid, m)]).unwrap_or_default()},
+    })
+}
+
+/// `loot_ids`: the ids a reward row may name (the item picker's and every id the standard data gives).
+fn loot_ids(layout: &Layout) -> std::collections::HashSet<String> {
+    let mut out: std::collections::HashSet<String> =
+        std::fs::read_to_string(layout.data.join("client_items.json"))
+            .ok()
+            .and_then(|s| serde_json::from_str::<Value>(&s).ok())
+            .and_then(|v| v.get("items").and_then(Value::as_object).cloned())
+            .map(|m| m.keys().cloned().collect())
+            .unwrap_or_default();
+    for c in [
+        "currency_credits",
+        "currency_uridium",
+        "currency_honour",
+        "currency_experience",
+    ] {
+        out.insert(c.to_string());
+    }
+    let load = |f: &str| {
+        std::fs::read_to_string(layout.data.join(f))
+            .ok()
+            .and_then(|s| serde_json::from_str::<Value>(&s).ok())
+            .unwrap_or(Value::Null)
+    };
+    let push_rows = |out: &mut std::collections::HashSet<String>, rows: Option<&Value>| {
+        for r in rows.and_then(Value::as_array).into_iter().flatten() {
+            if let Some(x) = r.get(0) {
+                out.insert(match x {
+                    Value::String(s) => s.clone(),
+                    other => other.to_string(),
+                });
+            }
+        }
+    };
+    for f in ["quests.json", "quest_extras.json"] {
+        let d = load(f);
+        for q in d["quests"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .map(|(_, q)| q)
+        {
+            push_rows(&mut out, q.get("rewards"));
+        }
+    }
+    let npc = load("npc.json");
+    push_rows(&mut out, npc.get("bonus_boxes"));
+    push_rows(&mut out, npc.get("bonus_box_4x"));
+    for b in load("boxes.json")["boxes"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .map(|(_, b)| b)
+    {
+        push_rows(&mut out, b.get("reward"));
+    }
+    for g in load("gates.json")["gates"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .map(|(_, g)| g)
+    {
+        for l in g["reward"]["ammunition"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .map(|(l, _)| l)
+        {
+            out.insert(l.clone());
+        }
+    }
+    for l in load("social.json")["auction"]["lots"]
+        .as_array()
+        .into_iter()
+        .flatten()
+    {
+        if let Some(x) = l.get(0) {
+            out.insert(match x {
+                Value::String(s) => s.clone(),
+                other => other.to_string(),
+            });
+        }
+    }
+    out
+}
+
+/// `/api/world/new_quest`: a new quest in `quest_extras.json` (its id above 900000), its detail returned.
+pub fn new_quest(layout: &Layout, body: &Value) -> Result<Value, String> {
+    let did = body
+        .get("world")
+        .and_then(Value::as_str)
+        .filter(|w| !w.is_empty())
+        .unwrap_or(STANDARD);
+    if did != STANDARD && !(valid(did) && folder(layout).join(format!("{did}.json")).is_file()) {
+        return Err("World not found.".into());
+    }
+    let targets = body
+        .get("targets")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    if targets.is_empty() {
+        return Err("Add at least one objective to the quest.".into());
+    }
+    let file = world_file(layout, did);
+    let data = lo_data::GameData::new(layout.data.clone(), file);
+    let all = all_quests(&data)?;
+    let mut used: std::collections::BTreeSet<i64> = all
+        .iter()
+        .filter_map(|(id, _)| id.parse::<i64>().ok())
+        .filter(|n| *n >= 900000)
+        .collect();
+    for p in ["", "_trash"] {
+        if let Ok(rd) = std::fs::read_dir(folder(layout).join(p)) {
+            for e in rd.filter_map(Result::ok) {
+                let Some(m) = read_file(&e.path()) else {
+                    continue;
+                };
+                for f in ["quests.json", "quest_extras.json"] {
+                    for y in m
+                        .get("patches")
+                        .and_then(|p| p.get(f))
+                        .and_then(Value::as_object)
+                        .into_iter()
+                        .flat_map(|o| o.keys())
+                    {
+                        if let Some(n) = y.rsplit('/').next().and_then(|x| x.parse::<i64>().ok())
+                            && n >= 900000
+                        {
+                            used.insert(n);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let qid = used
+        .iter()
+        .next_back()
+        .copied()
+        .unwrap_or(899999)
+        .max(899999)
+        + 1;
+    let root_id = 1_900_000_000 + (qid - 900000) * 100;
+    let kind_of = |t: &str| -> Option<(i64, bool, bool)> {
+        // (condition type, needs matches, matches are maps)
+        Some(match t {
+            "hunt" => (6, true, false),
+            "collect" => (67, true, false),
+            "exploring" => (34, true, true),
+            "sell" => (52, true, false),
+            "box" => (55, false, false),
+            "cargo" => (51, false, false),
+            _ => return None,
+        })
+    };
+    let mut mods = Vec::new();
+    for (i, x) in targets.iter().take(8).enumerate() {
+        let Some((kind, needs, is_map)) = x.get("type").and_then(Value::as_str).and_then(kind_of)
+        else {
+            return Err("Unknown quest objective.".into());
+        };
+        let mut es: Vec<Value> = x
+            .get("matches")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        if needs && es.is_empty() {
+            return Err("Choose what to do for each objective.".into());
+        }
+        if is_map {
+            es = es
+                .iter()
+                .map(|m| match m {
+                    Value::String(s) => json!(map_match(s)),
+                    other => json!(map_match(&other.to_string())),
+                })
+                .collect();
+        }
+        let target = x
+            .get("target")
+            .and_then(Value::as_i64)
+            .unwrap_or(1)
+            .clamp(1, 10_000_000);
+        let maps = x.get("map").and_then(Value::as_array).cloned();
+        mods.push(condition(
+            root_id + 1 + i as i64,
+            kind,
+            &es,
+            target,
+            maps.as_deref(),
+        ));
+    }
+    let name = body
+        .get("name")
+        .and_then(Value::as_str)
+        .map(|n| {
+            n.split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ")
+                .chars()
+                .take(60)
+                .collect::<String>()
+        })
+        .filter(|n| !n.is_empty())
+        .unwrap_or_else(|| "New quest".to_string());
+    let level = body
+        .get("level")
+        .and_then(Value::as_i64)
+        .unwrap_or(1)
+        .clamp(1, 40);
+    let q = json!({
+        "name": name, "level": level, "priority": 500, "kinds": [2], "icon": 0,
+        "previous": [], "source": "world", "pvp": false,
+        "root": {"_": "QuestCaseModule", "id": root_id, "active": false, "mandatory": true,
+                 "ordered": false, "mandatoryCount": mods.len(), "modifier": mods},
+        "rewards": [], "title": name,
+    });
+    let loots = loot_ids(layout);
+    let rewards: Vec<Value> = body
+        .get("rewards")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|r| {
+            let pair = r.as_array()?;
+            let id = pair.first()?;
+            let id_text = match id {
+                Value::String(s) => s.clone(),
+                other => other.to_string(),
+            };
+            if !loots.contains(&id_text) {
+                return None;
+            }
+            let n = pair
+                .get(1)
+                .and_then(Value::as_i64)
+                .unwrap_or(1)
+                .clamp(1, 1_000_000_000);
+            Some(json!([id_text, n]))
+        })
+        .collect();
+    let mut q = q;
+    if let Some(m) = q.as_object_mut() {
+        m.insert("rewards".into(), Value::Array(rewards));
+    }
+    let mut p = patches(layout, did);
+    let rows = p
+        .entry("quest_extras.json".to_string())
+        .or_insert_with(|| json!({}))
+        .as_object_mut()
+        .expect("patches");
+    rows.insert(build_path(&["quests", &qid.to_string()]), q);
+    save_patches(layout, did, p);
+    quest(layout, &format!("world={did}&id={qid}"))
+}
+
 /// `/api/world/quest?id=`: one quest's detail.
 pub fn quest(layout: &Layout, query: &str) -> Result<Value, String> {
     let q = |k: &str| {
