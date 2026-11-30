@@ -1272,10 +1272,13 @@ impl EventCalendar {
         if let Some((s, e)) = p {
             return Some((pytime::timestamp(s), pytime::timestamp(e)));
         }
+        // 'counts_as': the period of an event that counts in its place, only while it is really on (not off in the
+        // panel, not beaten in a conflict).
         self.counted_as
             .get(key)
             .into_iter()
             .flatten()
+            .filter(|k| self.is_active(k, now))
             .find_map(|k| self.period_in(sn, k, now, depth + 1))
     }
 
@@ -1404,6 +1407,14 @@ impl EventCalendar {
         }
         let yearly = e.yearly();
         if self.forced.contains(key) || (yearly && self.mode == Mode::All) {
+            return true;
+        }
+        // 'counts_as': also one forced open without its dates.
+        if self
+            .counted_as
+            .get(key)
+            .is_some_and(|ks| ks.iter().any(|k| self.is_active(k, now)))
+        {
             return true;
         }
         if yearly && self.mode == Mode::None {
