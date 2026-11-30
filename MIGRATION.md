@@ -399,6 +399,18 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   suit `world.reload_msgs` et le `ReadyRequest` de `game.py`. `game_diff login/ready` **380/380, 0 différence**,
   scénarios réseau verts en série, fmt/clippy/workspace/release verts.
 
+- [x] **30. PvP — laser entre joueurs** — `MapCmd::ShipInfo` donne `(vivant, faction, nom)` d'un vaisseau et
+  `lo-world::combat::attack_ship` porte `world.hero_laser` sur une cible joueur : portée et cadence, faiblesse du
+  tireur, `AttackHitCommand` aux deux clients, mort de la victime (`ShipDestroyedCommand`, `Died` avec le nom du
+  tueur et la cause 0, `KillerKind::Player`), explosion chez le tireur et `GameEvent::Kill` avec
+  `VictimKind::Player` (compteurs de rangs/succès). La session route `AttackLaserRequest` vers un joueur et applique
+  `player_combat.attack_error` pour ce qui ne dépend ni des clans, ni des groupes, ni des zones de paix :
+  `company_pvp` du panneau, interdiction sur les cartes de départ (X-1/X-2 de la compagnie,
+  `no_attack_on_start_maps`) et avertissement `friendlyfire` une fois. Test `map_sim` (deux joueurs, dégâts,
+  mort, tueur et cause). `game_diff login/ready` **382/382, 0 différence**, scénarios réseau verts en série,
+  fmt/clippy/workspace/release verts. **Reste** : récompenses PvP (`player_combat.on_kill` : honneur/EP par
+  compteur quotidien, pénalité de compagnie), roquettes PvP, clans/groupes et zones de paix (DMZ), `XCP`.
+
 ## Vérification contre le client DarkOrbit 1.1.119 (2026-11-29)
 
 Source : vault Obsidian, notes « Données du client … » (client extrait ; `maps-config.xml` et `spacemap-config.xml` de

@@ -235,6 +235,13 @@ impl MapState {
         self.ship(player).map(|s| s.pos(now))
     }
 
+    /// A ship's `(alive, faction, name)` for a player target (`player_combat.attack_error`).
+    pub fn ship_info(&self, id: EntityId) -> Option<(bool, i32, String)> {
+        self.ships
+            .get(&id)
+            .map(|s| (s.alive, s.faction, s.name.clone()))
+    }
+
     /// A player enters the map (or comes back with a new snapshot).
     pub fn join(&mut self, ship: ShipSnapshot, out: UnboundedSender<SessionMsg>) -> EntityId {
         self.leave(ship.player);
@@ -722,6 +729,10 @@ impl MapState {
                 .aliens
                 .get(&id)
                 .map(|a| lo_core::KillerKind::Alien(a.kind.name.clone())),
+            (0, Some(id)) => self
+                .ships
+                .get(&id)
+                .map(|s| lo_core::KillerKind::Player(s.player)),
             _ => None,
         };
         self.events.push(GameEvent::Died { player, by });

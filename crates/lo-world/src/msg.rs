@@ -226,6 +226,11 @@ pub enum MapCmd {
     Repair {
         player: PlayerId,
     },
+    /// The state of a ship on this map (a player target: `player_combat.attack_error` reads its faction).
+    ShipInfo {
+        id: EntityId,
+        reply: tokio::sync::oneshot::Sender<Option<(bool, i32, String)>>,
+    },
     /// A P.E.T. in space (`pet.py`): it follows its owner's ship from `(x, y)`.
     PetActivate {
         player: PlayerId,

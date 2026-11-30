@@ -345,6 +345,68 @@ async fn two_players_see_each_other_and_moves_are_relayed() {
 }
 
 #[tokio::test]
+async fn a_player_can_hit_another_player() {
+    let registry = MapRegistry::new();
+    let mut a = join(&registry, 1, 0.0);
+    let mut b = join(&registry, 2, 100.0);
+    let _ = next_packet(&mut a).await;
+    let _ = next_packet(&mut b).await;
+    let handle = registry.handle(1, Clock::fixed(0.0));
+    handle
+        .send(MapCmd::Attack {
+            player: PlayerId(1),
+            target: lo_core::EntityId(2),
+            weapon: lo_world::Weapon {
+                damage: 2500,
+                range: 1000.0,
+                cooldown: 0.0,
+                attack_type: 1,
+            },
+        })
+        .await;
+    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    // The victim gets the hit and the death screen; the attacker gets the hit and the explosion.
+    let mut b_classes = Vec::new();
+    let mut died: Option<(Option<lo_core::EntityId>, String, i32)> = None;
+    while let Ok(msg) = b.try_recv() {
+        match msg {
+            SessionMsg::Packets(ps) => {
+                b_classes.extend(ps.into_iter().map(|p| p.class.to_string()));
+            }
+            SessionMsg::Died {
+                killer,
+                killer_name,
+                cause,
+                ..
+            } => died = Some((killer, killer_name, cause)),
+            _ => {}
+        }
+    }
+    assert!(
+        b_classes.contains(&"AttackHitCommand".to_string()),
+        "{b_classes:?}"
+    );
+    assert!(
+        b_classes.contains(&"ShipDestroyedCommand".to_string()),
+        "{b_classes:?}"
+    );
+    assert_eq!(
+        died,
+        Some((Some(lo_core::EntityId(1)), "pilot1".to_string(), 0)),
+        "the victim did not die from its attacker"
+    );
+    let a_classes = packet_classes(&mut a);
+    assert!(
+        a_classes.contains(&"AttackHitCommand".to_string()),
+        "{a_classes:?}"
+    );
+    assert!(
+        a_classes.contains(&"ShipDestroyedCommand".to_string()),
+        "{a_classes:?}"
+    );
+}
+
+#[tokio::test]
 async fn leaving_tells_the_others() {
     let registry = MapRegistry::new();
     let mut a = join(&registry, 1, 0.0);

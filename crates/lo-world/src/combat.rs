@@ -50,6 +50,10 @@ impl MapState {
         }
         // Attacking lifts the on-the-spot repair's protection (`world.end_invuln(force=True)`).
         self.end_protection(player);
+        // Another player's ship (`player_combat.py`): its own attack path.
+        if !self.aliens.contains_key(&target) && self.ships.contains_key(&target) {
+            return self.attack_ship(player, target, weapon, now);
+        }
         let Some(alien_pos) = self.aliens.get(&target).map(|a| a.pos(now)) else {
             return AttackResult::NoTarget;
         };
@@ -215,6 +219,87 @@ impl MapState {
         // the Infiltration system counts its commandos (`on_kill`)
         self.send_msg(player, crate::msg::SessionMsg::AlienKilled { id: target });
         AttackResult::Killed { damage }
+    }
+
+    /// A player's shot at another player's ship (`world.hero_laser` on a player target): damage to the victim,
+    /// `AttackHitCommand` to both, the death of the victim and the kill event for the attacker.
+    fn attack_ship(
+        &mut self,
+        player: PlayerId,
+        target: EntityId,
+        weapon: &Weapon,
+        now: f64,
+    ) -> AttackResult {
+        let Some(ship_id) = self.ship_id_of(player) else {
+            return AttackResult::NoTarget;
+        };
+        let Some(target_player) = self
+            .ships
+            .get(&target)
+            .filter(|s| s.alive)
+            .map(|s| s.player)
+        else {
+            return AttackResult::NoTarget;
+        };
+        if target_player == player {
+            return AttackResult::NoTarget;
+        }
+        let Some(shooter_pos) = self.pos_of(player, now) else {
+            return AttackResult::NoTarget;
+        };
+        let tpos = self.ships[&target].pos(now);
+        if tpos.distance(shooter_pos) > weapon.range {
+            return AttackResult::OutOfRange;
+        }
+        let weak = self.ship(player).map_or(0.0, |s| s.effects.weakness(now));
+        let damage = ((weapon.damage.max(0) as f64) * (1.0 - weak).max(0.0)) as i64;
+        let attacker_name = self
+            .ships
+            .get(&ship_id)
+            .map(|s| s.name.clone())
+            .unwrap_or_default();
+        self.mark_fired(player, weapon, now);
+        let (died, hp, shield) = self.hit(
+            target_player,
+            damage,
+            now,
+            Some((ship_id, attacker_name)),
+            0,
+        );
+        let packet = crate::msg::OutPacket {
+            class: "AttackHitCommand",
+            data: serde_json::json!({
+                "attackType": {"_": "AttackTypeModule", "attackTypeValue": weapon.attack_type},
+                "attackerId": ship_id.0,
+                "victimId": target.0,
+                "victimHitpoints": hp,
+                "victimShield": shield,
+                "victimNanoHull": 0,
+                "damage": damage,
+                "skilled": true,
+                "strike": false,
+                "cannonType": 0,
+            }),
+        };
+        self.send_packets(player, vec![packet.clone()]);
+        self.send_packets(target_player, vec![packet]);
+        if died {
+            let destroyed = crate::msg::OutPacket {
+                class: "ShipDestroyedCommand",
+                data: serde_json::json!({"destroyedUserId": target.0, "explosionTypeId": 0}),
+            };
+            self.send_packets(target_player, vec![destroyed.clone()]);
+            self.send_packets(player, vec![destroyed]);
+            self.events.push(lo_core::GameEvent::Kill {
+                by: player,
+                victim: lo_core::VictimKind::Player(target_player),
+                map: self.map_id,
+            });
+        }
+        AttackResult::Hit {
+            damage,
+            hp_left: hp,
+        }
     }
 
     /// The aliens a ship can see.

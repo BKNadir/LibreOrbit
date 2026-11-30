@@ -893,6 +893,8 @@ struct Session {
     selected: Arc<Mutex<Option<i64>>>,
     /// Whether a death screen was already shown (`world.kill_screen_shown`): the next one clears its options first.
     kill_screen: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    /// `friend_warned`: the own-company attack warning was sent once.
+    friend_warned: bool,
     /// The death screen's context: where the ship died, the map's portals and the offered (kind, price) pairs.
     death: Arc<Mutex<Option<DeathCtx>>>,
     /// The P.E.T. is in space (`pet.active`).
@@ -1018,6 +1020,7 @@ impl Session {
             attack: Arc::new(Mutex::new(None)),
             selected: Arc::new(Mutex::new(None)),
             kill_screen: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
+            friend_warned: false,
             death: Arc::new(Mutex::new(None)),
             pet_active: Arc::new(std::sync::atomic::AtomicBool::new(false)),
             pet_fuel_clock: 0.0,
@@ -5047,6 +5050,83 @@ impl Session {
                         )
                     };
                     let _ = name;
+                    *self.attack.lock().unwrap_or_else(|e| e.into_inner()) = Some(AttackTarget {
+                        id: tid,
+                        weapon: lo_world::Weapon {
+                            damage: weapon.damage,
+                            range: weapon.range,
+                            cooldown: weapon.cooldown,
+                            attack_type: weapon.attack_type,
+                        },
+                    });
+                } else if let Some((alive, faction, name)) = self
+                    .map_ask(|reply| lo_world::MapCmd::ShipInfo {
+                        id: lo_core::EntityId(tid.max(0) as u64),
+                        reply,
+                    })
+                    .await
+                    .flatten()
+                {
+                    // another player (`player_combat.attack_error`, the checks that do not need clans/groups/DMZ)
+                    let (uid, own_faction, map_id, level, start_map) = {
+                        let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                        let faction = p.d["pilot"]
+                            .get("factionId")
+                            .and_then(Value::as_i64)
+                            .unwrap_or(0);
+                        let map_id = p.d["position"]["mapId"].as_i64().unwrap_or(1);
+                        let name = self.game.links.name(map_id);
+                        let start_map =
+                            matches!(name.split('-').next_back(), Some("1") | Some("2"))
+                                && self.game.links.company(map_id) == Some(faction);
+                        (
+                            p.user_id().unwrap_or(0).max(0),
+                            faction,
+                            map_id,
+                            p.d["pilot"]
+                                .get("level")
+                                .and_then(Value::as_i64)
+                                .unwrap_or(1),
+                            start_map,
+                        )
+                    };
+                    let _ = (map_id, level);
+                    if !alive || tid == uid {
+                        return Ok(());
+                    }
+                    let same_company = faction != 0 && faction as i64 == own_faction;
+                    if same_company {
+                        let deny = if !self.game.settings.switch("company_pvp") {
+                            Some("friendlyfire_disabled")
+                        } else if start_map {
+                            Some("no_attack_on_start_maps")
+                        } else {
+                            None
+                        };
+                        if let Some(key) = deny {
+                            let (n, m) = self.game.items.legacy(&format!("0|A|STM|{key}"));
+                            self.write(self.game.encode_msgs(vec![(n.to_string(), m)]))?;
+                            return Ok(());
+                        }
+                        if !self.friend_warned {
+                            self.friend_warned = true;
+                            let (n, m) = self.game.items.legacy("0|A|STM|friendlyfire");
+                            self.write(self.game.encode_msgs(vec![(n.to_string(), m)]))?;
+                        }
+                    }
+                    *self.combat_at.lock().unwrap_or_else(|e| e.into_inner()) =
+                        lo_core::pytime::now();
+                    let weapon = {
+                        let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                        lo_game::combat::laser_weapon(
+                            &self.game.items,
+                            &self.game.lasers,
+                            &p,
+                            Some(&name),
+                            &mut self.rng,
+                            &self.game.combat,
+                        )
+                    };
                     *self.attack.lock().unwrap_or_else(|e| e.into_inner()) = Some(AttackTarget {
                         id: tid,
                         weapon: lo_world::Weapon {
