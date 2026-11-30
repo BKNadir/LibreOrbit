@@ -304,10 +304,11 @@ complet, bots.
   (`5511c73`) — vaisseaux admin/modérateur utilisables, audit complet, contenu du client 1.1.119 — sans que
   `shop.rs` suive. L'écart porte sur l'ordre/les prix d'une catégorie ; il n'est pas causé par la migration et sera
   traité avec les modules de la boutique.
-- `calendar_diff --quick` — **577 015 différences** (80 645 490 valeurs comparées), constatées le 30-11 : ensembles
-  d'événements actifs et plages (ex. `subscription_sale`, `spaceball`) différents entre `event_calendar.py` et le
-  `calendar_query` Rust. À investiguer (ordre des événements, apparitions, fuseaux) ; `panel_diff` reste à 0 sur le
-  calendrier du panneau car il normalise les horodatages et ne couvre qu'une requête.
+- `calendar_diff --quick` — **577 015 différences** au total, circonscrites le 30-11 : le scénario `standard` est à **0**
+  (10 114 285 valeurs), les écarts viennent des scénarios à réglages/forçages — `panel choices` : 2 875 différences,
+  `spaceball` restant actif côté Rust alors que `event_calendar.resolve` le supprime (ensemble `_active` plus long,
+  plages et compteurs différents). À corriger dans la résolution des conflits/priorités ; `panel_diff` reste à 0 sur le
+  calendrier du panneau (horodatages normalisés, une requête).
 - `profile_diff` — 53 différences sur 60 cas, constatées le 30-11 après les changements de panneau (sans rapport avec
   eux) : `quests.force_runs` absent côté Rust, mois de `rank.ay` différents, titres d'achievements et `other_items` :
   à traiter avec les modules quêtes/rangs/achievements. `settings_diff` (1 278 600 valeurs), `map_diff` (411 660),
