@@ -18,8 +18,10 @@ fn i(v: &Value) -> i64 {
 
 /// The facts of one alien a decision needs, copied out so the state can be changed afterwards.
 struct Facts {
+    name: String,
     hp: i64,
     max_hp: i64,
+    shield: i64,
     abilities: Value,
     ab: HashMap<String, f64>,
     children: HashSet<EntityId>,
@@ -38,8 +40,10 @@ impl MapState {
     fn facts(&self, id: EntityId, now: f64) -> Option<Facts> {
         let a = self.aliens.get(&id)?;
         Some(Facts {
+            name: a.kind.name.clone(),
             hp: a.hp,
             max_hp: a.max_hp.max(1),
+            shield: a.shield,
             abilities: a.kind.abilities.clone(),
             ab: a.ab.clone(),
             children: a.children.clone(),
@@ -55,6 +59,16 @@ impl MapState {
         })
     }
 
+    /// `alien.emp`: an EMP pulse to that player (`SessionMsg::Emp`).
+    fn send_emp(&self, player: PlayerId, name: &str) {
+        self.send_msg(
+            player,
+            crate::msg::SessionMsg::Emp {
+                name: name.to_string(),
+            },
+        );
+    }
+
     /// A player's position at `now`.
     pub(crate) fn player_pos(&self, player: PlayerId, now: f64) -> Option<Pos> {
         self.pos_of(player, now)
@@ -68,6 +82,30 @@ impl MapState {
         };
         if !x.abilities.is_object() {
             return;
+        }
+        // emp_on_shield_down: an EMP pulse each time the shield runs out (Obscured Mimesis); critical_emp: once
+        // at hp_ratio (Spookfish) — `alien.on_hit`.
+        if x.abilities.get("emp_on_shield_down").is_some() && x.hp > 0 {
+            if x.shield > 0 {
+                if let Some(a) = self.aliens.get_mut(&id) {
+                    a.ab.remove("emp_shield");
+                }
+            } else if !x.ab.contains_key("emp_shield") {
+                if let Some(a) = self.aliens.get_mut(&id) {
+                    a.ab.insert("emp_shield".into(), now);
+                }
+                self.send_emp(player, &x.name);
+            }
+        }
+        if let Some(c) = x.abilities.get("critical_emp")
+            && !x.ab.contains_key("emp_critical")
+            && x.hp > 0
+            && (x.hp as f64) <= (x.max_hp as f64) * f(&c["hp_ratio"])
+        {
+            if let Some(a) = self.aliens.get_mut(&id) {
+                a.ab.insert("emp_critical".into(), now);
+            }
+            self.send_emp(player, &x.name);
         }
         let mut schedule: Vec<(f64, String, usize)> = Vec::new();
         // summon_at_hp_threshold: once per entry when the HP falls to its ratio.

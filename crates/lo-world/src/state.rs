@@ -1790,6 +1790,100 @@ mod tests {
     }
 
     #[test]
+    fn emp_on_shield_down_fires_once_per_shield_loss() {
+        let mut s = MapState::new(1);
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        s.join(
+            ShipSnapshot {
+                player: PlayerId(7),
+                name: "p".into(),
+                map: 1,
+                pos: Pos::new(0.0, 0.0),
+                speed: 100.0,
+                hp: 10_000,
+                shield: 0,
+                faction: 0,
+            },
+            tx,
+        );
+        let id = EntityId(1);
+        let kind = AlienKind {
+            name: "Obscured Mimesis".into(),
+            hp: 1000,
+            shield: 50,
+            shield_absorb: 0.5,
+            abilities: json!({"emp_on_shield_down": true}),
+            ..AlienKind::default()
+        };
+        s.add_alien(id, kind, Pos::new(100.0, 0.0));
+        let weapon = crate::combat::Weapon {
+            damage: 100,
+            range: 600.0,
+            cooldown: 0.0,
+            attack_type: 1,
+        };
+        let emp = |rx: &mut tokio::sync::mpsc::UnboundedReceiver<SessionMsg>| {
+            let mut found = false;
+            while let Ok(m) = rx.try_recv() {
+                if matches!(m, SessionMsg::Emp { .. }) {
+                    found = true;
+                }
+            }
+            found
+        };
+        s.attack(PlayerId(7), id, &weapon, 0.0);
+        assert!(emp(&mut rx));
+        s.attack(PlayerId(7), id, &weapon, 10.0);
+        assert!(!emp(&mut rx), "no second pulse while the shield is down");
+    }
+
+    #[test]
+    fn critical_emp_fires_once_at_the_ratio() {
+        let mut s = MapState::new(1);
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        s.join(
+            ShipSnapshot {
+                player: PlayerId(7),
+                name: "p".into(),
+                map: 1,
+                pos: Pos::new(0.0, 0.0),
+                speed: 100.0,
+                hp: 10_000,
+                shield: 0,
+                faction: 0,
+            },
+            tx,
+        );
+        let id = EntityId(1);
+        let kind = AlienKind {
+            name: "Spookfish".into(),
+            hp: 100,
+            abilities: json!({"critical_emp": {"hp_ratio": 0.5}}),
+            ..AlienKind::default()
+        };
+        s.add_alien(id, kind, Pos::new(100.0, 0.0));
+        let weapon = crate::combat::Weapon {
+            damage: 60,
+            range: 600.0,
+            cooldown: 0.0,
+            attack_type: 1,
+        };
+        let emp = |rx: &mut tokio::sync::mpsc::UnboundedReceiver<SessionMsg>| {
+            let mut found = false;
+            while let Ok(m) = rx.try_recv() {
+                if matches!(m, SessionMsg::Emp { .. }) {
+                    found = true;
+                }
+            }
+            found
+        };
+        s.attack(PlayerId(7), id, &weapon, 0.0);
+        assert!(emp(&mut rx));
+        s.attack(PlayerId(7), id, &weapon, 10.0);
+        assert!(!emp(&mut rx), "once");
+    }
+
+    #[test]
     fn speed_skill_kicks_in_when_the_shield_is_low() {
         let mut s = MapState::new(1);
         let id = EntityId(1);
