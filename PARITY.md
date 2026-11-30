@@ -801,7 +801,7 @@ répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 - [x] `/api/goster` — route absente du fork (appel d'un ancien panneau) : même refus « Unknown request: /api/goster » ; `tools/panel_diff` (146 étapes, 0 différence)
 - [!] `/api/images/prepare` — BLOQUÉ : client, Wine/Proton, BepInEx ou téléchargeur non portés : ces routes lancent des installations et des processus natifs
 - [!] `/api/images/stop` — BLOQUÉ : client, Wine/Proton, BepInEx ou téléchargeur non portés : ces routes lancent des installations et des processus natifs
-- [ ] `/api/item_info`
+- [x] `/api/item_info` — infobulles des objets (`save_editor.info`) : vente, emplacements, améliorations, statistiques (armes, générateurs, moteurs, munitions, robots, extras, formations, designs de drones, boosters, modules, canons/boucliers/moteurs/lentilles à particules, QFC, gears et protocoles P.E.T.), bonus et placeholders ; `tools/panel_diff` (165 étapes, 0 différence, 1 576 objets)
 - [x] `/api/languages` — même JSON que `panel.py` (codes, noms, locales et couverture des dictionnaires), jeton `X-Panel-Token` et substitution dans `index.html` compris ; comparé en lançant les deux panneaux
 - [x] `/api/live` — état live du serveur de jeu (`logs/live_status.json`) : absent/vieux sans serveur, âge, état et noms des événements quand le port du jeu écoute ; `tools/panel_diff` (128 étapes, 0 différence, cas sans serveur)
 - [x] `/api/log` — même réponse que `panel.py` (fichier, taille, dernières lignes, liste des journaux), comparée sur un dossier de journaux temporaire ; test unitaire `lo-panel`

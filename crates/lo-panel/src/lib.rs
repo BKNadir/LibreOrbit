@@ -16,6 +16,7 @@ mod client_api;
 mod editor_api;
 mod events_api;
 mod friend_api;
+mod item_info;
 mod live_api;
 mod ports_api;
 mod saves_api;
@@ -598,6 +599,14 @@ impl Panel {
                         serde_json::json!({"error": e}).to_string().into_bytes(),
                     ),
                 };
+            }
+            if path == "/api/item_info" {
+                let layout = self.layout();
+                return reply(
+                    StatusCode::OK,
+                    "application/json; charset=utf-8",
+                    serde_json::to_vec(&item_info::item_info(&layout)).unwrap_or_default(),
+                );
             }
             if path == "/api/editor/catalog" {
                 let layout = self.layout();
