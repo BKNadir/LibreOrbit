@@ -865,6 +865,97 @@ impl MapState {
                 );
             }
         }
+        // `death_ray`: while fighting, farther than its distance (the rays come from outside the map), every
+        // interval for 80-120 % of its damage (`alien.death_ray`).
+        let ids: Vec<EntityId> = self.aliens.keys().copied().collect();
+        for id in ids {
+            let Some(a) = self.aliens.get(&id) else {
+                continue;
+            };
+            let Some(beam) = a.kind.abilities.get("death_beam") else {
+                continue;
+            };
+            if a.kind.passive
+                || a.engaged.is_none()
+                || a.effects.frozen(now)
+                || now < a.ab.get("beam").copied().unwrap_or(0.0)
+            {
+                continue;
+            }
+            let apos = a.pos(now);
+            let Some((player, ship_id, pos)) = ships.iter().find(|(p, ship, _)| {
+                Some(*p) == a.engaged && self.ships.get(ship).is_some_and(|s| s.alive)
+            }) else {
+                continue;
+            };
+            let distance = beam.get("distance").and_then(Value::as_f64).unwrap_or(0.0);
+            if pos.distance(apos) <= distance {
+                continue;
+            }
+            let interval = beam
+                .get("interval_sec")
+                .and_then(Value::as_f64)
+                .unwrap_or(1.0);
+            let base = beam.get("damage").and_then(Value::as_f64).unwrap_or(0.0);
+            if let Some(a) = self.aliens.get_mut(&id) {
+                a.ab.insert("beam".into(), now + interval);
+            }
+            let damage = (base * self.rng.uniform(0.8, 1.2)).round() as i64;
+            let (died, hp, shield) = self.hit(*player, damage, now);
+            self.send_packets(
+                *player,
+                vec![OutPacket {
+                    class: "AttackHitCommand",
+                    data: json!({
+                        "attackType": {"_": "AttackTypeModule", "attackTypeValue": 0},
+                        "attackerId": id.0,
+                        "victimId": ship_id.0,
+                        "victimHitpoints": hp,
+                        "victimShield": shield,
+                        "victimNanoHull": 0,
+                        "damage": damage,
+                        "skilled": false,
+                        "strike": false,
+                        "cannonType": 0,
+                    }),
+                }],
+            );
+            if died {
+                self.send_packets(
+                    *player,
+                    vec![OutPacket {
+                        class: "ShipDestroyedCommand",
+                        data: json!({"destroyedUserId": ship_id.0, "explosionTypeId": 0}),
+                    }],
+                );
+            }
+        }
+        // `regeneration` and `repair_while_summons_alive` (`world.npc_regen` / `alien.summon_repair`): one heal a
+        // second, the regeneration only after its cooldown without a hit.
+        let live: HashSet<EntityId> = self.aliens.keys().copied().collect();
+        for a in self.aliens.values_mut() {
+            if a.hp <= 0 {
+                continue;
+            }
+            if let Some(r) = a.kind.abilities.get("regeneration")
+                && now >= a.ab.get("next_regen").copied().unwrap_or(0.0)
+                && now - a.last_hit >= r.get("cooldown_sec").and_then(Value::as_f64).unwrap_or(5.0)
+            {
+                a.ab.insert("next_regen".into(), now + 1.0);
+                let hp_sec = r.get("hp_sec").and_then(Value::as_f64).unwrap_or(0.0) as i64;
+                a.hp = (a.hp + hp_sec).min(a.max_hp);
+            }
+            if let Some(r) = a.kind.abilities.get("repair_while_summons_alive")
+                && now >= a.ab.get("repair").copied().unwrap_or(0.0)
+            {
+                a.children.retain(|id| live.contains(id));
+                if !a.children.is_empty() && a.hp < a.max_hp {
+                    a.ab.insert("repair".into(), now + 1.0);
+                    let hp_sec = r.get("hp_sec").and_then(Value::as_f64).unwrap_or(0.0) as i64;
+                    a.hp = (a.hp + hp_sec).min(a.max_hp);
+                }
+            }
+        }
         // Poison and expired effects (`world.step`: `n.effect.poison_due` / `expired`).
         let mut poisoned: Vec<(EntityId, AlienKind, Pos)> = Vec::new();
         for (id, a) in self.aliens.iter_mut() {
@@ -1265,6 +1356,77 @@ mod tests {
             .move_ship(PlayerId(7), Pos::new(100.0, 0.0), None, 0.0)
             .unwrap();
         assert_eq!(ms, 1000);
+    }
+
+    #[test]
+    fn a_death_ray_hits_from_outside_its_distance_every_interval() {
+        let mut s = MapState::new(1);
+        let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
+        s.join(
+            ShipSnapshot {
+                player: PlayerId(7),
+                name: "p".into(),
+                map: 1,
+                pos: Pos::new(0.0, 0.0),
+                speed: 100.0,
+                hp: 10_000,
+                shield: 0,
+                faction: 0,
+            },
+            tx,
+        );
+        let id = EntityId(1);
+        let kind = AlienKind {
+            hp: 100,
+            abilities: json!({"death_beam": {"damage": 1000, "distance": 500, "interval_sec": 2}}),
+            ..AlienKind::default()
+        };
+        s.add_alien(id, kind, Pos::new(1000.0, 0.0));
+        s.aliens.get_mut(&id).unwrap().engaged = Some(PlayerId(7));
+        s.step(10.0);
+        let after = s.ships.values().next().unwrap().hp;
+        assert!((8_800..=9_200).contains(&after), "hp {after}");
+        s.step(11.0);
+        assert_eq!(s.ships.values().next().unwrap().hp, after, "cooldown");
+        s.step(12.0);
+        assert!(s.ships.values().next().unwrap().hp < after);
+    }
+
+    #[test]
+    fn regeneration_heals_after_its_cooldown_once_a_second() {
+        let mut s = MapState::new(1);
+        let id = EntityId(1);
+        let kind = AlienKind {
+            hp: 100,
+            abilities: json!({"regeneration": {"hp_sec": 10, "cooldown_sec": 5}}),
+            ..AlienKind::default()
+        };
+        s.add_alien(id, kind, Pos::new(1000.0, 1000.0));
+        s.aliens.get_mut(&id).unwrap().hp = 50;
+        s.step(6.0);
+        assert_eq!(s.aliens[&id].hp, 60);
+        s.step(6.5);
+        assert_eq!(s.aliens[&id].hp, 60, "at most once a second");
+        s.step(7.0);
+        assert_eq!(s.aliens[&id].hp, 70);
+    }
+
+    #[test]
+    fn summons_repair_their_parent() {
+        let mut s = MapState::new(1);
+        let parent = EntityId(1);
+        let child = EntityId(2);
+        let kind = AlienKind {
+            hp: 100,
+            abilities: json!({"repair_while_summons_alive": {"hp_sec": 5}}),
+            ..AlienKind::default()
+        };
+        s.add_alien(parent, kind, Pos::new(1000.0, 1000.0));
+        s.add_alien(child, AlienKind::default(), Pos::new(1100.0, 1000.0));
+        s.aliens.get_mut(&parent).unwrap().hp = 50;
+        s.aliens.get_mut(&parent).unwrap().children.insert(child);
+        s.step(1.0);
+        assert_eq!(s.aliens[&parent].hp, 55);
     }
 
     #[test]
