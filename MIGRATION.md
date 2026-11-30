@@ -524,6 +524,16 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   verts en série ; fmt/clippy/workspace/release verts. **Reste** : faisceau visuel du collecteur, minerais
   occupés/conditions de cargaison, locators, Kamikaze/liens/balises, dégâts au P.E.T., hangar.
 
+- [x] **43. P.E.T. — locators** — `MapCmd::LocatorTargets` donne les ids clients des PNJ hostiles et les types de
+  minerais de la carte, `MapCmd::LocatorSpot` le point le plus proche de la cible choisie dans la portée du gear
+  (`infinite_pet_range` du panneau en option) ; `lo-game::pet` ajoute `select_msg_opt` (`optionalParams` de la
+  cible choisie) et `locator_msg` (`PetLocatorGearInitializationCommand`). La session garde `pet_locate` et
+  `pet_targets_sent` : listes envoyées au lancement et à chaque sélection, rafraîchies toutes les 5 s si elles
+  changent, et `PetGearLocatorUpdate` chaque seconde avec `(-1, -1)` sans cible. Tests `lo-game` (sélection et
+  liste) et `lo-world` (listes et points). `pet_diff` **675 requêtes, 4 375 valeurs, 0 différence** ; `game_diff
+  login/ready` **382/382, 0 différence** ; scénarios réseau verts en série ; fmt/clippy/workspace/release verts.
+  **Reste** : Kamikaze, HP Link, balises, Heat Release, Repair/Combo Repair, Trade Pod, dégâts au P.E.T., hangar.
+
 ## Vérification contre le client DarkOrbit 1.1.119 (2026-11-29)
 
 Source : vault Obsidian, notes « Données du client … » (client extrait ; `maps-config.xml` et `spacemap-config.xml` de

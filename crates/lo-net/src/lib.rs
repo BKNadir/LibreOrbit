@@ -941,6 +941,10 @@ struct Session {
     pet_heat_sent: i64,
     pet_next_heat_msg: f64,
     pet_last_fight: f64,
+    /// The locator gears' chosen target and the lists last sent (`pet.locate`/`pet.targets_sent`), the 5 s refresh.
+    pet_locate: std::collections::BTreeMap<i64, i64>,
+    pet_targets_sent: std::collections::BTreeMap<i64, Vec<i64>>,
+    pet_next_locate: f64,
     /// The P.E.T.'s target while its laser salvo plays (`pet.shooting`).
     pet_shooting: Option<i64>,
     /// The session's Infiltration round and scores (`infiltration.py`).
@@ -1073,6 +1077,9 @@ impl Session {
             pet_heat_sent: 0,
             pet_next_heat_msg: 0.0,
             pet_last_fight: 0.0,
+            pet_locate: std::collections::BTreeMap::new(),
+            pet_targets_sent: std::collections::BTreeMap::new(),
+            pet_next_locate: 0.0,
             pet_shooting: None,
             infiltration,
             jump: None,
@@ -1437,7 +1444,7 @@ impl Session {
                 // `world.step` -> `check_gates`.
                 _ = gates_tick.tick() => {
                     let now = lo_core::pytime::now();
-                    self.pet_tick(now);
+                    self.pet_tick(now).await;
                     self.check_gates(now).await;
                     self.ctb_tick(now).await;
                     self.spaceball_tick(now).await;
@@ -1476,7 +1483,7 @@ impl Session {
 
     /// `pet.tick`'s fuel: the P.E.T. uses its level's rate per minute while in space; the gauge goes out at most
     /// every 10 s, a warning comes at 10 % and an empty tank stops it.
-    fn pet_tick(&mut self, now: f64) {
+    async fn pet_tick(&mut self, now: f64) {
         let active = self.pet_active.load(std::sync::atomic::Ordering::SeqCst);
         let dt = if !active || self.pet_tick_at == 0.0 {
             0.0
@@ -1566,6 +1573,65 @@ impl Session {
         // the level-up sends the gauge and the HP (HEAT's HP bonus).
         if now >= self.pet_next_second {
             self.pet_next_second = now + 1.0;
+            // the locator gears: the arrow to the chosen target, and their lists refreshed every 5 s
+            let gear_now = {
+                let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                p.d["pet"].get("gear").and_then(Value::as_i64).unwrap_or(0)
+            };
+            if matches!(gear_now, 6 | 7) {
+                let range = if self.game.settings.switch("infinite_pet_range") {
+                    1e9
+                } else {
+                    let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    lo_game::pet::gear_value(&self.game.items, &mut p, gear_now, "range")
+                };
+                let chosen = self.pet_locate.get(&gear_now).copied();
+                let Some(me) = self.map.as_ref().map(|l| l.player) else {
+                    return;
+                };
+                let spot = self
+                    .map_ask(|reply| lo_world::MapCmd::LocatorSpot {
+                        player: me,
+                        enemy: (gear_now == 6).then_some(chosen).flatten(),
+                        ore: (gear_now == 7).then_some(chosen).flatten(),
+                        range,
+                        reply,
+                    })
+                    .await
+                    .flatten();
+                let (x, y) = spot.map(|(x, y)| (x as i64, y as i64)).unwrap_or((-1, -1));
+                let msgs = vec![("PetGearLocatorUpdate".to_string(), json!({"x": x, "y": y}))];
+                let _ = self.write(self.game.encode_msgs(msgs));
+                if now >= self.pet_next_locate {
+                    self.pet_next_locate = now + 5.0;
+                    let installed: Vec<i64> = {
+                        let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                        lo_game::pet::installed_gears(&self.game.items, &mut p)
+                            .keys()
+                            .copied()
+                            .collect()
+                    };
+                    if let Some((enemies, ores)) = self
+                        .map_ask(|reply| lo_world::MapCmd::LocatorTargets { reply })
+                        .await
+                    {
+                        let mut msgs = Vec::new();
+                        for g in [6i64, 7] {
+                            if !installed.contains(&g) {
+                                continue;
+                            }
+                            let values = if g == 6 { &enemies } else { &ores };
+                            if self.pet_targets_sent.get(&g) != Some(values) {
+                                self.pet_targets_sent.insert(g, values.clone());
+                                msgs.push(lo_game::pet::locator_msg(g, values));
+                            }
+                        }
+                        if !msgs.is_empty() {
+                            let _ = self.write(self.game.encode_msgs(msgs));
+                        }
+                    }
+                }
+            }
             let combat = *self.combat_at.lock().unwrap_or_else(|e| e.into_inner());
             let combat_sec = lo_game::pet::heat_combat_sec(&self.game.items);
             let fighting = now - combat.max(self.pet_last_fight) < combat_sec;
@@ -1817,6 +1883,26 @@ impl Session {
         let mut msgs = vec![activation, status];
         msgs.extend(gears);
         msgs.push(select);
+        // `locator_msgs`: the equipped locators' target lists (the client replaces them).
+        if let Some((enemies, ores)) = self
+            .map_ask(|reply| lo_world::MapCmd::LocatorTargets { reply })
+            .await
+        {
+            let installed: Vec<i64> = {
+                let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                lo_game::pet::installed_gears(&self.game.items, &mut p)
+                    .keys()
+                    .copied()
+                    .collect()
+            };
+            for gear in [6i64, 7] {
+                if installed.contains(&gear) {
+                    let values = if gear == 6 { &enemies } else { &ores };
+                    msgs.push(lo_game::pet::locator_msg(gear, values));
+                    self.pet_targets_sent.insert(gear, values.clone());
+                }
+            }
+        }
         msgs.push(heat);
         self.write(self.game.encode_msgs(msgs))?;
         self.pet_active
@@ -4754,6 +4840,7 @@ impl Session {
                     .module("gearTypeToActivate")
                     .and_then(|m| m.int("typeValue"))
                     .unwrap_or(0);
+                let opt = d.msg.int("optParam").unwrap_or(0);
                 let (owned, usable) = {
                     let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
                     (
@@ -4779,11 +4866,16 @@ impl Session {
                             p.d["pet"]["gear"] = json!(t);
                             p.mark_dirty();
                         }
-                        lo_game::pet::select_msg(&p)
+                        let current = p.d["pet"].get("gear").and_then(Value::as_i64).unwrap_or(2);
+                        let chosen = self.pet_locate.get(&current).copied();
+                        lo_game::pet::select_msg_opt(&p, chosen)
                     };
                     self.write(self.game.encode_msgs(vec![msg]))?;
                     if matches!(t, 2 | 12) {
                         self.pet_next_shot = 0.0;
+                    }
+                    if matches!(t, 6 | 7) && opt > 0 {
+                        self.pet_locate.insert(t, opt);
                     }
                     let range = {
                         let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());

@@ -900,12 +900,26 @@ pub fn gear_msgs(items: &ItemData, p: &mut Profile) -> Vec<Msg> {
         .collect()
 }
 
-/// `select_msg`: the selected gear.
-pub fn select_msg(p: &Profile) -> Msg {
+/// `select_msg`: the selected gear, with the locator's chosen target.
+pub fn select_msg_opt(p: &Profile, opt: Option<i64>) -> Msg {
     let t = record(p)["gear"].as_i64().unwrap_or(2);
     (
         "PetGearSelectCommand".to_string(),
-        json!({"gearType": {"_": "PetGearTypeModule", "typeValue": t}, "optionalParams": []}),
+        json!({"gearType": {"_": "PetGearTypeModule", "typeValue": t},
+               "optionalParams": opt.map_or_else(Vec::new, |v| vec![json!(v)])}),
+    )
+}
+
+pub fn select_msg(p: &Profile) -> Msg {
+    select_msg_opt(p, None)
+}
+
+/// `locator_msgs`: a locator gear's selectable targets.
+pub fn locator_msg(gear: i64, values: &[i64]) -> Msg {
+    (
+        "PetLocatorGearInitializationCommand".to_string(),
+        json!({"locatorType": {"_": "PetGearTypeModule", "typeValue": gear},
+               "possibleTargetValues": values}),
     )
 }
 
@@ -1258,6 +1272,19 @@ mod tests {
         assert_eq!(name, "PetFuelUpdateCommand");
         assert_eq!(fuel["petFuelNow"], 100000);
         assert_eq!(fuel["petFuelMax"], 100000);
+    }
+
+    #[test]
+    fn a_locator_selects_its_target() {
+        let p = profile(json!({"uid": 7001, "level": 0, "gear": 6, "slot": {}}));
+        let msg = select_msg_opt(&p, Some(71));
+        assert_eq!(msg.0, "PetGearSelectCommand");
+        assert_eq!(msg.1["gearType"]["typeValue"], 6);
+        assert_eq!(msg.1["optionalParams"], serde_json::json!([71]));
+        let loc = locator_msg(6, &[71, 84]);
+        assert_eq!(loc.0, "PetLocatorGearInitializationCommand");
+        assert_eq!(loc.1["locatorType"]["typeValue"], 6);
+        assert_eq!(loc.1["possibleTargetValues"], serde_json::json!([71, 84]));
     }
 
     #[test]

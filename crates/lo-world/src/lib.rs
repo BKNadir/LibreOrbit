@@ -170,6 +170,22 @@ pub async fn run_map(map_id: MapId, clock: Clock, mut rx: mpsc::Receiver<MapCmd>
                     let _ = reply.send(state.ship_info(id));
                 }
                 Some(MapCmd::ShipLoot { player, loot }) => state.set_ship_loot(player, &loot),
+                Some(MapCmd::LocatorTargets { reply }) => {
+                    let _ = reply.send(state.locator_targets());
+                }
+                Some(MapCmd::LocatorSpot {
+                    player,
+                    enemy,
+                    ore,
+                    range,
+                    reply,
+                }) => {
+                    let _ = reply.send(
+                        state
+                            .locator_spot(player, enemy, ore, range, clock.now())
+                            .map(|p| (p.x, p.y)),
+                    );
+                }
                 Some(MapCmd::ShipSelection { id, reply }) => {
                     let _ = reply.send(state.ship_selection(id));
                 }

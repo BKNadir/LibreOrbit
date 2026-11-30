@@ -263,6 +263,18 @@ pub enum MapCmd {
     PetDeactivate {
         player: PlayerId,
     },
+    /// The locator gears' target lists (`pet.targets`): enemy NPC client ids and ore types on the map.
+    LocatorTargets {
+        reply: tokio::sync::oneshot::Sender<(Vec<i64>, Vec<i64>)>,
+    },
+    /// The nearest spot of a locator's target, within the gear's range (`pet.locate_target`).
+    LocatorSpot {
+        player: PlayerId,
+        enemy: Option<i64>,
+        ore: Option<i64>,
+        range: f64,
+        reply: tokio::sync::oneshot::Sender<Option<(f64, f64)>>,
+    },
     /// The P.E.T.'s selected gear and its collector range (`pet.select`): `GUARD`/`COMBO_GUARD` fire,
     /// `AUTO_LOOT` (4) collects boxes.
     PetGear {

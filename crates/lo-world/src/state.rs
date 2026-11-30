@@ -246,6 +246,63 @@ impl MapState {
         }
     }
 
+    /// The locator gears' target lists (`pet.targets`): enemy NPC client ids and ore types on the map.
+    pub fn locator_targets(&self) -> (Vec<i64>, Vec<i64>) {
+        let mut enemies: Vec<i64> = self
+            .aliens
+            .values()
+            .filter(|a| a.hp > 0 && !a.kind.friendly)
+            .filter_map(|a| a.kind.data.get("npc_id").and_then(Value::as_i64))
+            .filter(|v| *v != 0)
+            .collect();
+        enemies.sort_unstable();
+        enemies.dedup();
+        let mut ores: Vec<i64> = self.ores.values().map(|o| o.type_id).collect();
+        ores.sort_unstable();
+        ores.dedup();
+        (enemies, ores)
+    }
+
+    /// The nearest spot of a locator's target within `range` of the player (`pet.locate_target`).
+    pub fn locator_spot(
+        &self,
+        player: PlayerId,
+        enemy: Option<i64>,
+        ore: Option<i64>,
+        range: f64,
+        now: f64,
+    ) -> Option<Pos> {
+        let p = self.pos_of(player, now)?;
+        let mut best: Option<(f64, Pos)> = None;
+        if let Some(id) = enemy {
+            for a in self.aliens.values() {
+                if a.hp <= 0
+                    || a.kind.friendly
+                    || a.kind.data.get("npc_id").and_then(Value::as_i64) != Some(id)
+                {
+                    continue;
+                }
+                let pos = a.pos(now);
+                let d = pos.distance(p);
+                if d <= range && best.is_none_or(|(bd, _)| d < bd) {
+                    best = Some((d, pos));
+                }
+            }
+        }
+        if let Some(t) = ore {
+            for o in self.ores.values() {
+                if o.type_id != t {
+                    continue;
+                }
+                let d = o.pos.distance(p);
+                if d <= range && best.is_none_or(|(bd, _)| d < bd) {
+                    best = Some((d, o.pos));
+                }
+            }
+        }
+        best.map(|(_, p)| p)
+    }
+
     /// A ship's `(alive, faction, name)` for a player target (`player_combat.attack_error`).
     pub fn ship_info(&self, id: EntityId) -> Option<(bool, i32, String)> {
         self.ships
@@ -2943,6 +3000,44 @@ mod tests {
             .move_ship(PlayerId(7), Pos::new(100.0, 0.0), None, 0.0)
             .unwrap();
         assert_eq!(ms, 1000);
+    }
+
+    #[test]
+    fn the_locator_lists_and_spots() {
+        let mut s = MapState::new(1);
+        let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
+        s.join(
+            ShipSnapshot {
+                player: PlayerId(7),
+                name: "p".into(),
+                map: 1,
+                pos: Pos::new(1000.0, 1000.0),
+                speed: 300.0,
+                hp: 100,
+                shield: 0,
+                faction: 0,
+            },
+            tx,
+        );
+        let alien = EntityId(2);
+        s.add_alien(
+            alien,
+            AlienKind {
+                name: "Streuner".into(),
+                hp: 100,
+                data: json!({"npc_id": 71}),
+                ..AlienKind::default()
+            },
+            Pos::new(1300.0, 1000.0),
+        );
+        let _o = s.spawn_ore(Pos::new(1200.0, 1000.0), lo_core::OreKind::Palladium, 50);
+        let (enemies, ores) = s.locator_targets();
+        assert!(enemies.contains(&71), "{enemies:?}");
+        assert_eq!(ores.len(), 1);
+        let spot = s.locator_spot(PlayerId(7), Some(71), None, 600.0, 1.0);
+        assert_eq!(spot, Some(Pos::new(1300.0, 1000.0)));
+        let ore_spot = s.locator_spot(PlayerId(7), None, Some(ores[0]), 600.0, 1.0);
+        assert_eq!(ore_spot, Some(Pos::new(1200.0, 1000.0)));
     }
 
     #[test]
