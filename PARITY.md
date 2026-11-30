@@ -722,7 +722,7 @@ CORS `OPTIONS`, journal `http.log` / `unknown.log`.
 ## 4. Panneau — API HTTP (`server/panel/panel.py`)
 
 148 points d'accès. Le panneau Rust (`lo-panel`) sert le front local, `/api/ping` et les
-réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, `/api/calendar`, `/api/events`, `/api/status`, `/api/backups*`, `/api/ports`, `/api/worlds*` (dont sections `maps`/`alien_spawns`/`auction`/`boxes`/`economy`/`events`/`quests`, quête, carte, écritures et code de partage de l'éditeur), comparés par `tools/panel_diff` : 84 étapes,
+réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, `/api/calendar`, `/api/events`, `/api/status`, `/api/backups*`, `/api/ports`, `/api/worlds*` (dont sections `maps`/`alien_spawns`/`auction`/`boxes`/`economy`/`events`/`quests`, quête, carte, écritures et code de partage de l'éditeur), comparés par `tools/panel_diff` : 88 étapes,
 0 différence) ; le reste
 répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 `frontend/openorbit/` (versionné).
@@ -752,7 +752,7 @@ répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 - [ ] `/api/bot/update`
 - [ ] `/api/bots`
 - [x] `/api/calendar` — calendrier des événements (`event_calendar`/`event_schedule`) : périodes et plages actives, sessions nommées, prochaine période, catégories, fonctionnalités, conflits et événement supprimé, état du panneau et tri ; `tools/panel_diff` (35 étapes, 0 différence)
-- [ ] `/api/client`
+- [x] `/api/client` — page Client (panneau seul, sans client ni Wine) : contrôle du dossier, candidats, résolutions, réglages, commande de lancement (args Unity), runner Wine/Proton (préfixes, erreur), version supportée, protocole, téléchargement et correctif BepInEx ; `tools/panel_diff` (88 étapes, 0 différence)
 - [ ] `/api/client/auto`
 - [ ] `/api/client/close`
 - [ ] `/api/client/download`
@@ -810,7 +810,7 @@ répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 - [ ] `/api/multi/close_all`
 - [ ] `/api/multi/open`
 - [ ] `/api/open_folder`
-- [x] `/api/panel_settings` — mêmes réglages que `panel.py` (38 clés, valeurs par défaut et nettoyage de `panel.json`), comparé sur un dossier de sauvegarde vide
+- [x] `/api/panel_settings` — mise à jour des réglages du panneau (clés inconnues et choix invalides refusés, bornes, `active_save` ignoré) puis page Client ; `tools/panel_diff`
 - [ ] `/api/patch`
 - [ ] `/api/patch/install`
 - [ ] `/api/patch/stop`

@@ -79,6 +79,7 @@ def start(kind, save_dir, port, logs):
 
 
 STEPS = [
+    ("GET", "/api/client", None),
     ("GET", "/api/status", None),
     ("GET", "/api/ports", None),
     ("POST", "/api/show", {}),
@@ -122,6 +123,9 @@ STEPS = [
     ("POST", "/api/saves/world", {"id": "main", "world": "standard"}),
     ("GET", "/api/settings", None),
     ("POST", "/api/settings", {"values": {"npc_damage": 0.5, "credits": 3.5, "unknown_key": 1}}),
+    ("POST", "/api/panel_settings", {"values": {"width": 1600, "backup_count": 5}}),
+    ("GET", "/api/client", None),
+    ("POST", "/api/panel_settings", {"values": {"unknown": 1}}),
     ("GET", "/api/settings", None),
     ("POST", "/api/settings/reset", {"keys": ["npc_damage"]}),
     ("POST", "/api/settings/presets", {"name": "casual"}),
@@ -205,6 +209,16 @@ def normalize(path, r):
                     e[k] = "<time>"
             if isinstance(e.get("file"), str):
                 e["file"] = re.sub(r"_\d{8}_\d{6}$", "_<time>", e["file"])
+    def scrub_paths(x):
+        if isinstance(x, str):
+            return re.sub(r"/tmp/lo_panel_[^/]+/(python|rust)", "<save>", x)
+        if isinstance(x, dict):
+            return {k: scrub_paths(v) for k, v in x.items()}
+        if isinstance(x, list):
+            return [scrub_paths(v) for v in x]
+        return x
+
+    r = scrub_paths(r)
     def scrub(x, key=None):
         if isinstance(x, dict):
             return {k: scrub(v, k) for k, v in x.items()}
@@ -216,6 +230,11 @@ def normalize(path, r):
             return "<time>"
         return x
 
+    # Backups created in the same second are ordered by type in OpenOrbit; across a second boundary the order changes
+    # with the clock: sort them for the comparison.
+    if isinstance(r, dict) and isinstance(r.get("entries"), list) and any(
+            isinstance(e, dict) and "kind_name" in e for e in r["entries"]):
+        r["entries"].sort(key=lambda e: (e.get("type", ""), e.get("file", "")))
     # Worlds with the same update second are ordered by the file system in OpenOrbit: sort them by id.
     if isinstance(r, dict) and isinstance(r.get("entries"), list) and any(
             isinstance(e, dict) and "cover" in e for e in r["entries"]):

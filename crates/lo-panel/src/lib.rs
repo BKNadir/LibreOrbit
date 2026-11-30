@@ -12,6 +12,7 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
 mod calendar_api;
+mod client_api;
 mod events_api;
 mod ports_api;
 mod saves_api;
@@ -300,6 +301,11 @@ impl Panel {
                     "/api/settings/import_template" => settings_api::import_template(&layout, &b),
                     "/api/events" => events_api::set_events(&layout, &b),
                     "/api/saves/world" => worlds_api::set_save_world(&layout, &b),
+                    "/api/panel_settings" => client_api::update_settings(
+                        &self.save,
+                        b.get("values").unwrap_or(&serde_json::Value::Null),
+                    )
+                    .map(|cfg| client_api::client(&layout, &cfg)),
                     "/api/open_folder" => self.open_folder(&layout, &self.logs, &b),
                     "/api/donate" | "/api/discord" => Ok(serde_json::json!({})),
                     "/api/world/create" => worlds_api::create_world(&layout, &b),
@@ -484,6 +490,15 @@ impl Panel {
                     StatusCode::OK,
                     "application/json; charset=utf-8",
                     serde_json::to_vec(&ports_api::ports()).unwrap_or_default(),
+                );
+            }
+            if path == "/api/client" {
+                let layout = self.layout();
+                let cfg = panel_settings(&self.save);
+                return reply(
+                    StatusCode::OK,
+                    "application/json; charset=utf-8",
+                    serde_json::to_vec(&client_api::client(&layout, &cfg)).unwrap_or_default(),
                 );
             }
             if path == "/api/status" {
@@ -751,6 +766,26 @@ fn defaults() -> serde_json::Map<String, serde_json::Value> {
         "rp_group": true, "rp_buttons": true, "rp_in_panel": true
     });
     v.as_object().cloned().unwrap_or_default()
+}
+
+/// `config.clean` with its errors: unknown keys and invalid choices are refused (`panel_settings` POST).
+pub(crate) fn panel_clean(key: &str, v: &serde_json::Value) -> Result<serde_json::Value, String> {
+    if !defaults().contains_key(key) {
+        return Err(format!("Invalid value: {key}"));
+    }
+    const CHOICES: [(&str, &[&str]); 5] = [
+        ("window_mode", &["windowed", "fullscreen", "borderless"]),
+        ("when_client_closes", &["close", "on"]),
+        ("when_window_closes", &["wait", "close"]),
+        ("update", &["auto", "notify", "off"]),
+        ("runner", &["auto", "engine", "wine", "proton", "special"]),
+    ];
+    if let Some((_, list)) = CHOICES.iter().find(|(k, _)| *k == key)
+        && !v.as_str().is_some_and(|s| list.contains(&s))
+    {
+        return Err(format!("Invalid value: {key}"));
+    }
+    Ok(clean(key, v))
 }
 
 /// `config.clean`: a value of the panel settings.
