@@ -769,7 +769,7 @@ répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 - [x] `/api/donate` — répond `{}` sans ouvrir de navigateur (écart volontaire : le panneau Rust n'ouvre pas d'application externe)
 - [ ] `/api/editor`
 - [ ] `/api/editor/apply`
-- [ ] `/api/editor/catalog`
+- [x] `/api/editor/catalog` — catalogue de l'éditeur de personnage : chaque lootId connu avec sa catégorie (14 catégories du client), son emplacement de vaisseau et de P.E.T., son aptitude aux drones (extras exclus : CPU de slot, MERCHANT_DRONE) et son emplacement de design ; `tools/panel_diff` (164 étapes, 0 différence)
 - [x] `/api/editor/discard` — abandon du brouillon de l'éditeur de personnage (`edit_base.json`) et de sa marque `edit_base` dans `slot.json` ; `tools/panel_diff` (147 étapes, 0 différence)
 - [ ] `/api/editor/save`
 - [x] `/api/engine` — état du moteur Wine/Proton au repos (aucun installé, nom, taille, préfixe, Rosetta) ; `tools/panel_diff`

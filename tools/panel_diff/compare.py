@@ -94,6 +94,7 @@ STEPS = [
     ("POST", "/api/friend/public_ip", {}),
     ("POST", "/api/friend/kick", {"session": "x"}),
     ("POST", "/api/friend/leave", {}),
+    ("GET", "/api/editor/catalog", None),
     ("GET", "/api/protocol", None),
     ("GET", "/api/patch", None),
     ("GET", "/api/engine", None),

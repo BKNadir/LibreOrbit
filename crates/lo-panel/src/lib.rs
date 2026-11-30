@@ -13,6 +13,7 @@ use std::sync::Arc;
 
 mod calendar_api;
 mod client_api;
+mod editor_api;
 mod events_api;
 mod friend_api;
 mod live_api;
@@ -597,6 +598,14 @@ impl Panel {
                         serde_json::json!({"error": e}).to_string().into_bytes(),
                     ),
                 };
+            }
+            if path == "/api/editor/catalog" {
+                let layout = self.layout();
+                return reply(
+                    StatusCode::OK,
+                    "application/json; charset=utf-8",
+                    serde_json::to_vec(&editor_api::catalog(&layout)).unwrap_or_default(),
+                );
             }
             if path == "/api/protocol" {
                 return reply(
