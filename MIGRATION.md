@@ -564,6 +564,15 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   **382/382, 0 différence** ; scénarios réseau verts en série ; fmt/clippy/workspace/release verts. **Reste** :
   Kamikaze, HP Link, balises, Heat Release, Trade Pod, dégâts au P.E.T., hangar.
 
+- [x] **48. P.E.T. — HP Link (visuel et durée)** — `lo-game::pet::link_visual` (modificateur 86, attribut le
+  vaisseau lié). Sélectionner le gear 16 en espace ouvre le lien (`link_end = now + duration_sec`,
+  `VisualModifierCommand` 86 actif) ; un autre gear ou la fin de la durée le ferme (`pet.end_link` : visuel
+  inactif, retour au gear 2 par `PetGearSelectCommand`, `PetGearActivationChangeCommand` 16 inactive). Les dégâts
+  transférés au P.E.T. (`link_take`) restent à porter avec les dégâts au P.E.T. `pet_diff` **675 requêtes, 4 375
+  valeurs, 0 différence** ; `game_diff login/ready` **382/382, 0 différence** ; scénarios réseau verts en série ;
+  fmt/clippy/workspace/release verts. **Reste** : transfert des dégâts de HP Link et de son cooldown (240 s),
+  Kamikaze, balises, Heat Release, Trade Pod, dégâts au P.E.T., hangar.
+
 ## Vérification contre le client DarkOrbit 1.1.119 (2026-11-29)
 
 Source : vault Obsidian, notes « Données du client … » (client extrait ; `maps-config.xml` et `spacemap-config.xml` de

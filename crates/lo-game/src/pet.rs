@@ -941,6 +941,15 @@ pub fn select_msg(p: &Profile) -> Msg {
     select_msg_opt(p, None)
 }
 
+/// `link_visual`: HP Link's visual above the P.E.T., its attribute the linked ship.
+pub fn link_visual(p: &Profile, on: bool, ship: i64) -> Msg {
+    (
+        "VisualModifierCommand".to_string(),
+        json!({"userId": uid(p), "modifier": 86, "attribute": ship,
+               "additionalAttribute": "", "count": 0, "activated": on}),
+    )
+}
+
 /// `locator_msgs`: a locator gear's selectable targets.
 pub fn locator_msg(gear: i64, values: &[i64]) -> Msg {
     (

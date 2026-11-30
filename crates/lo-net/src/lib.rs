@@ -950,6 +950,8 @@ struct Session {
     pet_csr_ready: f64,
     /// G-REP's button state last sent (`pet.rep_state`): on while the P.E.T. is hurt.
     pet_rep_state: Option<bool>,
+    /// HP Link's end (`pet.link_end`).
+    pet_link_end: f64,
     /// The P.E.T.'s target while its laser salvo plays (`pet.shooting`).
     pet_shooting: Option<i64>,
     /// The session's Infiltration round and scores (`infiltration.py`).
@@ -1088,6 +1090,7 @@ impl Session {
             pet_csr_end: 0.0,
             pet_csr_ready: 0.0,
             pet_rep_state: None,
+            pet_link_end: 0.0,
             pet_shooting: None,
             infiltration,
             jump: None,
@@ -1687,6 +1690,26 @@ impl Session {
                     p.d["pet"]["hp"] = json!(hp as i64);
                     p.mark_dirty();
                     out.push(lo_game::pet::hp_msg(items, &mut p, now));
+                }
+                // HP Link ends after its duration: the visual closes, the gear returns to guard (`pet.end_link`).
+                if self.pet_link_end > 0.0 && now >= self.pet_link_end {
+                    self.pet_link_end = 0.0;
+                    let msgs = {
+                        let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                        let ship = p.user_id().unwrap_or(0).max(0);
+                        p.d["pet"]["gear"] = json!(2);
+                        p.mark_dirty();
+                        vec![
+                            lo_game::pet::link_visual(&p, false, ship),
+                            lo_game::pet::select_msg(&p),
+                            (
+                                "PetGearActivationChangeCommand".to_string(),
+                                json!({"gearType": {"_": "PetGearTypeModule", "typeValue": 16},
+                                   "active": false}),
+                            ),
+                        ]
+                    };
+                    let _ = self.write(self.game.encode_msgs(msgs));
                 }
                 // G-REP's button: on while the P.E.T. is hurt (`pet.each_second`)
                 if lo_game::pet::installed_gears(items, &mut p).contains_key(&9) {
@@ -4987,17 +5010,41 @@ impl Session {
                     return Ok(());
                 }
                 if self.pet_active.load(std::sync::atomic::Ordering::SeqCst) {
-                    let msg = {
+                    let msgs = {
                         let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                        let items = &self.game.items;
+                        let ship = p.user_id().unwrap_or(0).max(0);
+                        let mut msgs: Vec<Msg> = Vec::new();
+                        // another gear selected: HP Link ends early (`pet.end_link`)
+                        if self.pet_link_end > 0.0 && t != 16 {
+                            self.pet_link_end = 0.0;
+                            p.d["pet"]["gear"] = json!(2);
+                            p.mark_dirty();
+                            msgs.push(lo_game::pet::link_visual(&p, false, ship));
+                            msgs.push(lo_game::pet::select_msg(&p));
+                            msgs.push((
+                                "PetGearActivationChangeCommand".to_string(),
+                                json!({"gearType": {"_": "PetGearTypeModule", "typeValue": 16},
+                                       "active": false}),
+                            ));
+                        }
                         if usable.contains(&t) {
                             p.d["pet"]["gear"] = json!(t);
                             p.mark_dirty();
                         }
                         let current = p.d["pet"].get("gear").and_then(Value::as_i64).unwrap_or(2);
                         let chosen = self.pet_locate.get(&current).copied();
-                        lo_game::pet::select_msg_opt(&p, chosen)
+                        msgs.push(lo_game::pet::select_msg_opt(&p, chosen));
+                        // G-HPL1 selected in space: the link starts and its visual opens
+                        if t == 16 && usable.contains(&t) && self.pet_link_end == 0.0 {
+                            let duration =
+                                lo_game::pet::gear_value(items, &mut p, 16, "duration_sec");
+                            self.pet_link_end = lo_core::pytime::now() + duration;
+                            msgs.push(lo_game::pet::link_visual(&p, true, ship));
+                        }
+                        msgs
                     };
-                    self.write(self.game.encode_msgs(vec![msg]))?;
+                    self.write(self.game.encode_msgs(msgs))?;
                     if matches!(t, 2 | 12) {
                         self.pet_next_shot = 0.0;
                     }
