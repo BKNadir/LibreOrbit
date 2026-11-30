@@ -44,6 +44,11 @@ pub enum SessionMsg {
     AlienKilled {
         id: EntityId,
     },
+    /// The alien's EMP pulse (`alien.emp`): the target is lost, the minimap jams (the session sends the text
+    /// protocol's `EMP`/`EMAL` and the deselection).
+    Emp {
+        name: String,
+    },
 }
 
 /// The state of a ship as a session hands it to a map (entering or after an equipment change).

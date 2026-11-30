@@ -852,6 +852,8 @@ struct Session {
     map: Option<MapLink>,
     /// The alien the lasers keep firing at (`laser_start` / the 1.1 s salvo).
     attack: Arc<Mutex<Option<AttackTarget>>>,
+    /// The client's selected entity (`world.target`), cleared by an EMP pulse.
+    selected: Arc<Mutex<Option<i64>>>,
     /// The session's Infiltration round and scores (`infiltration.py`).
     infiltration: Arc<Mutex<infiltration::Infiltration>>,
     /// The portal jump's countdown (`world.jump` -> `jump_done`).
@@ -966,6 +968,7 @@ impl Session {
             rzone_queued: false,
             map: None,
             attack: Arc::new(Mutex::new(None)),
+            selected: Arc::new(Mutex::new(None)),
             infiltration,
             jump: None,
             deferred_stats: None,
@@ -5105,6 +5108,7 @@ impl Session {
                     None => (None, false),
                 };
                 if let Some(sel) = sel {
+                    *self.selected.lock().unwrap_or_else(|e| e.into_inner()) = Some(tid);
                     let mut msgs = vec![sel];
                     if hint {
                         let log = |s: &str| self.game.log(s);
@@ -7225,6 +7229,7 @@ impl Session {
             let game2 = game.clone();
             let tx2 = self.tx.clone();
             let attack2 = self.attack.clone();
+            let selected2 = self.selected.clone();
             let inf2 = self.infiltration.clone();
             let combat2 = self.combat_at.clone();
             let ready2 = self.map_ready.clone();
@@ -7302,6 +7307,34 @@ impl Session {
                             p.d["ship"]["hitPoints"] = json!(hp);
                             p.d["ship"]["shield"] = json!(shield);
                             p.mark_dirty();
+                        }
+                        lo_world::SessionMsg::Emp { name } => {
+                            // alien.emp: the target is lost and the minimap jammed (5 s).
+                            *attack2.lock().unwrap_or_else(|e| e.into_inner()) = None;
+                            let had_target = selected2
+                                .lock()
+                                .unwrap_or_else(|e| e.into_inner())
+                                .take()
+                                .is_some();
+                            let uid = {
+                                let p = game2.profile.lock().unwrap_or_else(|e| e.into_inner());
+                                p.user_id().unwrap_or(0).max(0)
+                            };
+                            let msgs = vec![
+                                (
+                                    "LegacyModule".to_string(),
+                                    json!({"message": format!("0|n|EMP|{uid}")}),
+                                ),
+                                ("LegacyModule".to_string(), json!({"message": "0|n|EMAL|5"})),
+                            ];
+                            let mut msgs = msgs;
+                            if had_target {
+                                msgs.push(("ShipDeselectionCommand".to_string(), json!({})));
+                            }
+                            game2.log(&format!("   {name} fired an EMP pulse"));
+                            if tx2.send(game2.encode_msgs(msgs)).is_err() {
+                                break;
+                            }
                         }
                         lo_world::SessionMsg::AlienKilled { id } => {
                             let msgs = {

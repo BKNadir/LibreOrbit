@@ -865,6 +865,43 @@ impl MapState {
                 );
             }
         }
+        // `periodic_emp`: while fighting, in range, every cooldown_sec (`alien.periodic_emp`).
+        for id in self.aliens.keys().copied().collect::<Vec<_>>() {
+            let Some(a) = self.aliens.get(&id) else {
+                continue;
+            };
+            let Some(e) = a.kind.abilities.get("periodic_emp") else {
+                continue;
+            };
+            if a.kind.passive
+                || a.engaged.is_none()
+                || a.effects.frozen(now)
+                || now < a.ab.get("emp_next").copied().unwrap_or(0.0)
+            {
+                continue;
+            }
+            let apos = a.pos(now);
+            let Some((player, _, pos)) = ships.iter().find(|(p, ship, _)| {
+                Some(*p) == a.engaged && self.ships.get(ship).is_some_and(|s| s.alive)
+            }) else {
+                continue;
+            };
+            let range = e.get("range").and_then(Value::as_f64).unwrap_or(0.0);
+            if pos.distance(apos) > range {
+                continue;
+            }
+            let cooldown = e
+                .get("cooldown_sec")
+                .and_then(Value::as_f64)
+                .unwrap_or(30.0);
+            let name = a.kind.name.clone();
+            if let Some(a) = self.aliens.get_mut(&id) {
+                a.ab.insert("emp_next".into(), now + cooldown);
+            }
+            if let Some(ship) = self.ships.values().find(|s| s.player == *player) {
+                let _ = ship.out.send(SessionMsg::Emp { name });
+            }
+        }
         // `death_ray`: while fighting, farther than its distance (the rays come from outside the map), every
         // interval for 80-120 % of its damage (`alien.death_ray`).
         let ids: Vec<EntityId> = self.aliens.keys().copied().collect();
@@ -1356,6 +1393,48 @@ mod tests {
             .move_ship(PlayerId(7), Pos::new(100.0, 0.0), None, 0.0)
             .unwrap();
         assert_eq!(ms, 1000);
+    }
+
+    #[test]
+    fn a_periodic_emp_fires_in_range_every_cooldown() {
+        let mut s = MapState::new(1);
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        s.join(
+            ShipSnapshot {
+                player: PlayerId(7),
+                name: "p".into(),
+                map: 1,
+                pos: Pos::new(0.0, 0.0),
+                speed: 100.0,
+                hp: 10_000,
+                shield: 0,
+                faction: 0,
+            },
+            tx,
+        );
+        let id = EntityId(1);
+        let kind = AlienKind {
+            hp: 100,
+            abilities: json!({"periodic_emp": {"cooldown_sec": 30, "range": 800}}),
+            ..AlienKind::default()
+        };
+        s.add_alien(id, kind, Pos::new(500.0, 0.0));
+        s.aliens.get_mut(&id).unwrap().engaged = Some(PlayerId(7));
+        let emp = |rx: &mut tokio::sync::mpsc::UnboundedReceiver<SessionMsg>| {
+            let mut found = false;
+            while let Ok(m) = rx.try_recv() {
+                if matches!(m, SessionMsg::Emp { .. }) {
+                    found = true;
+                }
+            }
+            found
+        };
+        s.step(0.0);
+        assert!(emp(&mut rx), "no EMP at the first tick");
+        s.step(1.0);
+        assert!(!emp(&mut rx), "EMP before the cooldown");
+        s.step(30.0);
+        assert!(emp(&mut rx), "no EMP after the cooldown");
     }
 
     #[test]
