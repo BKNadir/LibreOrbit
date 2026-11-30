@@ -722,7 +722,7 @@ CORS `OPTIONS`, journal `http.log` / `unknown.log`.
 ## 4. Panneau — API HTTP (`server/panel/panel.py`)
 
 148 points d'accès. Le panneau Rust (`lo-panel`) sert le front local, `/api/ping` et les
-réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, `/api/calendar`, `/api/events`, `/api/status`, `/api/backups*`, `/api/ports`, `/api/worlds*` (dont sections `maps`/`alien_spawns`/`auction`/`boxes`/`economy`/`events`/`gates`/`quests`/`shop`, quête, carte, écritures et code de partage de l'éditeur), comparés par `tools/panel_diff` : 139 étapes,
+réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, `/api/calendar`, `/api/events`, `/api/status`, `/api/backups*`, `/api/ports`, `/api/worlds*` (dont sections `maps`/`alien_spawns`/`auction`/`boxes`/`economy`/`events`/`gates`/`quests`/`shop`, quête, carte, écritures et code de partage de l'éditeur), comparés par `tools/panel_diff` : 143 étapes,
 0 différence) ; le reste
 répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 `frontend/openorbit/` (versionné).
@@ -772,7 +772,7 @@ répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 - [ ] `/api/editor/catalog`
 - [ ] `/api/editor/discard`
 - [ ] `/api/editor/save`
-- [ ] `/api/engine`
+- [x] `/api/engine` — état du moteur Wine/Proton au repos (aucun installé, nom, taille, préfixe, Rosetta) ; `tools/panel_diff`
 - [ ] `/api/engine/install`
 - [ ] `/api/engine/stop`
 - [x] `/api/events` — page Événements : liste (`event_list`), cartes Season/Battle Pass (`pass_status` : saison en cours, passe en cours, passe ouverte, prochaine passe), et POST des choix du panneau (`all`/`type`, `changes`, conflits remis au calendrier) ; `tools/panel_diff`
@@ -811,14 +811,14 @@ répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 - [!] `/api/multi/open` — BLOQUÉ : gestionnaire de processus non porté : les refus sans serveur (sauvegarde inconnue, multi-client désactivé, « First start the game… ») sont identiques et comparés ; ouvrir un client supplémentaire demande le serveur en mode multi-session et le client
 - [ ] `/api/open_folder`
 - [x] `/api/panel_settings` — mise à jour des réglages du panneau (clés inconnues et choix invalides refusés, bornes, `active_save` ignoré) puis page Client ; `tools/panel_diff`
-- [ ] `/api/patch`
+- [x] `/api/patch` — état du correctif BepInEx au repos (aucun, requis, nom et taille) ; `tools/panel_diff`
 - [ ] `/api/patch/install`
 - [ ] `/api/patch/stop`
 - [x] `/api/ping` — `lo-panel` : même JSON que `panel.py` (panel/version/pid, pid masqué), le front local est servi
 - [ ] `/api/play`
 - [x] `/api/ports` — ports des serveurs tenus par un autre processus : écoute lue dans `/proc/net/tcp`/`tcp6`, propriétaire par inode et `/proc/<pid>/fd`, nom et ligne de commande par `ps`, indicateur « ours » ; `tools/panel_diff` (45 étapes, 0 différence, cas sans serveur) — le cas occupé dépend de la machine
 - [x] `/api/ports/close` — fermeture d'un ancien serveur du panneau (ou du client) : processus étranger refusé avec son nom, fichier `--stop-file` honoré puis `kill`, liste des ports renvoyée ; `tools/panel_diff` (103 étapes, 0 différence, cas refusé)
-- [ ] `/api/protocol`
+- [x] `/api/protocol` — état de l'analyse de protocole au repos (aucune ligne, version supportée 1.1.119) ; `tools/panel_diff` (143 étapes, 0 différence)
 - [ ] `/api/protocol/apply`
 - [ ] `/api/protocol/generate`
 - [ ] `/api/rosetta/install`
@@ -835,7 +835,7 @@ répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 - [x] `/api/saves/rename` — nom de la sauvegarde (`slot.json`, 60 caractères, vide refusé) ; `tools/panel_diff`
 - [x] `/api/saves/undo` — restauration depuis la corbeille sous un nouvel identifiant ; `tools/panel_diff`
 - [x] `/api/saves/world` — monde par défaut de la sauvegarde (standard : clé `world` à null) et liste des mondes ; `tools/panel_diff`
-- [ ] `/api/season_banners`
+- [!] `/api/season_banners` — BLOQUÉ : téléchargement des bannières de saison depuis le CDN officiel non porté : sans liste de saisons chargée la réponse (`{banners: {}, loading: false}`) est identique et comparée
 - [x] `/api/seasons` — saisons du profil actif (`season.catalog`) : état running/paused/finished/new, niveau, or, secondes restantes, vaisseau ; POST `season` : saison inconnue/déjà en cours/terminée refusée, copie `before` puis pause de la saison courante et démarrage/reprise (profil écrit comme `profile_tool.py`) ; bannières et chargement CDN non comparés ; `tools/panel_diff` (102 étapes, 0 différence)
 - [ ] `/api/server/restart`
 - [ ] `/api/server/stop`
@@ -876,7 +876,7 @@ répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 - [x] `/api/world/update` — nom, description et couverture d'un monde (le monde standard est refusé) ; `tools/panel_diff`
 - [x] `/api/worlds` — liste des mondes (standard en tête, mondes personnalisés par date), couvertures, sauvegardes et leur monde, sessions utilisatrices ; `tools/panel_diff` (49 étapes, 0 différence)
 
-20 points d’accès du jeu sont BLOQUÉS faute de serveur de jeu assemblé (`lo-server`) ; le panneau
+21 points d’accès du jeu sont BLOQUÉS faute de serveur de jeu assemblé (`lo-server`) ; le panneau
 seul répond comme le fork quand le jeu ne tourne pas.
 
 ## 5. Tchat (`chat.py`)

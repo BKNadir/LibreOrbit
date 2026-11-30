@@ -641,7 +641,7 @@ def main():
     a('## 4. Panneau — API HTTP (`server/panel/panel.py`)')
     a('')
     a(f"{len(panel_endpoints())} points d'accès. Le panneau Rust (`lo-panel`) sert le front local, `/api/ping` et les")
-    a("réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, `/api/calendar`, `/api/events`, `/api/status`, `/api/backups*`, `/api/ports`, `/api/worlds*` (dont sections `maps`/`alien_spawns`/`auction`/`boxes`/`economy`/`events`/`gates`/`quests`/`shop`, quête, carte, écritures et code de partage de l'éditeur), comparés par `tools/panel_diff` : 139 étapes,")
+    a("réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, `/api/calendar`, `/api/events`, `/api/status`, `/api/backups*`, `/api/ports`, `/api/worlds*` (dont sections `maps`/`alien_spawns`/`auction`/`boxes`/`economy`/`events`/`gates`/`quests`/`shop`, quête, carte, écritures et code de partage de l'éditeur), comparés par `tools/panel_diff` : 143 étapes,")
     a("0 différence) ; le reste")
     a("répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans")
     a("`frontend/openorbit/` (versionné).")
@@ -699,6 +699,9 @@ def main():
         '/api/seasons': "saisons du profil actif (`season.catalog`) : état running/paused/finished/new, niveau, or, secondes restantes, vaisseau ; POST `season` : saison inconnue/déjà en cours/terminée refusée, copie `before` puis pause de la saison courante et démarrage/reprise (profil écrit comme `profile_tool.py`) ; bannières et chargement CDN non comparés ; `tools/panel_diff` (102 étapes, 0 différence)",
         '/api/supporters': "noms récents des soutiens Buy Me a Coffee (visibles seulement, dédoublonnés, cache 10 min, liste vide hors ligne) ; `tools/panel_diff` (95 étapes, 0 différence, appel réseau réel)",
         '/api/friend': "page Play with Friends sans serveur ami : hôte (adresses locales et leur type, ports, mot de passe, limite, invités), état invité vide, sauvegardes, version client, monde de l'hôte (choix, monde de la sauvegarde, valide, entrées) ; `tools/panel_diff` (131 étapes, 0 différence)",
+        '/api/protocol': "état de l'analyse de protocole au repos (aucune ligne, version supportée 1.1.119) ; `tools/panel_diff` (143 étapes, 0 différence)",
+        '/api/patch': "état du correctif BepInEx au repos (aucun, requis, nom et taille) ; `tools/panel_diff`",
+        '/api/engine': "état du moteur Wine/Proton au repos (aucun installé, nom, taille, préfixe, Rosetta) ; `tools/panel_diff`",
         '/api/friend/public_ip': "adresse publique (api.ipify.org) conservée pour la page (`public_ip`) ; `tools/panel_diff` (137 étapes, 0 différence)",
         '/api/friend/settings': "mot de passe (64 car.), limite d'invités et monde de l'hôte (monde inconnu refusé) puis page ami ; `tools/panel_diff`",
         '/api/live': "état live du serveur de jeu (`logs/live_status.json`) : absent/vieux sans serveur, âge, état et noms des événements quand le port du jeu écoute ; `tools/panel_diff` (128 étapes, 0 différence, cas sans serveur)",
@@ -719,6 +722,8 @@ def main():
     for e in ('/api/friend/host', '/api/friend/join', '/api/friend/test', '/api/friend/kick', '/api/friend/leave'):
         blocked_panel[e] = ("serveur ami (`friends.py`) non porté : sans hôte, `kick`/`leave` renvoient les mêmes erreurs que le fork ; "
                             "hôte, invitation et test d'adresse demandent le serveur de jeu en mode ami et le client")
+    blocked_panel['/api/season_banners'] = ("téléchargement des bannières de saison depuis le CDN officiel non porté : sans liste de saisons "
+                                            "chargée la réponse (`{banners: {}, loading: false}`) est identique et comparée")
     blocked_panel['/api/multi/open'] = ("gestionnaire de processus non porté : les refus sans serveur (sauvegarde inconnue, multi-client "
                                        "désactivé, « First start the game… ») sont identiques et comparés ; ouvrir un client "
                                        "supplémentaire demande le serveur en mode multi-session et le client")

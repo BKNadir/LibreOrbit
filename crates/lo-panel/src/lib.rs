@@ -547,6 +547,35 @@ impl Panel {
                     ),
                 };
             }
+            if path == "/api/protocol" {
+                return reply(
+                    StatusCode::OK,
+                    "application/json; charset=utf-8",
+                    serde_json::to_vec(&client_api::protocol()).unwrap_or_default(),
+                );
+            }
+            if path == "/api/patch" {
+                return reply(
+                    StatusCode::OK,
+                    "application/json; charset=utf-8",
+                    serde_json::to_vec(&client_api::patch()).unwrap_or_default(),
+                );
+            }
+            if path == "/api/engine" {
+                let layout = self.layout();
+                return reply(
+                    StatusCode::OK,
+                    "application/json; charset=utf-8",
+                    serde_json::to_vec(&client_api::engine(&layout)).unwrap_or_default(),
+                );
+            }
+            if path == "/api/season_banners" {
+                return reply(
+                    StatusCode::OK,
+                    "application/json; charset=utf-8",
+                    br#"{"banners":{},"loading":false}"#.to_vec(),
+                );
+            }
             if path == "/api/friend" {
                 let layout = self.layout();
                 return match friend_api::friend(&layout, &self.save) {

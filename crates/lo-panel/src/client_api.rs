@@ -113,6 +113,31 @@ pub fn client(layout: &Layout, cfg: &Value) -> Value {
     })
 }
 
+/// `/api/protocol`: the protocol analysis state (idle) and the supported version.
+pub fn protocol() -> Value {
+    json!({"running": false, "lines": [], "summary": Value::Null, "error": Value::Null,
+           "start": Value::Null, "end_time": Value::Null, "is": Value::Null,
+           "enabled": SUPPORTED})
+}
+
+/// `/api/patch`: the BepInEx patch state.
+pub fn patch() -> Value {
+    json!({"state": "none", "running": false, "claimed": 0, "total": PATCH_TOTAL,
+           "error": Value::Null, "folder": Value::Null, "required": true, "name": PATCH_NAME})
+}
+
+/// `/api/engine`: the Wine/Proton engine state (none installed).
+pub fn engine(layout: &Layout) -> Value {
+    json!({
+        "state": "none", "running": false, "claimed": 0, "total": 0, "speed": 0,
+        "time_left_sec": Value::Null, "error": Value::Null, "part": Value::Null,
+        "route": Value::Null, "name": "Wine 11.16 (winecx) + DXMT 0.80", "size": 500_030_344,
+        "folder": layout.save.join("wine_engine/whisky-4.6.4-beta.1"),
+        "rosetta": {"state": "vacant", "error": Value::Null, "required": false, "exists": true},
+        "macos": Value::Null, "macos_old": false,
+    })
+}
+
 /// `/api/client/close`: stops the client (none here) and returns the process status.
 pub fn close_client() -> Value {
     crate::status_api::processes()
