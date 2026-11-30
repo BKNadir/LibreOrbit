@@ -304,10 +304,13 @@ complet, bots.
   privilèges (`net.ipv4.ip_unprivileged_port_start`) ; le message est « port 80 did not open ». À relancer sur une machine
   où le port 80 est autorisé.
 
-- `inventory_diff` — `shop_list` : le fork a fait évoluer `server/shop.py` après le commit de référence
-  (`5511c73`) — vaisseaux admin/modérateur utilisables, audit complet, contenu du client 1.1.119 — sans que
-  `shop.rs` suive. L'écart porte sur l'ordre/les prix d'une catégorie ; il n'est pas causé par la migration et sera
-  traité avec les modules de la boutique.
+- `inventory_diff` — 356 différences sur 841 requêtes, diagnostiquées le 30-11 : les profils synthétiques du test
+  n'ont ni `ships`, ni `configs`, ni `next_id` ; `player_profile.Profile.__init__` les crée (vaisseaux avec les
+  `ship_ids` du modèle, configs issues de `equipment` avec de nouveaux ids, `next_id` à `max(items, 99000000)+1`,
+  drones/upgrades/quêtes), alors que `Profile::from_value` (Rust) les laisse absents. Les ids d'objets/vaisseaux et
+  l'ordre de la boutique divergent ensuite. Correctif à faire : porter l'initialisation de `Profile.__init__` dans
+  `lo-save` et l'utiliser dans les exemples de comparaison. (`shop_list` garde aussi l'écart d'évolution de `shop.py`
+  signalé plus bas.)
 - `calendar_diff` — corrigé le 30-11 : `period_in` et `_on` n'appliquaient pas la condition `is_active` de `counts_as`,
   si bien que `spaceball` héritait de la période de `spacecup` même supprimé par un conflit. Après la correction,
   `--quick` est à **0** sur `standard` (10 114 285 valeurs), `panel choices` (11 969 845), `world + panel + passes`
