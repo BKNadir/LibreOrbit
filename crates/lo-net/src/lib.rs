@@ -959,6 +959,8 @@ struct Session {
     pet_release_ready: f64,
     /// Kamikaze's cooldown end (`pet.ready[KAMIKAZE]`).
     pet_kamikaze_ready: f64,
+    /// Mega Mine's cooldown end (`pet.ready[MEGA_MINE]`).
+    pet_mine_ready: f64,
     /// The P.E.T.'s target while its laser salvo plays (`pet.shooting`).
     pet_shooting: Option<i64>,
     /// The session's Infiltration round and scores (`infiltration.py`).
@@ -1102,6 +1104,7 @@ impl Session {
             pet_release_end: 0.0,
             pet_release_ready: 0.0,
             pet_kamikaze_ready: 0.0,
+            pet_mine_ready: 0.0,
             pet_shooting: None,
             infiltration,
             jump: None,
@@ -2093,6 +2096,91 @@ impl Session {
 
     /// `pet.gear_request`/`launch_into`: a gear shortcut; an off P.E.T. launches in it.
     async fn pet_gear_select(&mut self, t: i64, opt: i64) -> std::io::Result<()> {
+        // G-KK1: not on the starting maps, not while cooling down
+        if t == 10 {
+            let (start_map, ready) = {
+                let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                let map_id = p.d["position"]["mapId"].as_i64().unwrap_or(1);
+                let name = self.game.links.name(map_id);
+                (
+                    matches!(name.as_str(), "1-1" | "2-1" | "3-1"),
+                    lo_core::pytime::now() >= self.pet_kamikaze_ready,
+                )
+            };
+            if start_map || !ready {
+                let msg = {
+                    let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    lo_game::pet::select_msg(&p)
+                };
+                let mut msgs = vec![msg];
+                if start_map {
+                    let (n, m) = self
+                        .game
+                        .items
+                        .legacy("0|A|STM|msg_pet_kamikaze-gear_not_on_start_maps");
+                    msgs.push((n.to_string(), m));
+                }
+                self.write(self.game.encode_msgs(msgs))?;
+                return Ok(());
+            }
+        }
+        // G-MM1: single use, the selected gear does not change
+        if t == 17 {
+            let active = self.pet_active.load(std::sync::atomic::Ordering::SeqCst);
+            if !active || lo_core::pytime::now() < self.pet_mine_ready {
+                let msg = {
+                    let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    lo_game::pet::select_msg(&p)
+                };
+                self.write(self.game.encode_msgs(vec![msg]))?;
+                return Ok(());
+            }
+            let (arm, pulses, duration, gap, range, damage, cooldown) = {
+                let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                let items = &self.game.items;
+                let arm = lo_game::pet::gear_value(items, &mut p, 17, "arm_sec");
+                let pulses = lo_game::pet::gear_value(items, &mut p, 17, "pulses").max(1.0) as i64;
+                let duration = lo_game::pet::gear_value(items, &mut p, 17, "duration_sec");
+                let gap = if pulses > 1 {
+                    (duration - arm).max(0.0) / (pulses - 1) as f64
+                } else {
+                    0.0
+                };
+                (
+                    arm,
+                    pulses,
+                    duration,
+                    gap,
+                    lo_game::pet::gear_value(items, &mut p, 17, "range"),
+                    lo_game::pet::gear_value(items, &mut p, 17, "damage"),
+                    lo_game::pet::gear_value(items, &mut p, 17, "cooldown_sec"),
+                )
+            };
+            let _ = duration;
+            self.pet_mine_ready = lo_core::pytime::now() + cooldown;
+            if let Some(link) = &self.map {
+                let _ = link.handle.try_send(lo_world::MapCmd::PetMine {
+                    player: link.player,
+                    arm,
+                    pulses,
+                    gap,
+                    range,
+                    damage: damage as i64,
+                });
+            }
+            let msgs = vec![
+                lo_game::pet::select_msg(
+                    &self.game.profile.lock().unwrap_or_else(|e| e.into_inner()),
+                ),
+                (
+                    "PetGearActivationChangeCommand".to_string(),
+                    json!({"gearType": {"_": "PetGearTypeModule", "typeValue": 17},
+                           "active": false}),
+                ),
+            ];
+            self.write(self.game.encode_msgs(msgs))?;
+            return Ok(());
+        }
         let (owned, usable) = {
             let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
             (

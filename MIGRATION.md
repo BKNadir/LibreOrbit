@@ -633,6 +633,18 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   `pet_diff` **675 requêtes, 4 375 valeurs, 0 différence**, scénarios réseau verts en série,
   fmt/clippy/workspace/release verts.
 
+- [x] **56. P.E.T. — Mega Mine (G-MM1)** — sélection du gear 17 (une seule utilisation, le gear ne change pas) :
+  `MapCmd::PetMine` pose une mine `pmm<uid>` (`AddMineCommand` typeId 19) à la position du P.E.T., armée après
+  `arm_sec`, `pulses` salves espacées de `gap` ; chaque salve frappe les **joueurs ennemis** dans `range`
+  (`AttackHitCommand` aux deux, mort, `PlayerKilled` pour les récompenses PvP), la mine retire `RemoveMineCommand`
+  après la dernière. Cooldown `cooldown_sec`, journal `   P.E.T. Mega Mine (x, y)`. Simplifié : les membres de
+  groupe/clan ne sont pas encore exclus (pas de groupes/clans), seuls les joueurs d'une autre compagnie sont pris.
+  La vérification « cartes de départ / cooldown » du Kamikaze (entrée 53) est désormais réellement dans
+  `pet_gear_select`. Test `lo-world` (mine, dégâts à un joueur ennemi). `pet_diff` **675 requêtes, 4 375 valeurs,
+  0 différence** ; `game_diff login/ready` **380/380, 0 différence** ; scénarios réseau verts en série ;
+  fmt/clippy/workspace/release verts. **Reste** : balises (bonus du vaisseau), Trade Pod, `stats_msgs` HEAT,
+  hangar.
+
 ## Vérification contre le client DarkOrbit 1.1.119 (2026-11-29)
 
 Source : vault Obsidian, notes « Données du client … » (client extrait ; `maps-config.xml` et `spacemap-config.xml` de

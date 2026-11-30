@@ -166,6 +166,9 @@ pub struct MapState {
     pub(crate) rockets: Value,
     /// The P.E.T.s in space, by owner ship.
     pub(crate) pets: HashMap<EntityId, PetEntity>,
+    /// The P.E.T.s' Mega Mines.
+    pet_mines: Vec<PetMine>,
+    pet_mine_seq: u64,
     /// `combat_items.launcher_ammo`'s ECO-10 type (the launcher salvo's `rocketType`).
     pub(crate) launcher_type: i64,
 }
@@ -211,6 +214,8 @@ impl MapState {
             rockets: Value::Null,
             launcher_type: 1,
             pets: HashMap::new(),
+            pet_mines: Vec::new(),
+            pet_mine_seq: 0,
         }
     }
 
@@ -1013,6 +1018,136 @@ impl MapState {
         }
     }
 
+    /// Mega Mine (`pet.drop_mine`): a mine at the P.E.T.'s spot, armed after `arm_sec`, `pulses` blasts `gap`
+    /// apart hitting enemy players within `range` (`AddMineCommand`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn pet_mine(
+        &mut self,
+        player: PlayerId,
+        arm: f64,
+        pulses: i64,
+        gap: f64,
+        range: f64,
+        damage: i64,
+        now: f64,
+    ) {
+        let Some(owner) = self.by_player.get(&player).copied() else {
+            return;
+        };
+        let Some(pet) = self.pets.get(&owner) else {
+            return;
+        };
+        let (x, y) = pet.mover.pos(now);
+        self.pet_mine_seq += 1;
+        let uid = self.pet_mine_seq;
+        self.pet_mines.push(PetMine {
+            uid,
+            owner,
+            player,
+            x,
+            y,
+            next: now + arm,
+            left: pulses.max(1),
+            gap,
+            range,
+            damage,
+        });
+        self.broadcast_packets(vec![OutPacket {
+            class: "AddMineCommand",
+            data: json!({"hash": format!("pmm{uid}"), "x": x as i64, "y": y as i64,
+                         "typeId": 19, "maxSkill1": false, "maxSkill5b": false}),
+        }]);
+        self.log(format!("   P.E.T. Mega Mine ({}, {})", x as i64, y as i64));
+    }
+
+    /// The Mega Mines' pulses (`pet.mine_step`): enemy players within range take damage; the mine leaves after
+    /// its last pulse.
+    fn pet_mines_step(&mut self, now: f64) {
+        let mut finished: Vec<u64> = Vec::new();
+        let ids: Vec<usize> = (0..self.pet_mines.len()).collect();
+        for i in ids {
+            let Some(mine) = self.pet_mines.get(i) else {
+                continue;
+            };
+            if now < mine.next || mine.left <= 0 {
+                continue;
+            }
+            let (owner, player, x, y, range, damage, gap) = (
+                mine.owner,
+                mine.player,
+                mine.x,
+                mine.y,
+                mine.range,
+                mine.damage,
+                mine.gap,
+            );
+            let owner_faction = self.ships.get(&owner).map(|s| s.faction);
+            let owner_name = self
+                .ships
+                .get(&owner)
+                .map(|s| s.name.clone())
+                .unwrap_or_default();
+            let targets: Vec<(PlayerId, EntityId)> = self
+                .ships
+                .values()
+                .filter(|s| s.alive && s.id != owner)
+                .filter(|s| Some(s.faction) != owner_faction)
+                .filter(|s| Pos::new(x, y).distance(s.pos(now)) <= range)
+                .map(|s| (s.player, s.id))
+                .collect();
+            for (target_player, target_id) in targets {
+                let (died, hp, shield) = self.hit(
+                    target_player,
+                    damage,
+                    now,
+                    Some((owner, owner_name.clone())),
+                    0,
+                );
+                let packet = OutPacket {
+                    class: "AttackHitCommand",
+                    data: json!({
+                        "attackType": {"_": "AttackTypeModule", "attackTypeValue": 0},
+                        "attackerId": owner.0, "victimId": target_id.0,
+                        "victimHitpoints": hp, "victimShield": shield, "victimNanoHull": 0,
+                        "damage": damage, "skilled": false, "strike": false, "cannonType": 0,
+                    }),
+                };
+                self.send_packets(player, vec![packet.clone()]);
+                self.send_packets(target_player, vec![packet]);
+                if died {
+                    self.events.push(GameEvent::Kill {
+                        by: player,
+                        victim: lo_core::VictimKind::Player(target_player),
+                        map: self.map_id,
+                    });
+                    if let Some(ship) = self.ships.get(&target_id) {
+                        let msg = SessionMsg::PlayerKilled {
+                            victim_uid: target_player.0,
+                            victim_name: ship.name.clone(),
+                            victim_loot: ship.loot.clone(),
+                            victim_faction: ship.faction as i64,
+                        };
+                        self.send_msg(player, msg);
+                    }
+                }
+            }
+            if let Some(mine) = self.pet_mines.get_mut(i) {
+                mine.left -= 1;
+                mine.next = now + gap;
+                if mine.left <= 0 {
+                    finished.push(mine.uid);
+                }
+            }
+        }
+        for uid in finished {
+            self.pet_mines.retain(|m| m.uid != uid);
+            self.broadcast_packets(vec![OutPacket {
+                class: "RemoveMineCommand",
+                data: json!({"hash": format!("pmm{uid}")}),
+            }]);
+        }
+    }
+
     /// Kamikaze's charge (`pet.recharge`): the P.E.T. flies at the alien target and explodes there.
     pub fn pet_charge(&mut self, player: PlayerId, target: EntityId, range: f64, damage: i64) {
         let Some(owner) = self.by_player.get(&player).copied() else {
@@ -1662,8 +1797,9 @@ impl MapState {
             .map(|s| (s.player, s.id, s.pos(now)))
             .collect();
         let ship_pos: Vec<(PlayerId, Pos)> = ships.iter().map(|(p, _, pos)| (*p, *pos)).collect();
-        // The P.E.T.s follow their ships (`pet.follow`).
+        // The P.E.T.s follow their ships (`pet.follow`) and their mines pulse (`pet.mine_step`).
         self.pet_step(now);
+        self.pet_mines_step(now);
         // The on-the-spot repair's protection ends when its time runs out (`world.end_invuln`).
         let expired_protection: Vec<PlayerId> = self
             .ships
@@ -3091,6 +3227,21 @@ fn salvo_time(dist: f64, count: i64) -> f64 {
         }
 }
 
+/// The P.E.T.'s Mega Mine (`pet.drop_mine`): a mine on the map hitting enemy players in pulses.
+#[derive(Debug, Clone)]
+struct PetMine {
+    uid: u64,
+    owner: EntityId,
+    player: PlayerId,
+    x: f64,
+    y: f64,
+    next: f64,
+    left: i64,
+    gap: f64,
+    range: f64,
+    damage: i64,
+}
+
 /// A P.E.T. in space (`pet.py`): its own entity, following its owner's ship.
 #[derive(Debug, Clone)]
 pub struct PetEntity {
@@ -3188,6 +3339,31 @@ mod tests {
             .move_ship(PlayerId(7), Pos::new(100.0, 0.0), None, 0.0)
             .unwrap();
         assert_eq!(ms, 1000);
+    }
+
+    #[test]
+    fn the_pet_mega_mine_hits_enemy_players() {
+        let mut s = MapState::new(1);
+        for (player, faction, x) in [(7u64, 1i32, 1000.0), (8, 2, 1100.0)] {
+            let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
+            s.join(
+                ShipSnapshot {
+                    player: PlayerId(player),
+                    name: format!("p{player}"),
+                    map: 1,
+                    pos: Pos::new(x, 1000.0),
+                    speed: 300.0,
+                    hp: 100,
+                    shield: 0,
+                    faction,
+                },
+                tx,
+            );
+        }
+        let _ = s.pet_activate(PlayerId(7), 7001, 300.0, 150.0, 600.0, 50, 100, 0, 0, 1.0);
+        s.pet_mine(PlayerId(7), 0.0, 1, 0.0, 300.0, 40, 1.0);
+        s.step(1.1);
+        assert_eq!(s.ship(PlayerId(8)).map(|s| s.hp), Some(60));
     }
 
     #[test]

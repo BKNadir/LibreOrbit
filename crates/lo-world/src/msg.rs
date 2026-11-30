@@ -294,6 +294,16 @@ pub enum MapCmd {
         range: f64,
         reply: tokio::sync::oneshot::Sender<Option<(f64, f64)>>,
     },
+    /// Mega Mine (G-MM1): a mine at the P.E.T.'s spot, armed after `arm_sec`, `pulses` blasts `gap` apart
+    /// hitting enemy players within `range`.
+    PetMine {
+        player: PlayerId,
+        arm: f64,
+        pulses: i64,
+        gap: f64,
+        range: f64,
+        damage: i64,
+    },
     /// Kamikaze (G-KK1): every alien within `range` of the P.E.T. takes `damage`, then the P.E.T. is destroyed.
     PetKamikaze {
         player: PlayerId,
