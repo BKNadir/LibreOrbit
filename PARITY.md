@@ -722,7 +722,7 @@ CORS `OPTIONS`, journal `http.log` / `unknown.log`.
 ## 4. Panneau — API HTTP (`server/panel/panel.py`)
 
 148 points d'accès. Le panneau Rust (`lo-panel`) sert le front local, `/api/ping` et les
-réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, `/api/calendar`, `/api/events`, `/api/status`, `/api/backups*`, `/api/ports`, `/api/worlds*` (dont sections `maps`/`alien_spawns`/`auction`/`boxes`/`economy`/`events`/`gates`/`quests`/`shop`, quête, carte, écritures et code de partage de l'éditeur), comparés par `tools/panel_diff` : 103 étapes,
+réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, `/api/calendar`, `/api/events`, `/api/status`, `/api/backups*`, `/api/ports`, `/api/worlds*` (dont sections `maps`/`alien_spawns`/`auction`/`boxes`/`economy`/`events`/`gates`/`quests`/`shop`, quête, carte, écritures et code de partage de l'éditeur), comparés par `tools/panel_diff` : 105 étapes,
 0 différence) ; le reste
 répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 `frontend/openorbit/` (versionné).
@@ -753,8 +753,8 @@ répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 - [ ] `/api/bots`
 - [x] `/api/calendar` — calendrier des événements (`event_calendar`/`event_schedule`) : périodes et plages actives, sessions nommées, prochaine période, catégories, fonctionnalités, conflits et événement supprimé, état du panneau et tri ; `tools/panel_diff` (35 étapes, 0 différence)
 - [x] `/api/client` — page Client (panneau seul, sans client ni Wine) : contrôle du dossier, candidats, résolutions, réglages, commande de lancement (args Unity), runner Wine/Proton (préfixes, erreur), version supportée, protocole, téléchargement et correctif BepInEx ; `tools/panel_diff` (88 étapes, 0 différence)
-- [ ] `/api/client/auto`
-- [ ] `/api/client/close`
+- [x] `/api/client/auto` — oubli du dossier client choisi (réglage `client_folder` à null) et page Client ; `tools/panel_diff`
+- [x] `/api/client/close` — arrêt du client (aucun ici) et état des processus ; `tools/panel_diff` (105 étapes, 0 différence)
 - [ ] `/api/client/download`
 - [ ] `/api/client/download_delete`
 - [ ] `/api/client/download_status`

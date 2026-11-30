@@ -145,6 +145,8 @@ STEPS = [
     ("POST", "/api/panel_settings", {"values": {"width": 1600, "backup_count": 5}}),
     ("GET", "/api/client", None),
     ("POST", "/api/panel_settings", {"values": {"unknown": 1}}),
+    ("POST", "/api/client/auto", {}),
+    ("POST", "/api/client/close", {}),
     ("GET", "/api/settings", None),
     ("POST", "/api/settings/reset", {"keys": ["npc_damage"]}),
     ("POST", "/api/settings/presets", {"name": "casual"}),

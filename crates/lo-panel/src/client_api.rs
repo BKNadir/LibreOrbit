@@ -113,6 +113,27 @@ pub fn client(layout: &Layout, cfg: &Value) -> Value {
     })
 }
 
+/// `/api/client/close`: stops the client (none here) and returns the process status.
+pub fn close_client() -> Value {
+    crate::status_api::processes()
+}
+
+/// `/api/client/auto`: forgets the chosen client folder and returns the client page.
+pub fn auto(save: &Path) -> Value {
+    let file = save.join("panel.json");
+    let mut cfg = std::fs::read_to_string(&file)
+        .ok()
+        .and_then(|s| serde_json::from_str::<Value>(&s).ok())
+        .and_then(|v| v.as_object().cloned())
+        .unwrap_or_default();
+    cfg.insert("client_folder".into(), Value::Null);
+    let _ = std::fs::write(
+        &file,
+        serde_json::to_string(&Value::Object(cfg)).unwrap_or_default(),
+    );
+    crate::panel_settings_for(save)
+}
+
 /// The panel settings file (`panel.json`) updated with the given values (`config.PanelConfig.update`).
 pub fn update_settings(save: &Path, values: &Value) -> Result<Value, String> {
     let file = save.join("panel.json");

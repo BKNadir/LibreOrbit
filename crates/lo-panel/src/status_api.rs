@@ -131,8 +131,8 @@ fn world_info(world: &str) -> Value {
     json!({"id": world, "name": world, "cover": world, "changes": 0, "standard": false})
 }
 
-/// `/api/status`.
-pub fn status(layout: &Layout, opened: std::time::Instant) -> Result<Value, String> {
+/// `MANAGER.status()`: the servers' states from their ports, the client, the open profile and record.
+pub(crate) fn processes() -> Value {
     let ports = |list: &[(u16, &str)]| -> Map<String, Value> {
         list.iter()
             .map(|(p, _)| (p.to_string(), json!(listening(*p))))
@@ -140,7 +140,7 @@ pub fn status(layout: &Layout, opened: std::time::Instant) -> Result<Value, Stri
     };
     let web_ports = ports(&[(8090, "web"), (80, "web")]);
     let game_ports = ports(&[(8081, "game"), (7771, "chat")]);
-    let processes = json!({
+    json!({
         "servers": {
             "web": {"state": "off", "ports": web_ports},
             "game": {"state": "off", "ports": game_ports},
@@ -152,7 +152,12 @@ pub fn status(layout: &Layout, opened: std::time::Instant) -> Result<Value, Stri
         "friend": false,
         "multi": false,
         "guest": false,
-    });
+    })
+}
+
+/// `/api/status`.
+pub fn status(layout: &Layout, opened: std::time::Instant) -> Result<Value, String> {
+    let processes = processes();
     let cfg = crate::panel_settings_for(&layout.save);
     let slot = crate::saves_api::active(layout);
     let mut active = slot.as_deref().and_then(|s| {
