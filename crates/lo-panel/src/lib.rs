@@ -14,6 +14,7 @@ use std::sync::Arc;
 mod calendar_api;
 mod client_api;
 mod events_api;
+mod friend_api;
 mod live_api;
 mod ports_api;
 mod saves_api;
@@ -310,6 +311,7 @@ impl Panel {
                         b.get("values").unwrap_or(&serde_json::Value::Null),
                     )
                     .map(|cfg| client_api::client(&layout, &cfg)),
+                    "/api/friend/settings" => friend_api::settings(&layout, &self.save, &b),
                     "/api/client/close" => Ok(client_api::close_client()),
                     // No extra client can be open in the standalone panel (`multi_client.MultiClient`).
                     "/api/multi/close" => Err("No extra client is open with this save.".into()),
@@ -514,6 +516,21 @@ impl Panel {
             if path == "/api/seasons" {
                 let layout = self.layout();
                 return match seasons_api::seasons(&layout, None) {
+                    Ok(v) => reply(
+                        StatusCode::OK,
+                        "application/json; charset=utf-8",
+                        serde_json::to_vec(&v).unwrap_or_default(),
+                    ),
+                    Err(e) => reply(
+                        StatusCode::BAD_REQUEST,
+                        "application/json; charset=utf-8",
+                        serde_json::json!({"error": e}).to_string().into_bytes(),
+                    ),
+                };
+            }
+            if path == "/api/friend" {
+                let layout = self.layout();
+                return match friend_api::friend(&layout, &self.save) {
                     Ok(v) => reply(
                         StatusCode::OK,
                         "application/json; charset=utf-8",
