@@ -275,6 +275,11 @@ pub enum MapCmd {
         range: f64,
         reply: tokio::sync::oneshot::Sender<Option<(f64, f64)>>,
     },
+    /// The P.E.T.'s repair beam heals the ship (`pet.each_second`, G-CSR2): the map's ship HP follows.
+    HealShip {
+        player: PlayerId,
+        amount: i64,
+    },
     /// The P.E.T.'s selected gear and its collector range (`pet.select`): `GUARD`/`COMBO_GUARD` fire,
     /// `AUTO_LOOT` (4) collects boxes.
     PetGear {

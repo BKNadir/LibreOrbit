@@ -237,6 +237,18 @@ impl MapState {
         self.ship(player).map(|s| s.pos(now))
     }
 
+    /// The P.E.T.'s repair beam heals the ship (`pet.each_second`, G-CSR2).
+    pub fn heal_ship(&mut self, player: PlayerId, amount: i64) {
+        if let Some(id) = self.by_player.get(&player).copied()
+            && let Some(ship) = self.ships.get_mut(&id)
+            && ship.alive
+        {
+            ship.hp = (ship.hp + amount.max(0)).min(ship.max_hp);
+            let (hp, shield) = (ship.hp, ship.shield);
+            let _ = ship.out.send(SessionMsg::Damaged { hp, shield });
+        }
+    }
+
     /// The ship's class (`lootId`), sent by its session after the join.
     pub fn set_ship_loot(&mut self, player: PlayerId, loot: &str) {
         if let Some(id) = self.by_player.get(&player).copied()
@@ -3000,6 +3012,32 @@ mod tests {
             .move_ship(PlayerId(7), Pos::new(100.0, 0.0), None, 0.0)
             .unwrap();
         assert_eq!(ms, 1000);
+    }
+
+    #[test]
+    fn the_pet_repair_beam_heals_the_ship() {
+        let mut s = MapState::new(1);
+        let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
+        s.join(
+            ShipSnapshot {
+                player: PlayerId(7),
+                name: "p".into(),
+                map: 1,
+                pos: Pos::new(0.0, 0.0),
+                speed: 300.0,
+                hp: 50,
+                shield: 0,
+                faction: 0,
+            },
+            tx,
+        );
+        let (died, hp, _) = s.hit(PlayerId(7), 20, 1.0, None, 4);
+        assert!(!died);
+        assert_eq!(hp, 30);
+        s.heal_ship(PlayerId(7), 5);
+        assert_eq!(s.ship(PlayerId(7)).map(|s| s.hp), Some(35));
+        s.heal_ship(PlayerId(7), 100);
+        assert_eq!(s.ship(PlayerId(7)).map(|s| s.hp), Some(50));
     }
 
     #[test]

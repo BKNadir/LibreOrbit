@@ -542,6 +542,15 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   **382/382, 0 différence** ; scénarios réseau verts en série ; fmt/clippy/workspace/release verts. **Reste** :
   Combo Repair (soin du vaisseau), Kamikaze, HP Link, balises, Heat Release, Trade Pod, dégâts au P.E.T., hangar.
 
+- [x] **45. P.E.T. — Combo Ship Repair (G-CSR2)** — chaque seconde, gear 11 : si le vaisseau est blessé hors
+  combat, `now >= csr_end/csr_ready` et le carburant couvre `extra_fuel × pet_fuel`, la fenêtre de 5 s
+  (`duration_sec`) s'ouvre, le carburant est débité et `AbilityEffectActivationCommand` (101, du P.E.T. au
+  vaisseau) part ; pendant la fenêtre, le vaisseau est soigné de `hp_sec` (`HitpointInfoCommand`) et la carte suit
+  (`MapCmd::HealShip`). Le refroidissement (`cooldown_sec`, 15 s) court après la fenêtre. Tests `lo-world` (soin de
+  la carte, plafond) ; `pet_diff` **675 requêtes, 4 375 valeurs, 0 différence** ; `game_diff login/ready`
+  **382/382, 0 différence** ; scénarios réseau verts en série ; fmt/clippy/workspace/release verts. **Reste** :
+  `heal_msgs` (+HP), Kamikaze, HP Link, balises, Heat Release, Trade Pod, dégâts au P.E.T., hangar.
+
 ## Vérification contre le client DarkOrbit 1.1.119 (2026-11-29)
 
 Source : vault Obsidian, notes « Données du client … » (client extrait ; `maps-config.xml` et `spacemap-config.xml` de

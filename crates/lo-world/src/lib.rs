@@ -170,6 +170,7 @@ pub async fn run_map(map_id: MapId, clock: Clock, mut rx: mpsc::Receiver<MapCmd>
                     let _ = reply.send(state.ship_info(id));
                 }
                 Some(MapCmd::ShipLoot { player, loot }) => state.set_ship_loot(player, &loot),
+                Some(MapCmd::HealShip { player, amount }) => state.heal_ship(player, amount),
                 Some(MapCmd::LocatorTargets { reply }) => {
                     let _ = reply.send(state.locator_targets());
                 }

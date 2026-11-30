@@ -945,6 +945,9 @@ struct Session {
     pet_locate: std::collections::BTreeMap<i64, i64>,
     pet_targets_sent: std::collections::BTreeMap<i64, Vec<i64>>,
     pet_next_locate: f64,
+    /// G-CSR2's repair window and cooldown (`pet.csr_end`/`pet.csr_ready`).
+    pet_csr_end: f64,
+    pet_csr_ready: f64,
     /// The P.E.T.'s target while its laser salvo plays (`pet.shooting`).
     pet_shooting: Option<i64>,
     /// The session's Infiltration round and scores (`infiltration.py`).
@@ -1080,6 +1083,8 @@ impl Session {
             pet_locate: std::collections::BTreeMap::new(),
             pet_targets_sent: std::collections::BTreeMap::new(),
             pet_next_locate: 0.0,
+            pet_csr_end: 0.0,
+            pet_csr_ready: 0.0,
             pet_shooting: None,
             infiltration,
             jump: None,
@@ -1693,6 +1698,70 @@ impl Session {
             };
             if !msgs.is_empty() {
                 let _ = self.write(self.game.encode_msgs(msgs));
+            }
+            // G-CSR2 (`pet.each_second`): a 5 s repair of the ship, 15 s cooldown, fuel on activation; the map
+            // heals the ship too.
+            let csr = {
+                let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                let items = &self.game.items;
+                let mut out: Vec<Msg> = Vec::new();
+                let gear = p.d["pet"].get("gear").and_then(Value::as_i64).unwrap_or(0);
+                if gear == 11 {
+                    let hit_max = p.d["ship"]
+                        .get("hitMax")
+                        .and_then(Value::as_i64)
+                        .unwrap_or(0);
+                    let hit = p.d["ship"]
+                        .get("hitPoints")
+                        .and_then(Value::as_i64)
+                        .unwrap_or(0);
+                    let fuel = lo_game::pet::fuel(&p);
+                    let cost = lo_game::pet::gear_value(items, &mut p, 11, "extra_fuel")
+                        * self.game.settings.multiplier("pet_fuel", None);
+                    let hp_sec = lo_game::pet::gear_value(items, &mut p, 11, "hp_sec");
+                    let duration = lo_game::pet::gear_value(items, &mut p, 11, "duration_sec");
+                    let cooldown = lo_game::pet::gear_value(items, &mut p, 11, "cooldown_sec");
+                    let hurt = hit < hit_max && out_of_combat;
+                    if hurt && now >= self.pet_csr_end && now >= self.pet_csr_ready && fuel >= cost
+                    {
+                        self.pet_csr_end = now + duration;
+                        self.pet_csr_ready = self.pet_csr_end + cooldown;
+                        p.d["pet"]["fuel"] = json!((fuel - cost) as i64);
+                        p.mark_dirty();
+                        let pid = lo_game::pet::uid(&p);
+                        let uid = p.user_id().unwrap_or(0).max(0);
+                        out.push((
+                            "AbilityEffectActivationCommand".to_string(),
+                            json!({"selectedAbilityId": 101, "activatorId": pid,
+                                   "isPersistent": false, "targetIds": [uid]}),
+                        ));
+                    }
+                    if hurt && now < self.pet_csr_end {
+                        let hp = (hit as f64 + hp_sec).min(hit_max as f64) as i64;
+                        p.d["ship"]["hitPoints"] = json!(hp);
+                        p.mark_dirty();
+                        out.push((
+                            "HitpointInfoCommand".to_string(),
+                            json!({"hitpoints": hp, "hitpointsMax": hit_max,
+                                   "nanoHull": p.d["ship"].get("nanoHull").and_then(Value::as_i64).unwrap_or(0),
+                                   "nanoHullMax": p.d["ship"].get("maxNanoHull").and_then(Value::as_i64).unwrap_or(0)}),
+                        ));
+                    }
+                }
+                out
+            };
+            if !csr.is_empty() {
+                let _ = self.write(self.game.encode_msgs(csr));
+                if let Some(link) = &self.map {
+                    let hp_sec = {
+                        let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                        lo_game::pet::gear_value(&self.game.items, &mut p, 11, "hp_sec")
+                    };
+                    let _ = link.handle.try_send(lo_world::MapCmd::HealShip {
+                        player: link.player,
+                        amount: hp_sec as i64,
+                    });
+                }
             }
         }
         // `pet.fight`: a fighting gear (`GUARD`/`COMBO_GUARD`) fires at the ship's target with the P.E.T.'s lasers.
