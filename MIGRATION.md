@@ -645,6 +645,15 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   fmt/clippy/workspace/release verts. **Reste** : balises (bonus du vaisseau), Trade Pod, `stats_msgs` HEAT,
   hangar.
 
+- [x] **57. P.E.T. — rafraîchissement après changement de hangar** — après un `HangarShipEquipmentRequest` réussi,
+  si le P.E.T. est en espace, `lo-game::pet::refresh_msgs` plafonne ses PV/bouclier à leurs maxima, ramène le gear
+  à 2 s'il n'est plus utilisable, et envoie `PetGearResetCommand`, `PetStatusCommand` puis `PetGearAddCommand` par
+  gear (`pet.refresh`). Simplifié : le rechargement du design (recréation de l'unité) viendra avec le hangar des
+  designs. Test `lo-game` (plafond, gear retombé, messages). `pet_diff` **675 requêtes, 4 375 valeurs,
+  0 différence** ; `game_diff login/ready` **380/380, 0 différence** ; scénarios réseau verts en série ;
+  fmt/clippy/workspace/release verts. **Reste** : balises (bonus du vaisseau), Trade Pod, `stats_msgs` HEAT,
+  design en vol.
+
 ## Vérification contre le client DarkOrbit 1.1.119 (2026-11-29)
 
 Source : vault Obsidian, notes « Données du client … » (client extrait ; `maps-config.xml` et `spacemap-config.xml` de

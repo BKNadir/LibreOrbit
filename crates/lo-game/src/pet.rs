@@ -913,6 +913,32 @@ pub fn gear_list(items: &ItemData, p: &mut Profile) -> Vec<(i64, i64, bool)> {
     out
 }
 
+/// `refresh`: P.E.T. equipment changed in the hangar while it is in space — its HP/shield are capped, the gear
+/// falls back to guard when it is no longer usable, and the window gets `PetGearResetCommand`, the status and the
+/// gears (the look's reload comes with a map respawn).
+pub fn refresh_msgs(items: &ItemData, p: &mut Profile, now: f64) -> Vec<Msg> {
+    let max_hp = hp_max(items, p, now);
+    let max_shield = shield_max_now(items, p, now);
+    let hp = hp_now(p).min(max_hp as f64);
+    let shield = shield_now(p).min(max_shield as f64);
+    p.d["pet"]["hp"] = json!(hp as i64);
+    p.d["pet"]["shield"] = json!(shield as i64);
+    let usable: Vec<i64> = gear_list(items, p)
+        .into_iter()
+        .filter(|(_, _, ok)| *ok)
+        .map(|(t, _, _)| t)
+        .collect();
+    let gear = record(p)["gear"].as_i64().unwrap_or(2);
+    if !usable.contains(&gear) {
+        p.d["pet"]["gear"] = json!(2);
+    }
+    p.mark_dirty();
+    let mut msgs = vec![("PetGearResetCommand".to_string(), json!({}))];
+    msgs.push(status_msg(items, p, now));
+    msgs.extend(gear_msgs(items, p));
+    msgs
+}
+
 /// `gear_msgs`: `PetGearAddCommand` per gear of the window.
 pub fn gear_msgs(items: &ItemData, p: &mut Profile) -> Vec<Msg> {
     gear_list(items, p)
@@ -1317,6 +1343,27 @@ mod tests {
         assert_eq!(name, "PetFuelUpdateCommand");
         assert_eq!(fuel["petFuelNow"], 100000);
         assert_eq!(fuel["petFuelMax"], 100000);
+    }
+
+    #[test]
+    fn a_hangar_change_refreshes_the_pet() {
+        let items = items();
+        let mut p = Profile::from_value(
+            "x.json",
+            json!({
+                "pet": {"uid": 7001, "level": 0, "hp": 999999, "shield": 0, "gear": 9,
+                        "slot": {}, "heat": 0.0, "heat_time": 1000.0},
+                "active_ship": "1",
+                "ships": {"1": {"lootId": "ship_goliath", "active_config": "1",
+                                "pet_config": {"1": {}}}},
+            }),
+        );
+        let msgs = refresh_msgs(&items, &mut p, 1000.0);
+        assert_eq!(msgs[0].0, "PetGearResetCommand");
+        assert_eq!(msgs[1].0, "PetStatusCommand");
+        assert_eq!(p.d["pet"]["hp"], 50000);
+        // the repair gear is not fitted any more: back to guard
+        assert_eq!(p.d["pet"]["gear"], 2);
     }
 
     #[test]

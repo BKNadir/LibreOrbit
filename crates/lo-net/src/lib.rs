@@ -5230,7 +5230,21 @@ impl Session {
                 match msgs {
                     Some(m) => {
                         self.send_bundle(vec![m], "shop/hangar: HangarShipEquipmentRequest")
-                            .await
+                            .await?;
+                        // `pet.refresh`: equipment changed while the P.E.T. is in space
+                        if self.pet_active.load(std::sync::atomic::Ordering::SeqCst) {
+                            let msgs = {
+                                let mut p =
+                                    self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                                lo_game::pet::refresh_msgs(
+                                    &self.game.items,
+                                    &mut p,
+                                    lo_core::pytime::now(),
+                                )
+                            };
+                            self.write(self.game.encode_msgs(msgs))?;
+                        }
+                        Ok(())
                     }
                     None => {
                         self.game.log(
