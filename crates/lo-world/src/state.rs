@@ -812,6 +812,18 @@ impl MapState {
         let speeds: HashMap<PlayerId, f64> =
             self.ships.values().map(|s| (s.player, s.speed)).collect();
         for a in self.aliens.values_mut() {
+            // `speed_skill`: once its shield falls to shield_ratio, the alien speeds up (`alien.speed_skill`).
+            if let Some(h) = a.kind.abilities.get("speed_skill")
+                && !a.ab.contains_key("speed")
+            {
+                let ratio = h.get("shield_ratio").and_then(Value::as_f64).unwrap_or(0.1);
+                if (a.shield as f64) <= (a.max_shield as f64) * ratio {
+                    let speed = h.get("speed").and_then(Value::as_f64).unwrap_or(0.0);
+                    if speed > 0.0 {
+                        a.ab.insert("speed".into(), speed);
+                    }
+                }
+            }
             if let Some(h) = a.kind.abilities.get("player_speed") {
                 let gated = h
                     .get("hp_ratio")
@@ -1354,6 +1366,16 @@ impl MapState {
                     .unwrap_or(0.0) as i64;
                 a.shield = (a.shield + shield_sec).min(a.max_shield);
             }
+            // Every alien refills its shield out of combat (`world.npc_shield_regen`), not its hull.
+            if a.shield < a.max_shield
+                && a.engaged.is_none()
+                && now - a.last_hit >= 15.0
+                && now >= a.ab.get("next_shield_regen").copied().unwrap_or(0.0)
+            {
+                a.ab.insert("next_shield_regen".into(), now + 1.0);
+                let step = ((a.max_shield as f64) * 0.0025) as i64;
+                a.shield = (a.shield + step.max(1)).min(a.max_shield);
+            }
             if let Some(r) = a.kind.abilities.get("repair_while_summons_alive")
                 && now >= a.ab.get("repair").copied().unwrap_or(0.0)
             {
@@ -1765,6 +1787,45 @@ mod tests {
             .move_ship(PlayerId(7), Pos::new(100.0, 0.0), None, 0.0)
             .unwrap();
         assert_eq!(ms, 1000);
+    }
+
+    #[test]
+    fn speed_skill_kicks_in_when_the_shield_is_low() {
+        let mut s = MapState::new(1);
+        let id = EntityId(1);
+        let kind = AlienKind {
+            hp: 100,
+            shield: 100,
+            shield_absorb: 0.5,
+            abilities: json!({"speed_skill": {"speed": 380, "shield_ratio": 0.1}}),
+            ..AlienKind::default()
+        };
+        s.add_alien(id, kind, Pos::new(0.0, 0.0));
+        s.step(0.0);
+        assert_eq!(s.aliens[&id].ab.get("speed"), None, "full shield");
+        s.aliens.get_mut(&id).unwrap().shield = 10;
+        s.step(1.0);
+        assert_eq!(s.aliens[&id].ab.get("speed"), Some(&380.0));
+    }
+
+    #[test]
+    fn an_alien_refills_its_shield_out_of_combat() {
+        let mut s = MapState::new(1);
+        let id = EntityId(1);
+        let kind = AlienKind {
+            hp: 100,
+            shield: 1000,
+            ..AlienKind::default()
+        };
+        s.add_alien(id, kind, Pos::new(0.0, 0.0));
+        s.aliens.get_mut(&id).unwrap().shield = 50;
+        s.step(10.0);
+        assert_eq!(s.aliens[&id].shield, 50, "regen_cooldown_sec not passed");
+        s.step(20.0);
+        assert_eq!(
+            s.aliens[&id].shield, 52,
+            "0.25 % of the maximum, at least 1"
+        );
     }
 
     #[test]
