@@ -263,10 +263,12 @@ pub enum MapCmd {
     PetDeactivate {
         player: PlayerId,
     },
-    /// The P.E.T.'s gear fires or not (`GUARD`/`COMBO_GUARD`).
-    PetFighting {
+    /// The P.E.T.'s selected gear and its collector range (`pet.select`): `GUARD`/`COMBO_GUARD` fire,
+    /// `AUTO_LOOT` (4) collects boxes.
+    PetGear {
         player: PlayerId,
-        fighting: bool,
+        gear: i64,
+        range: f64,
     },
     /// A P.E.T. shot at an alien (`pet.fight`): the session computed the damage and its timing.
     PetAttack {

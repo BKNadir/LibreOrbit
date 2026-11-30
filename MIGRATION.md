@@ -506,6 +506,16 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   fmt/clippy/workspace/release verts. **Reste** : collecte (aliens, points, portail), combat du boss et
   récompenses, classement virtuel de la semaine.
 
+- [x] **41. P.E.T. — collecteur automatique (`AUTO_LOOT`)** — `MapCmd::PetGear` porte le gear sélectionné et sa
+  portée (`PetGear` remplace `PetFighting` ; la session envoie le gear au lancement et à chaque sélection, avec
+  `pet.gear_value(..., "range")`). La carte (`pet.collect_step`) prend les boîtes à portée de la portée du gear
+  autour du vaisseau, choisit la plus proche du P.E.T., l'y fait voler à 1,5 × sa vitesse et la collecte à
+  l'arrivée sans vérifier la distance du joueur (`pet_take_box` : `BoxCollected`, `RemoveCollectableCommand`) ; le
+  gear de combat (2/12) reste le seul à tirer. Test `lo-world` (boîte prise par le P.E.T.) ; `pet_diff` **675
+  requêtes, 4 375 valeurs, 0 différence** ; `game_diff login/ready` **382/382, 0 différence** ; scénarios réseau
+  verts en série ; fmt/clippy/workspace/release verts. **Reste** : collecteur de minerais (`AUTO_RESOURCE`),
+  conditions de cargaison/boîtes de butin, locators, autres gears, dégâts au P.E.T., hangar.
+
 ## Vérification contre le client DarkOrbit 1.1.119 (2026-11-29)
 
 Source : vault Obsidian, notes « Données du client … » (client extrait ; `maps-config.xml` et `spacemap-config.xml` de

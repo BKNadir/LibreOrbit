@@ -1832,14 +1832,17 @@ impl Session {
             let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
             self.pet_heat_sent = lo_game::pet::heat_now(&p) as i64;
         }
-        let gear = {
-            let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
-            p.d["pet"].get("gear").and_then(Value::as_i64).unwrap_or(1)
+        let (gear, range) = {
+            let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+            let gear = p.d["pet"].get("gear").and_then(Value::as_i64).unwrap_or(1);
+            let range = lo_game::pet::gear_value(&self.game.items, &mut p, gear, "range");
+            (gear, range)
         };
         if let Some(link) = &self.map {
-            let _ = link.handle.try_send(lo_world::MapCmd::PetFighting {
+            let _ = link.handle.try_send(lo_world::MapCmd::PetGear {
                 player: link.player,
-                fighting: matches!(gear, 2 | 12),
+                gear,
+                range,
             });
         }
         self.game.log(&logline);
@@ -4778,14 +4781,18 @@ impl Session {
                         lo_game::pet::select_msg(&p)
                     };
                     self.write(self.game.encode_msgs(vec![msg]))?;
-                    let fighting = matches!(t, 2 | 12);
-                    if fighting {
+                    if matches!(t, 2 | 12) {
                         self.pet_next_shot = 0.0;
                     }
+                    let range = {
+                        let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                        lo_game::pet::gear_value(&self.game.items, &mut p, t, "range")
+                    };
                     if let Some(link) = &self.map {
-                        let _ = link.handle.try_send(lo_world::MapCmd::PetFighting {
+                        let _ = link.handle.try_send(lo_world::MapCmd::PetGear {
                             player: link.player,
-                            fighting,
+                            gear: t,
+                            range,
                         });
                     }
                 }

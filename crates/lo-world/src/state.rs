@@ -782,20 +782,45 @@ impl MapState {
                 speed,
                 follow,
                 next_follow: now,
-                fighting: false,
+                gear: 1,
+                range: 0.0,
+                task: None,
                 laser_range,
             },
         );
         Some((x, y))
     }
 
-    /// The P.E.T.'s fighting gear state (`pet.select`).
-    pub fn pet_fighting(&mut self, player: PlayerId, fighting: bool) {
+    /// The P.E.T.'s selected gear (`pet.select`), with the collector gear's range.
+    pub fn pet_gear(&mut self, player: PlayerId, gear: i64, range: f64) {
         if let Some(owner) = self.by_player.get(&player).copied()
             && let Some(pet) = self.pets.get_mut(&owner)
         {
-            pet.fighting = fighting;
+            pet.gear = gear;
+            pet.range = range;
+            if gear != 4 {
+                pet.task = None;
+            }
         }
+    }
+
+    /// The P.E.T. collected a box (`world.take_box` with `by_pet`): no player distance check.
+    fn pet_take_box(&mut self, player: PlayerId, id: EntityId) {
+        let Some(b) = self.boxes.remove(&id) else {
+            return;
+        };
+        self.box_visible.retain(|(_, h)| h != &b.hash);
+        self.events.push(GameEvent::BoxCollected {
+            by: player,
+            kind: b.kind.clone(),
+        });
+        self.send_packets(
+            player,
+            vec![OutPacket {
+                class: "RemoveCollectableCommand",
+                data: json!({"collected": true, "hash": b.hash}),
+            }],
+        );
     }
 
     /// One P.E.T. shot at an alien (`pet.fight`): range from the P.E.T.'s own position, the alien's shield
@@ -807,7 +832,7 @@ impl MapState {
         let Some(pet) = self.pets.get(&owner) else {
             return;
         };
-        if !pet.fighting {
+        if !matches!(pet.gear, 2 | 12) {
             return;
         }
         let Some(alien) = self.aliens.get(&target) else {
@@ -911,6 +936,7 @@ impl MapState {
             .map(|s| (s.id, s.mover.clone()))
             .collect();
         let mut moves: Vec<(EntityId, i64, f64, f64, i64)> = Vec::new();
+        let mut collects: Vec<(EntityId, EntityId)> = Vec::new();
         for pet in self.pets.values_mut() {
             if now < pet.next_follow {
                 continue;
@@ -919,6 +945,45 @@ impl MapState {
                 continue;
             };
             let (px, py) = pet.mover.pos(now);
+            // `AUTO_LOOT` (4): boxes within the gear's range of the ship, the nearest to the P.E.T.; it flies to
+            // it and collects on arrival (`pet.collect_step`).
+            if pet.gear == 4 {
+                let mut handled = false;
+                if let Some(task) = pet.task {
+                    if !self.boxes.contains_key(&task) {
+                        pet.task = None;
+                    } else if now >= pet.mover.t1 {
+                        collects.push((task, pet.owner));
+                        pet.task = None;
+                    } else {
+                        handled = true;
+                    }
+                }
+                if !handled && pet.task.is_none() {
+                    let (sx, sy) = h.pos(now);
+                    let mut best: Option<(f64, EntityId, Pos)> = None;
+                    for b in self.boxes.values() {
+                        if Pos::new(sx, sy).distance(b.pos) <= pet.range {
+                            let d = Pos::new(px, py).distance(b.pos);
+                            if best.is_none_or(|(bd, _, _)| d < bd) {
+                                best = Some((d, b.id, b.pos));
+                            }
+                        }
+                    }
+                    if let Some((_, id, target)) = best {
+                        pet.task = Some(id);
+                        let ms =
+                            pet.mover
+                                .go(target.x, target.y, pet.speed * 1.5, now, Some((px, py)));
+                        pet.next_follow = now + 0.5;
+                        moves.push((pet.owner, pet.id, target.x, target.y, ms));
+                        handled = true;
+                    }
+                }
+                if handled {
+                    continue;
+                }
+            }
             let (tx, ty, speed) = if h.t1 > now {
                 let (hx, hy) = h.pos(now + 1.0);
                 let (dx, dy) = (h.x1 - h.x0, h.y1 - h.y0);
@@ -941,6 +1006,12 @@ impl MapState {
             let ms = pet.mover.go(tx, ty, speed.max(1.0), now, Some((px, py)));
             pet.next_follow = now + 0.5;
             moves.push((pet.owner, pet.id, tx, ty, ms));
+        }
+        for (box_id, owner) in collects {
+            if let Some(ship) = self.ships.get(&owner) {
+                let player = ship.player;
+                self.pet_take_box(player, box_id);
+            }
         }
         for (owner, id, x, y, ms) in moves {
             if let Some(ship) = self.ships.get(&owner) {
@@ -2709,8 +2780,12 @@ pub struct PetEntity {
     /// `PET['follow_distance']`.
     pub follow: f64,
     pub next_follow: f64,
-    /// A fighting gear (`GUARD`/`COMBO_GUARD`): its shots are accepted.
-    pub fighting: bool,
+    /// The selected gear (`pet.gear`): `GUARD`/`COMBO_GUARD` fire, `AUTO_LOOT` (4) collects.
+    pub gear: i64,
+    /// The collector gear's range (`gear_range`).
+    pub range: f64,
+    /// The box being collected (`pet.task`).
+    pub task: Option<EntityId>,
     /// The P.E.T.'s laser range.
     pub laser_range: f64,
 }
@@ -2778,6 +2853,36 @@ mod tests {
     }
 
     #[test]
+    fn a_pet_collector_takes_a_box() {
+        let mut s = MapState::new(1);
+        let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
+        s.join(
+            ShipSnapshot {
+                player: PlayerId(7),
+                name: "p".into(),
+                map: 1,
+                pos: Pos::new(1000.0, 1000.0),
+                speed: 300.0,
+                hp: 100,
+                shield: 0,
+                faction: 0,
+            },
+            tx,
+        );
+        let _b = s.spawn_box(Pos::new(1400.0, 1000.0), crate::msg::RewardDelta::default());
+        let _ = s.pet_activate(PlayerId(7), 7001, 300.0, 150.0, 600.0, 1.0);
+        s.pet_gear(PlayerId(7), 4, 700.0);
+        s.step(2.0);
+        for t in 3..40 {
+            s.step(t as f64);
+        }
+        assert!(s.events.iter().any(|e| matches!(
+            e,
+            GameEvent::BoxCollected { by, .. } if *by == PlayerId(7)
+        )));
+    }
+
+    #[test]
     fn a_pet_in_guard_mode_hits_an_alien() {
         let mut s = MapState::new(1);
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
@@ -2805,7 +2910,7 @@ mod tests {
             Pos::new(1100.0, 1000.0),
         );
         let _ = s.pet_activate(PlayerId(7), 7001, 300.0, 150.0, 600.0, 1.0);
-        s.pet_fighting(PlayerId(7), true);
+        s.pet_gear(PlayerId(7), 2, 0.0);
         s.pet_attack(PlayerId(7), alien, 50, 2.0);
         assert_eq!(s.alien_hp(alien), Some(50));
         s.pet_attack(PlayerId(7), alien, 50, 2.1);

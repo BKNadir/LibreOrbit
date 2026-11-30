@@ -857,6 +857,15 @@ pub fn installed_gears(
     out
 }
 
+/// One value of an installed gear at its level (``range``, ``hp_sec`` ...).
+pub fn gear_value(items: &ItemData, p: &mut Profile, gear: i64, key: &str) -> f64 {
+    installed_gears(items, p)
+        .get(&gear)
+        .and_then(|(_, values, _)| values.get(key))
+        .and_then(num)
+        .unwrap_or(0.0)
+}
+
 /// `gear_list`: the window's gears `(type, level, usable)`; passive and guard always.
 pub fn gear_list(items: &ItemData, p: &mut Profile) -> Vec<(i64, i64, bool)> {
     let mut out = vec![(1i64, 1i64, true), (2, 1, true)];

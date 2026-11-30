@@ -188,9 +188,11 @@ pub async fn run_map(map_id: MapId, clock: Clock, mut rx: mpsc::Receiver<MapCmd>
                     }
                 }
                 Some(MapCmd::PetDeactivate { player }) => state.pet_deactivate(player),
-                Some(MapCmd::PetFighting { player, fighting }) => {
-                    state.pet_fighting(player, fighting)
-                }
+                Some(MapCmd::PetGear {
+                    player,
+                    gear,
+                    range,
+                }) => state.pet_gear(player, gear, range),
                 Some(MapCmd::PetAttack {
                     player,
                     target,
