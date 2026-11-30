@@ -295,7 +295,8 @@ complet, bots.
 
 - Données : 37 fichiers de `data/` étaient identiques en JSON mais pas octet pour octet au fork ; le code de partage
   d'un monde signe les octets (SHA-1), donc ils ont été recopiés depuis `../OpenOrbit-patch/server/data` (aucun
-  changement de contenu, vérifié JSON égal) pour que les empreintes correspondent.
+  changement de contenu, vérifié JSON égal) pour que les empreintes correspondent ; `data/**` est marqué `-text` dans
+  `.gitattributes` pour que Git conserve ces octets (CRLF) au lieu de les normaliser en LF.
 
 ## Écarts connus (préexistants à la migration)
 
