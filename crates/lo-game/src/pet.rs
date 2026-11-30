@@ -223,7 +223,7 @@ fn settings_price(settings: &Settings, prices: &[Value], n: i64) -> i64 {
 }
 
 /// `heat_level(points)`: the HEAT level, the largest threshold reached.
-fn heat_level(rows: &[Value], points: f64) -> usize {
+pub fn heat_level(rows: &[Value], points: f64) -> usize {
     rows.iter()
         .rposition(|r| points >= r["threshold"].as_f64().unwrap_or(0.0))
         .unwrap_or(0)
@@ -432,7 +432,7 @@ fn at_level_value(info: &Value, key: &str, lv: i64) -> f64 {
     }
 }
 
-fn open_slots(items: &ItemData, p: &mut Profile, slot: &str) -> i64 {
+pub fn open_slots(items: &ItemData, p: &mut Profile, slot: &str) -> i64 {
     if slot == "visual" {
         return 1;
     }
@@ -579,6 +579,19 @@ fn hp_max(items: &ItemData, p: &mut Profile, now: f64) -> i64 {
 }
 
 /// `view()`: `HangarShipsCommand.petView` (the P.E.T. panel).
+/// `heat_lv`: the HEAT level of the current heat.
+pub fn heat_lv(items: &ItemData, p: &mut Profile, now: f64) -> i64 {
+    if !owned(p) {
+        return 0;
+    }
+    let points = heat(items, p, now);
+    let rows = pet(items)["heat"]["levels"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    heat_level(&rows, points) as i64
+}
+
 pub fn view(items: &ItemData, settings: &Settings, p: &mut Profile, now: f64) -> Value {
     let zeros: [(&str, Value); 25] = [
         ("petHeatSlotPrice", json!(0)),
