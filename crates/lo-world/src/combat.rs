@@ -141,6 +141,7 @@ impl MapState {
         if !uncounted {
             self.alien_spawn_on_death(&dead.kind, dead_pos, now);
         }
+        self.alien_scatter_summons(&dead.children, &dead.kind.abilities, now);
         self.forget_alien(target, player);
         if !dead.summoned && !uncounted {
             self.schedule_respawn(target, &dead.kind, dead_pos, now);

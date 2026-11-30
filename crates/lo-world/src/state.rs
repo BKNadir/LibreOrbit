@@ -151,6 +151,9 @@ pub struct MapState {
     /// The singularity's golden vortex visual is on (`alien.singularity_visual`), and for whom.
     sing_visual: bool,
     sing_player: Option<PlayerId>,
+    /// The reversed controls on the player (`alien.reverse_controls`: `mirror_end`), and for whom.
+    pub(crate) mirror_end: f64,
+    pub(crate) mirror_player: Option<PlayerId>,
     /// The Emperor Sibelon capsules (`alien.capsules`), and the kinds one may be (`capsule_types`).
     pub(crate) capsules: HashMap<u64, Capsule>,
     pub(crate) next_capsule: u64,
@@ -193,6 +196,8 @@ impl MapState {
             mine_seq: 0,
             sing_visual: false,
             sing_player: None,
+            mirror_end: 0.0,
+            mirror_player: None,
             capsules: HashMap::new(),
             // `CAPSULE_BASE`: the ids start above it, the first capsule being 152000001.
             next_capsule: 152_000_000,
@@ -1053,6 +1058,9 @@ impl MapState {
                         data: json!({"destroyedUserId": ship_id.0, "explosionTypeId": 0}),
                     }],
                 );
+            } else {
+                // `alien.after_shot`: the hit reverses the controls and/or slows the ship.
+                self.after_shot(id, *player, now);
             }
         }
         // `rocket`: a rocket with its own cooldown and flight (`alien.rocket`); a launcher fires a whole salvo at
@@ -1974,18 +1982,19 @@ impl MapState {
             self.announce_selection(id);
         }
         // Poison and expired effects (`world.step`: `n.effect.poison_due` / `expired`).
-        let mut poisoned: Vec<(EntityId, AlienKind, Pos)> = Vec::new();
+        let mut poisoned: Vec<(EntityId, AlienKind, Pos, HashSet<EntityId>)> = Vec::new();
         for (id, a) in self.aliens.iter_mut() {
             for dmg in a.effects.poison_due(now) {
                 a.hp = (a.hp - dmg as i64).max(0);
             }
             a.effects.expired(now);
             if a.hp <= 0 {
-                poisoned.push((*id, a.kind.clone(), a.pos(now)));
+                poisoned.push((*id, a.kind.clone(), a.pos(now), a.children.clone()));
             }
         }
-        for (id, kind, pos) in poisoned {
+        for (id, kind, pos, children) in poisoned {
             self.aliens.remove(&id);
+            self.alien_scatter_summons(&children, &kind.abilities, now);
             self.forget_alien(id, PlayerId(u64::MAX));
             self.schedule_respawn(id, &kind, pos, now);
         }

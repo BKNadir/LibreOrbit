@@ -19,9 +19,11 @@ fn i(v: &Value) -> i64 {
 /// The facts of one alien a decision needs, copied out so the state can be changed afterwards.
 struct Facts {
     name: String,
+    tip: String,
     hp: i64,
     max_hp: i64,
     shield: i64,
+    max_shield: i64,
     abilities: Value,
     ab: HashMap<String, f64>,
     children: HashSet<EntityId>,
@@ -47,9 +49,11 @@ impl MapState {
         let a = self.aliens.get(&id)?;
         Some(Facts {
             name: a.kind.name.clone(),
+            tip: a.kind.tip.clone(),
             hp: a.hp,
             max_hp: a.max_hp.max(1),
             shield: a.shield,
+            max_shield: a.max_shield.max(0),
             abilities: a.kind.abilities.clone(),
             ab: a.ab.clone(),
             children: a.children.clone(),
@@ -201,6 +205,33 @@ impl MapState {
             a.kamikaze_at = Some(now + f(&t["wait_sec"]));
             a.engaged = Some(player);
         }
+        // reverse_controls: below its HP (or shield) ratio, the shot reverses the player's controls
+        // (`alien.on_hit`/`reverse_controls`).
+        if let Some(t) = x
+            .abilities
+            .get("reverse_controls")
+            .filter(|v| v.is_object())
+            && x.hp > 0
+        {
+            let cooldown = t
+                .get("cooldown_sec")
+                .and_then(Value::as_f64)
+                .unwrap_or(1e18);
+            let last = x.ab.get("reverse").copied().unwrap_or(-1e18);
+            let under = if let Some(r) = t.get("shield_ratio").and_then(Value::as_f64) {
+                (x.shield as f64) <= (x.max_shield as f64) * r
+            } else {
+                (x.hp as f64)
+                    <= (x.max_hp as f64) * t.get("hp_ratio").and_then(Value::as_f64).unwrap_or(0.0)
+            };
+            if under && now >= last + cooldown {
+                if let Some(a) = self.aliens.get_mut(&id) {
+                    a.ab.insert("reverse".into(), now);
+                }
+                let sec = t.get("sec").and_then(Value::as_f64).unwrap_or(0.0);
+                self.reverse_controls(player, &x.name, sec, now);
+            }
+        }
         // disappear: lost hull adds up; at `damage` it teleports away (`alien.on_hit`/`vanish`).
         if let Some(k) = x.abilities.get("disappear").filter(|v| v.is_object())
             && x.hp > 0
@@ -225,6 +256,99 @@ impl MapState {
                     a.pending.push((due, tip.clone()));
                 }
             }
+        }
+    }
+
+    /// `alien.reverse_controls`: the client reverses the player's movement for `sec` seconds (modifier 27,
+    /// `MIRRORED_CONTROLS`); overlapping reversals extend the time and the visual closes at the last end.
+    pub(crate) fn reverse_controls(&mut self, player: PlayerId, name: &str, sec: f64, now: f64) {
+        if now >= self.mirror_end {
+            self.send_packets(player, vec![mirror_visual(player, true)]);
+        }
+        if now + sec > self.mirror_end {
+            self.mirror_end = now + sec;
+            self.mirror_player = Some(player);
+        }
+        self.log(format!(
+            "   {name} reversed the controls ({} s)",
+            sec as i64
+        ));
+    }
+
+    /// Closes the reversed-controls visual when the last reversal ends (`alien.reverse_controls`'s `later`).
+    pub(crate) fn mirror_step(&mut self, now: f64) {
+        if self.mirror_end > 0.0 && now >= self.mirror_end {
+            self.mirror_end = 0.0;
+            if let Some(player) = self.mirror_player.take() {
+                self.send_packets(player, vec![mirror_visual(player, false)]);
+            }
+        }
+    }
+
+    /// `alien.after_shot`: a laser hit reverses the controls (`reverse_shot`) and/or slows the ship
+    /// (`slowing_shots`).
+    pub(crate) fn after_shot(&mut self, alien: EntityId, player: PlayerId, now: f64) {
+        let Some(x) = self.facts(alien, now) else {
+            return;
+        };
+        if let Some(t) = x.abilities.get("reverse_shot").filter(|v| v.is_object()) {
+            let next = x.ab.get("reverse_next").copied().unwrap_or(0.0);
+            if x.hp > 0 && now >= next {
+                if let Some(a) = self.aliens.get_mut(&alien) {
+                    a.ab.insert("reverse_next".into(), now + f(&t["cooldown_sec"]));
+                }
+                let sec = t.get("sec").and_then(Value::as_f64).unwrap_or(0.0);
+                self.reverse_controls(player, &x.name, sec, now);
+            }
+        }
+        let Some(s) = x.abilities.get("slowing_shots").filter(|v| v.is_object()) else {
+            return;
+        };
+        if s.get("range").and_then(Value::as_f64).is_some_and(|r| {
+            x.pos
+                .distance(self.player_pos(player, now).unwrap_or(x.pos))
+                > r
+        }) {
+            return;
+        }
+        if let Some(visual) = s.get("visual").and_then(Value::as_str) {
+            self.send_packets(
+                player,
+                vec![crate::msg::OutPacket {
+                    class: "LegacyModule",
+                    data: json!({"message": format!("0|n|{visual}|{}|{}", alien.0, player.0)}),
+                }],
+            );
+        }
+        let source = format!("slow_{}", x.tip);
+        let sec = s.get("sec").and_then(Value::as_f64).unwrap_or(0.0);
+        if let Some(speed) = s.get("speed").and_then(Value::as_f64) {
+            if let Some(ship) = self.ships.values_mut().find(|s| s.player == player) {
+                ship.effects.remove(Some("speed_limit"), Some(&source));
+            }
+            self.apply_effect(
+                Some(player),
+                None,
+                "speed_limit",
+                sec,
+                json!(speed),
+                Some(&source),
+                now,
+            );
+        } else {
+            let ratio = s.get("ratio").and_then(Value::as_f64).unwrap_or(0.0);
+            if let Some(ship) = self.ships.values_mut().find(|s| s.player == player) {
+                ship.effects.remove(Some("slow"), Some(&source));
+            }
+            self.apply_effect(
+                Some(player),
+                None,
+                "slow",
+                sec,
+                json!(ratio),
+                Some(&source),
+                now,
+            );
         }
     }
 
@@ -370,6 +494,34 @@ impl MapState {
             .unwrap_or(0)
     }
 
+    /// `alien.on_kill`: the dying alien's helpers wander without chasing anyone, then vanish
+    /// (`summons_scatter_on_death`, the Cubikon's Protegits).
+    pub(crate) fn alien_scatter_summons(
+        &mut self,
+        children: &HashSet<EntityId>,
+        abilities: &Value,
+        now: f64,
+    ) {
+        let Some(g) = abilities.get("summons_scatter_on_death") else {
+            return;
+        };
+        let range = g.get("lifetime_sec").and_then(Value::as_array);
+        let (lo, hi) = match range {
+            Some(r) if r.len() >= 2 => (r[0].as_f64().unwrap_or(0.0), r[1].as_f64().unwrap_or(0.0)),
+            _ => return,
+        };
+        for cid in children {
+            let life = self.rng.uniform(lo, hi.max(lo));
+            if let Some(c) = self.aliens.get_mut(cid)
+                && c.hp > 0
+            {
+                c.kind.passive = true;
+                c.engaged = None;
+                c.ab.insert("lifetime".into(), now + life);
+            }
+        }
+    }
+
     /// `alien.spawn_on_death`.
     pub(crate) fn alien_spawn_on_death(&mut self, kind: &AlienKind, pos: Pos, now: f64) {
         for c in kind.abilities["spawn_on_death"]
@@ -508,6 +660,7 @@ impl MapState {
         self.flee_step(now);
         self.capsules_step(now);
         self.capsule_tick(now);
+        self.mirror_step(now);
     }
 
     fn kamikaze_step(&mut self, now: f64) {
@@ -1014,4 +1167,13 @@ impl MapState {
 /// `random.randint` for the summon groups.
 fn rand_int(rng: &mut lo_core::Rng, a: i64, b: i64) -> i64 {
     rng.int(a, b)
+}
+
+/// `alien.visual` with `MIRRORED_CONTROLS` (27): the client reverses the player's movement.
+fn mirror_visual(player: PlayerId, on: bool) -> crate::msg::OutPacket {
+    crate::msg::OutPacket {
+        class: "VisualModifierCommand",
+        data: json!({"userId": player.0, "modifier": 27, "attribute": 0,
+                     "additionalAttribute": "", "count": 0, "activated": on}),
+    }
 }

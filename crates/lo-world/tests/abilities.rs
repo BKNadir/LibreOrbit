@@ -304,6 +304,123 @@ fn a_weak_player_deals_less_damage() {
 }
 
 #[test]
+fn reverse_controls_below_the_ratio() {
+    let kind_ = kind(
+        "boss",
+        100,
+        json!({"reverse_controls": {"hp_ratio": 0.5, "sec": 5}}),
+    );
+    let mut m = state(vec![("boss", kind_.clone())], json!({}));
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+    m.join(ship(PlayerId(1), 0.0), tx);
+    let id = m.spawn_alien(kind_, Pos::new(500.0, 0.0));
+    let _ = m.attack(PlayerId(1), id, &weapon(60), 1.0);
+    let mut on = None;
+    let mut logged = false;
+    while let Ok(msg) = rx.try_recv() {
+        match msg {
+            SessionMsg::Packets(ps) => {
+                for p in ps {
+                    if p.class == "VisualModifierCommand" {
+                        on = p.data["activated"].as_bool();
+                    }
+                }
+            }
+            SessionMsg::Log(line) => {
+                logged |= line.contains("reversed the controls (5 s)");
+            }
+            _ => {}
+        }
+    }
+    assert_eq!(on, Some(true), "the controls were not reversed");
+    assert!(logged);
+    m.step(7.0);
+    let mut off = None;
+    while let Ok(msg) = rx.try_recv() {
+        if let SessionMsg::Packets(ps) = msg {
+            for p in ps {
+                if p.class == "VisualModifierCommand" {
+                    off = p.data["activated"].as_bool();
+                }
+            }
+        }
+    }
+    assert_eq!(off, Some(false), "the visual did not close");
+}
+
+#[test]
+fn reverse_shot_and_slowing_shots_on_a_laser_hit() {
+    let mut k = kind(
+        "turret",
+        100,
+        json!({"reverse_shot": {"sec": 4, "cooldown_sec": 8},
+               "slowing_shots": {"speed": 120, "sec": 5, "range": 300, "visual": "SAB_SHOT"}}),
+    );
+    k.damage = 50;
+    let mut m = state(vec![("turret", k.clone())], json!({}));
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+    m.join(ship(PlayerId(1), 0.0), tx);
+    let id = m.spawn_alien(k, Pos::new(200.0, 0.0));
+    let _ = m.attack(PlayerId(1), id, &weapon(1), 1.0);
+    m.step(2.0);
+    let mut visual = false;
+    let mut sab = false;
+    while let Ok(msg) = rx.try_recv() {
+        if let SessionMsg::Packets(ps) = msg {
+            for p in ps {
+                if p.class == "VisualModifierCommand" && p.data["activated"] == json!(true) {
+                    visual = true;
+                }
+                if p.class == "LegacyModule"
+                    && p.data["message"]
+                        .as_str()
+                        .is_some_and(|s| s.starts_with("0|n|SAB_SHOT|"))
+                {
+                    sab = true;
+                }
+            }
+        }
+    }
+    assert!(visual, "reverse_shot did not reverse the controls");
+    assert!(sab, "slowing_shots did not send its visual");
+    assert!(
+        m.player_effects(PlayerId(1))
+            .is_some_and(|e| e.slow(2.0) > 0.0 || !e.get("speed_limit", 2.0).is_empty()),
+        "the slowing effect is missing"
+    );
+}
+
+#[test]
+fn a_dying_summoner_scatters_its_children() {
+    let abilities = json!({
+        "summon_on_hit": {"type": "protegit", "count": 2, "max_count": 4, "cooldown_sec": 10},
+        "summons_scatter_on_death": {"lifetime_sec": [10, 20]},
+    });
+    let protegit = kind("protegit", 10, json!({}));
+    let mut m = state(
+        vec![
+            ("protegit", protegit),
+            ("cubikon", kind("cubikon", 100, abilities.clone())),
+        ],
+        json!({}),
+    );
+    let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
+    m.join(ship(PlayerId(1), 0.0), tx);
+    let id = m.spawn_alien(kind("cubikon", 100, abilities), Pos::new(500.0, 0.0));
+    let _ = m.attack(PlayerId(1), id, &weapon(10), 1.0);
+    m.step(1.1);
+    assert_eq!(m.alien_count(), 3);
+    // The death scatters the two helpers: no chase, a lifetime, then gone.
+    assert!(matches!(
+        m.attack(PlayerId(1), id, &weapon(200), 2.0),
+        lo_world::AttackResult::Killed { .. }
+    ));
+    assert_eq!(m.alien_count(), 2);
+    m.step(30.0);
+    assert_eq!(m.alien_count(), 0);
+}
+
+#[test]
 fn a_launcher_fires_a_whole_salvo() {
     let launcher = kind(
         "annihilator",
