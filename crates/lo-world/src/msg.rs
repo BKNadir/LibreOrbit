@@ -294,6 +294,12 @@ pub enum MapCmd {
         range: f64,
         reply: tokio::sync::oneshot::Sender<Option<(f64, f64)>>,
     },
+    /// Kamikaze (G-KK1): every alien within `range` of the P.E.T. takes `damage`, then the P.E.T. is destroyed.
+    PetKamikaze {
+        player: PlayerId,
+        range: f64,
+        damage: i64,
+    },
     /// Heat Release's blast (`pet.release_step`): every alien within `range` of the P.E.T. takes `damage`.
     PetBlast {
         player: PlayerId,

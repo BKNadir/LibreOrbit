@@ -1010,6 +1010,32 @@ impl MapState {
         }
     }
 
+    /// Kamikaze (G-KK1): the aliens around the P.E.T. take `damage`, then the P.E.T. is destroyed
+    /// (`pet.kamikaze`).
+    pub fn pet_kamikaze(&mut self, player: PlayerId, range: f64, damage: i64, now: f64) {
+        let Some(owner) = self.by_player.get(&player).copied() else {
+            return;
+        };
+        let Some(pet) = self.pets.get(&owner) else {
+            return;
+        };
+        let (px, py) = pet.mover.pos(now);
+        let pid = pet.id;
+        let targets: Vec<EntityId> = self
+            .aliens
+            .values()
+            .filter(|a| a.hp > 0 && Pos::new(px, py).distance(a.pos(now)) <= range)
+            .map(|a| a.id)
+            .collect();
+        for target in targets {
+            self.pet_damage_alien(player, target, damage, pid, now, false);
+        }
+        self.pets.remove(&owner);
+        if let Some(ship) = self.ships.get(&owner) {
+            let _ = ship.out.send(SessionMsg::PetDestroyed { id: pid });
+        }
+    }
+
     /// One P.E.T. hit on an alien (laser or blast): shield absorption, messages (`run`: the laser line) and death.
     fn pet_damage_alien(
         &mut self,
@@ -3106,6 +3132,47 @@ mod tests {
             .move_ship(PlayerId(7), Pos::new(100.0, 0.0), None, 0.0)
             .unwrap();
         assert_eq!(ms, 1000);
+    }
+
+    #[test]
+    fn the_kamikaze_explodes_and_dies() {
+        let mut s = MapState::new(1);
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        s.join(
+            ShipSnapshot {
+                player: PlayerId(7),
+                name: "p".into(),
+                map: 1,
+                pos: Pos::new(1000.0, 1000.0),
+                speed: 300.0,
+                hp: 100,
+                shield: 0,
+                faction: 0,
+            },
+            tx,
+        );
+        let alien = EntityId(2);
+        s.add_alien(
+            alien,
+            AlienKind {
+                name: "Streuner".into(),
+                hp: 100,
+                ..AlienKind::default()
+            },
+            Pos::new(1030.0, 1000.0),
+        );
+        let _ = s.pet_activate(PlayerId(7), 7001, 300.0, 150.0, 600.0, 50, 100, 0, 0, 1.0);
+        s.pet_kamikaze(PlayerId(7), 300.0, 80, 2.0);
+        assert_eq!(s.alien_hp(alien), Some(20));
+        assert_eq!(s.pet_selection(PlayerId(7), 7001), None);
+        let mut destroyed = false;
+        while let Ok(msg) = rx.try_recv() {
+            if let SessionMsg::PetDestroyed { id } = msg {
+                assert_eq!(id, 7001);
+                destroyed = true;
+            }
+        }
+        assert!(destroyed);
     }
 
     #[test]

@@ -957,6 +957,8 @@ struct Session {
     /// Heat Release's window and cooldown (`pet.release_end`/`pet.release_ready`).
     pet_release_end: f64,
     pet_release_ready: f64,
+    /// Kamikaze's cooldown end (`pet.ready[KAMIKAZE]`).
+    pet_kamikaze_ready: f64,
     /// The P.E.T.'s target while its laser salvo plays (`pet.shooting`).
     pet_shooting: Option<i64>,
     /// The session's Infiltration round and scores (`infiltration.py`).
@@ -1099,6 +1101,7 @@ impl Session {
             pet_link_ready: 0.0,
             pet_release_end: 0.0,
             pet_release_ready: 0.0,
+            pet_kamikaze_ready: 0.0,
             pet_shooting: None,
             infiltration,
             jump: None,
@@ -1787,6 +1790,68 @@ impl Session {
                     p.d["pet"]["hp"] = json!(hp as i64);
                     p.mark_dirty();
                     out.push(lo_game::pet::hp_msg(items, &mut p, now));
+                }
+                // G-KK1: HP below the threshold and an enemy at hand -> straight at it and explodes (`pet.kamikaze`).
+                {
+                    let due = {
+                        let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                        let items = &self.game.items;
+                        let gear = p.d["pet"].get("gear").and_then(Value::as_i64).unwrap_or(0);
+                        let map_id = p.d["position"]["mapId"].as_i64().unwrap_or(1);
+                        let name = self.game.links.name(map_id);
+                        let start_map = matches!(name.as_str(), "1-1" | "2-1" | "3-1");
+                        let threshold = lo_game::pet::gear_value(items, &mut p, 10, "threshold");
+                        let ship = &p.d["ship"];
+                        let ship_hurt = ship.get("hitPoints").and_then(Value::as_i64).unwrap_or(1)
+                            <= (ship.get("hitMax").and_then(Value::as_i64).unwrap_or(1) as f64
+                                * threshold) as i64;
+                        let pet_hurt = lo_game::pet::hp_now(&p)
+                            <= lo_game::pet::hp_max_now(items, &mut p, now) as f64 * threshold;
+                        gear == 10
+                            && !start_map
+                            && now >= self.pet_kamikaze_ready
+                            && (ship_hurt || pet_hurt)
+                            && self
+                                .attack
+                                .lock()
+                                .unwrap_or_else(|e| e.into_inner())
+                                .is_some()
+                    };
+                    if due {
+                        let (range, damage, cooldown) = {
+                            let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                            let items = &self.game.items;
+                            (
+                                lo_game::pet::gear_value(items, &mut p, 10, "range"),
+                                lo_game::pet::gear_value(items, &mut p, 10, "damage"),
+                                lo_game::pet::gear_value(items, &mut p, 10, "cooldown_sec"),
+                            )
+                        };
+                        self.pet_kamikaze_ready = now + cooldown;
+                        {
+                            let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                            p.d["pet"]["gear"] = json!(2);
+                            p.mark_dirty();
+                        }
+                        if let Some(link) = &self.map {
+                            let _ = link.handle.try_send(lo_world::MapCmd::PetKamikaze {
+                                player: link.player,
+                                range,
+                                damage: damage as i64,
+                            });
+                        }
+                        let msgs = vec![
+                            lo_game::pet::select_msg(
+                                &self.game.profile.lock().unwrap_or_else(|e| e.into_inner()),
+                            ),
+                            (
+                                "PetGearActivationChangeCommand".to_string(),
+                                json!({"gearType": {"_": "PetGearTypeModule", "typeValue": 10},
+                                   "active": false}),
+                            ),
+                        ];
+                        let _ = self.write(self.game.encode_msgs(msgs));
+                    }
                 }
                 // HP Link ends after its duration: the visual closes, the gear returns to guard (`pet.end_link`).
                 if self.pet_link_end > 0.0 && now >= self.pet_link_end {

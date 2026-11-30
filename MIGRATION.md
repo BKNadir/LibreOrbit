@@ -608,6 +608,16 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   4 375 valeurs, 0 différence** ; `game_diff login/ready` **380/380, 0 différence** ; scénarios réseau verts en
   série ; fmt/clippy/workspace/release verts. **Reste** : Kamikaze, balises, Trade Pod, `stats_msgs` HEAT, hangar.
 
+- [x] **53. P.E.T. — Kamikaze (G-KK1)** — sélection du gear 10 refusée sur les cartes de départ (STM
+  `msg_pet_kamikaze-gear_not_on_start_maps`) et pendant le cooldown ; chaque seconde, si le vaisseau ou le P.E.T.
+  est sous `threshold` et que le vaisseau a une cible, le P.E.T. explose (`MapCmd::PetKamikaze`) : tous les aliens
+  à `range` prennent `damage` (absorption, morts, récompenses), l'unité est détruite (`PetDestroyed`, messages de
+  destruction et bouton de réparation), le gear revient à 2, l'activation 10 s'éteint et le cooldown
+  (`cooldown_sec`) démarre. Test `lo-world` (dégâts, destruction). `pet_diff` **675 requêtes, 4 375 valeurs,
+  0 différence** ; `game_diff login/ready` **380/380, 0 différence** ; scénarios réseau verts en série ;
+  fmt/clippy/workspace/release verts. **Reste** : vol vers la cible (charge) et effets des roquettes, balises,
+  Trade Pod, `stats_msgs` HEAT, hangar.
+
 ## Vérification contre le client DarkOrbit 1.1.119 (2026-11-29)
 
 Source : vault Obsidian, notes « Données du client … » (client extrait ; `maps-config.xml` et `spacemap-config.xml` de
