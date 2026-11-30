@@ -236,7 +236,7 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   compagnie, niveau et seuils `levels.json`, vaisseau, carte (`spacemap-config.xml`), EP/honneur/crédits/uridium,
   clan, drones, P.E.T., taille, sauvegarde active, corbeille, compagnies), `/api/saves/active`, `/rename`, `/note`,
   `/copy` (identifiant `slugify`, profil/réglages/web settings), `/delete` (corbeille datée, active suivante),
-  `/undo` et `/empty_trash`. `tools/panel_diff` couvre maintenant **29 étapes, 0 différence** (horodatages
+  `/undo` et `/empty_trash`. `tools/panel_diff` couvre maintenant **35 étapes, 0 différence** (horodatages
   normalisés). **`/api/saves/new`** aussi : profil neuf par `Profile::load` (`_migrate` compris), valeurs de départ,
   station d'accueil, meta et réglages source ; le profil écrit est identique octet pour octet à `profile_tool.py new`
   (taille comprise). Corrigé au passage : la fenêtre `xeno_resonator` manquait à `Profile::migrate` et les nouvelles
@@ -244,7 +244,9 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   insertion) ; fixture `gen_migrate.py` régénérée (16 cas). **`/api/saves/admin`** aussi : schéma du groupe `manager`,
   valeurs du profil avec défauts, écriture des seules clés admin. **`/api/calendar`** aussi : événements
   (`event_calendar`/`event_schedule`), périodes et plages actives, sessions nommées, prochaine période, catégories et
-  fonctionnalités, conflits avec l'événement qui les supprime, état du panneau et tri. **Reste** :
+  fonctionnalités, conflits avec l'événement qui les supprime, état du panneau et tri. **`/api/events`** aussi : liste,
+  cartes Season/Battle Pass (`pass_status`) et POST des choix (`all`/`type`, `changes`, conflits remis au calendrier).
+  **Reste** :
   `export`/`import` (zip et dialogues),
   l'éditeur de personnage, les sauvegardes (backups), les autres points d'accès.
 

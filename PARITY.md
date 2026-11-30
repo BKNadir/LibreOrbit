@@ -722,7 +722,7 @@ CORS `OPTIONS`, journal `http.log` / `unknown.log`.
 ## 4. Panneau — API HTTP (`server/panel/panel.py`)
 
 148 points d'accès. Le panneau Rust (`lo-panel`) sert le front local, `/api/ping` et les
-réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, `/api/calendar`, comparés par `tools/panel_diff` : 29 étapes,
+réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, `/api/calendar`, `/api/events`, comparés par `tools/panel_diff` : 35 étapes,
 0 différence) ; le reste
 répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 `frontend/openorbit/` (versionné).
@@ -751,7 +751,7 @@ répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 - [ ] `/api/bot/server_restart`
 - [ ] `/api/bot/update`
 - [ ] `/api/bots`
-- [x] `/api/calendar` — calendrier des événements (`event_calendar`/`event_schedule`) : périodes et plages actives, sessions nommées, prochaine période, catégories, fonctionnalités, conflits et événement supprimé, état du panneau et tri ; `tools/panel_diff` (29 étapes, 0 différence)
+- [x] `/api/calendar` — calendrier des événements (`event_calendar`/`event_schedule`) : périodes et plages actives, sessions nommées, prochaine période, catégories, fonctionnalités, conflits et événement supprimé, état du panneau et tri ; `tools/panel_diff` (35 étapes, 0 différence)
 - [ ] `/api/client`
 - [ ] `/api/client/auto`
 - [ ] `/api/client/close`
@@ -775,7 +775,7 @@ répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 - [ ] `/api/engine`
 - [ ] `/api/engine/install`
 - [ ] `/api/engine/stop`
-- [ ] `/api/events`
+- [x] `/api/events` — page Événements : liste (`event_list`), cartes Season/Battle Pass (`pass_status` : saison en cours, passe en cours, passe ouverte, prochaine passe), et POST des choix du panneau (`all`/`type`, `changes`, conflits remis au calendrier) ; `tools/panel_diff`
 - [ ] `/api/friend`
 - [ ] `/api/friend/host`
 - [ ] `/api/friend/join`

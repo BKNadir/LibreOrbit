@@ -12,6 +12,7 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
 mod calendar_api;
+mod events_api;
 mod saves_api;
 mod settings_api;
 
@@ -221,6 +222,7 @@ impl Panel {
                     "/api/settings/export_code" => settings_api::export_code(&layout, &b),
                     "/api/settings/import_check" => settings_api::import_check(&layout, &b),
                     "/api/settings/import_template" => settings_api::import_template(&layout, &b),
+                    "/api/events" => events_api::set_events(&layout, &b),
                     "/api/saves/new" => saves_api::create(&layout, &b),
                     "/api/saves/admin" => settings_api::save_admin(
                         &layout,
@@ -309,6 +311,21 @@ impl Panel {
                     "application/json; charset=utf-8",
                     serde_json::to_vec(&settings_api::api_settings(&layout)).unwrap_or_default(),
                 );
+            }
+            if path == "/api/events" {
+                let layout = self.layout();
+                return match events_api::page(&layout) {
+                    Ok(v) => reply(
+                        StatusCode::OK,
+                        "application/json; charset=utf-8",
+                        serde_json::to_vec(&v).unwrap_or_default(),
+                    ),
+                    Err(e) => reply(
+                        StatusCode::BAD_REQUEST,
+                        "application/json; charset=utf-8",
+                        serde_json::json!({"error": e}).to_string().into_bytes(),
+                    ),
+                };
             }
             if path == "/api/calendar" {
                 let layout = self.layout();
