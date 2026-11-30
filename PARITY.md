@@ -722,7 +722,7 @@ CORS `OPTIONS`, journal `http.log` / `unknown.log`.
 ## 4. Panneau — API HTTP (`server/panel/panel.py`)
 
 148 points d'accès. Le panneau Rust (`lo-panel`) sert le front local, `/api/ping` et les
-réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, comparés par `tools/panel_diff` : 24 étapes,
+réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, comparés par `tools/panel_diff` : 27 étapes,
 0 différence) ; le reste
 répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 `frontend/openorbit/` (versionné).
@@ -822,9 +822,9 @@ répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 - [ ] `/api/protocol/apply`
 - [ ] `/api/protocol/generate`
 - [ ] `/api/rosetta/install`
-- [x] `/api/saves` — liste et résumés (pilote, compagnie, niveau et seuils, vaisseau, carte, EP/honneur/crédits/uridium, clan, drones, P.E.T.), sauvegarde active, corbeille, compagnies ; `tools/panel_diff` (24 étapes, 0 différence)
+- [x] `/api/saves` — liste et résumés (pilote, compagnie, niveau et seuils, vaisseau, carte, EP/honneur/crédits/uridium, clan, drones, P.E.T.), sauvegarde active, corbeille, compagnies ; `tools/panel_diff` (27 étapes, 0 différence)
 - [x] `/api/saves/active` — change la sauvegarde active dans `panel.json` (id inconnu refusé) ; `tools/panel_diff`
-- [ ] `/api/saves/admin`
+- [x] `/api/saves/admin` — réglages administrateur de la sauvegarde (schéma du groupe `manager`, valeurs du profil avec défauts, écriture des seules clés admin, `in_use`) ; `tools/panel_diff`
 - [x] `/api/saves/copy` — copie d'une sauvegarde (profil, réglages, web settings, identifiant `slugify`) ; `tools/panel_diff`
 - [x] `/api/saves/delete` — déplacement vers la corbeille datée et sauvegarde active suivante ; `tools/panel_diff`
 - [x] `/api/saves/empty_trash` — suppression définitive (un fichier ou toute la corbeille) ; `tools/panel_diff`

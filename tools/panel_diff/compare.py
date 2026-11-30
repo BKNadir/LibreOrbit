@@ -103,6 +103,9 @@ STEPS = [
     ("POST", "/api/saves/empty_trash", {}),
     ("POST", "/api/saves/new", {"name": "New save", "pilot": "Newbie", "company": 1, "credits": 1234, "level": 5, "set_active": False}),
     ("GET", "/api/saves", None),
+    ("GET", "/api/saves/admin?id=main", None),
+    ("POST", "/api/saves/admin", {"id": "main", "values": {"admin_mode": True, "admin_chat": False}}),
+    ("GET", "/api/saves/admin?id=main", None),
 ]
 
 

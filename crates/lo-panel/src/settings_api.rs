@@ -22,7 +22,7 @@ fn admin_keys() -> Vec<String> {
         .collect()
 }
 
-fn is_admin(key: &str) -> bool {
+pub(crate) fn is_admin(key: &str) -> bool {
     admin_keys().iter().any(|k| k == key)
 }
 
@@ -159,6 +159,60 @@ pub fn api_settings(layout: &Layout) -> Value {
         "save_name": slot.as_deref().map(|s| save_name(layout, s)),
         "saves": saves,
     })
+}
+
+/// `/api/saves/admin`: the save's admin settings (character editor); with `values`, those keys are written first.
+pub fn save_admin(
+    layout: &Layout,
+    slot: &str,
+    new_values: Option<&Value>,
+) -> Result<Value, String> {
+    if slot.is_empty()
+        || slot.len() > 40
+        || !slot
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+        || !layout.slot_dir(slot).join("profile.json").is_file()
+    {
+        return Err("Save not found.".into());
+    }
+    let path = layout.settings_path(Some(slot));
+    if !path.is_file() && layout.slot_dir(slot).is_dir() {
+        let shared = layout.settings_file();
+        if shared.is_file() {
+            let _ = std::fs::copy(&shared, &path);
+        } else {
+            let _ = std::fs::write(&path, "{}");
+        }
+    }
+    if let Some(given) = new_values.and_then(Value::as_object) {
+        let mut vals = values(&path);
+        if let Some(map) = vals.as_object_mut() {
+            for (k, v) in given {
+                if is_admin(k) {
+                    map.insert(k.clone(), v.clone());
+                }
+            }
+        }
+        let _ = settings::write(&path, &vals);
+    }
+    let vals = values(&path);
+    let rows: Vec<Value> = schema()
+        .settings
+        .iter()
+        .filter(|s| is_admin(&s.key))
+        .map(|s| s.raw.clone())
+        .collect();
+    let defs = defaults();
+    let mut out = Map::new();
+    for st in schema().settings.iter().filter(|s| is_admin(&s.key)) {
+        let v = vals
+            .get(&st.key)
+            .cloned()
+            .unwrap_or_else(|| defs.get(&st.key).cloned().unwrap_or(Value::Null));
+        out.insert(st.key.clone(), v);
+    }
+    Ok(json!({"schema": rows, "values": Value::Object(out), "in_use": false}))
 }
 
 /// `/api/settings`: the body's values are written over the file's (`SET.write` cleans them).

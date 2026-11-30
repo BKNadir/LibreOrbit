@@ -221,6 +221,11 @@ impl Panel {
                     "/api/settings/import_check" => settings_api::import_check(&layout, &b),
                     "/api/settings/import_template" => settings_api::import_template(&layout, &b),
                     "/api/saves/new" => saves_api::create(&layout, &b),
+                    "/api/saves/admin" => settings_api::save_admin(
+                        &layout,
+                        b.get("id").and_then(|v| v.as_str()).unwrap_or(""),
+                        b.get("values"),
+                    ),
                     "/api/saves/active" => saves_api::set_active(&layout, &b),
                     "/api/saves/rename" => saves_api::rename(&layout, &b),
                     "/api/saves/note" => saves_api::set_note(&layout, &b),
@@ -311,6 +316,22 @@ impl Panel {
                     "application/json; charset=utf-8",
                     serde_json::to_vec(&saves_api::page(&layout)).unwrap_or_default(),
                 );
+            }
+            if path == "/api/saves/admin" {
+                let layout = self.layout();
+                let id = query(req.uri().query().unwrap_or(""), "id").unwrap_or_default();
+                return match settings_api::save_admin(&layout, &id, None) {
+                    Ok(v) => reply(
+                        StatusCode::OK,
+                        "application/json; charset=utf-8",
+                        serde_json::to_vec(&v).unwrap_or_default(),
+                    ),
+                    Err(e) => reply(
+                        StatusCode::BAD_REQUEST,
+                        "application/json; charset=utf-8",
+                        serde_json::json!({"error": e}).to_string().into_bytes(),
+                    ),
+                };
             }
             // the endpoint is not ported yet: the interface sees a 404 instead of an empty answer
             return reply(
