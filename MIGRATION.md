@@ -310,6 +310,13 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   `cloak_breaker` (camouflage du joueur), `anger` (2ᵉ attaquant), messages de statistiques du joueur, effets
   visuels et invulnérabilité pendant les invocations.
 
+- [x] **22. Aliens — invulnérabilité pendant les invocations** — `world.guarded` : tant qu'une invocation de
+  l'alien (Battleray) est vivante, `lo-world::combat` ramène les dégâts à zéro (`AttackHitCommand` à 0, l'alien
+  riposte et reste engagé) ; le premier coup, avant toute invocation, frappe normalement. Test `lo-world` (premier
+  coup qui frappe et invoque, coups sans effet tant que l'invocation vit, dégâts de nouveau une fois morte) ;
+  `game_diff login/ready` **380/380, 0 différence**, scénarios réseau verts en série, fmt/clippy/workspace/release
+  verts. **Reste** : `cloak_breaker`, `anger`, `multi_target` (P.E.T.), messages de statistiques du joueur.
+
 ## Vérification contre le client DarkOrbit 1.1.119 (2026-11-29)
 
 Source : vault Obsidian, notes « Données du client … » (client extrait ; `maps-config.xml` et `spacemap-config.xml` de
