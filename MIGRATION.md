@@ -175,6 +175,18 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   vers 1-2, plus aucune différence `MapAssetActionAvailable`. Reste le `QuestListCommand` du donneur de quêtes (module
   quêtes) et les événements du `ready`.
 
+- [x] **13. Changement de carte** — `change_map` suit `game.py` : `mapId`/position/`at_portal` dans le profil, les
+  `AssetRemoveCommand` de l'ancienne carte avec `JumpToServerCommand`, puis le bundle d'entrée
+  (`login_batch('entry', first=False)`) passé par `with_systems` : liste de quêtes, adresse du tchat local, courrier
+  non lu, passes, événements, Assembly et fenêtres, comme `with_quests` dans le fork. Le journal écrit
+  `-> map change: <ancienne> -> <nouvelle>, login bundle (N messages, M octets)`. Le monde de la nouvelle carte n'est
+  construit qu'au `ReadyRequest` (`start_world`), comme OpenOrbit : plus de paquets d'une carte que le client n'a pas
+  chargée, et l'ordre des journaux (`world`, ore clusters) suit le fork. Vérifié : `game_diff version,login,ready`
+  **380/380, 0 différence** ; `version,login,ready,jump,wait:4,ready,wait:1` : **733/733 messages, 0 différence**
+  hormis la position du `MoveRequest` envoyé par la sonde (course d'entrelacement, identique des deux côtés) et les 11
+  valeurs d'horloge tolérées ; journaux identiques (`map change`, `ready bundle`, `world`, ore clusters). Scénarios
+  réseau verts en série.
+
 ## Vérification contre le client DarkOrbit 1.1.119 (2026-11-29)
 
 Source : vault Obsidian, notes « Données du client … » (client extrait ; `maps-config.xml` et `spacemap-config.xml` de

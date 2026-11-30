@@ -5955,8 +5955,8 @@ impl Session {
         leaving.push(("JumpToServerCommand".to_string(), json!({})));
         let _ = self.write(game.encode_msgs(leaving));
         self.map_pending = true;
-        self.enter_map(&game, dest, (x, y), now, false);
-        // game.py: login_batch('entry', first=False), the new map's bundle without the popups.
+        // game.py: `change_map` does not build the new map's world; the client's `ReadyRequest` does
+        // (`start_world`), after the entry bundle. game.py: login_batch('entry', first=False), without the popups.
         {
             let seed = game
                 .templates
@@ -5971,7 +5971,45 @@ impl Session {
                 bundles::login_batch(&w, &mut p, &mut menu, "entry", false)
             };
             self.menu = menu;
-            let _ = self.write(game.encode_msgs(msgs));
+            // game.py: `with_quests(login_batch('entry', first=False))`: the systems' values in place of the
+            // recorded ones (quest list, chat address, unread mail, passes, events).
+            let msgs = {
+                let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                let log = |s: &str| game.log(s);
+                let rng = &mut self.rng;
+                let menu = &mut self.menu.status_cache;
+                let quest = &mut self.quest;
+                let mut grant = |p: &mut Profile, loot: &str, n: i64| {
+                    game.shop
+                        .reward(
+                            &game.items,
+                            &game.ship_modules,
+                            &game.skill_tree,
+                            &game.settings,
+                            Some(&game.cal),
+                            p,
+                            rng,
+                            menu,
+                            loot,
+                            n,
+                            1,
+                            now,
+                            &log,
+                        )
+                        .unwrap_or_default()
+                };
+                bundles::with_systems(&w, &mut p, quest, msgs, &mut grant, &log)
+            };
+            let count = msgs.len();
+            let bytes = game.encode_msgs(msgs);
+            game.log(&format!(
+                "-> map change: {} -> {}, login bundle ({} messages, {} bytes)",
+                game.links.name(old),
+                game.links.name(dest),
+                count,
+                bytes.len()
+            ));
+            let _ = self.write(bytes);
         }
         // `change_map`: `at_portal` only feeds the entry beacon; it is not part of the saved profile.
         {

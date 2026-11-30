@@ -579,7 +579,7 @@ Une case par requête que le serveur sait recevoir, groupée par module Python q
 | [ ] | `urgent_quests.py` | 282 | à porter |
 | [~] | `vortex.py` | 615 | fenêtre Strike and Exit, boutique et portail X-1 ; run et boutique VIP à faire |
 | [x] | `web.py` | 530 | lo-web (`tools/web_diff`) |
-| [~] | `world.py` | 4806 | aliens, boîtes, minerais, déplacement, `check_gates` (balise, zones de paix, `EquipReady`), `check_assets` (objets de station et donneur de quêtes), portails extras et start/resend de la carte ; combat, radiation et le reste à faire |
+| [~] | `world.py` | 4806 | aliens, boîtes, minerais, déplacement, `check_gates` (balise, zones de paix, `EquipReady`), `check_assets` (objets de station et donneur de quêtes), portails extras, changement de carte (assets retirés, bundle d'entrée) et start/resend ; combat, radiation et le reste à faire |
 | [~] | `world_boss.py` | 871 | classements et portail temporaire X-1/X-8 ; raid de la Forteresse à faire |
 | [ ] | `bot/__init__.py` | 11 | à porter |
 | [ ] | `bot/abilities.py` | 1223 | à porter |

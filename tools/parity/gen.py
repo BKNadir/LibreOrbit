@@ -387,7 +387,7 @@ PARTIAL_MODULES = {
     'quest.py': 'liste et offres à la connexion ; accepter/progresser à faire',
     'mail.py': 'boîtes à la connexion ; requêtes à faire',
     'social.py': 'connexion (tchat local, bienvenue) ; requêtes à faire',
-    'world.py': "aliens, boîtes, minerais, déplacement, `check_gates` (balise, zones de paix, `EquipReady`), `check_assets` (objets de station et donneur de quêtes), portails extras et start/resend de la carte ; combat, radiation et le reste à faire",
+    'world.py': "aliens, boîtes, minerais, déplacement, `check_gates` (balise, zones de paix, `EquipReady`), `check_assets` (objets de station et donneur de quêtes), portails extras, changement de carte (assets retirés, bundle d'entrée) et start/resend ; combat, radiation et le reste à faire",
     'arena.py': "portails de Voyagers et Trinity en X-1/X-8 (`world.extra_gates`) ; fenêtres, entrées et runs à faire",
     'echoes.py': "portail d'entrée en X-1 et portails du hall ; roster, run et niveaux à faire",
     'event_gate.py': "portails d'entrée des portes d'événement (`entry_portals`, règles de disponibilité) et de Fiesta, Mimesis, World Boss ; fenêtres et vagues à faire",
