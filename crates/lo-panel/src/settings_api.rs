@@ -49,6 +49,11 @@ fn save_settings_path(layout: &Layout, slot: &str) -> PathBuf {
     layout.settings_path(Some(slot))
 }
 
+/// The active save's game settings (`game_settings`).
+pub(crate) fn game_values(layout: &Layout) -> Value {
+    values(&settings_path(layout))
+}
+
 /// The file's values (`SET.read`), as the panel shows them.
 fn values(path: &Path) -> Value {
     settings::read(path).to_json()

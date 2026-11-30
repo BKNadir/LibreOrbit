@@ -11,6 +11,7 @@ use hyper::{Method, Request, Response, StatusCode};
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
+mod calendar_api;
 mod saves_api;
 mod settings_api;
 
@@ -308,6 +309,21 @@ impl Panel {
                     "application/json; charset=utf-8",
                     serde_json::to_vec(&settings_api::api_settings(&layout)).unwrap_or_default(),
                 );
+            }
+            if path == "/api/calendar" {
+                let layout = self.layout();
+                return match calendar_api::calendar(&layout, req.uri().query().unwrap_or("")) {
+                    Ok(v) => reply(
+                        StatusCode::OK,
+                        "application/json; charset=utf-8",
+                        serde_json::to_vec(&v).unwrap_or_default(),
+                    ),
+                    Err(e) => reply(
+                        StatusCode::BAD_REQUEST,
+                        "application/json; charset=utf-8",
+                        serde_json::json!({"error": e}).to_string().into_bytes(),
+                    ),
+                };
             }
             if path == "/api/saves" {
                 let layout = self.layout();

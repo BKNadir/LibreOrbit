@@ -103,8 +103,10 @@ STEPS = [
     ("POST", "/api/saves/empty_trash", {}),
     ("POST", "/api/saves/new", {"name": "New save", "pilot": "Newbie", "company": 1, "credits": 1234, "level": 5, "set_active": False}),
     ("GET", "/api/saves", None),
+    ("GET", "/api/calendar?start=%d&bit=%d" % (int(time.time()), int(time.time()) + 7 * 86400), None),
     ("GET", "/api/saves/admin?id=main", None),
     ("POST", "/api/saves/admin", {"id": "main", "values": {"admin_mode": True, "admin_chat": False}}),
+    ("GET", "/api/calendar?start=%d&bit=%d" % (int(time.time()), int(time.time()) + 7 * 86400), None),
     ("GET", "/api/saves/admin?id=main", None),
 ]
 
@@ -135,6 +137,18 @@ def normalize(path, r):
                     e[k] = "<time>"
             if isinstance(e.get("file"), str):
                 e["file"] = re.sub(r"_\d{8}_\d{6}$", "_<time>", e["file"])
+    def scrub(x, key=None):
+        if isinstance(x, dict):
+            return {k: scrub(v, k) for k, v in x.items()}
+        if isinstance(x, list):
+            return [scrub(v) for v in x]
+        if isinstance(x, (int, float)) and not isinstance(x, bool) and abs(x) >= 1e9:
+            return "<ts>"
+        if key in ("now", "start", "bit", "time_left_sec", "pass_left_sec", "next_day") and isinstance(x, (int, float)):
+            return "<time>"
+        return x
+
+    r = scrub(r)
     if not isinstance(r, dict):
         return r
     if path.endswith("export_code") and "code" in r:
@@ -177,6 +191,9 @@ def main():
                         ctx["file"] = r.get("file")
                     out.append((method + " " + path, normalize(path, r)))
                 results[kind] = out
+                if '--dump' in sys.argv[4:]:
+                    with open(os.path.join(tmp, kind + '_results.json'), 'w', encoding='utf8') as fh:
+                        json.dump(out, fh)
             finally:
                 proc.terminate()
                 try:
