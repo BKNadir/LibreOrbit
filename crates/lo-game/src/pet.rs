@@ -857,6 +857,16 @@ pub fn installed_gears(
     out
 }
 
+/// `ORE_DELAY`: the time the collector's beam takes (`items.json` `ores.harvest_sec`).
+pub fn ore_delay(items: &ItemData) -> f64 {
+    items
+        .e
+        .get("ores")
+        .and_then(|o| o.get("harvest_sec"))
+        .and_then(Value::as_f64)
+        .unwrap_or(0.5)
+}
+
 /// One value of an installed gear at its level (``range``, ``hp_sec`` ...).
 pub fn gear_value(items: &ItemData, p: &mut Profile, gear: i64, key: &str) -> f64 {
     installed_gears(items, p)

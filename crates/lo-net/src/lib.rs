@@ -1843,6 +1843,7 @@ impl Session {
                 player: link.player,
                 gear,
                 range,
+                ore_delay: lo_game::pet::ore_delay(&self.game.items),
             });
         }
         self.game.log(&logline);
@@ -4793,6 +4794,7 @@ impl Session {
                             player: link.player,
                             gear: t,
                             range,
+                            ore_delay: lo_game::pet::ore_delay(&self.game.items),
                         });
                     }
                 }

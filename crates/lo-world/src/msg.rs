@@ -269,6 +269,8 @@ pub enum MapCmd {
         player: PlayerId,
         gear: i64,
         range: f64,
+        /// The ore collector's beam time (`items.json` `ores.harvest_sec`).
+        ore_delay: f64,
     },
     /// A P.E.T. shot at an alien (`pet.fight`): the session computed the damage and its timing.
     PetAttack {

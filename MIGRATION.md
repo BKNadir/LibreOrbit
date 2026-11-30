@@ -516,6 +516,14 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   verts en série ; fmt/clippy/workspace/release verts. **Reste** : collecteur de minerais (`AUTO_RESOURCE`),
   conditions de cargaison/boîtes de butin, locators, autres gears, dégâts au P.E.T., hangar.
 
+- [x] **42. P.E.T. — collecteur de minerais (`AUTO_RESOURCE`)** — même sélection que les boîtes (portée du gear
+  autour du vaisseau, la plus proche du P.E.T.), le P.E.T. vole au minerai à 1,5 × sa vitesse, attend le faisceau
+  (`ores.harvest_sec`, 0,5 s, `ore_delay` porté par `PetGear`) puis récolte sans vérifier la distance du joueur
+  (`pet_take_ore` : `OreMined`, `RemoveCollectableCommand`). Test `lo-world` (minerai récolté). `pet_diff` **675
+  requêtes, 4 375 valeurs, 0 différence** ; `game_diff login/ready` **382/382, 0 différence** ; scénarios réseau
+  verts en série ; fmt/clippy/workspace/release verts. **Reste** : faisceau visuel du collecteur, minerais
+  occupés/conditions de cargaison, locators, Kamikaze/liens/balises, dégâts au P.E.T., hangar.
+
 ## Vérification contre le client DarkOrbit 1.1.119 (2026-11-29)
 
 Source : vault Obsidian, notes « Données du client … » (client extrait ; `maps-config.xml` et `spacemap-config.xml` de

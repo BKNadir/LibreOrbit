@@ -785,6 +785,10 @@ impl MapState {
                 gear: 1,
                 range: 0.0,
                 task: None,
+                ore_move: None,
+                ore_task: None,
+                ore_until: 0.0,
+                ore_delay: 0.0,
                 laser_range,
             },
         );
@@ -792,16 +796,40 @@ impl MapState {
     }
 
     /// The P.E.T.'s selected gear (`pet.select`), with the collector gear's range.
-    pub fn pet_gear(&mut self, player: PlayerId, gear: i64, range: f64) {
+    pub fn pet_gear(&mut self, player: PlayerId, gear: i64, range: f64, ore_delay: f64) {
         if let Some(owner) = self.by_player.get(&player).copied()
             && let Some(pet) = self.pets.get_mut(&owner)
         {
             pet.gear = gear;
             pet.range = range;
+            pet.ore_delay = ore_delay;
             if gear != 4 {
                 pet.task = None;
             }
+            if gear != 5 {
+                pet.ore_move = None;
+                pet.ore_task = None;
+            }
         }
+    }
+
+    /// The P.E.T. mined an ore (`world.finish_harvest` with `by_pet`): no player distance check.
+    fn pet_take_ore(&mut self, player: PlayerId, id: EntityId) {
+        let Some(o) = self.ores.remove(&id) else {
+            return;
+        };
+        self.events.push(GameEvent::OreMined {
+            by: player,
+            ore: o.kind.clone(),
+            amount: o.amount,
+        });
+        self.send_packets(
+            player,
+            vec![OutPacket {
+                class: "RemoveCollectableCommand",
+                data: json!({"collected": true, "hash": o.hash}),
+            }],
+        );
     }
 
     /// The P.E.T. collected a box (`world.take_box` with `by_pet`): no player distance check.
@@ -937,6 +965,7 @@ impl MapState {
             .collect();
         let mut moves: Vec<(EntityId, i64, f64, f64, i64)> = Vec::new();
         let mut collects: Vec<(EntityId, EntityId)> = Vec::new();
+        let mut ore_collects: Vec<(EntityId, EntityId)> = Vec::new();
         for pet in self.pets.values_mut() {
             if now < pet.next_follow {
                 continue;
@@ -984,6 +1013,58 @@ impl MapState {
                     continue;
                 }
             }
+            // `AUTO_RESOURCE` (5): ores within the gear's range of the ship, nearest to the P.E.T.; it flies there
+            // and harvests with its beam (`pet.collect_step`).
+            if pet.gear == 5 {
+                let mut handled = false;
+                if let Some(id) = pet.ore_move {
+                    if !self.ores.contains_key(&id) {
+                        pet.ore_move = None;
+                    } else if now >= pet.mover.t1 {
+                        pet.ore_move = None;
+                        pet.ore_task = Some(id);
+                        pet.ore_until = now + pet.ore_delay;
+                        handled = true;
+                    } else {
+                        handled = true;
+                    }
+                }
+                if !handled && let Some(id) = pet.ore_task {
+                    if !self.ores.contains_key(&id) {
+                        pet.ore_task = None;
+                    } else if now >= pet.ore_until {
+                        ore_collects.push((id, pet.owner));
+                        pet.ore_task = None;
+                        handled = true;
+                    } else {
+                        handled = true;
+                    }
+                }
+                if !handled && pet.ore_move.is_none() && pet.ore_task.is_none() {
+                    let (sx, sy) = h.pos(now);
+                    let mut best: Option<(f64, EntityId, Pos)> = None;
+                    for o in self.ores.values() {
+                        if Pos::new(sx, sy).distance(o.pos) <= pet.range {
+                            let d = Pos::new(px, py).distance(o.pos);
+                            if best.is_none_or(|(bd, _, _)| d < bd) {
+                                best = Some((d, o.id, o.pos));
+                            }
+                        }
+                    }
+                    if let Some((_, id, target)) = best {
+                        pet.ore_move = Some(id);
+                        let ms =
+                            pet.mover
+                                .go(target.x, target.y, pet.speed * 1.5, now, Some((px, py)));
+                        pet.next_follow = now + 0.5;
+                        moves.push((pet.owner, pet.id, target.x, target.y, ms));
+                        handled = true;
+                    }
+                }
+                if handled {
+                    continue;
+                }
+            }
             let (tx, ty, speed) = if h.t1 > now {
                 let (hx, hy) = h.pos(now + 1.0);
                 let (dx, dy) = (h.x1 - h.x0, h.y1 - h.y0);
@@ -1006,6 +1087,12 @@ impl MapState {
             let ms = pet.mover.go(tx, ty, speed.max(1.0), now, Some((px, py)));
             pet.next_follow = now + 0.5;
             moves.push((pet.owner, pet.id, tx, ty, ms));
+        }
+        for (ore_id, owner) in ore_collects {
+            if let Some(ship) = self.ships.get(&owner) {
+                let player = ship.player;
+                self.pet_take_ore(player, ore_id);
+            }
         }
         for (box_id, owner) in collects {
             if let Some(ship) = self.ships.get(&owner) {
@@ -2786,6 +2873,12 @@ pub struct PetEntity {
     pub range: f64,
     /// The box being collected (`pet.task`).
     pub task: Option<EntityId>,
+    /// The ore being flown to, the one being harvested and the end of its beam (`pet.task` for `AUTO_RESOURCE`).
+    pub ore_move: Option<EntityId>,
+    pub ore_task: Option<EntityId>,
+    pub ore_until: f64,
+    /// The ore collector's beam time.
+    pub ore_delay: f64,
     /// The P.E.T.'s laser range.
     pub laser_range: f64,
 }
@@ -2871,7 +2964,7 @@ mod tests {
         );
         let _b = s.spawn_box(Pos::new(1400.0, 1000.0), crate::msg::RewardDelta::default());
         let _ = s.pet_activate(PlayerId(7), 7001, 300.0, 150.0, 600.0, 1.0);
-        s.pet_gear(PlayerId(7), 4, 700.0);
+        s.pet_gear(PlayerId(7), 4, 700.0, 0.5);
         s.step(2.0);
         for t in 3..40 {
             s.step(t as f64);
@@ -2879,6 +2972,36 @@ mod tests {
         assert!(s.events.iter().any(|e| matches!(
             e,
             GameEvent::BoxCollected { by, .. } if *by == PlayerId(7)
+        )));
+    }
+
+    #[test]
+    fn a_pet_resource_collector_mines_an_ore() {
+        let mut s = MapState::new(1);
+        let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
+        s.join(
+            ShipSnapshot {
+                player: PlayerId(7),
+                name: "p".into(),
+                map: 1,
+                pos: Pos::new(1000.0, 1000.0),
+                speed: 300.0,
+                hp: 100,
+                shield: 0,
+                faction: 0,
+            },
+            tx,
+        );
+        let _o = s.spawn_ore(Pos::new(1400.0, 1000.0), lo_core::OreKind::Palladium, 50);
+        let _ = s.pet_activate(PlayerId(7), 7001, 300.0, 150.0, 600.0, 1.0);
+        s.pet_gear(PlayerId(7), 5, 700.0, 0.5);
+        s.step(2.0);
+        for t in 3..40 {
+            s.step(t as f64);
+        }
+        assert!(s.events.iter().any(|e| matches!(
+            e,
+            GameEvent::OreMined { by, amount, .. } if *by == PlayerId(7) && *amount == 50
         )));
     }
 
@@ -2910,7 +3033,7 @@ mod tests {
             Pos::new(1100.0, 1000.0),
         );
         let _ = s.pet_activate(PlayerId(7), 7001, 300.0, 150.0, 600.0, 1.0);
-        s.pet_gear(PlayerId(7), 2, 0.0);
+        s.pet_gear(PlayerId(7), 2, 0.0, 0.5);
         s.pet_attack(PlayerId(7), alien, 50, 2.0);
         assert_eq!(s.alien_hp(alien), Some(50));
         s.pet_attack(PlayerId(7), alien, 50, 2.1);

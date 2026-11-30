@@ -192,7 +192,8 @@ pub async fn run_map(map_id: MapId, clock: Clock, mut rx: mpsc::Receiver<MapCmd>
                     player,
                     gear,
                     range,
-                }) => state.pet_gear(player, gear, range),
+                    ore_delay,
+                }) => state.pet_gear(player, gear, range, ore_delay),
                 Some(MapCmd::PetAttack {
                     player,
                     target,
