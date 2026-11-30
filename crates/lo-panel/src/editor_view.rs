@@ -106,8 +106,501 @@ fn maximum(items: &ItemData, loot: &str) -> usize {
     lo_game::upgrades::max_level(items, loot)
 }
 
+fn count_by(
+    v: &Value,
+    f: impl Fn(&Value) -> Option<String>,
+) -> std::collections::BTreeMap<String, i64> {
+    let mut out = std::collections::BTreeMap::new();
+    for x in v.as_object().into_iter().flatten().map(|(_, v)| v) {
+        if let Some(l) = f(x) {
+            *out.entry(l).or_insert(0) += 1;
+        }
+    }
+    out
+}
+
+fn say(v: &Value) -> std::collections::BTreeMap<String, i64> {
+    let mut out = std::collections::BTreeMap::new();
+    for x in v.as_object().into_iter().flatten().map(|(_, v)| v) {
+        if let Some(l) = x.as_str() {
+            *out.entry(l.to_string()).or_insert(0) += 1;
+        }
+    }
+    out
+}
+
+fn layout_set(d: &Value) -> std::collections::HashSet<(String, String, String, String, i64)> {
+    let mut out = std::collections::HashSet::new();
+    for (sid, s) in d["ships"].as_object().into_iter().flatten() {
+        for key in ["configs", "drone_config", "pet_config"] {
+            for (cid, cfg) in s.get(key).and_then(Value::as_object).into_iter().flatten() {
+                for (slot, ids) in cfg.as_object().into_iter().flatten() {
+                    for i in ids
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .filter_map(Value::as_i64)
+                    {
+                        out.insert((sid.clone(), cid.clone(), key.to_string(), slot.clone(), i));
+                    }
+                }
+            }
+        }
+        for (cid, cfg) in s
+            .get("drone_design")
+            .and_then(Value::as_object)
+            .into_iter()
+            .flatten()
+        {
+            for (did, per) in cfg.as_object().into_iter().flatten() {
+                for i in per
+                    .as_object()
+                    .into_iter()
+                    .flatten()
+                    .map(|(_, v)| v)
+                    .filter_map(Value::as_i64)
+                {
+                    out.insert((sid.clone(), cid.clone(), "design".into(), did.clone(), i));
+                }
+            }
+        }
+    }
+    out
+}
+
+/// `diff`: what changed from the original save to the draft.
+pub fn editor_diff(data: &GameData, links: &MapLinks, a: &Value, b: &Value) -> Value {
+    let pa = &a["pilot"];
+    let pb = &b["pilot"];
+    let mut fields = Vec::new();
+    for (k, f) in [
+        ("name", "userName"),
+        ("company", "factionId"),
+        ("level", "level"),
+        ("ep", "ep"),
+        ("credits", "credits"),
+        ("uridium", "uridium"),
+        ("honor", "honourPoints"),
+        ("premium", "premium"),
+    ] {
+        if pa.get(f) != pb.get(f) {
+            fields.push(json!([
+                k,
+                pa.get(f).cloned().unwrap_or(Value::Null),
+                pb.get(f).cloned().unwrap_or(Value::Null)
+            ]));
+        }
+    }
+    if a.get("active_ship") != b.get("active_ship") {
+        let la = a
+            .get("active_ship")
+            .and_then(Value::as_str)
+            .and_then(|s| a["ships"].get(s))
+            .and_then(|s| s.get("lootId"))
+            .cloned()
+            .unwrap_or(Value::Null);
+        let lb = b
+            .get("active_ship")
+            .and_then(Value::as_str)
+            .and_then(|s| b["ships"].get(s))
+            .and_then(|s| s.get("lootId"))
+            .cloned()
+            .unwrap_or(Value::Null);
+        fields.push(json!(["active_ship", la, lb]));
+    }
+    if a["position"].get("mapId") != b["position"].get("mapId") {
+        fields.push(json!([
+            "map",
+            links.name(int(a["position"].get("mapId"))),
+            links.name(int(b["position"].get("mapId")))
+        ]));
+    }
+    if int(a["ship"].get("hitPoints")) != int(b["ship"].get("hitPoints")) {
+        fields.push(json!([
+            "hp",
+            int(a["ship"].get("hitPoints")),
+            int(b["ship"].get("hitPoints"))
+        ]));
+    }
+    let items_a = say(a.get("items").unwrap_or(&Value::Null));
+    let items_b = say(b.get("items").unwrap_or(&Value::Null));
+    let ga = count_by(&a["ships"], |s| {
+        s.get("lootId").and_then(Value::as_str).map(str::to_string)
+    });
+    let gb = count_by(&b["ships"], |s| {
+        s.get("lootId").and_then(Value::as_str).map(str::to_string)
+    });
+    let da = count_by(a.get("drones").unwrap_or(&Value::Null), |x| {
+        x.get("lootId").and_then(Value::as_str).map(str::to_string)
+    });
+    let db = count_by(b.get("drones").unwrap_or(&Value::Null), |x| {
+        x.get("lootId").and_then(Value::as_str).map(str::to_string)
+    });
+    let mut added = Map::new();
+    let mut leaving = Map::new();
+    for (x, y) in [(&items_a, &items_b), (&ga, &gb), (&da, &db)] {
+        let mut keys: std::collections::BTreeSet<&String> = x.keys().collect();
+        keys.extend(y.keys());
+        for l in keys {
+            let n = y.get(l).copied().unwrap_or(0) - x.get(l).copied().unwrap_or(0);
+            if n > 0 {
+                let cur = added.get(l).and_then(Value::as_i64).unwrap_or(0);
+                added.insert(l.clone(), json!(cur + n));
+            } else if n < 0 {
+                let cur = leaving.get(l).and_then(Value::as_i64).unwrap_or(0);
+                leaving.insert(l.clone(), json!(cur - n));
+            }
+        }
+    }
+    let mut counts = Vec::new();
+    for key in ["ammunition", "other_items"] {
+        let ca = a
+            .get(key)
+            .and_then(Value::as_object)
+            .cloned()
+            .unwrap_or_default();
+        let cb = b
+            .get(key)
+            .and_then(Value::as_object)
+            .cloned()
+            .unwrap_or_default();
+        let mut keys: std::collections::BTreeSet<String> = ca.keys().cloned().collect();
+        keys.extend(cb.keys().cloned());
+        for l in keys {
+            let x = ca.get(&l).cloned().unwrap_or(json!(0));
+            let y = cb.get(&l).cloned().unwrap_or(json!(0));
+            if (x.is_number() && y.is_number()) && int(Some(&x)) != int(Some(&y)) {
+                counts.push(json!([l, int(Some(&x)), int(Some(&y))]));
+            }
+        }
+    }
+    let ores: Map<String, Value> = data
+        .load("items.json")
+        .ok()
+        .and_then(|v| {
+            v.get("ores")
+                .and_then(|o| o.get("kinds"))
+                .and_then(Value::as_object)
+                .cloned()
+        })
+        .unwrap_or_default();
+    let map_ores = |d: &Value| -> std::collections::BTreeMap<i64, i64> {
+        let mut m = std::collections::BTreeMap::new();
+        for o in d
+            .get("ores")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+        {
+            m.insert(
+                int(o.get("oreType").and_then(|t| t.get("typeValue"))),
+                int(o.get("count")),
+            );
+        }
+        m
+    };
+    let ma = map_ores(a);
+    let mb = map_ores(b);
+    let mut keys: std::collections::BTreeSet<i64> = ma.keys().copied().collect();
+    keys.extend(mb.keys().copied());
+    for t in keys {
+        if ma.get(&t) != mb.get(&t) {
+            let loot = ores
+                .get(&t.to_string())
+                .cloned()
+                .unwrap_or_else(|| json!(t.to_string()));
+            counts.push(json!([
+                loot,
+                ma.get(&t).copied().unwrap_or(0),
+                mb.get(&t).copied().unwrap_or(0)
+            ]));
+        }
+    }
+    let ba = a
+        .get("boosters")
+        .and_then(Value::as_object)
+        .cloned()
+        .unwrap_or_default();
+    let bb = b
+        .get("boosters")
+        .and_then(Value::as_object)
+        .cloned()
+        .unwrap_or_default();
+    let mut bkeys: std::collections::BTreeSet<String> = ba.keys().cloned().collect();
+    bkeys.extend(bb.keys().cloned());
+    let boost: Vec<Value> = bkeys
+        .into_iter()
+        .filter(|l| ba.get(l) != bb.get(l))
+        .map(|l| json!(l))
+        .collect();
+    let mut level = Vec::new();
+    {
+        let da: std::collections::HashMap<i64, &Value> = a
+            .get("drones")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .map(|x| (int(x.get("uid")), x))
+            .collect();
+        for x in b
+            .get("drones")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+        {
+            if let Some(y) = da.get(&int(x.get("uid"))) {
+                if (int(y.get("level")), int(y.get("upgrade")))
+                    != (int(x.get("level")), int(x.get("upgrade")))
+                {
+                    level.push(x.get("lootId").cloned().unwrap_or(Value::Null));
+                }
+            }
+        }
+    }
+    let ua = a
+        .get("upgrade_level")
+        .and_then(Value::as_object)
+        .cloned()
+        .unwrap_or_default();
+    let ub = b
+        .get("upgrade_level")
+        .and_then(Value::as_object)
+        .cloned()
+        .unwrap_or_default();
+    let mut ukeys: std::collections::BTreeSet<String> = ua.keys().cloned().collect();
+    ukeys.extend(ub.keys().cloned());
+    for i in ukeys {
+        if ua.get(&i) != ub.get(&i)
+            && let Some(l) = b["items"].get(&i)
+        {
+            level.push(l.clone());
+        }
+    }
+    for key in ["unstable", "particle", "qfc"] {
+        let ra = a
+            .get(key)
+            .and_then(Value::as_object)
+            .cloned()
+            .unwrap_or_default();
+        for (i, v) in b.get(key).and_then(Value::as_object).into_iter().flatten() {
+            if ra.get(i).is_some()
+                && ra.get(i) != Some(v)
+                && let Some(l) = b["items"].get(i)
+            {
+                level.push(l.clone());
+            }
+        }
+    }
+    let ea = a
+        .get("extra_uses")
+        .and_then(Value::as_object)
+        .cloned()
+        .unwrap_or_default();
+    for (l, v) in b
+        .get("extra_uses")
+        .and_then(Value::as_object)
+        .into_iter()
+        .flatten()
+    {
+        if ea.get(l) != Some(v) {
+            counts.push(json!([l, int(ea.get(l)), int(Some(v))]));
+        }
+    }
+    let pet_of = |d: &Value| -> Vec<Value> {
+        ["name", "level", "ep", "fuel", "destroyed", "slot"]
+            .iter()
+            .map(|k| {
+                d.get("pet")
+                    .and_then(|p| p.get(k))
+                    .cloned()
+                    .unwrap_or(Value::Null)
+            })
+            .collect()
+    };
+    if pet_of(a) != pet_of(b) {
+        level.push(json!("pet"));
+    }
+    let stat = |d: &Value| -> Vec<Value> {
+        vec![
+            d.get("counters").cloned().unwrap_or(Value::Null),
+            d.get("gates")
+                .and_then(|g| g.get("gates"))
+                .cloned()
+                .unwrap_or(Value::Null),
+            d.get("gate_times").cloned().unwrap_or(Value::Null),
+            d.get("pve")
+                .and_then(|p| p.get("ebl"))
+                .cloned()
+                .unwrap_or(Value::Null),
+            d.get("labyrinth").cloned().unwrap_or(Value::Null),
+            d.get("mimesis")
+                .and_then(|m| m.get("trips"))
+                .cloned()
+                .unwrap_or(Value::Null),
+            d.get("play_sec").cloned().unwrap_or(Value::Null),
+            d.get("created").cloned().unwrap_or(Value::Null),
+        ]
+    };
+    let sa = stat(a);
+    let sb = stat(b);
+    if sa != sb {
+        let n = sa.iter().zip(sb.iter()).filter(|(x, y)| x != y).count();
+        fields.push(json!(["stats", Value::Null, n]));
+    }
+    let la = layout_set(a);
+    let lb = layout_set(b);
+    let hardware = la
+        .symmetric_difference(&lb)
+        .map(|t| t.4)
+        .collect::<std::collections::BTreeSet<_>>()
+        .len();
+    let number = fields.len()
+        + added.len()
+        + leaving.len()
+        + counts.len()
+        + boost.len()
+        + level.len()
+        + usize::from(hardware > 0);
+    json!({"fields": fields, "added": added, "leaving": leaving, "counts": counts, "boosters": boost,
+           "levels": level, "hardware": hardware, "number": number})
+}
+
+fn ensure_gates(p: &mut Profile) {
+    if !p.d.get("gates").is_some_and(Value::is_object) {
+        p.d["gates"] = json!({"energy": 0, "multiplier": 0, "spin": 1, "log_disk": 0, "voucher": 0, "gates": {}});
+    }
+}
+
+fn level_of(levels: &[Value], ep: i64) -> i64 {
+    let mut lv = levels.first().map_or(1, |r| int(r.get(0)));
+    for r in levels {
+        if ep >= int(r.get(1)) {
+            lv = int(r.get(0));
+        }
+    }
+    lv
+}
+
+/// `op_pilot`: name, credits, uridium, honour, level/EP and premium (the company change comes with `home_base`).
+fn op_pilot(p: &mut Profile, levels: &[Value], o: &Value) -> Result<(), String> {
+    let pl = p.d["pilot"]
+        .as_object_mut()
+        .ok_or("The profile is corrupt.")?;
+    if let Some(name) = o.get("name").and_then(Value::as_str) {
+        let re = regex::Regex::new(r"^[\w\-\.\[\]\(\) ]{3,20}$").expect("regex");
+        if !re.is_match(name) {
+            return Err("The pilot name must be 3-20 characters.".into());
+        }
+        pl.insert("userName".into(), json!(name));
+    }
+    for (key, field, lo, hi) in [
+        ("credits", "credits", 0, 1_000_000_000_000i64),
+        ("uridium", "uridium", 0, 1_000_000_000_000),
+        (
+            "honor",
+            "honourPoints",
+            -1_000_000_000_000,
+            1_000_000_000_000,
+        ),
+    ] {
+        if let Some(v) = o.get(key) {
+            pl.insert(field.into(), json!(int(Some(v)).clamp(lo, hi)));
+        }
+    }
+    if let Some(lv) = o.get("level") {
+        let first = levels.first().map_or(1, |r| int(r.get(0)));
+        let last = levels.last().map_or(1, |r| int(r.get(0)));
+        let lv = int(Some(lv)).clamp(first, last);
+        pl.insert("level".into(), json!(lv));
+        let need = levels
+            .iter()
+            .find(|r| int(r.get(0)) == lv)
+            .map_or(0, |r| int(r.get(1)));
+        pl.insert("ep".into(), json!(need));
+    }
+    if let Some(ep) = o.get("ep") {
+        let ep = int(Some(ep)).clamp(0, 1 << 62);
+        pl.insert("ep".into(), json!(ep));
+        pl.insert("level".into(), json!(level_of(levels, ep)));
+    }
+    if let Some(v) = o.get("premium") {
+        pl.insert("premium".into(), json!(lo_core::settings::truthy(v)));
+    }
+    if let Some(c) = o.get("company") {
+        let f = int(Some(c));
+        if ![1, 2, 3].contains(&f) {
+            return Err("Choose a company (MMO, EIC or VRU).".into());
+        }
+        return Err("The company change is not ported yet.".into());
+    }
+    p.mark_dirty();
+    Ok(())
+}
+
+/// `/api/editor/apply`: the operations applied to the draft (`save_editor.apply`).
+pub fn apply(layout: &Layout, slot: &str, ops: &Value) -> Result<Value, String> {
+    if !saves_api::slots(layout).iter().any(|s| s == slot) {
+        return Err("Save not found.".into());
+    }
+    let ops = ops.as_array().cloned().unwrap_or_default();
+    if ops.is_empty() {
+        return Err("No changes.".into());
+    }
+    if draft_path(layout, slot).is_file() && !draft_valid(layout, slot) {
+        discard(layout, slot);
+        let mut v = view(layout, slot)?;
+        if let Some(m) = v.as_object_mut() {
+            m.insert("discarded".into(), json!(true));
+        }
+        return Ok(v);
+    }
+    let original: Value = std::fs::read_to_string(layout.slot_dir(slot).join("profile.json"))
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or(Value::Null);
+    ensure_draft(layout, slot)?;
+    let vals = settings_api::game_values(layout);
+    let settings = Settings::fixed(lo_core::settings::Values::clean(&vals));
+    let world = saves_api::world_of(layout, slot);
+    let world_file = (world != "standard")
+        .then(|| layout.save.join("worlds").join(format!("{world}.json")))
+        .filter(|p| p.is_file());
+    let data = GameData::new(layout.data.clone(), world_file);
+    let levels = data.load("levels.json").map_err(|e| e.to_string())?["levels"]
+        .as_array()
+        .cloned()
+        .unwrap_or_else(|| vec![json!([1, 0])]);
+    let seed = data.raw("defaults/login.json").unwrap_or(Value::Null);
+    let draft = draft_path(layout, slot);
+    let mut p = Profile::load(&draft, &seed, &settings).map_err(|e| e.to_string())?;
+    ensure_gates(&mut p);
+    for o in ops {
+        match o.get("operation").and_then(Value::as_str).unwrap_or("") {
+            "pilot" => op_pilot(&mut p, &levels, &o)?,
+            other => return Err(format!("Unknown operation: {other}")),
+        }
+    }
+    std::fs::write(&draft, lo_core::pyjson::dumps_with(&p.d, false, Some(1)))
+        .map_err(|e| e.to_string())?;
+    let links = MapLinks::load(&data)?;
+    let (mut v, doc) = view_with_doc(layout, slot)?;
+    if let Some(m) = v.as_object_mut() {
+        m.insert("ok".into(), json!(true));
+        m.insert("read_only".into(), json!(false));
+        m.insert("discarded".into(), json!(false));
+        m.insert("diff".into(), editor_diff(&data, &links, &original, &doc));
+        m.insert("notes".into(), json!([]));
+    }
+    Ok(v)
+}
+
 /// `/api/editor` (`appearance`).
 pub fn view(layout: &Layout, slot: &str) -> Result<Value, String> {
+    view_with_doc(layout, slot).map(|(v, _)| v)
+}
+
+/// `appearance` with the profile document as the view computed it (the statistics tab fills `counters`).
+pub fn view_with_doc(layout: &Layout, slot: &str) -> Result<(Value, Value), String> {
     if !saves_api::slots(layout).iter().any(|s| s == slot) {
         return Err("Save not found.".into());
     }
@@ -129,8 +622,16 @@ pub fn view(layout: &Layout, slot: &str) -> Result<Value, String> {
         Arc::new(Settings::fixed(lo_core::settings::Values::clean(&vals))),
     )?;
     let seed = data.raw("defaults/login.json").unwrap_or(Value::Null);
-    let path = layout.slot_dir(slot).join("profile.json");
+    if draft_path(layout, slot).is_file() && !draft_valid(layout, slot) {
+        discard(layout, slot);
+    }
+    let path = if draft_valid(layout, slot) {
+        draft_path(layout, slot)
+    } else {
+        layout.slot_dir(slot).join("profile.json")
+    };
     let mut p = Profile::load(&path, &seed, &settings).map_err(|e| e.to_string())?;
+    ensure_gates(&mut p);
     let now = lo_core::pytime::now();
     let levels = data.load("levels.json").map_err(|e| e.to_string())?["levels"]
         .as_array()
@@ -570,7 +1071,7 @@ pub fn view(layout: &Layout, slot: &str) -> Result<Value, String> {
     let stats_view = stats(&ranks, &data, &mut p2, now);
     let cap = vals.get("skill_points_max").map_or(50, |v| int(Some(v)));
     let points = skills.pilot_points(&mut p2, Some(cap));
-    Ok(json!({
+    let out = json!({
         "pilot": pilot, "state": state, "ships": ships, "active_ship": p2.d["active_ship"],
         "drones": drones, "max_drones": items.e["max_drones"],
         "drone_levels": items.e["drone_levels"].as_array().into_iter().flatten()
@@ -581,5 +1082,113 @@ pub fn view(layout: &Layout, slot: &str) -> Result<Value, String> {
                                           "done": quests.get("done").and_then(Value::as_array).map_or(0, Vec::len)},
         "rights": rights, "pools": pools, "all_ships": all_ships,
         "stats": stats_view, "pilot_points": points,
-    }))
+    });
+    Ok((out, p2.d.clone()))
+}
+
+/// `/api/editor`: the draft's view with its difference from the save when a draft is open, the save's view otherwise.
+pub fn page(layout: &Layout, slot: &str) -> Result<Value, String> {
+    let (mut v, doc) = view_with_doc(layout, slot)?;
+    if draft_valid(layout, slot) {
+        let original: Value = std::fs::read_to_string(layout.slot_dir(slot).join("profile.json"))
+            .ok()
+            .and_then(|s| serde_json::from_str(&s).ok())
+            .unwrap_or(Value::Null);
+        let world = saves_api::world_of(layout, slot);
+        let world_file = (world != "standard")
+            .then(|| layout.save.join("worlds").join(format!("{world}.json")))
+            .filter(|p| p.is_file());
+        let data = GameData::new(layout.data.clone(), world_file);
+        let links = MapLinks::load(&data)?;
+        if let Some(m) = v.as_object_mut() {
+            m.insert("diff".into(), editor_diff(&data, &links, &original, &doc));
+        }
+    }
+    if let Some(m) = v.as_object_mut() {
+        m.insert("ok".into(), json!(true));
+        m.insert("read_only".into(), json!(false));
+        m.insert("discarded".into(), json!(false));
+    }
+    Ok(v)
+}
+
+/// The draft's path (`edit_base.json`).
+pub fn draft_path(layout: &Layout, slot: &str) -> std::path::PathBuf {
+    layout.slot_dir(slot).join("edit_base.json")
+}
+
+fn mtime_ns(p: &std::path::Path) -> Option<i64> {
+    use std::os::unix::fs::MetadataExt;
+    std::fs::metadata(p)
+        .ok()
+        .map(|m| m.mtime() * 1_000_000_000 + m.mtime_nsec())
+}
+
+fn meta(layout: &Layout, slot: &str) -> Map<String, Value> {
+    std::fs::read_to_string(layout.slot_dir(slot).join("slot.json"))
+        .ok()
+        .and_then(|s| serde_json::from_str::<Value>(&s).ok())
+        .and_then(|v| v.as_object().cloned())
+        .unwrap_or_default()
+}
+
+fn write_meta(layout: &Layout, slot: &str, m: &Map<String, Value>) {
+    let _ = std::fs::write(
+        layout.slot_dir(slot).join("slot.json"),
+        serde_json::to_string(&Value::Object(m.clone())).unwrap_or_default(),
+    );
+}
+
+/// `_draft_valid`: a draft exists and the profile has not changed since it was opened.
+pub fn draft_valid(layout: &Layout, slot: &str) -> bool {
+    let draft = draft_path(layout, slot);
+    let profile = layout.slot_dir(slot).join("profile.json");
+    draft.is_file()
+        && meta(layout, slot).get("edit_base").and_then(Value::as_i64) == mtime_ns(&profile)
+}
+
+/// `editor_discard`: removes the draft and its `edit_base` mark.
+pub fn discard(layout: &Layout, slot: &str) {
+    let _ = std::fs::remove_file(draft_path(layout, slot));
+    let mut m = meta(layout, slot);
+    if m.remove("edit_base").is_some() {
+        write_meta(layout, slot, &m);
+    }
+}
+
+/// `_ensure_draft`: the profile copied to the draft, with its mark.
+pub fn ensure_draft(layout: &Layout, slot: &str) -> Result<(), String> {
+    let profile = layout.slot_dir(slot).join("profile.json");
+    let draft = draft_path(layout, slot);
+    let ns = mtime_ns(&profile).ok_or_else(|| "Save not found.".to_string())?;
+    std::fs::copy(&profile, &draft).map_err(|e| e.to_string())?;
+    let mut m = meta(layout, slot);
+    m.insert("edit_base".into(), json!(ns));
+    write_meta(layout, slot, &m);
+    Ok(())
+}
+
+/// `editor_commit`: a `before` backup, then the draft written over the profile.
+pub fn commit(layout: &Layout, slot: &str) -> Result<Value, String> {
+    if !draft_valid(layout, slot) {
+        return Err("There are no changes to save.".into());
+    }
+    let draft = draft_path(layout, slot);
+    let d: Value = std::fs::read_to_string(&draft)
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .ok_or_else(|| "The profile could not be read; no backup was taken.".to_string())?;
+    if !d.get("pilot").is_some_and(Value::is_object)
+        || !d.get("ship").is_some_and(Value::is_object)
+        || d.get("position").and_then(|p| p.get("mapId")).is_none()
+    {
+        return Err("The profile could not be read; no backup was taken.".into());
+    }
+    let safety = saves_api::backup_before_editor(layout, slot)?;
+    let target = layout.slot_dir(slot).join("profile.json");
+    let tmp = target.with_extension("json.tmp");
+    let _ = std::fs::write(&tmp, std::fs::read(&draft).map_err(|e| e.to_string())?);
+    std::fs::rename(&tmp, &target).map_err(|e| e.to_string())?;
+    discard(layout, slot);
+    Ok(json!({"backup": safety}))
 }

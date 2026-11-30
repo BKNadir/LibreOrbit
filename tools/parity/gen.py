@@ -710,6 +710,7 @@ def main():
         '/api/world/section': "sections de l'éditeur : `maps`, `alien_spawns`, `auction`, `boxes`, `economy`, `events`, `gates`, `quests`, `shop` (données standard + patches du monde, changements, listes et détails) ; `tools/panel_diff` (sections comparées une à une)",
         '/api/item_info': "infobulles des objets (`save_editor.info`) : vente, emplacements, améliorations, statistiques (armes, générateurs, moteurs, munitions, robots, extras, formations, designs de drones, boosters, modules, canons/boucliers/moteurs/lentilles à particules, QFC, gears et protocoles P.E.T.), bonus et placeholders ; `tools/panel_diff` (165 étapes, 0 différence, 1 576 objets)",
         '/api/editor': "vue de l'éditeur de personnage (`save_editor.appearance`) : pilote et état, vaisseaux (slots, configs, drones, P.E.T., designs, valeur), inventaire (emplacements, cibles, maximums), drones, P.E.T., munitions, minerais, ressources, boosters, quêtes, droits, pools d'attributs, vaisseaux et onglets statistiques/points pilote ; le profil est lu (le brouillon arrive avec `save`) ; `tools/panel_diff` (166 étapes, 0 différence)",
+        '/api/editor/save': "écrit le brouillon dans la sauvegarde : validation du profil, copie `before` « Before character editor », remplacement atomique, brouillon et marque `edit_base` retirés ; vérifié avec le brouillon créé par `apply` (op `pilot`) ; `tools/panel_diff` (170 étapes, 0 différence)",
         '/api/editor/catalog': "catalogue de l'éditeur de personnage : chaque lootId connu avec sa catégorie (14 catégories du client), son emplacement de vaisseau et de P.E.T., son aptitude aux drones (extras exclus : CPU de slot, MERCHANT_DRONE) et son emplacement de design ; `tools/panel_diff` (164 étapes, 0 différence)",
         '/api/editor/discard': "abandon du brouillon de l'éditeur de personnage (`edit_base.json`) et de sa marque `edit_base` dans `slot.json` ; `tools/panel_diff` (147 étapes, 0 différence)",
         '/api/goster': "route absente du fork (appel d'un ancien panneau) : même refus « Unknown request: /api/goster » ; `tools/panel_diff` (146 étapes, 0 différence)",
@@ -759,10 +760,9 @@ def main():
     for e in ('/api/protocol/apply', '/api/protocol/generate'):
         blocked_panel[e] = ("adaptation du protocole au client (`protocol_builds.py`) non portée : elle lit l'assembly du client "
                             "DarkOrbit et active une version générée, ce qui demande le client et son analyse")
-    for e in ('/api/editor/save', '/api/editor/apply'):
-        blocked_panel[e] = ("module `save_editor.py` (1 543 lignes : profil complet, vaisseaux, objets, drones, P.E.T., "
-                            "compétences, rangs) non porté ; le catalogue et l'abandon du brouillon sont faits, la vue, "
-                            "l'application et l'enregistrement restent un module dédié")
+    for e in ('/api/editor/apply',):
+        blocked_panel[e] = ("opérations de `save_editor.py` : `pilot` est portée et comparée ; les autres `OPS` "
+                            "(give, move, delete, configs, designs, P.E.T., rng, stats…) restent à porter")
     blocked_panel['/api/world/server_restart'] = ("redémarrage du serveur depuis l'éditeur : gestionnaire de processus non porté "
                                                   "(même blocage que `/api/server/restart`)")
     blocked_panel['/api/server/restart'] = ("gestionnaire de processus non porté : redémarrer les serveurs demande de les lancer avec la "

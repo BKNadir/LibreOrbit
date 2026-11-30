@@ -997,6 +997,11 @@ pub(crate) fn backup_before_switch(layout: &Layout, slot: &str) -> Result<String
     backup(layout, slot, "before", "Before changing the season")
 }
 
+/// The `before` backup `editor_commit` takes (`Before character editor`).
+pub(crate) fn backup_before_editor(layout: &Layout, slot: &str) -> Result<String, String> {
+    backup(layout, slot, "before", "Before character editor")
+}
+
 /// `/api/backups/buy`: a manual backup.
 pub fn buy(layout: &Layout, body: &Value) -> Result<Value, String> {
     let slot = body.get("id").and_then(Value::as_str).unwrap_or("");

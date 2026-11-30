@@ -323,6 +323,23 @@ impl Panel {
                     // No extra client can be open in the standalone panel (`multi_client.MultiClient`).
                     // `/api/close`: the page closes the panel (the server stops after the answer is written).
                     // No server or client runs in the standalone panel: stopping them answers the status.
+                    "/api/editor/apply" => {
+                        let id = b.get("id").and_then(|v| v.as_str()).unwrap_or("");
+                        editor_view::apply(
+                            &layout,
+                            id,
+                            b.get("ops").unwrap_or(&serde_json::Value::Null),
+                        )
+                    }
+                    "/api/editor/save" => {
+                        let id = b.get("id").and_then(|v| v.as_str()).unwrap_or("");
+                        let id = if id.is_empty() {
+                            saves_api::active(&layout).unwrap_or_default()
+                        } else {
+                            id.to_string()
+                        };
+                        editor_view::commit(&layout, &id)
+                    }
                     "/api/editor/discard" => {
                         let id = b.get("id").and_then(|v| v.as_str()).unwrap_or("");
                         let id = if id.is_empty() {
@@ -609,11 +626,11 @@ impl Panel {
                 } else {
                     id
                 };
-                return match editor_view::view(&layout, &id) {
+                return match editor_view::page(&layout, &id) {
                     Ok(v) => reply(
                         StatusCode::OK,
                         "application/json; charset=utf-8",
-                        serde_json::to_vec(&editor_response(v)).unwrap_or_default(),
+                        serde_json::to_vec(&v).unwrap_or_default(),
                     ),
                     Err(e) => reply(
                         StatusCode::BAD_REQUEST,
@@ -1081,14 +1098,6 @@ fn clean(key: &str, v: &serde_json::Value) -> serde_json::Value {
         }),
         _ => v.clone(),
     }
-}
-
-fn editor_response(v: serde_json::Value) -> serde_json::Value {
-    let mut m = v.as_object().cloned().unwrap_or_default();
-    m.insert("ok".into(), serde_json::json!(true));
-    m.insert("read_only".into(), serde_json::json!(false));
-    m.insert("discarded".into(), serde_json::json!(false));
-    serde_json::Value::Object(m)
 }
 
 /// The panel settings of a save folder (used by the status API too).
