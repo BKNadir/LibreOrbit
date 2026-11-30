@@ -86,6 +86,8 @@ pub struct WorldData {
     /// `alien_abilities.json`'s `skills` (npc_id -> behaviour) and `low_hp` (the map aliens' low-HP flight).
     pub abilities: Value,
     pub low_hp: Value,
+    /// `alien_abilities.json`'s `capsule_types` (hp, shield, damage).
+    pub capsule_types: Vec<String>,
 }
 
 impl WorldData {
@@ -112,6 +114,16 @@ impl WorldData {
             ghost_visual: items["combat_items"]["ghost"]["visual"].clone(),
             abilities: abilities.get("skills").cloned().unwrap_or(Value::Null),
             low_hp: abilities.get("low_hp").cloned().unwrap_or(Value::Null),
+            capsule_types: abilities
+                .get("capsule_types")
+                .and_then(Value::as_array)
+                .map(|a| {
+                    a.iter()
+                        .filter_map(Value::as_str)
+                        .map(str::to_string)
+                        .collect()
+                })
+                .unwrap_or_default(),
         })
     }
 }

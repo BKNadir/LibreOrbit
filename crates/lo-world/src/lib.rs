@@ -154,7 +154,8 @@ pub async fn run_map(map_id: MapId, clock: Clock, mut rx: mpsc::Receiver<MapCmd>
                     kinds,
                     low_hp,
                     map_size,
-                }) => state.set_kinds(kinds, low_hp, map_size),
+                    capsule_types,
+                }) => state.set_kinds(kinds, low_hp, map_size, capsule_types),
                 Some(MapCmd::Configure {
                     sight,
                     harvest,

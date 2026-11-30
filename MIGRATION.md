@@ -222,9 +222,8 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   Le kind de chaque type (`tip`, abilities) accompagne l'alien ; la table de tous les types est envoyée à la carte
   (`MapCmd::Kinds`) avec `low_hp` et la taille de carte. Tests `crates/lo-world/tests/abilities.rs` (invocation sur
   coup, palier, mort, kamikaze, fuite/réparation). `game_diff ready` **380/380, 0 différence** et `--map=16`
-  **347/347, 0 différence** ; scénarios réseau verts. **Reste** : capsules (objets au sol), effets visuels de la
-  lueur/essaim, rocket, singularité, disparition, mines, EMP, rayon de mort, vitesse égale au joueur, soins,
-  `explode_on_contact` et `flee_repair`.
+  **347/347, 0 différence** ; scénarios réseau verts. **Reste** (tranches suivantes) : effets visuels de la
+  lueur/essaim, salves de lanceur, `cloak_breaker`, `anger`, contrôles inversés.
 
 - [x] **17. Panneau — réglages du jeu** — `lo-panel::settings_api` porte `/api/settings` (schéma, groupes,
   valeurs, défauts, presets, modèles, sauvegardes du profil actif, écriture nettoyée), `/api/settings/reset`,
@@ -263,6 +262,30 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   portails, station, layout, minerais, changements) ; les autres sections répondent encore `Unknown section.`). **Reste** :
   `export`/`import` (zip et dialogues),
   l'éditeur de personnage, les sauvegardes (backups), les autres points d'accès.
+
+- [x] **19. Aliens — capsules de l'Emperor Sibelon et disparition** — `lo-world::abilities` porte le reste
+  d'`alien.py` autour des Emperors, avec les messages `SessionMsg::Selection` (les valeurs de l'alien ciblé suivent
+  les coups et les soins, filtrées par la cible de chaque session), `SessionMsg::Log` (une ligne de `gs.log` écrite
+  par les sessions de la carte) et `SessionMsg::Deselect` (la cible perdue quand l'alien disparaît). **Capsules** :
+  une fois accéléré (`speed_skill`), l'Emperor dépose une capsule (`AssetCreateCommand` type 45 `BUFF_CAPSULE`,
+  dessins 33/34/35) toutes les `interval_sec` jusqu'à `count`, à au moins 2 500 unités du joueur (`far_spot`) ; il
+  marche vers la plus proche (au-delà de `harvest_distance`) et la collecte après `collect_ms`
+  (`StartCapsuleCollectCommand`, `StopCapsuleCollectCommand`/`AssetRemoveCommand`) : `hp`/`shield` rendent 10 % du
+  maximum, `damage` ajoute 10 % de dégâts et pose `weakness` 10 % sur les vaisseaux pendant 1 h (source `kapsul_<id>`,
+  levée à sa mort) ; `EmperorSibelonBuffRingCommand` (rayon 300) suit la collecte. Une capsule disparaît si un joueur
+  approche à `harvest_distance` ou si son propriétaire meurt, et elle est réannoncée au rechargement de carte
+  (`resync`). **Disparition** (`disappear`, Emperor Lordakium) : les pertes de coque s'additionnent ; à `damage`,
+  l'alien se téléporte dans un anneau de `distance` autour du joueur, perd la cible, laisse `fake` copies (1 PV,
+  même modèle, `explode_on_death`, `uncounted` : ni récompense, ni boîte, ni respawn, ni événement), se soigne de
+  `hp_sec`/`shield_per_sec` par seconde tant qu'il reste caché (un coup reçu lève `hidden`) et les copies
+  disparaissent après `fake_lifetime_sec`. Tests `lo-world` (téléport/copies/désélection/expiration, soin caché,
+  copie qui explose, faiblesse, capsules déposées puis collectées) ; `game_diff login/ready` **380/380, 0
+  différence**, scénarios réseau verts en série, fmt/clippy/workspace/release verts. **Simplifié** : la faiblesse
+  s'applique à tous les vaisseaux de la carte (une session par carte dans OpenOrbit), les journaux de la carte sont
+  écrits par chaque session, et les copies n'envoient pas de `ShipRemoveCommand` explicite (la vue les retire).
+  **Reste** : salves de lanceur et roquettes spéciales, `cloak_breaker` (camouflage du joueur), `anger` (2ᵉ
+  attaquant), `reverse_controls`/`reverse_shot`/`slowing_shots`, invulnérabilité pendant les invocations, effets
+  visuels.
 
 ## Vérification contre le client DarkOrbit 1.1.119 (2026-11-29)
 

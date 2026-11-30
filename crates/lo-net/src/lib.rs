@@ -5102,15 +5102,17 @@ impl Session {
                                 .unwrap_or(0),
                             v => v.as_i64().unwrap_or(0),
                         };
-                        let shield = n.data["shield"].as_f64().unwrap_or(0.0) as i64;
-                        let hp = n.data["hp"].as_f64().unwrap_or(0.0) as i64;
+                        // the definition's shield/HP are the maxima (`world.selection`); `+1` for a shield, as
+                        // the official recording shows (StreuneR 30,000 / 30,001)
+                        let shield_max = n.data["shield"].as_f64().unwrap_or(0.0) as i64;
+                        let hp_max = n.data["hp"].as_f64().unwrap_or(0.0) as i64;
                         (
                             Some((
                                 "ShipSelectionCommand".to_string(),
                                 json!({
-                                    "userId": tid, "shipType": stype, "shield": shield,
-                                    "shieldMax": if shield != 0 { shield + 1 } else { 0 },
-                                    "hitpoints": hp, "hitpointsMax": hp, "nanoHull": 0,
+                                    "userId": tid, "shipType": stype, "shield": n.shield,
+                                    "shieldMax": if shield_max != 0 { shield_max + 1 } else { 0 },
+                                    "hitpoints": n.hp, "hitpointsMax": hp_max, "nanoHull": 0,
                                     "maxNanoHull": 0, "shieldSkill": false,
                                 }),
                             )),
@@ -7348,6 +7350,40 @@ impl Session {
                                 break;
                             }
                         }
+                        lo_world::SessionMsg::Deselect { id } => {
+                            // The targeted alien vanished (`alien.vanish`): drop the selection if it was that one.
+                            let selected_now = {
+                                let mut sel = selected2.lock().unwrap_or_else(|e| e.into_inner());
+                                if *sel == Some(id.0 as i64) {
+                                    *sel = None;
+                                    true
+                                } else {
+                                    false
+                                }
+                            };
+                            if selected_now {
+                                *attack2.lock().unwrap_or_else(|e| e.into_inner()) = None;
+                                let msgs = vec![("ShipDeselectionCommand".to_string(), json!({}))];
+                                if tx2.send(game2.encode_msgs(msgs)).is_err() {
+                                    break;
+                                }
+                            }
+                        }
+                        lo_world::SessionMsg::Selection { id, packet } => {
+                            // the client's target follows the alien's values (`world.selection`)
+                            if !ready2.load(std::sync::atomic::Ordering::SeqCst) {
+                                continue;
+                            }
+                            let is_target =
+                                *selected2.lock().unwrap_or_else(|e| e.into_inner()) == Some(id);
+                            if is_target {
+                                let msgs = vec![(packet.class.to_string(), packet.data)];
+                                if tx2.send(game2.encode_msgs(msgs)).is_err() {
+                                    break;
+                                }
+                            }
+                        }
+                        lo_world::SessionMsg::Log(line) => game2.log(&line),
                         lo_world::SessionMsg::AlienKilled { id } => {
                             let msgs = {
                                 let mut p = game2.profile.lock().unwrap_or_else(|e| e.into_inner());
@@ -7458,6 +7494,7 @@ impl Session {
                 kinds: game.all_alien_kinds(),
                 low_hp: game.world_data.low_hp.clone(),
                 map_size: (mw as f64, mh as f64),
+                capsule_types: game.world_data.capsule_types.clone(),
             });
             // The world's aliens, with their own ids, so the client's targets and the map's agree.
             for n in w.npcs.values() {

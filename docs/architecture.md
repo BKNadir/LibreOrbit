@@ -115,10 +115,13 @@ Pour garder l'interface identique dès le début, deux étapes :
   `Effects` sans dépendance croisée entre les deux crates. `lo-game` le réexporte
   (`lo_game::status_effects::Effects`), donc les appelants existants ne changent pas.
 * Les effets sont appliqués par la carte : gel et lenteur sur le déplacement des aliens, bonus de dégâts sur
-  leurs tirs, invulnérabilité et poison (dégâts à la coque, mort sans tueur et respawn), expiration à chaque
-  tick ; `MapCmd::Effect` porte les effets qu'un système voudra poser. Restent les sources d'`alien.py`
-  (roquettes, mines, EMP, rayon de mort, vitesse, soins) et la perte de précision, qui suppose de modéliser le
-  tirage de touche des aliens.
+  leurs tirs, invulnérabilité et poison (dégâts à la coque, mort sans tueur et respawn), faiblesse du joueur
+  (capsule de dégâts de l'Emperor Sibelon, qui réduit ses lasers et roquettes), expiration à chaque tick ;
+  `MapCmd::Effect` porte les effets qu'un système voudra poser. Restent la perte de précision et les effets de
+  joueur des tirs d'aliens (contrôles inversés, ralentissement), qui supposent de modéliser leur tirage de touche.
+* Deux écarts volontaires de la carte multi-sessions : la capsule de dégâts applique sa `weakness` à tous les
+  vaisseaux de la carte (OpenOrbit a un monde par pilote, donc un seul « héros »), et une ligne de journal de la
+  carte (`SessionMsg::Log`) est écrite par chaque session qui y est présente (autant de `gs.log` qu'en OpenOrbit).
 * Écart volontaire, en attendant le reste du monde : un alien hors du champ de vue ne fait pas partir de
   `MoveCommand` vers le client (OpenOrbit les envoie quand même, et le client demande alors qui est cet alien par
   l'ancien protocole texte `i|<id>`). Sans combat ni autres joueurs, cela ne change rien à ce que montre le client.

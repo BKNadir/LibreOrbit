@@ -29,7 +29,7 @@ pub struct ShipEntity {
 }
 
 impl ShipEntity {
-    fn pos(&self, now: f64) -> Pos {
+    pub(crate) fn pos(&self, now: f64) -> Pos {
         let (x, y) = self.mover.pos(now);
         Pos::new(x, y)
     }
@@ -47,6 +47,45 @@ impl ShipEntity {
                 "y": p.y as i64,
                 "hp": self.hp,
                 "shield": self.shield,
+            }),
+        }
+    }
+}
+
+/// An Emperor Sibelon capsule (`alien.spawn_capsule`): where it lies, what it gives and who owns it.
+#[derive(Debug, Clone)]
+pub(crate) struct Capsule {
+    pub(crate) id: u64,
+    pub(crate) x: f64,
+    pub(crate) y: f64,
+    pub(crate) kind: String,
+    pub(crate) owner: EntityId,
+    /// When the collector's beam ends (`c['collecting']`), if it is being collected.
+    pub(crate) collecting: Option<f64>,
+}
+
+impl Capsule {
+    /// The client's `AssetCreateCommand` (the capsule is a `BUFF_CAPSULE`, design 33/34/35 by colour).
+    pub(crate) fn create_packet(&self) -> OutPacket {
+        let name = match self.kind.as_str() {
+            "hp" => "HP-Buff",
+            "shield" => "SHD-Buff",
+            _ => "DMG-Buff",
+        };
+        let design = match self.kind.as_str() {
+            "damage" => 33,
+            "shield" => 34,
+            _ => 35,
+        };
+        OutPacket {
+            class: "AssetCreateCommand",
+            data: json!({
+                "designId": design, "clanId": 0, "showBubble": true, "userName": name,
+                "assetId": self.id, "expansionStage": 0, "modifier": [],
+                "type": {"_": "AssetTypeModule", "typeValue": 45},
+                "detectedByWarnRadar": true, "invisible": false,
+                "posY": self.y as i64, "clanRelation": {"_": "ClanRelationModule", "type": 0},
+                "clanTag": "", "factionId": 0, "posX": self.x as i64, "visibleOnWarnRadar": false,
             }),
         }
     }
@@ -77,7 +116,7 @@ pub struct MapState {
     /// Where a box or an ore appears and disappears (`box_sight` / `box_drop`).
     pub box_sight: f64,
     pub box_drop: f64,
-    ships: HashMap<EntityId, ShipEntity>,
+    pub(crate) ships: HashMap<EntityId, ShipEntity>,
     by_player: HashMap<PlayerId, EntityId>,
     /// The aliens on the map.
     pub(crate) aliens: HashMap<EntityId, AlienEntity>,
@@ -112,6 +151,10 @@ pub struct MapState {
     /// The singularity's golden vortex visual is on (`alien.singularity_visual`), and for whom.
     sing_visual: bool,
     sing_player: Option<PlayerId>,
+    /// The Emperor Sibelon capsules (`alien.capsules`), and the kinds one may be (`capsule_types`).
+    pub(crate) capsules: HashMap<u64, Capsule>,
+    pub(crate) next_capsule: u64,
+    pub(crate) capsule_types: Vec<String>,
 }
 
 impl MapState {
@@ -146,6 +189,10 @@ impl MapState {
             mine_seq: 0,
             sing_visual: false,
             sing_player: None,
+            capsules: HashMap::new(),
+            // `CAPSULE_BASE`: the ids start above it, the first capsule being 152000001.
+            next_capsule: 152_000_000,
+            capsule_types: Vec::new(),
         }
     }
 
@@ -294,10 +341,12 @@ impl MapState {
         kinds: HashMap<String, AlienKind>,
         low_hp: serde_json::Value,
         map_size: (f64, f64),
+        capsule_types: Vec<String>,
     ) {
         self.kinds = kinds;
         self.low_hp = low_hp;
         self.map_size = map_size;
+        self.capsule_types = capsule_types;
     }
 
     /// Applies the game data's values (`Configure`): view distances, harvest reach and the boxes' sight.
@@ -371,6 +420,8 @@ impl MapState {
             name: a.kind.name.clone(),
             model: a.kind.model.clone(),
             data: a.kind.data.clone(),
+            hp: a.hp,
+            shield: a.shield,
         })
     }
 
@@ -648,6 +699,60 @@ impl MapState {
         }
     }
 
+    /// Sends packets to every session on the map (`world.send`).
+    pub(crate) fn broadcast_packets(&self, packets: Vec<OutPacket>) {
+        if packets.is_empty() {
+            return;
+        }
+        for s in self.ships.values() {
+            let _ = s.out.send(SessionMsg::Packets(packets.clone()));
+        }
+    }
+
+    /// A line for `gs.log` (`world.log`): the sessions on the map write it.
+    pub(crate) fn log(&self, line: String) {
+        for s in self.ships.values() {
+            let _ = s.out.send(SessionMsg::Log(line.clone()));
+        }
+    }
+
+    /// `world.selection`: the alien's live values as a `ShipSelectionCommand`.
+    pub(crate) fn selection_packet(&self, id: EntityId) -> Option<OutPacket> {
+        let a = self.aliens.get(&id)?;
+        let stype = match &a.kind.model {
+            Value::String(s) => s
+                .parse::<i64>()
+                .ok()
+                .or_else(|| a.kind.data["npc_id"].as_i64())
+                .unwrap_or(0),
+            v => v.as_i64().unwrap_or(0),
+        };
+        let shield_max = a.kind.data["shield"].as_f64().unwrap_or(0.0) as i64;
+        let hp_max = a.kind.data["hp"].as_f64().unwrap_or(0.0) as i64;
+        Some(OutPacket {
+            class: "ShipSelectionCommand",
+            data: json!({
+                "userId": id.0, "shipType": stype, "shield": a.shield,
+                "shieldMax": if shield_max != 0 { shield_max + 1 } else { 0 },
+                "hitpoints": a.hp, "hitpointsMax": hp_max, "nanoHull": 0,
+                "maxNanoHull": 0, "shieldSkill": false,
+            }),
+        })
+    }
+
+    /// Tells every session the alien's new values; each forwards it only if that alien is its target.
+    pub(crate) fn announce_selection(&self, id: EntityId) {
+        let Some(packet) = self.selection_packet(id) else {
+            return;
+        };
+        for s in self.ships.values() {
+            let _ = s.out.send(SessionMsg::Selection {
+                id: id.0 as i64,
+                packet: packet.clone(),
+            });
+        }
+    }
+
     /// Sends a reward to a player's session (a map never writes the profile itself).
     pub(crate) fn reward(&mut self, player: PlayerId, delta: crate::msg::RewardDelta) {
         if let Some(id) = self.by_player.get(&player) {
@@ -665,6 +770,11 @@ impl MapState {
     /// An alien's HP.
     pub fn alien_hp(&self, id: EntityId) -> Option<i64> {
         self.aliens.get(&id).map(|a| a.hp)
+    }
+
+    /// The capsules on the map (`alien.spawn_capsule`), for the tests and the panel.
+    pub fn capsule_count(&self) -> usize {
+        self.capsules.len()
     }
 
     /// A fresh entity id (summons).
@@ -827,6 +937,7 @@ impl MapState {
         // (`alien.match_speed`).
         let speeds: HashMap<PlayerId, f64> =
             self.ships.values().map(|s| (s.player, s.speed)).collect();
+        let mut sped_up: Vec<String> = Vec::new();
         for a in self.aliens.values_mut() {
             // `speed_skill`: once its shield falls to shield_ratio, the alien speeds up (`alien.speed_skill`).
             if let Some(h) = a.kind.abilities.get("speed_skill")
@@ -837,6 +948,9 @@ impl MapState {
                     let speed = h.get("speed").and_then(Value::as_f64).unwrap_or(0.0);
                     if speed > 0.0 {
                         a.ab.insert("speed".into(), speed);
+                        // the capsules start from when it sped up (`n.ab['capsule_at'] = now`)
+                        a.ab.insert("capsule_at".into(), now);
+                        sped_up.push(format!("   {} sped up ({})", a.kind.name, speed as i64));
                     }
                 }
             }
@@ -854,6 +968,9 @@ impl MapState {
                     a.ab.insert("speed".into(), (*sp + extra).max(1.0));
                 }
             }
+        }
+        for line in sped_up {
+            self.log(line);
         }
         let ids: Vec<EntityId> = self.aliens.keys().copied().collect();
         let mut moved = HashSet::new();
@@ -874,8 +991,11 @@ impl MapState {
             }
             let (apos, damage, range, period) = (
                 alien.pos(now),
-                ((alien.kind.damage.max(0) as f64) * (1.0 + alien.effects.damage_bonus(now)))
-                    .round() as i64,
+                ((alien.kind.damage.max(0) as f64)
+                    * (1.0
+                        + alien.effects.damage_bonus(now)
+                        + alien.ab.get("damage_bonus").copied().unwrap_or(0.0)))
+                .round() as i64,
                 alien.kind.range.max(1.0),
                 alien.kind.period.max(0.1),
             );
@@ -1722,7 +1842,8 @@ impl MapState {
         // `regeneration` and `repair_while_summons_alive` (`world.npc_regen` / `alien.summon_repair`): one heal a
         // second, the regeneration only after its cooldown without a hit.
         let live: HashSet<EntityId> = self.aliens.keys().copied().collect();
-        for a in self.aliens.values_mut() {
+        let mut healed: Vec<EntityId> = Vec::new();
+        for (id, a) in self.aliens.iter_mut() {
             if a.hp <= 0 {
                 continue;
             }
@@ -1731,6 +1852,7 @@ impl MapState {
                 && now - a.last_hit >= r.get("cooldown_sec").and_then(Value::as_f64).unwrap_or(5.0)
             {
                 a.ab.insert("next_regen".into(), now + 1.0);
+                let before = (a.hp, a.shield);
                 let hp_sec = r.get("hp_sec").and_then(Value::as_f64).unwrap_or(0.0) as i64;
                 a.hp = (a.hp + hp_sec).min(a.max_hp);
                 let shield_sec = r
@@ -1738,6 +1860,9 @@ impl MapState {
                     .and_then(Value::as_f64)
                     .unwrap_or(0.0) as i64;
                 a.shield = (a.shield + shield_sec).min(a.max_shield);
+                if (a.hp, a.shield) != before {
+                    healed.push(*id);
+                }
             }
             // Every alien refills its shield out of combat (`world.npc_shield_regen`), not its hull.
             if a.shield < a.max_shield
@@ -1748,6 +1873,7 @@ impl MapState {
                 a.ab.insert("next_shield_regen".into(), now + 1.0);
                 let step = ((a.max_shield as f64) * 0.0025) as i64;
                 a.shield = (a.shield + step.max(1)).min(a.max_shield);
+                healed.push(*id);
             }
             if let Some(r) = a.kind.abilities.get("repair_while_summons_alive")
                 && now >= a.ab.get("repair").copied().unwrap_or(0.0)
@@ -1759,6 +1885,9 @@ impl MapState {
                     a.hp = (a.hp + hp_sec).min(a.max_hp);
                 }
             }
+        }
+        for id in healed {
+            self.announce_selection(id);
         }
         // Poison and expired effects (`world.step`: `n.effect.poison_due` / `expired`).
         let mut poisoned: Vec<(EntityId, AlienKind, Pos)> = Vec::new();
@@ -1972,6 +2101,11 @@ impl MapState {
             }
         }
         self.alien_visible.retain(|(_, a)| *a != id);
+        // `alien.on_kill`: the dead Emperor's damage capsule no longer weakens the player.
+        let source = format!("kapsul_{}", id.0);
+        for s in self.ships.values_mut() {
+            s.effects.remove(Some("weakness"), Some(&source));
+        }
     }
 
     /// Sends a session message outside the packet flow (the kill notice).
@@ -2059,6 +2193,13 @@ impl MapState {
                                  "typeId": m.type_id, "maxSkill1": false, "maxSkill5b": false}),
                 })
                 .collect();
+            let _ = s.out.send(SessionMsg::Packets(packets));
+        }
+        // `alien.capsule_msgs`: the capsules are announced again when the map reloads.
+        if !self.capsules.is_empty()
+            && let Some(s) = self.ships.get(&id)
+        {
+            let packets = self.capsules.values().map(Capsule::create_packet).collect();
             let _ = s.out.send(SessionMsg::Packets(packets));
         }
         self.refresh_visibility(now);
@@ -2170,6 +2311,7 @@ mod tests {
             json!({"ratio": 0.2, "return_ratio": 0.8,
                    "regeneration": {"hp_ratio_per_sec": 0.01, "cooldown_sec": 5}}),
             (20000.0, 20000.0),
+            vec!["hp".to_string(), "shield".to_string(), "damage".to_string()],
         );
         let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
         s.join(
@@ -2319,6 +2461,7 @@ mod tests {
             json!({"ratio": 0.2, "return_ratio": 0.8,
                    "regeneration": {"hp_ratio_per_sec": 0.01, "cooldown_sec": 5}}),
             (20000.0, 20000.0),
+            vec!["hp".to_string(), "shield".to_string(), "damage".to_string()],
         );
         let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
         s.join(

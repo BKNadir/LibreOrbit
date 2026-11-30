@@ -428,6 +428,15 @@ async fn killing_an_alien_rewards_the_killer() {
         }
         other => panic!("expected the hit packet, got {other:?}"),
     }
+    // The live values of a targeted alien follow the hit (`world.hit_npc`: `self.selection(n)`).
+    match rx.try_recv() {
+        Ok(SessionMsg::Selection { id, packet }) => {
+            assert_eq!(id, alien.0 as i64);
+            assert_eq!(packet.class, "ShipSelectionCommand");
+            assert_eq!(packet.data["hitpoints"], serde_json::json!(40));
+        }
+        other => panic!("expected the selection, got {other:?}"),
+    }
     assert_eq!(
         state.attack(PlayerId(1), alien, &weapon, 0.0),
         AttackResult::CoolingDown

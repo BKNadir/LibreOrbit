@@ -42,6 +42,7 @@ fn state(kinds: Vec<(&str, AlienKind)>, low_hp: serde_json::Value) -> MapState {
         kinds.into_iter().map(|(k, v)| (k.to_string(), v)).collect(),
         low_hp,
         (21000.0, 13100.0),
+        vec!["hp".into(), "shield".into(), "damage".into()],
     );
     m
 }
@@ -200,4 +201,155 @@ fn a_low_hp_alien_flees_and_repairs() {
     assert!(m.alien_hp(id).unwrap_or(0) >= 40);
     assert_eq!(m.alien_count(), 1);
     let _ = EntityId(0);
+}
+
+fn emperor() -> AlienKind {
+    kind(
+        "emperor",
+        1000,
+        json!({
+            "disappear": {"damage": 100, "fake": 2, "distance": 1500, "explosion": 500,
+                          "explosion_radius": 500, "fake_lifetime_sec": 90,
+                          "hp_sec": 100, "shield_per_sec": 100},
+        }),
+    )
+}
+
+#[test]
+fn a_disappearing_emperor_vanishes_and_leaves_fakes() {
+    let mut m = state(vec![("emperor", emperor())], json!({}));
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+    m.join(ship(PlayerId(1), 1000.0), tx);
+    let id = m.spawn_alien(emperor(), Pos::new(1500.0, 1000.0));
+    let _ = m.attack(PlayerId(1), id, &weapon(100), 1.0);
+    // It teleported (a ring spot around the player) and left two fakes.
+    let pos = m.alien_pos(id, 1.0).expect("the emperor");
+    assert_ne!(pos, Pos::new(1500.0, 1000.0), "{pos:?}");
+    assert_eq!(m.alien_count(), 3);
+    let mut deselected = false;
+    while let Ok(msg) = rx.try_recv() {
+        if matches!(msg, SessionMsg::Deselect { id: d } if d == id) {
+            deselected = true;
+        }
+    }
+    assert!(deselected);
+    // The fakes leave after their lifetime; the real one stays.
+    m.step(100.0);
+    assert_eq!(m.alien_count(), 1);
+}
+
+#[test]
+fn a_hidden_emperor_refills() {
+    let mut m = state(vec![("emperor", emperor())], json!({}));
+    let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
+    m.join(ship(PlayerId(1), 1000.0), tx);
+    let id = m.spawn_alien(emperor(), Pos::new(1500.0, 1000.0));
+    let _ = m.attack(PlayerId(1), id, &weapon(100), 2.0);
+    assert_eq!(m.alien_hp(id), Some(900));
+    m.step(3.0);
+    assert_eq!(m.alien_hp(id), Some(1000));
+}
+
+#[test]
+fn a_killed_emperor_fake_explodes_on_the_player() {
+    let fake = kind(
+        "fake",
+        1,
+        json!({"explode_on_death": {"damage": 300, "radius": 500.0}}),
+    );
+    let mut m = state(vec![("fake", fake)], json!({}));
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+    m.join(ship(PlayerId(1), 0.0), tx);
+    let id = m.spawn_alien(
+        kind(
+            "fake",
+            1,
+            json!({"explode_on_death": {"damage": 300, "radius": 500.0}}),
+        ),
+        Pos::new(100.0, 0.0),
+    );
+    assert!(matches!(
+        m.attack(PlayerId(1), id, &weapon(10), 1.0),
+        lo_world::AttackResult::Killed { .. }
+    ));
+    let classes = packets(&mut rx);
+    assert!(
+        classes.contains(&"AttackHitCommand".to_string()),
+        "{classes:?}"
+    );
+    // The blast hit the player: 300 off the hull.
+    assert_eq!(m.ship(PlayerId(1)).map(|s| s.hp), Some(700));
+}
+
+#[test]
+fn a_weak_player_deals_less_damage() {
+    let target = kind("pirate", 1000, json!({}));
+    let mut m = state(vec![("pirate", target)], json!({}));
+    let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
+    m.join(ship(PlayerId(1), 0.0), tx);
+    let id = m.spawn_alien(kind("pirate", 1000, json!({})), Pos::new(500.0, 0.0));
+    m.apply_effect(
+        Some(PlayerId(1)),
+        None,
+        "weakness",
+        60.0,
+        json!(0.1),
+        Some("kapsul_1"),
+        1.0,
+    );
+    assert!(matches!(
+        m.attack(PlayerId(1), id, &weapon(100), 1.0),
+        lo_world::AttackResult::Hit { damage: 90, .. }
+    ));
+}
+
+#[test]
+fn an_emperor_spawns_and_collects_capsules() {
+    let emperor = kind(
+        "emperor",
+        1000,
+        json!({
+            "speed_skill": {"speed": 380, "shield_ratio": 0.1},
+            "capsules": {"count": 1, "interval_sec": 60, "collect_ms": 1000,
+                         "harvest_distance": 150, "hp": 0.1, "shield": 0.1, "damage": 0.1},
+        }),
+    );
+    let mut m = state(vec![("emperor", emperor)], json!({}));
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+    m.join(ship(PlayerId(1), 1000.0), tx);
+    let id = m.spawn_alien(
+        kind(
+            "emperor",
+            1000,
+            json!({
+                "speed_skill": {"speed": 380, "shield_ratio": 0.1},
+                "capsules": {"count": 1, "interval_sec": 60, "collect_ms": 1000,
+                             "harvest_distance": 150, "hp": 0.1, "shield": 0.1, "damage": 0.1},
+            }),
+        ),
+        Pos::new(1500.0, 1000.0),
+    );
+    // The first step speeds it up (shield 0) and drops a capsule.
+    let mut classes = Vec::new();
+    let mut collected = false;
+    let mut t = 2.0;
+    for _ in 0..120 {
+        m.step(t);
+        t += 0.5;
+        classes.extend(packets(&mut rx));
+        if m.capsule_count() == 0 {
+            collected = true;
+            break;
+        }
+    }
+    assert!(
+        classes.contains(&"AssetCreateCommand".to_string()),
+        "{classes:?}"
+    );
+    assert!(collected, "the emperor never collected its capsule");
+    assert!(
+        classes.contains(&"EmperorSibelonBuffRingCommand".to_string()),
+        "{classes:?}"
+    );
+    assert!(m.alien_hp(id).is_some());
 }

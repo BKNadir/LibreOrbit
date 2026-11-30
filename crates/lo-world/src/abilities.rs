@@ -34,6 +34,12 @@ struct Facts {
     summoned: bool,
     speed: f64,
     pos: Pos,
+    /// The alien's movement speed factor (`n.effect.speed_factor`).
+    speed_factor: f64,
+    /// Whether it is frozen (`n.effect.frozen`).
+    frozen: bool,
+    /// Its current movement's end (`n.mover.t1`).
+    mover_end: f64,
 }
 
 impl MapState {
@@ -56,6 +62,9 @@ impl MapState {
             summoned: a.summoned,
             speed: a.kind.speed,
             pos: a.pos(now),
+            speed_factor: a.effects.speed_factor(now),
+            frozen: a.effects.frozen(now),
+            mover_end: a.mover.t1,
         })
     }
 
@@ -82,6 +91,12 @@ impl MapState {
         };
         if !x.abilities.is_object() {
             return;
+        }
+        // Being hit ends a disappearing alien's refill (`alien.on_hit`: `n.ab.pop('hidden')`).
+        if x.ab.contains_key("hidden")
+            && let Some(a) = self.aliens.get_mut(&id)
+        {
+            a.ab.remove("hidden");
         }
         // emp_on_shield_down: an EMP pulse each time the shield runs out (Obscured Mimesis); critical_emp: once
         // at hp_ratio (Spookfish) — `alien.on_hit`.
@@ -186,6 +201,21 @@ impl MapState {
             a.kamikaze_at = Some(now + f(&t["wait_sec"]));
             a.engaged = Some(player);
         }
+        // disappear: lost hull adds up; at `damage` it teleports away (`alien.on_hit`/`vanish`).
+        if let Some(k) = x.abilities.get("disappear").filter(|v| v.is_object())
+            && x.hp > 0
+        {
+            let prev = x.ab.get("last_hp").copied().unwrap_or(x.max_hp as f64);
+            let loss = x.ab.get("loss").copied().unwrap_or(0.0) + (prev - x.hp as f64).max(0.0);
+            let trigger = loss >= f(&k["damage"]);
+            if let Some(a) = self.aliens.get_mut(&id) {
+                a.ab.insert("last_hp".into(), x.hp as f64);
+                a.ab.insert("loss".into(), if trigger { 0.0 } else { loss });
+            }
+            if trigger {
+                self.vanish(id, player, k, now);
+            }
+        }
         for (due, tip, count) in schedule {
             if tip.is_empty() || count == 0 {
                 continue;
@@ -196,6 +226,131 @@ impl MapState {
                 }
             }
         }
+    }
+
+    /// `alien.vanish`: Emperor Lordakium teleports out of sight (one real spot and `fake` fakes), drops the
+    /// player's selection and refills while hidden.
+    fn vanish(&mut self, id: EntityId, player: PlayerId, k: &Value, now: f64) {
+        let Some(hero) = self.player_pos(player, now) else {
+            return;
+        };
+        let Some(kind) = self.aliens.get(&id).map(|a| a.kind.clone()) else {
+            return;
+        };
+        let fakes = i(&k["fake"]).max(0) as usize;
+        let distance = k.get("distance").and_then(Value::as_f64).unwrap_or(1500.0);
+        let mut spots = self.ring_spots(hero, distance, fakes + 1);
+        let Some(first) = spots.first().copied() else {
+            return;
+        };
+        if let Some(a) = self.aliens.get_mut(&id) {
+            a.mover = crate::mover::Mover::new(first.x, first.y);
+            a.engaged = None;
+            a.next_think = now + 2.0;
+            a.ab.insert("hidden".into(), now);
+        }
+        self.send_msg(player, crate::msg::SessionMsg::Deselect { id });
+        // The fakes look the same, have 1 HP, do not fire and explode when killed (`alien.fake_type`).
+        let mut fake = kind;
+        fake.tip = format!("sahte_{}", fake.tip);
+        fake.hp = 1;
+        fake.shield = 0;
+        fake.shield_absorb = 0.0;
+        fake.damage = 0;
+        fake.aggressive = false;
+        fake.reward = crate::msg::RewardDelta::default();
+        fake.abilities = json!({"explode_on_death": {
+            "damage": k.get("explosion").and_then(Value::as_i64).unwrap_or(60000),
+            "radius": k.get("explosion_radius").and_then(Value::as_f64).unwrap_or(500.0),
+        }});
+        if let Some(d) = fake.data.as_object_mut() {
+            d.insert("hp".into(), json!(1));
+            d.insert("shield".into(), json!(0));
+            d.insert("damage".into(), json!(0));
+            d.insert("uncounted".into(), json!(true));
+        }
+        let lifetime = now
+            + k.get("fake_lifetime_sec")
+                .and_then(Value::as_f64)
+                .unwrap_or(90.0);
+        for pos in spots.drain(1..) {
+            let fid = EntityId(self.next_entity());
+            let mut e = AlienEntity::new(fid, fake.clone(), pos);
+            e.summoned = true;
+            e.ab.insert("lifetime".into(), lifetime);
+            e.ab.insert("uncounted".into(), 1.0);
+            self.aliens.insert(fid, e);
+        }
+    }
+
+    /// `count` points around `around` at `r`, at equal angles from a random start, shuffled, inside the map.
+    fn ring_spots(&mut self, around: Pos, r: f64, count: usize) -> Vec<Pos> {
+        let count = count.max(1);
+        let a0 = self.rng.uniform(0.0, std::f64::consts::TAU);
+        let (w, h) = self.map_size;
+        let mut out: Vec<Pos> = (0..count)
+            .map(|k| {
+                let a = a0 + std::f64::consts::TAU * k as f64 / count as f64;
+                Pos::new(
+                    (around.x + a.cos() * r).clamp(500.0, (w - 500.0).max(500.0)),
+                    (around.y + a.sin() * r).clamp(500.0, (h - 500.0).max(500.0)),
+                )
+            })
+            .collect();
+        for k in (1..out.len()).rev() {
+            let j = self.rng.int(0, k as i64) as usize;
+            out.swap(k, j);
+        }
+        out
+    }
+
+    /// `alien.on_kill`: an alien that explodes when killed (the fake Emperors) hits a nearby ship.
+    pub(crate) fn alien_explode_on_death(
+        &mut self,
+        attacker: EntityId,
+        kind: &AlienKind,
+        pos: Pos,
+        player: PlayerId,
+        now: f64,
+    ) {
+        let Some(p) = kind.abilities.get("explode_on_death") else {
+            return;
+        };
+        let Some(ship_id) = self.ship_id_of(player) else {
+            return;
+        };
+        let Some(hero) = self.pos_of(player, now) else {
+            return;
+        };
+        if !self.ship(player).is_some_and(|s| s.alive)
+            || pos.distance(hero) > p.get("radius").and_then(Value::as_f64).unwrap_or(0.0)
+        {
+            return;
+        }
+        let damage = p.get("damage").and_then(Value::as_i64).unwrap_or(0);
+        let (died, hp, shield) = self.hit(player, damage, now);
+        let mut packets = vec![crate::msg::OutPacket {
+            class: "AttackHitCommand",
+            data: json!({
+                "attackType": {"_": "AttackTypeModule", "attackTypeValue": 0},
+                "attackerId": attacker.0,
+                "victimId": ship_id.0,
+                "victimHitpoints": hp,
+                "victimShield": shield,
+                "victimNanoHull": 0,
+                "damage": damage,
+                "skilled": false,
+                "strike": false,
+                "cannonType": 0,
+            }),
+        }];
+        if died {
+            packets.push(crate::msg::OutPacket {
+                class: "ShipDestroyedCommand",
+                data: json!({"destroyedUserId": ship_id.0, "explosionTypeId": 0}),
+            });
+        }
+        self.send_packets(player, packets);
     }
 
     /// The helpers of `parent` of this tip still alive.
@@ -321,8 +476,38 @@ impl MapState {
         for (parent, tip) in spawns {
             self.spawn_summon(parent, &tip, now);
         }
+        // A hidden alien refills its hull and shield every second (`alien.hidden_regen`); the fakes leave when
+        // their lifetime ends (`alien.expire`).
+        let mut expiring: Vec<EntityId> = Vec::new();
+        for id in &ids {
+            let Some(a) = self.aliens.get(id) else {
+                continue;
+            };
+            if a.ab.get("lifetime").is_some_and(|t| now >= *t) {
+                expiring.push(*id);
+                continue;
+            }
+            let Some(k) = a.kind.abilities.get("disappear") else {
+                continue;
+            };
+            if !a.ab.contains_key("hidden") || now < a.ab.get("reload").copied().unwrap_or(0.0) {
+                continue;
+            }
+            let hp = a.hp + k.get("hp_sec").and_then(Value::as_i64).unwrap_or(0);
+            let shield = a.shield + k.get("shield_per_sec").and_then(Value::as_i64).unwrap_or(0);
+            if let Some(a) = self.aliens.get_mut(id) {
+                a.hp = hp.min(a.max_hp);
+                a.shield = shield.min(a.max_shield);
+                a.ab.insert("reload".into(), now + 1.0);
+            }
+        }
+        for id in expiring {
+            self.remove_alien(id);
+        }
         self.kamikaze_step(now);
         self.flee_step(now);
+        self.capsules_step(now);
+        self.capsule_tick(now);
     }
 
     fn kamikaze_step(&mut self, now: f64) {
@@ -541,6 +726,287 @@ impl MapState {
         };
         for player in observers {
             self.send_packets(player, vec![packet.clone()]);
+        }
+    }
+
+    /// Emperor Sibelon's capsules (`alien.speed_skill`'s capsule part): spawn them, go and fetch them,
+    /// collect them.
+    fn capsules_step(&mut self, now: f64) {
+        let ids: Vec<EntityId> = self.aliens.keys().copied().collect();
+        for id in ids {
+            let Some(x) = self.facts(id, now) else {
+                continue;
+            };
+            let Some(k) = x.abilities.get("capsules").filter(|v| v.is_object()) else {
+                continue;
+            };
+            if !x.ab.contains_key("speed") {
+                continue;
+            }
+            let count = i(&k["count"]);
+            let owned = |s: &MapState, owner: EntityId| -> Vec<u64> {
+                let mut v: Vec<u64> = s
+                    .capsules
+                    .values()
+                    .filter(|c| c.owner == owner)
+                    .map(|c| c.id)
+                    .collect();
+                v.sort_unstable();
+                v
+            };
+            let mut mine = owned(self, id);
+            if (mine.len() as i64) < count && now >= x.ab.get("capsule_at").copied().unwrap_or(0.0)
+            {
+                if let Some(a) = self.aliens.get_mut(&id) {
+                    a.ab.insert("capsule_at".into(), now + f(&k["interval_sec"]));
+                }
+                self.spawn_capsule(id, now);
+                mine = owned(self, id);
+            }
+            if mine.is_empty() || x.frozen {
+                continue;
+            }
+            let Some(aid) = mine.into_iter().min_by(|a, b| {
+                let d = |c: &crate::state::Capsule| (c.x - x.pos.x).hypot(c.y - x.pos.y);
+                d(&self.capsules[a]).total_cmp(&d(&self.capsules[b]))
+            }) else {
+                continue;
+            };
+            let Some(c) = self.capsules.get(&aid) else {
+                continue;
+            };
+            let d = (c.x - x.pos.x).hypot(c.y - x.pos.y);
+            let harvest = k
+                .get("harvest_distance")
+                .and_then(Value::as_f64)
+                .unwrap_or(150.0);
+            if d <= harvest {
+                if c.collecting.is_none() {
+                    let ms = f(&k["collect_ms"]);
+                    let timer = (ms / 1000.0).ceil() as i64;
+                    if let Some(c) = self.capsules.get_mut(&aid) {
+                        c.collecting = Some(now + ms / 1000.0);
+                    }
+                    self.broadcast_packets(vec![crate::msg::OutPacket {
+                        class: "StartCapsuleCollectCommand",
+                        data: json!({"collectorId": id.0, "assetId": aid, "timer": timer}),
+                    }]);
+                } else if c.collecting.is_some_and(|t| now >= t) {
+                    self.collect_capsule(id, aid, k, now);
+                }
+                continue;
+            }
+            let same = x.ab.get("capsule").is_some_and(|v| *v as u64 == aid);
+            if !same || x.mover_end <= now {
+                let speed = (x.ab.get("speed").copied().unwrap_or(x.speed)) * x.speed_factor;
+                let (cx, cy) = (c.x, c.y);
+                if let Some(a) = self.aliens.get_mut(&id) {
+                    a.ab.insert("capsule".into(), aid as f64);
+                    let ms = a
+                        .mover
+                        .go(cx, cy, speed.max(1.0), now, Some((x.pos.x, x.pos.y)));
+                    // stops chasing and goes to the capsule (`n.next_think = now + ms/1000 + 0.5`)
+                    a.next_think = now + ms as f64 / 1000.0 + 0.5;
+                }
+                let ms = self
+                    .aliens
+                    .get(&id)
+                    .map(|a| a.mover.ms_left(now))
+                    .unwrap_or(0);
+                self.send_move_alien(id, Pos::new(cx, cy), ms);
+            }
+        }
+    }
+
+    /// `alien.spawn_capsule`: a capsule `far` away from the player, out of a random type.
+    fn spawn_capsule(&mut self, owner: EntityId, now: f64) {
+        let Some(apos) = self.aliens.get(&owner).map(|a| a.pos(now)) else {
+            return;
+        };
+        if self.capsule_types.is_empty() {
+            return;
+        }
+        self.next_capsule += 1;
+        let aid = self.next_capsule;
+        let (x, y) = self.far_spot(apos, 2500.0, now);
+        let n = self.capsule_types.len() as i64;
+        let kind = self.capsule_types[self.rng.range(0, n) as usize].clone();
+        let capsule = crate::state::Capsule {
+            id: aid,
+            x,
+            y,
+            kind: kind.clone(),
+            owner,
+            collecting: None,
+        };
+        let packet = capsule.create_packet();
+        self.capsules.insert(aid, capsule);
+        self.broadcast_packets(vec![packet]);
+        self.log(format!(
+            "   capsule appeared: {kind} ({},{})",
+            x as i64, y as i64
+        ));
+    }
+
+    /// `alien.far_spot`: 40 draws around `near`, at least `far` from the player; the farthest attempt
+    /// otherwise.
+    fn far_spot(&mut self, near: Pos, far: f64, now: f64) -> (f64, f64) {
+        let (mw, mh) = self.map_size;
+        if mw < 1000.0 || mh < 1000.0 {
+            return (near.x, near.y);
+        }
+        let hero = self
+            .ships
+            .values()
+            .find(|s| s.alive)
+            .or_else(|| self.ships.values().next())
+            .map(|s| s.pos(now))
+            .unwrap_or(near);
+        let mut best = None;
+        let mut bid = -1.0;
+        for _ in 0..40 {
+            let a = self.rng.uniform(0.0, 2.0 * std::f64::consts::PI);
+            let r = self.rng.uniform(far * 0.3, far);
+            let x = (near.x + a.cos() * r).clamp(500.0, mw - 500.0);
+            let y = (near.y + a.sin() * r).clamp(500.0, mh - 500.0);
+            let d = (x - hero.x).hypot(y - hero.y);
+            if d >= far {
+                return (x as i64 as f64, y as i64 as f64);
+            }
+            if d > bid {
+                best = Some((x as i64 as f64, y as i64 as f64));
+                bid = d;
+            }
+        }
+        best.unwrap_or((near.x, near.y))
+    }
+
+    fn collect_capsule(&mut self, id: EntityId, aid: u64, k: &Value, now: f64) {
+        let Some(kind) = self.capsules.get(&aid).map(|c| c.kind.clone()) else {
+            return;
+        };
+        match kind.as_str() {
+            "hp" => {
+                if let Some(a) = self.aliens.get_mut(&id) {
+                    let gain = a.max_hp as f64 * f(&k["hp"]);
+                    a.hp = ((a.hp as f64 + gain).min(a.max_hp as f64)) as i64;
+                }
+            }
+            "shield" => {
+                if let Some(a) = self.aliens.get_mut(&id) {
+                    let gain = a.max_shield as f64 * f(&k["shield"]);
+                    a.shield = ((a.shield as f64 + gain).min(a.max_shield as f64)) as i64;
+                }
+            }
+            _ => {
+                if let Some(a) = self.aliens.get_mut(&id) {
+                    *a.ab.entry("damage_bonus".into()).or_insert(0.0) += f(&k["damage"]);
+                }
+                // the player's lasers and rockets lose that share for an hour (`w.hero_effect('weakness', …)`)
+                let source = format!("kapsul_{}", id.0);
+                let val = json!(f(&k["damage"]));
+                let players: Vec<PlayerId> = self.ships.values().map(|s| s.player).collect();
+                for p in players {
+                    self.apply_effect(
+                        Some(p),
+                        None,
+                        "weakness",
+                        3600.0,
+                        val.clone(),
+                        Some(&source),
+                        now,
+                    );
+                }
+            }
+        }
+        self.drop_capsule(aid, "collected");
+        let pos = self
+            .aliens
+            .get(&id)
+            .map(|a| a.pos(now))
+            .unwrap_or(Pos::new(0.0, 0.0));
+        let t = match kind.as_str() {
+            "damage" => 0,
+            "shield" => 1,
+            _ => 2,
+        };
+        self.broadcast_packets(vec![crate::msg::OutPacket {
+            class: "EmperorSibelonBuffRingCommand",
+            data: json!({"avatarId": id.0, "type": t, "radius": 300,
+                         "x": pos.x as i64, "y": pos.y as i64}),
+        }]);
+        self.announce_selection(id);
+    }
+
+    /// `alien.drop_capsule`: stops a collection in progress, then removes the capsule.
+    fn drop_capsule(&mut self, aid: u64, why: &str) {
+        let Some(c) = self.capsules.remove(&aid) else {
+            return;
+        };
+        let mut packets = Vec::new();
+        if c.collecting.is_some() {
+            packets.push(crate::msg::OutPacket {
+                class: "StopCapsuleCollectCommand",
+                data: json!({"collectorId": c.owner.0}),
+            });
+        }
+        packets.push(crate::msg::OutPacket {
+            class: "AssetRemoveCommand",
+            data: json!({"assetType": {"_": "AssetTypeModule", "typeValue": 45}, "uid": aid}),
+        });
+        self.broadcast_packets(packets);
+        self.log(format!("   capsule {why}: {}", c.kind));
+    }
+
+    /// `alien.capsule_tick`: a capsule vanishes when a player passes near it or when its owner died.
+    fn capsule_tick(&mut self, now: f64) {
+        // the weakness of an Emperor that left without being killed
+        let dead: Vec<String> = self
+            .ships
+            .values()
+            .flat_map(|s| s.effects.sources("weakness", now))
+            .filter(|src| {
+                src.strip_prefix("kapsul_")
+                    .and_then(|r| r.parse::<u64>().ok())
+                    .is_some_and(|npc| !self.aliens.contains_key(&EntityId(npc)))
+            })
+            .collect();
+        for src in dead {
+            for s in self.ships.values_mut() {
+                s.effects.remove(Some("weakness"), Some(&src));
+            }
+        }
+        if self.capsules.is_empty() {
+            return;
+        }
+        let ships: Vec<Pos> = self
+            .ships
+            .values()
+            .filter(|s| s.alive)
+            .map(|s| s.pos(now))
+            .collect();
+        let mut drop: Vec<(u64, &'static str)> = Vec::new();
+        for c in self.capsules.values() {
+            let Some(owner) = self.aliens.get(&c.owner) else {
+                drop.push((c.id, "left without owner"));
+                continue;
+            };
+            let harvest = owner
+                .kind
+                .abilities
+                .get("capsules")
+                .and_then(|k| k.get("harvest_distance"))
+                .and_then(Value::as_f64)
+                .unwrap_or(150.0);
+            if ships
+                .iter()
+                .any(|p| (c.x - p.x).hypot(c.y - p.y) <= harvest)
+            {
+                drop.push((c.id, "destroyed by a player"));
+            }
+        }
+        for (aid, why) in drop {
+            self.drop_capsule(aid, why);
         }
     }
 }

@@ -49,6 +49,19 @@ pub enum SessionMsg {
     Emp {
         name: String,
     },
+    /// The alien left the player's sight (Emperor Lordakium vanishing, `alien.vanish`): the session drops its
+    /// selection if it was that alien.
+    Deselect {
+        id: EntityId,
+    },
+    /// The alien's values changed: a `ShipSelectionCommand` with `packet`, which the session forwards only when
+    /// this alien is its client's current target (`world.selection`).
+    Selection {
+        id: i64,
+        packet: OutPacket,
+    },
+    /// A line for `gs.log` (`world.log`); the sessions on the map write it.
+    Log(String),
 }
 
 /// The state of a ship as a session hands it to a map (entering or after an equipment change).
@@ -73,6 +86,9 @@ pub struct NpcSnapshot {
     pub model: Value,
     /// The alien type's data (`npc.json`'s `types[tip]`).
     pub data: Value,
+    /// Its current HP and shield (`world.selection` reads the live values).
+    pub hp: i64,
+    pub shield: i64,
 }
 
 /// A command from a session to a map.
@@ -104,6 +120,8 @@ pub enum MapCmd {
         kinds: std::collections::HashMap<String, crate::alien::AlienKind>,
         low_hp: Value,
         map_size: (f64, f64),
+        /// `alien_abilities.json`'s `capsule_types` (Emperor Sibelon's capsules).
+        capsule_types: Vec<String>,
     },
     /// The view distances and the harvest reach from the game data, sent before `Join`.
     Configure {

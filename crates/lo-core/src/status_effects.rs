@@ -152,6 +152,19 @@ impl Effects {
         self.sum("damage_bonus", now)
     }
 
+    /// The player's damage reduction (`weakness`: Emperor Sibelon's damage capsules add up).
+    pub fn weakness(&self, now: f64) -> f64 {
+        self.sum("weakness", now)
+    }
+
+    /// The sources of the ongoing effects of one type (`capsule_tick` lifts a dead Emperor's weakness).
+    pub fn sources(&self, kind: &str, now: f64) -> Vec<String> {
+        self.get(kind, now)
+            .into_iter()
+            .filter_map(|e| e.get("source").and_then(Value::as_str).map(str::to_string))
+            .collect()
+    }
+
     pub fn invulnerable(&self, now: f64) -> bool {
         !self.get("immune_until", now).is_empty()
     }

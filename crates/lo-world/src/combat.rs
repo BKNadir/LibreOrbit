@@ -60,7 +60,9 @@ impl MapState {
             }
             return AttackResult::OutOfRange;
         }
-        let damage = weapon.damage.max(0);
+        // The player's weakness (Emperor Sibelon's damage capsules) lowers the laser and the rocket damage.
+        let weak = self.ship(player).map_or(0.0, |s| s.effects.weakness(now));
+        let damage = ((weapon.damage.max(0) as f64) * (1.0 - weak).max(0.0)) as i64;
         let (target_hp, target_shield, absorb) = {
             let a = &self.aliens[&target];
             (a.hp, a.shield, a.kind.shield_absorb.clamp(0.0, 1.0))
@@ -118,31 +120,46 @@ impl MapState {
             self.send_packets(player, vec![hit(hp_left, shield_left)]);
             self.mark_fired(player, weapon, now);
             self.on_alien_hit(target, player, now);
+            // the client's target follows the alien's values (`world.hit_npc`: `self.selection(n)`), unless it just
+            // vanished (the selection was dropped instead)
+            if self
+                .aliens
+                .get(&target)
+                .is_some_and(|a| !a.ab.contains_key("hidden"))
+            {
+                self.announce_selection(target);
+            }
             return AttackResult::Hit { damage, hp_left };
         }
         let Some(dead) = self.aliens.remove(&target) else {
             return AttackResult::NoTarget;
         };
         let dead_pos = dead.pos(now);
+        // A fake Emperor (`uncounted`): no reward, no box, no respawn, no event — it only explodes (`world.kill`).
+        let uncounted = dead.ab.contains_key("uncounted");
         self.mark_fired(player, weapon, now);
-        self.alien_spawn_on_death(&dead.kind, dead_pos, now);
+        if !uncounted {
+            self.alien_spawn_on_death(&dead.kind, dead_pos, now);
+        }
         self.forget_alien(target, player);
-        if !dead.summoned {
+        if !dead.summoned && !uncounted {
             self.schedule_respawn(target, &dead.kind, dead_pos, now);
         }
-        self.events.push(lo_core::GameEvent::Kill {
-            by: player,
-            victim: lo_core::VictimKind::Alien {
-                npc: dead
-                    .kind
-                    .data
-                    .get("npc_id")
-                    .and_then(serde_json::Value::as_i64)
-                    .unwrap_or(0),
-                name: dead.kind.name.clone(),
-            },
-            map: self.map_id,
-        });
+        if !uncounted {
+            self.events.push(lo_core::GameEvent::Kill {
+                by: player,
+                victim: lo_core::VictimKind::Alien {
+                    npc: dead
+                        .kind
+                        .data
+                        .get("npc_id")
+                        .and_then(serde_json::Value::as_i64)
+                        .unwrap_or(0),
+                    name: dead.kind.name.clone(),
+                },
+                map: self.map_id,
+            });
+        }
         self.send_packets(
             player,
             vec![
@@ -161,6 +178,10 @@ impl MapState {
                 },
             ],
         );
+        self.alien_explode_on_death(target, &dead.kind, dead_pos, player, now);
+        if uncounted {
+            return AttackResult::Killed { damage };
+        }
         let mut reward = dead.kind.reward.clone();
         let k = if dead.kind.reward_multiplier > 0.0 {
             dead.kind.reward_multiplier
