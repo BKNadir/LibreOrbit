@@ -754,6 +754,10 @@ def main():
     for e in ('/api/protocol/apply', '/api/protocol/generate'):
         blocked_panel[e] = ("adaptation du protocole au client (`protocol_builds.py`) non portée : elle lit l'assembly du client "
                             "DarkOrbit et active une version générée, ce qui demande le client et son analyse")
+    for e in ('/api/editor', '/api/editor/save', '/api/editor/apply'):
+        blocked_panel[e] = ("module `save_editor.py` (1 543 lignes : profil complet, vaisseaux, objets, drones, P.E.T., "
+                            "compétences, rangs) non porté ; le catalogue et l'abandon du brouillon sont faits, la vue, "
+                            "l'application et l'enregistrement restent un module dédié")
     blocked_panel['/api/world/server_restart'] = ("redémarrage du serveur depuis l'éditeur : gestionnaire de processus non porté "
                                                   "(même blocage que `/api/server/restart`)")
     blocked_panel['/api/server/restart'] = ("gestionnaire de processus non porté : redémarrer les serveurs demande de les lancer avec la "

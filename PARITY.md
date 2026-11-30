@@ -767,11 +767,11 @@ répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 - [x] `/api/discord` — répond `{}` sans ouvrir de navigateur (écart volontaire)
 - [!] `/api/discord_rp` — BLOQUÉ : Discord Rich Presence (IPC Discord) non porté
 - [x] `/api/donate` — répond `{}` sans ouvrir de navigateur (écart volontaire : le panneau Rust n'ouvre pas d'application externe)
-- [ ] `/api/editor`
-- [ ] `/api/editor/apply`
+- [!] `/api/editor` — BLOQUÉ : module `save_editor.py` (1 543 lignes : profil complet, vaisseaux, objets, drones, P.E.T., compétences, rangs) non porté ; le catalogue et l'abandon du brouillon sont faits, la vue, l'application et l'enregistrement restent un module dédié
+- [!] `/api/editor/apply` — BLOQUÉ : module `save_editor.py` (1 543 lignes : profil complet, vaisseaux, objets, drones, P.E.T., compétences, rangs) non porté ; le catalogue et l'abandon du brouillon sont faits, la vue, l'application et l'enregistrement restent un module dédié
 - [x] `/api/editor/catalog` — catalogue de l'éditeur de personnage : chaque lootId connu avec sa catégorie (14 catégories du client), son emplacement de vaisseau et de P.E.T., son aptitude aux drones (extras exclus : CPU de slot, MERCHANT_DRONE) et son emplacement de design ; `tools/panel_diff` (164 étapes, 0 différence)
 - [x] `/api/editor/discard` — abandon du brouillon de l'éditeur de personnage (`edit_base.json`) et de sa marque `edit_base` dans `slot.json` ; `tools/panel_diff` (147 étapes, 0 différence)
-- [ ] `/api/editor/save`
+- [!] `/api/editor/save` — BLOQUÉ : module `save_editor.py` (1 543 lignes : profil complet, vaisseaux, objets, drones, P.E.T., compétences, rangs) non porté ; le catalogue et l'abandon du brouillon sont faits, la vue, l'application et l'enregistrement restent un module dédié
 - [x] `/api/engine` — état du moteur Wine/Proton au repos (aucun installé, nom, taille, préfixe, Rosetta) ; `tools/panel_diff`
 - [!] `/api/engine/install` — BLOQUÉ : client, Wine/Proton, BepInEx ou téléchargeur non portés : ces routes lancent des installations et des processus natifs
 - [!] `/api/engine/stop` — BLOQUÉ : client, Wine/Proton, BepInEx ou téléchargeur non portés : ces routes lancent des installations et des processus natifs
@@ -876,7 +876,7 @@ répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 - [x] `/api/world/update` — nom, description et couverture d'un monde (le monde standard est refusé) ; `tools/panel_diff`
 - [x] `/api/worlds` — liste des mondes (standard en tête, mondes personnalisés par date), couvertures, sauvegardes et leur monde, sessions utilisatrices ; `tools/panel_diff` (49 étapes, 0 différence)
 
-68 points d’accès du jeu sont BLOQUÉS faute de serveur de jeu assemblé (`lo-server`) ; le panneau
+71 points d’accès du jeu sont BLOQUÉS faute de serveur de jeu assemblé (`lo-server`) ; le panneau
 seul répond comme le fork quand le jeu ne tourne pas.
 
 ## 5. Tchat (`chat.py`)
