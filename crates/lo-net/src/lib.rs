@@ -8050,6 +8050,31 @@ impl Session {
                                 "",
                             );
                             p.mark_dirty();
+                            // `pet.gain_xp`: the P.E.T. in space earns its share of the EP.
+                            if d.experience > 0 && pet2.load(std::sync::atomic::Ordering::SeqCst) {
+                                let now = lo_core::pytime::now();
+                                let mods = lo_game::booster::mods(
+                                    &game2.items,
+                                    &mut p,
+                                    &game2.settings,
+                                    now,
+                                );
+                                let (pet_msgs, leveled) = lo_game::pet::gain_xp(
+                                    &game2.items,
+                                    &mut p,
+                                    d.experience,
+                                    true,
+                                    &game2.settings,
+                                    now,
+                                    &mods,
+                                );
+                                if !pet_msgs.is_empty() {
+                                    if let Some(lv) = leveled {
+                                        game2.log(&format!("   P.E.T. leveled up: {lv}"));
+                                    }
+                                    let _ = tx2.send(game2.encode_msgs(pet_msgs));
+                                }
+                            }
                         }
                         lo_world::SessionMsg::Events(events) => {
                             // The map task owns no profile: hand its events back to the session, which alone

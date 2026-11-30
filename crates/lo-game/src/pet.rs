@@ -812,6 +812,63 @@ pub fn select_msg(p: &Profile) -> Msg {
     )
 }
 
+/// `gain_xp`: the P.E.T. earns `ep_share` of the EP paid to the ship while it is in space (boosters and the panel's
+/// `pet_ep` multiplier included); on a level-up the look and the status come again.
+pub fn gain_xp(
+    items: &ItemData,
+    p: &mut Profile,
+    ep: i64,
+    active: bool,
+    settings: &Settings,
+    now: f64,
+    mods: &[(String, f64)],
+) -> (Vec<Msg>, Option<i64>) {
+    if !active || ep <= 0 || !owned(p) {
+        return (Vec::new(), None);
+    }
+    let share = pet(items)["ep_share"].as_f64().unwrap_or(0.0);
+    let bonus = mods
+        .iter()
+        .find(|(k, _)| k == "pet_ep")
+        .map_or(1.0, |(_, v)| 1.0 + v);
+    let add = (ep as f64 * share * bonus * settings.multiplier("pet_ep", None)) as i64;
+    if add == 0 {
+        return (Vec::new(), None);
+    }
+    let (old, level, new_ep, next) = {
+        let rows = pet_levels(items).to_vec();
+        let d = p.d["pet"].as_object_mut().expect("pet");
+        let ep = d.get("ep").and_then(num).unwrap_or(0.0) + add as f64;
+        d.insert("ep".into(), json!(ep));
+        let mut level = d.get("level").and_then(num).unwrap_or(0.0) as usize;
+        while level + 1 < rows.len()
+            && ep >= rows[level + 1]["ep"].as_f64().unwrap_or(f64::INFINITY)
+        {
+            level += 1;
+        }
+        let old = d.get("level").and_then(num).unwrap_or(0.0) as i64;
+        d.insert("level".into(), json!(level));
+        p.mark_dirty();
+        let next = next_xp(items, p);
+        (old, level as i64, ep as i64, next)
+    };
+    let mut msgs = vec![(
+        "PetExperiencePointsUpdateCommand".to_string(),
+        json!({"currentExperiencePoints": new_ep, "maxExperiencePoints": next}),
+    )];
+    let leveled = level > old;
+    if leveled {
+        let stype = ship_type(items, p);
+        msgs.push((
+            "PetLevelUpdateCommand".to_string(),
+            json!({"petLevel": level, "petExperiencePointsUntilNextLevel": next,
+                   "designId": stype, "expansionStage": 1}),
+        ));
+        msgs.push(status_msg(items, p, now));
+    }
+    (msgs, if leveled { Some(level) } else { None })
+}
+
 /// `lasers()`: the fitted lasers and those in the HEAT slot (from its level on).
 pub fn lasers(items: &ItemData, p: &mut Profile, now: f64) -> Vec<String> {
     let mut out = loadout_loots(items, p, "lasers");
@@ -1064,6 +1121,50 @@ mod tests {
         assert_eq!(name, "PetFuelUpdateCommand");
         assert_eq!(fuel["petFuelNow"], 100000);
         assert_eq!(fuel["petFuelMax"], 100000);
+    }
+
+    #[test]
+    fn the_pet_earns_its_share_of_the_ep() {
+        let items = items();
+        let mut p = Profile::from_value(
+            "x.json",
+            json!({
+                "pet": {"uid": 7001, "level": 0, "ep": 0, "slot": {}, "heat": 0.0, "heat_time": 1000.0},
+                "active_ship": "1",
+                "ships": {"1": {"lootId": "ship_goliath", "active_config": "1",
+                                "pet_config": {"1": {}}}},
+            }),
+        );
+        let (msgs, leveled) = gain_xp(
+            &items,
+            &mut p,
+            10_000,
+            true,
+            &Settings::unbound(),
+            1000.0,
+            &[],
+        );
+        assert_eq!(msgs.len(), 1);
+        assert_eq!(msgs[0].0, "PetExperiencePointsUpdateCommand");
+        assert_eq!(msgs[0].1["currentExperiencePoints"], 500);
+        assert_eq!(msgs[0].1["maxExperiencePoints"], 8000);
+        assert_eq!(leveled, None);
+        // crossing the level 1's 8,000 EP: the level and the status come again
+        let (msgs, leveled) = gain_xp(
+            &items,
+            &mut p,
+            150_000,
+            true,
+            &Settings::unbound(),
+            1001.0,
+            &[],
+        );
+        assert_eq!(leveled, Some(1));
+        assert_eq!(msgs.len(), 3);
+        assert_eq!(msgs[1].0, "PetLevelUpdateCommand");
+        assert_eq!(msgs[1].1["petLevel"], 1);
+        assert_eq!(msgs[2].0, "PetStatusCommand");
+        assert_eq!(p.d["pet"]["level"], 1);
     }
 
     #[test]

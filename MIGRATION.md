@@ -380,6 +380,17 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   verts en série ; fmt/clippy/workspace/release verts. **Reste** : effets des gears (collecteurs, locators,
   Kamikaze, HP Link, balises, Heat Release), cooldowns et buffs, combat, réparation/relance, XP/niveaux, hangar.
 
+- [x] **28. P.E.T. — XP et niveaux** — `lo-game::pet::gain_xp` donne au P.E.T. en espace sa part d'EP
+  (`items.json` `pet.ep_share`, 5 %), avec les bonus `pet_ep` (boosters/protocoles) et le multiplicateur `pet_ep` du
+  panneau ; il écrit `ep` et `level` (montée tant que le seuil du niveau suivant est atteint), renvoie
+  `PetExperiencePointsUpdateCommand` et, à chaque niveau, `PetLevelUpdateCommand` (niveau, EP du suivant, design,
+  `expansionStage` 1) puis `PetStatusCommand`, avec le journal `P.E.T. leveled up: <niveau>`. La session l'appelle
+  dans le paiement des récompenses (`Reward`) quand le P.E.T. est en l'air. Test `lo-game` (500 EP sur 10 000,
+  passage du niveau 1 et messages) ; `pet_diff` **675 requêtes, 4 375 valeurs, 0 différence** ; `game_diff
+  login/ready` **380/380, 0 différence** ; scénarios réseau verts en série ; fmt/clippy/workspace/release verts.
+  **Reste** : les autres sources d'EP (quêtes, boutique, boîtes) à brancher sur `gain_xp`, collecte, combat, effets
+  des gears, réparation/relance, hangar.
+
 ## Vérification contre le client DarkOrbit 1.1.119 (2026-11-29)
 
 Source : vault Obsidian, notes « Données du client … » (client extrait ; `maps-config.xml` et `spacemap-config.xml` de
