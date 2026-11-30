@@ -300,6 +300,10 @@ complet, bots.
 
 ## Écarts connus (préexistants à la migration)
 
+- `web_diff` — ne peut pas tourner dans cet environnement : il exige le port 80 (le login web du jeu), non ouvrable sans
+  privilèges (`net.ipv4.ip_unprivileged_port_start`) ; le message est « port 80 did not open ». À relancer sur une machine
+  où le port 80 est autorisé.
+
 - `inventory_diff` — `shop_list` : le fork a fait évoluer `server/shop.py` après le commit de référence
   (`5511c73`) — vaisseaux admin/modérateur utilisables, audit complet, contenu du client 1.1.119 — sans que
   `shop.rs` suive. L'écart porte sur l'ordre/les prix d'une catégorie ; il n'est pas causé par la migration et sera
@@ -314,7 +318,8 @@ complet, bots.
   maintenait pas l'état des quêtes forcées), `rank.ay` était écrasé au lieu de garder le mois le plus récent
   (`max(prev, mois)`) et le paiement mensuel se déclenchait aussi quand le mois enregistré était dans le futur
   (`prev < mois` requis). **60 cas, 3 486 011 valeurs, 0 différence.** `settings_diff` (1 278 600 valeurs), `map_diff`
-  (411 660), `ship_module_diff`, `pet_diff`, `calendar_diff --quick` et `panel_diff` restent à 0.
+  (411 660), `ship_module_diff`, `pet_diff`, `calendar_diff --quick`, `panel_diff` (165 étapes), `game_diff` (pas
+  `version,keepalive,version` : 0 différence) et `protocol_diff` (encode/décode, graine : OK) restent à 0.
 - `game_diff shoplists` — la catégorie `extras` diffère sur les produits d'apparition d'événement (`captain_captain-generic`
   présent dans le fork, deux entrées de plus, `isActiveEventItem`/prix décalés). Le code de la boutique n'a pas été
   touché par `check_gates` ; l'écart dépend des apparitions d'événement de la période et sera traité avec
