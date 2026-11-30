@@ -82,6 +82,7 @@ STEPS = [
     ("GET", "/api/client", None),
     ("GET", "/api/status", None),
     ("GET", "/api/ports", None),
+    ("POST", "/api/ports/close", {"pid": 1}),
     ("GET", "/api/supporters", None),
     ("GET", "/api/seasons", None),
     ("POST", "/api/seasons", {"season": "2023-05"}),
@@ -252,6 +253,8 @@ def normalize(path, r):
             return [scrub(v) for v in x]
         if isinstance(x, (int, float)) and not isinstance(x, bool) and abs(x) >= 1e9:
             return "<ts>"
+        if key == "size" and isinstance(x, int):
+            return "<size>"      # a profile's byte size moves with the timestamps it records
         if key in ("now", "start", "bit", "time_left_sec", "pass_left_sec", "next_day", "left_sec") and isinstance(x, (int, float)):
             return "<time>"
         return x

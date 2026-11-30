@@ -309,6 +309,7 @@ impl Panel {
                         b.get("values").unwrap_or(&serde_json::Value::Null),
                     )
                     .map(|cfg| client_api::client(&layout, &cfg)),
+                    "/api/ports/close" => ports_api::close(&b),
                     "/api/open_folder" => self.open_folder(&layout, &self.logs, &b),
                     "/api/donate" | "/api/discord" => Ok(serde_json::json!({})),
                     "/api/world/create" => worlds_api::create_world(&layout, &b),

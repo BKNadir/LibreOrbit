@@ -66,7 +66,7 @@ fn owner(inode: u64) -> Option<u32> {
 }
 
 /// `process_info`: `(name, command)`.
-fn process_info(pid: u32) -> (String, String) {
+pub(crate) fn process_info(pid: u32) -> (String, String) {
     let ps = |k: &str| {
         std::process::Command::new("ps")
             .args(["-p", &pid.to_string(), "-o", k])
@@ -88,6 +88,42 @@ fn ours(name: &str, command: &str) -> bool {
             || c.contains("/game.py")
             || c.contains("\\server\\web.py")
             || c.contains("\\server\\game.py"))
+}
+
+/// `/api/ports/close`: closes the panel's own old server (or the game client), after letting it save when it has a
+/// stop file; other processes are refused.
+pub fn close(body: &Value) -> Result<Value, String> {
+    let pid = match body.get("pid") {
+        Some(Value::Number(n)) => n.as_u64().unwrap_or(0) as u32,
+        Some(Value::String(s)) => s.parse().unwrap_or(0),
+        _ => 0,
+    };
+    let (name, command) = process_info(pid);
+    let is_ours = ours(&name, &command) || name.to_lowercase() == "darkorbit.exe";
+    if !is_ours {
+        return Err(format!(
+            "This process ({name}) is not the panel's server; the panel won't close it. Close it yourself if needed."
+        ));
+    }
+    // `--stop-file=…`: let the previous panel's game server save and exit on its own.
+    let stop = command
+        .split_whitespace()
+        .find_map(|w| w.trim_matches('"').strip_prefix("--stop-file="))
+        .map(str::to_string);
+    if let Some(f) = &stop {
+        let _ = std::fs::File::create(f);
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(6);
+        while std::time::Instant::now() < end && crate::status_api::listening(8099) {
+            std::thread::sleep(std::time::Duration::from_millis(200));
+        }
+    }
+    if stop.is_none() || crate::status_api::listening(8099) {
+        let _ = std::process::Command::new("kill")
+            .args(["-9", &pid.to_string()])
+            .status();
+    }
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    Ok(ports())
 }
 
 /// `/api/ports`.
