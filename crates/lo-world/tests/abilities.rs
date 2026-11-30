@@ -304,6 +304,97 @@ fn a_weak_player_deals_less_damage() {
 }
 
 #[test]
+fn a_launcher_fires_a_whole_salvo() {
+    let launcher = kind(
+        "annihilator",
+        1000,
+        json!({"rocket": {"damage": 1000, "cooldown_sec": 5, "launcher": true, "count": 3}}),
+    );
+    let mut m = state(vec![("annihilator", launcher)], json!({}));
+    m.set_rockets(json!({}), 23);
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+    m.join(ship(PlayerId(1), 0.0), tx);
+    let id = m.spawn_alien(
+        kind(
+            "annihilator",
+            1000,
+            json!({"rocket": {"damage": 1000, "cooldown_sec": 5, "launcher": true, "count": 3}}),
+        ),
+        Pos::new(500.0, 0.0),
+    );
+    let _ = m.attack(PlayerId(1), id, &weapon(1), 1.0);
+    m.step(2.0);
+    let mut salvo = None;
+    while let Ok(msg) = rx.try_recv() {
+        if let SessionMsg::Packets(ps) = msg {
+            for p in ps {
+                if p.class == "HellstormAttackCommand" {
+                    salvo = Some(p.data);
+                }
+            }
+        }
+    }
+    let salvo = salvo.expect("a HellstormAttackCommand");
+    assert_eq!(salvo["currentLoad"], serde_json::json!(3));
+    assert_eq!(
+        salvo["rocketType"]["typeValue"],
+        serde_json::json!(23),
+        "{salvo:?}"
+    );
+    // The last rocket arrives after `salvo_time` (1.633 s here) and hits.
+    m.step(4.0);
+    let classes = packets(&mut rx);
+    assert!(
+        classes.contains(&"AttackHitCommand".to_string()),
+        "{classes:?}"
+    );
+}
+
+#[test]
+fn a_special_rocket_applies_its_effect() {
+    let hexor = kind(
+        "hexor",
+        1000,
+        json!({"rocket": {"rockets": ["ammunition_specialammo_r-ic3"], "cooldown_sec": 15}}),
+    );
+    let mut m = state(vec![("hexor", hexor)], json!({}));
+    m.set_rockets(
+        json!({"ammunition_specialammo_r-ic3": {"uid": 18, "damage": 0, "effect": {"frozen": [1, 2]}}}),
+        23,
+    );
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+    m.join(ship(PlayerId(1), 0.0), tx);
+    let id = m.spawn_alien(
+        kind(
+            "hexor",
+            1000,
+            json!({"rocket": {"rockets": ["ammunition_specialammo_r-ic3"], "cooldown_sec": 15}}),
+        ),
+        Pos::new(300.0, 0.0),
+    );
+    let _ = m.attack(PlayerId(1), id, &weapon(1), 1.0);
+    m.step(2.0);
+    // The legacy rocket line carries the special rocket's uid.
+    let mut legacy = None;
+    while let Ok(msg) = rx.try_recv() {
+        if let SessionMsg::Packets(ps) = msg {
+            for p in ps {
+                if p.class == "LegacyModule" {
+                    legacy = p.data["message"].as_str().map(str::to_string);
+                }
+            }
+        }
+    }
+    let line = legacy.expect("the rocket's legacy line");
+    assert!(line.ends_with("|18|0|0"), "{line}");
+    m.step(3.0);
+    assert!(
+        m.player_effects(PlayerId(1)).is_some_and(|e| e.frozen(3.0)),
+        "the R-IC3's freeze did not land"
+    );
+}
+
+#[test]
 fn an_emperor_spawns_and_collects_capsules() {
     let emperor = kind(
         "emperor",

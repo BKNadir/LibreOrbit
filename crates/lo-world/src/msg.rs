@@ -123,6 +123,12 @@ pub enum MapCmd {
         /// `alien_abilities.json`'s `capsule_types` (Emperor Sibelon's capsules).
         capsule_types: Vec<String>,
     },
+    /// `items.json`'s `rockets` (Hexor's special rockets: uid, damage, effect) and the launcher salvo's rockets.
+    Rockets {
+        rockets: Value,
+        /// `combat_items.launcher_ammo`'s ECO-10 type (`alien.rocket`'s launcher salvo).
+        launcher_type: i64,
+    },
     /// The view distances and the harvest reach from the game data, sent before `Join`.
     Configure {
         sight: f64,

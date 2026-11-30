@@ -101,6 +101,8 @@ pub struct AlienEntity {
     pub goal: Option<(f64, f64, i64)>,
     /// Its timed effects (`status_effects.py`: slow, frozen, poison, damage bonus …).
     pub effects: lo_core::status_effects::Effects,
+    /// The effect of the rocket in flight (`items.json` `rockets`: Hexor's `slow`/`frozen`), applied on impact.
+    pub rocket_effect: Option<Value>,
 }
 
 impl AlienEntity {
@@ -128,6 +130,7 @@ impl AlienEntity {
             last_hit: 0.0,
             summoned: false,
             effects: lo_core::status_effects::Effects::new(),
+            rocket_effect: None,
         }
     }
 

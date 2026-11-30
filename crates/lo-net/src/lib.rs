@@ -7496,6 +7496,17 @@ impl Session {
                 map_size: (mw as f64, mh as f64),
                 capsule_types: game.world_data.capsule_types.clone(),
             });
+            // Hexor chooses among `items.json`'s special rockets; a launcher fires ECO-10 (`alien.rocket`).
+            let launcher_type = game
+                .items
+                .e
+                .pointer("/combat_items/launcher_ammo/ammunition_rocketlauncher_eco-10/type")
+                .and_then(Value::as_i64)
+                .unwrap_or(1);
+            let _ = handle.try_send(lo_world::MapCmd::Rockets {
+                rockets: game.items.e.get("rockets").cloned().unwrap_or(json!({})),
+                launcher_type,
+            });
             // The world's aliens, with their own ids, so the client's targets and the map's agree.
             for n in w.npcs.values() {
                 if !n.alive {

@@ -117,8 +117,9 @@ Pour garder l'interface identique dès le début, deux étapes :
 * Les effets sont appliqués par la carte : gel et lenteur sur le déplacement des aliens, bonus de dégâts sur
   leurs tirs, invulnérabilité et poison (dégâts à la coque, mort sans tueur et respawn), faiblesse du joueur
   (capsule de dégâts de l'Emperor Sibelon, qui réduit ses lasers et roquettes), expiration à chaque tick ;
-  `MapCmd::Effect` porte les effets qu'un système voudra poser. Restent la perte de précision et les effets de
-  joueur des tirs d'aliens (contrôles inversés, ralentissement), qui supposent de modéliser leur tirage de touche.
+  `MapCmd::Effect` porte les effets qu'un système voudra poser. Restent la perte de précision, les contrôles
+  inversés et les messages de statistiques du joueur quand un effet s'ajoute (jauge de vitesse), qui supposent de
+  modéliser le tirage de touche et les bonus du profil.
 * Deux écarts volontaires de la carte multi-sessions : la capsule de dégâts applique sa `weakness` à tous les
   vaisseaux de la carte (OpenOrbit a un monde par pilote, donc un seul « héros »), et une ligne de journal de la
   carte (`SessionMsg::Log`) est écrite par chaque session qui y est présente (autant de `gs.log` qu'en OpenOrbit).

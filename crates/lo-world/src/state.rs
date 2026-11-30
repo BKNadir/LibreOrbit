@@ -155,6 +155,10 @@ pub struct MapState {
     pub(crate) capsules: HashMap<u64, Capsule>,
     pub(crate) next_capsule: u64,
     pub(crate) capsule_types: Vec<String>,
+    /// `items.json`'s `rockets` (Hexor's special rockets: uid, damage, effect).
+    pub(crate) rockets: Value,
+    /// `combat_items.launcher_ammo`'s ECO-10 type (the launcher salvo's `rocketType`).
+    pub(crate) launcher_type: i64,
 }
 
 impl MapState {
@@ -193,6 +197,8 @@ impl MapState {
             // `CAPSULE_BASE`: the ids start above it, the first capsule being 152000001.
             next_capsule: 152_000_000,
             capsule_types: Vec::new(),
+            rockets: Value::Null,
+            launcher_type: 1,
         }
     }
 
@@ -347,6 +353,12 @@ impl MapState {
         self.low_hp = low_hp;
         self.map_size = map_size;
         self.capsule_types = capsule_types;
+    }
+
+    /// `items.json`'s `rockets` (Hexor chooses one at each shot) and the launcher salvo's rocket type.
+    pub fn set_rockets(&mut self, rockets: Value, launcher_type: i64) {
+        self.rockets = rockets;
+        self.launcher_type = launcher_type;
     }
 
     /// Applies the game data's values (`Configure`): view distances, harvest reach and the boxes' sight.
@@ -777,6 +789,11 @@ impl MapState {
         self.capsules.len()
     }
 
+    /// A player's timed effects (`world.hero_effects`), for the tests.
+    pub fn player_effects(&self, player: PlayerId) -> Option<&lo_core::status_effects::Effects> {
+        self.ship(player).map(|s| &s.effects)
+    }
+
     /// A fresh entity id (summons).
     pub(crate) fn next_entity(&mut self) -> u64 {
         let id = self.next_entity;
@@ -1038,17 +1055,14 @@ impl MapState {
                 );
             }
         }
-        // `rocket`: a rocket with its own cooldown and flight (`alien.rocket`); launcher salvos and the special
-        // rockets (Hexor) stay to port.
+        // `rocket`: a rocket with its own cooldown and flight (`alien.rocket`); a launcher fires a whole salvo at
+        // once (`combat_items.salvo`), and Hexor picks one of its special rockets.
         let ids: Vec<EntityId> = self.aliens.keys().copied().collect();
         for id in &ids {
             let Some(a) = self.aliens.get(id) else {
                 continue;
             };
             let Some(r) = a.kind.abilities.get("rocket") else {
-                continue;
-            };
-            let Some(base) = r.get("damage").and_then(Value::as_f64) else {
                 continue;
             };
             if a.engaged.is_none()
@@ -1062,21 +1076,70 @@ impl MapState {
             }) else {
                 continue;
             };
-            if pos.distance(a.pos(now)) > a.kind.range {
+            let apos = a.pos(now);
+            if pos.distance(apos) > a.kind.range {
                 continue;
             }
+            // Hexor: `random.choice(r['rockets'])`, then the rocket's uid, damage and effect (`items.json`).
+            let special = r
+                .get("rockets")
+                .and_then(Value::as_array)
+                .filter(|l| !l.is_empty())
+                .map(|l| {
+                    let i = self.rng.range(0, l.len() as i64) as usize;
+                    l[i].as_str()
+                        .and_then(|n| self.rockets.get(n))
+                        .cloned()
+                        .unwrap_or(Value::Null)
+                });
+            let launcher = r
+                .get("launcher")
+                .is_some_and(|v| v.as_bool().unwrap_or(true));
+            let (base, kind, count) = if let Some(sp) = &special {
+                (
+                    sp.get("damage").and_then(Value::as_f64).unwrap_or(0.0),
+                    sp.get("uid").and_then(Value::as_i64).unwrap_or(1),
+                    1,
+                )
+            } else if launcher {
+                (
+                    r.get("damage").and_then(Value::as_f64).unwrap_or(0.0),
+                    self.launcher_type,
+                    r.get("count").and_then(Value::as_i64).unwrap_or(5),
+                )
+            } else {
+                (
+                    r.get("damage").and_then(Value::as_f64).unwrap_or(0.0),
+                    r.get("type").and_then(Value::as_i64).unwrap_or(1),
+                    1,
+                )
+            };
             let cooldown = r.get("cooldown_sec").and_then(Value::as_f64).unwrap_or(8.0);
             let hit = self.rng.float() < 0.8;
             let damage = (base * self.rng.uniform(0.85, 1.0)) as i64;
-            let kind = r.get("type").and_then(Value::as_i64).unwrap_or(1);
+            // The salvo's last rocket lands after `salvo_time`; a single rocket after `rocket_flight_sec`.
+            let flight = if launcher {
+                salvo_time(pos.distance(apos), count)
+            } else {
+                0.8
+            };
             if let Some(a) = self.aliens.get_mut(id) {
                 a.ab.insert("rocket".into(), now + cooldown);
-                a.ab.insert("rocket_pending".into(), now + 0.8);
+                a.ab.insert("rocket_pending".into(), now + flight);
                 a.ab.insert("rocket_hit".into(), if hit { 1.0 } else { 0.0 });
                 a.ab.insert("rocket_dmg".into(), damage as f64);
+                a.rocket_effect = special.as_ref().and_then(|sp| sp.get("effect").cloned());
             }
-            if let Some(ship) = self.ships.values().find(|s| s.player == *player) {
-                let _ = ship.out.send(SessionMsg::Packets(vec![OutPacket {
+            let packet = if launcher {
+                OutPacket {
+                    class: "HellstormAttackCommand",
+                    data: json!({
+                        "attackerId": id.0, "targetId": player.0, "hit": hit, "currentLoad": count,
+                        "rocketType": {"_": "AmmunitionTypeModule", "typeValue": kind},
+                    }),
+                }
+            } else {
+                OutPacket {
                     class: "LegacyModule",
                     data: json!({"message": format!(
                         "0|v|{}|{}|{}|{}|0|0",
@@ -1085,8 +1148,9 @@ impl MapState {
                         if hit { "H" } else { "M" },
                         kind
                     )}),
-                }]));
-            }
+                }
+            };
+            self.send_packets(*player, vec![packet]);
         }
         for id in &ids {
             let Some(a) = self.aliens.get(id) else {
@@ -1099,8 +1163,11 @@ impl MapState {
             let hit = a.ab.get("rocket_hit").copied().unwrap_or(0.0) != 0.0;
             let damage = a.ab.get("rocket_dmg").copied().unwrap_or(0.0) as i64;
             let engaged = a.engaged;
+            let effect = a.rocket_effect.clone();
+            let tip = a.kind.tip.clone();
             if let Some(a) = self.aliens.get_mut(id) {
                 a.ab.remove("rocket_pending");
+                a.rocket_effect = None;
             }
             let Some((player, ship_id, _)) = ships.iter().find(|(p, ship, _)| {
                 Some(*p) == engaged && self.ships.get(ship).is_some_and(|s| s.alive)
@@ -1120,6 +1187,23 @@ impl MapState {
                     }],
                 );
                 continue;
+            }
+            // The special rockets (DCR-250, R-IC3) carry an effect for the ship, with or without damage.
+            if let Some(eff) = effect.as_ref().and_then(Value::as_object) {
+                let source = format!("rocket_{tip}");
+                for (kind, v) in eff {
+                    let val = v.get(0).and_then(Value::as_f64).unwrap_or(0.0);
+                    let sec = v.get(1).and_then(Value::as_f64).unwrap_or(0.0);
+                    self.apply_effect(
+                        Some(*player),
+                        None,
+                        kind,
+                        sec,
+                        json!(val),
+                        Some(&source),
+                        now,
+                    );
+                }
             }
             if damage <= 0 {
                 continue;
@@ -2239,6 +2323,19 @@ impl MapState {
         }
         self.visible = current;
     }
+}
+
+/// `combat_items.salvo_time`: the last rocket of a salvo arrives after `max(1, distance/500)` seconds, plus the
+/// client's curved-trajectory delay when the salvo has more than one rocket.
+fn salvo_time(dist: f64, count: i64) -> f64 {
+    let count = count.max(1) as f64;
+    let flight = (dist.max(0.0) / 500.0).max(1.0);
+    flight
+        + if count > 1.0 {
+            0.3 + (count - 1.0) * 0.5 / count
+        } else {
+            0.0
+        }
 }
 
 /// A portal from this map to another one.

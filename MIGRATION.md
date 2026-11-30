@@ -287,6 +287,17 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   attaquant), `reverse_controls`/`reverse_shot`/`slowing_shots`, invulnérabilité pendant les invocations, effets
   visuels.
 
+- [x] **20. Aliens — salves de lanceur et roquettes spéciales** — `lo-world` suit `alien.rocket` : un alien dont
+  la roquette est un `launcher` envoie la salve entière en un `HellstormAttackCommand` (`currentLoad = count`,
+  `rocketType` = type de l'ECO-10, lu dans `items.json` et transmis par `MapCmd::Rockets`) et les dégâts tombent à
+  l'arrivée de la dernière roquette (`salvo_time` : `max(1, distance/500)` + 0,3 + 0,5 × (count−1)/count). Les
+  roquettes spéciales (Hexor, `rockets`) sont tirées au hasard dans `items.json` : leur uid part dans la ligne
+  `0|v|…` et leur effet (`slow` 30 % 5 s pour la DCR-250, `frozen` 2 s pour la R-IC3) est posé sur le vaisseau à
+  l'impact. Tests `lo-world` (salve et son `currentLoad`, uid et gel de la R-IC3) ; `game_diff login/ready`
+  **380/380, 0 différence**, scénarios réseau verts en série, fmt/clippy/workspace/release verts. **Reste** : les
+  messages de statistiques du joueur quand un effet s'ajoute (jauge de vitesse), qui demandent le modèle des
+  effets de joueur ; `cloak_breaker`, `anger`, contrôles inversés et tirs ralentissants.
+
 ## Vérification contre le client DarkOrbit 1.1.119 (2026-11-29)
 
 Source : vault Obsidian, notes « Données du client … » (client extrait ; `maps-config.xml` et `spacemap-config.xml` de
