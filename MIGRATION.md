@@ -327,6 +327,19 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   série, fmt/clippy/workspace/release verts. **Reste** : les options de réparation (station, portail, sur place,
   coupons), PvP, `XCP`.
 
+- [x] **24. Mort — options de réparation** — l'écran de mort offre `world.repair_offers` : réparation gratuite à
+  la station, au portail le plus proche (`death_screen.portal_uridium`) et sur place
+  (`in_place_uridium`), prix multiplié par le réglage `repair_cost`, offertes si un coupon de réparation
+  (`gates.voucher`) ou une carte à réparation gratuite (`free_repair`) s'applique ; textes localisés et
+  remplacements `%COUNT%` selon `world.repair_options`, options conservées pour réafficher l'écran après un refus.
+  `KillScreenRepairRequest` lit `selection.repairTypeValue` : station (plein, carte d'accueil), portail (plein au
+  portail le plus proche du point de mort) ou sur place (`on_spot_hp` % des PV, bouclier vide,
+  `on_spot_protection` secondes de protection) ; l'uridium est débité (`money_msgs`), le coupon consommé, la
+  position et la coque écrites, la carte ranime le vaisseau (`MapCmd::Respawn`). Tests `lo-world` (renaissance,
+  position, protection) ; `game_diff login/ready` **380/380, 0 différence**, scénarios réseau verts en série,
+  fmt/clippy/workspace/release verts. **Reste** : le rechargement complet du client après renaissance
+  (`reload_msgs`), la protection levée au tir, PvP, `XCP`.
+
 ## Vérification contre le client DarkOrbit 1.1.119 (2026-11-29)
 
 Source : vault Obsidian, notes « Données du client … » (client extrait ; `maps-config.xml` et `spacemap-config.xml` de
