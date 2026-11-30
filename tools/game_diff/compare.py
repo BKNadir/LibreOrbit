@@ -58,6 +58,9 @@ PASSES_OLD = next((a.split('=', 1)[1] for a in sys.argv[6:] if a.startswith('--p
 CHROMIN_OLD = next((int(a.split('=', 1)[1]) for a in sys.argv[6:] if a.startswith('--chromin-old=')), None)
 # `--map=N`: start the test profile on this map (its center), e.g. 16 for 4-4 and Spaceball
 MAP = next((int(a.split('=', 1)[1]) for a in sys.argv[6:] if a.startswith('--map=')), None)
+# `--event=<spec>`: pass `--event <spec>` to both servers (`none`: no event runs, a deterministic login; the calendar
+# itself is compared by `tools/calendar_diff`)
+EVENT = next((a.split('=', 1)[1] for a in sys.argv[6:] if a.startswith('--event=')), None)
 # `--qfc-fixed`: a fixed record on the `--item` QFCs (the active ship, one 'damage' attribute), so the forge
 # and recycle windows can be compared (the fork rolls a record with the global `random` otherwise)
 QFC_FIXED = '--qfc-fixed' in sys.argv[6:]
@@ -132,6 +135,8 @@ def run(kind, base):
         cmd = [sys.executable, '-I', os.path.join(SERVER, 'game.py'), logs, '--profile=%s' % profile]
     else:
         cmd = [EXE, 'game', logs, '--profile=%s' % profile]
+    if EVENT:
+        cmd += ['--event', EVENT]
     p = subprocess.Popen(cmd, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     out = os.path.join(tmp, 'probe.jsonl')
     try:

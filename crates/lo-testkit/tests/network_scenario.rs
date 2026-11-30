@@ -156,6 +156,18 @@ fn solo_scenario_over_the_network() {
             || pilot["ep"].as_i64().unwrap_or(0) > 0,
         "no reward in the profile: {pilot}"
     );
+    // The progression bus ran on the kill (`GameEvent::Kill` → `ranks.event` counters).
+    let counted: i64 = saved["counters"]["npc"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter_map(|(_, v)| v.as_i64())
+        .sum();
+    assert!(
+        counted > 0,
+        "the kill was not counted in the profile: {}",
+        saved["counters"]
+    );
 
     // 5-10: portal, map change and back to the station.
     let out = dir.join("jump.jsonl");

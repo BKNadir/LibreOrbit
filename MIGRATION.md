@@ -47,10 +47,12 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   les portails extras par carte (arène, événements, Echoes) et les portails à fenêtre/payants. Vérifié : saut réel
   2-1 (portail 150000183) → 2-2 → retour, cartes [5, 6, 5]. `ExpeditionBackRequest` est débloquée.
   `ApotheosisProgressRequest` et `PublicWorldBossRequest` restent BLOQUÉES (événements non portés, voir PARITY.md).
-- [x] **7. Bus d'événements** (socle) — `lo_game::progression` : trait `Progression`, `Bus` ordonné, adaptateur
-  `Counters` (compteurs de rangs via `ranks::event`) ; les événements de la carte sont publiés à la session
-  (`SessionMsg::Events`) et appliqués au profil. **Reste à faire** : brancher quêtes, succès, passes et astuces comme
-  abonnés (leurs fonctions existent, les adaptateurs restent à écrire).
+- [x] **7. Bus d'événements** — `lo_game::progression` : trait `Progression`, `Bus` ordonné, `Counters` (rangs via
+  `ranks::event`, id `npc_id`, morts par cause) et `Achievements` (`Achievement.event`). La carte publie
+  `SessionMsg::Events` ; la tâche de carte les renvoie à la session par un canal, qui applique le bus puis le
+  moteur de quêtes (`Quests::accept`/`event`/`complete`/`cancel`, `QuestCompleted` renvoyé au bus). La session
+  seule écrit le profil et paie les récompenses (`shop.reward`). **Reste à faire** : passes, quotidiennes et
+  astuces comme abonnés, restrictions et minuteur des quêtes.
 - [x] **8. Scénario solo vert** (simulation) — `lo-testkit::scenario` : les 10 étapes passent sur `MapState`/
   `MapRegistry` à horloge fixe. **Reste à faire** : le même scénario sur le réseau (client simulé → serveur) et la
   comparaison avec OpenOrbit.

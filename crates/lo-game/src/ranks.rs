@@ -894,6 +894,28 @@ pub fn note(p: &mut Profile, info_text: &str, info: &str, count: i64, t: Option<
     p.mark_dirty();
 }
 
+/// `note(..., quest=qid, done=1)`: a finished quest's logbook row (`quest.py`'s `complete`).
+pub fn note_quest(p: &mut Profile, qid: i64, t: Option<f64>) {
+    let entry = json!({
+        "quest": qid,
+        "info": "",
+        "args": "{}",
+        "count": 0,
+        "insertDate": stamp(t),
+        "questDone": 1,
+        "infoText": format!("quest_success_{qid}"),
+    });
+    let d = p.d.as_object_mut().expect("profile");
+    let lst = d
+        .entry("logbook")
+        .or_insert_with(|| json!([]))
+        .as_array_mut()
+        .expect("logbook");
+    lst.insert(0, entry);
+    lst.truncate(LOGBOOK_LIMIT);
+    p.mark_dirty();
+}
+
 /// Logbook entries kept in the profile (`LOGBOOK_PAGE` is the window's page; the list is capped like the client's).
 pub const LOGBOOK_LIMIT: usize = 500;
 

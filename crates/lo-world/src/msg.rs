@@ -130,6 +130,8 @@ pub enum MapCmd {
     AddOre {
         hash: String,
         type_id: i64,
+        /// `items.json` `ores.kinds`'s loot id (`resource_ore_prometium` …): what quests count.
+        loot: String,
         pos: Pos,
         amount: u32,
     },

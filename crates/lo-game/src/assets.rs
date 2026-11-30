@@ -106,6 +106,11 @@ impl StationAssets {
         (n.to_string(), m)
     }
 
+    /// The quest giver near the ship (`world.near_giver`), if any.
+    pub fn near_giver(&self) -> Option<i64> {
+        self.near_giver
+    }
+
     /// `check_assets`: on approaching/leaving a station object or the quest giver.
     pub fn check(&mut self, x: f64, y: f64, vouchers: i64) -> Vec<Msg> {
         let mut msgs = Vec::new();

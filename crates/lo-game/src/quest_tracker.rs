@@ -54,6 +54,7 @@ static LAST_SENT: Mutex<Option<std::collections::HashMap<(usize, i64), f64>>> = 
 
 /// A quest's measure (`advance_with`'s `measure` argument).
 pub type MeasureFn = dyn Fn(&Value, &str, &Map<String, Value>, Option<i64>) -> Measure;
+pub type MeasureRef<'a> = dyn Fn(&Value, &str, &Map<String, Value>, Option<i64>) -> Measure + 'a;
 
 /// The measurement of an event against a condition.
 #[derive(Debug, Clone, PartialEq)]
@@ -374,7 +375,7 @@ pub fn advance_with(
     cal: &EventCalendar,
     now: f64,
     only: Option<&HashSet<i64>>,
-    measure: &MeasureFn,
+    measure: &MeasureRef<'_>,
 ) -> (Vec<Msg>, bool) {
     let before = flag_map(root, vals);
     let conds: Vec<Value> = quest::conditions(root).into_iter().cloned().collect();

@@ -310,7 +310,14 @@ impl MapState {
     }
 
     /// Adds an ore field with the client's hash and type.
-    pub fn add_ore(&mut self, hash: String, type_id: i64, pos: Pos, amount: u32) -> EntityId {
+    pub fn add_ore(
+        &mut self,
+        hash: String,
+        type_id: i64,
+        loot: String,
+        pos: Pos,
+        amount: u32,
+    ) -> EntityId {
         let id = EntityId(self.next_entity);
         self.next_entity += 1;
         self.ores.insert(
@@ -320,7 +327,7 @@ impl MapState {
                 hash,
                 type_id,
                 pos,
-                kind: lo_core::OreKind::Ore(type_id.to_string()),
+                kind: lo_core::OreKind::Ore(loot),
                 amount,
             },
         );
@@ -644,9 +651,9 @@ impl MapState {
                 | GameEvent::PortalUsed { by, .. }
                 | GameEvent::ItemBought { by, .. }
                 | GameEvent::Damage { by, .. } => Some(*by),
-                GameEvent::Died { player, .. } | GameEvent::PlayTime { player, .. } => {
-                    Some(*player)
-                }
+                GameEvent::Died { player, .. }
+                | GameEvent::PlayTime { player, .. }
+                | GameEvent::QuestCompleted { player, .. } => Some(*player),
             };
             if let Some(p) = player {
                 if let Some(ship) = self.by_player.get(&p).and_then(|id| self.ships.get(id)) {

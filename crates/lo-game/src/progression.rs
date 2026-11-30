@@ -84,11 +84,11 @@ impl Progression for Counters {
         let mut kw = Map::new();
         match ev {
             GameEvent::Kill {
-                victim: lo_core::VictimKind::Alien(name),
+                victim: lo_core::VictimKind::Alien { npc, .. },
                 ..
             } => {
                 kw.insert("avatar".into(), json!("NPC"));
-                kw.insert("npc".into(), json!(name));
+                kw.insert("npc".into(), json!(npc));
                 ranks::event(p, "kill", &kw);
             }
             GameEvent::Kill {
@@ -98,9 +98,20 @@ impl Progression for Counters {
                 kw.insert("avatar".into(), json!("PLAYER"));
                 ranks::event(p, "kill", &kw);
             }
-            GameEvent::Died { .. } => {
+            GameEvent::Died { by, .. } => {
+                // `ranks.event`'s reason: radiation, an enemy (player or alien) or anything else.
+                let reason = match by {
+                    Some(lo_core::KillerKind::Radiation) => "RADIATION",
+                    Some(lo_core::KillerKind::Player(_)) => "PLAYER",
+                    Some(lo_core::KillerKind::Alien(_)) => "NPC",
+                    _ => "MISC",
+                };
                 kw.insert("avatar".into(), json!("PLAYER"));
+                kw.insert("reason".into(), json!(reason));
                 ranks::event(p, "death", &kw);
+            }
+            GameEvent::QuestCompleted { .. } => {
+                ranks::event(p, "quest", &kw);
             }
             _ => {}
         }
@@ -108,18 +119,104 @@ impl Progression for Counters {
     }
 }
 
-/// The achievements (`Achievement.sync`): they re-evaluate the profile after each game event.
+/// The event name the other progression systems use for a [`GameEvent`] (`game.py`'s `ach_event`/`quest_event`).
+pub fn kind(ev: &GameEvent) -> &'static str {
+    match ev {
+        GameEvent::Kill { .. } => "kill",
+        GameEvent::BoxCollected { .. } => "box",
+        GameEvent::OreMined { .. } => "loot",
+        GameEvent::PortalUsed { .. } => "jump",
+        GameEvent::Died { .. } => "death",
+        GameEvent::ItemBought { .. } => "buy",
+        GameEvent::PlayTime { .. } => "minute",
+        GameEvent::Damage { .. } => "damage",
+        GameEvent::QuestCompleted { .. } => "quest",
+    }
+}
+
+/// The event name and arguments the quest engine reads (`game.py`'s `quest_event(kind, **kw)`).
+pub fn event_kw(ev: &GameEvent) -> (&'static str, Map<String, Value>) {
+    let mut kw = Map::new();
+    let kind = match ev {
+        GameEvent::Kill { victim, map, .. } => {
+            kw.insert("map".into(), json!(map));
+            match victim {
+                lo_core::VictimKind::Alien { npc, .. } => {
+                    kw.insert("avatar".into(), json!("NPC"));
+                    kw.insert("npc".into(), json!(npc));
+                }
+                lo_core::VictimKind::Player(_) => {
+                    kw.insert("avatar".into(), json!("PLAYER"));
+                }
+                lo_core::VictimKind::Pet(_) => {
+                    kw.insert("avatar".into(), json!("PET"));
+                }
+                lo_core::VictimKind::Station => {
+                    kw.insert("avatar".into(), json!("STATION"));
+                }
+            }
+            "kill"
+        }
+        GameEvent::BoxCollected { kind, .. } => {
+            if let lo_core::BoxKind::Event(e) = kind {
+                kw.insert("tip".into(), json!(e));
+            }
+            "box"
+        }
+        GameEvent::OreMined { ore, amount, .. } => {
+            let loot = match ore {
+                lo_core::OreKind::Ore(name) => name.clone(),
+                lo_core::OreKind::Palladium => "ore_palladium".to_string(),
+            };
+            kw.insert("loot".into(), json!(loot));
+            kw.insert("amount".into(), json!(amount));
+            "loot"
+        }
+        GameEvent::PortalUsed { to, .. } => {
+            kw.insert("map".into(), json!(to));
+            "jump"
+        }
+        GameEvent::Died { .. } => "death",
+        GameEvent::ItemBought { item, .. } => {
+            kw.insert("loot".into(), json!(item));
+            "buy"
+        }
+        GameEvent::PlayTime { seconds, .. } => {
+            kw.insert("seconds".into(), json!(seconds));
+            "minute"
+        }
+        GameEvent::Damage { damage, .. } => {
+            kw.insert("count".into(), json!(damage));
+            "damage"
+        }
+        GameEvent::QuestCompleted { quest, .. } => {
+            kw.insert("id".into(), json!(quest));
+            "quest"
+        }
+    };
+    (kind, kw)
+}
+
+/// The achievements (`Achievement.event`): a game event advances its counters and levels.
 pub struct Achievements(Arc<Achievement>);
 
 impl Progression for Achievements {
     fn on_event(
         &mut self,
-        _ev: &GameEvent,
+        ev: &GameEvent,
         p: &mut Profile,
         now: f64,
         log: &dyn Fn(&str),
     ) -> Vec<Msg> {
-        self.0.sync(p, now, log)
+        let kw = crate::achievement::Kw {
+            value: match ev {
+                GameEvent::PlayTime { seconds, .. } => i64::from(*seconds) / 60,
+                _ => 0,
+            },
+            ..Default::default()
+        };
+        let (_, msgs) = self.0.event(kind(ev), &kw, p, now, log);
+        msgs
     }
 }
 
@@ -139,7 +236,10 @@ mod tests {
         bus.apply(
             &GameEvent::Kill {
                 by: PlayerId(1),
-                victim: VictimKind::Alien("Streuner".into()),
+                victim: VictimKind::Alien {
+                    npc: 1,
+                    name: "Streuner".into(),
+                },
                 map: 1,
             },
             &mut p,
@@ -149,14 +249,47 @@ mod tests {
         bus.apply(
             &GameEvent::Kill {
                 by: PlayerId(1),
-                victim: VictimKind::Alien("Streuner".into()),
+                victim: VictimKind::Alien {
+                    npc: 1,
+                    name: "Streuner".into(),
+                },
                 map: 1,
             },
             &mut p,
             0.0,
             &|_| {},
         );
-        assert_eq!(p.d["counters"]["npc"]["Streuner"], json!(2));
+        assert_eq!(p.d["counters"]["npc"]["1"], json!(2));
+    }
+
+    #[test]
+    fn deaths_are_counted_by_reason() {
+        let mut p = Profile::from_value(
+            std::path::PathBuf::from("/tmp/progression-test3.json"),
+            json!({"pilot": {}, "ship": {}, "position": {}}),
+        );
+        let mut bus = Bus::with_systems(None);
+        bus.apply(
+            &GameEvent::Died {
+                player: PlayerId(1),
+                by: Some(lo_core::KillerKind::Radiation),
+            },
+            &mut p,
+            0.0,
+            &|_| {},
+        );
+        bus.apply(
+            &GameEvent::Died {
+                player: PlayerId(1),
+                by: Some(lo_core::KillerKind::Alien("Streuner".into())),
+            },
+            &mut p,
+            0.0,
+            &|_| {},
+        );
+        assert_eq!(p.d["counters"]["death_by_radiation"], json!(1));
+        assert_eq!(p.d["counters"]["death_by_enemy"], json!(1));
+        assert_eq!(p.d["counters"]["death_other"], json!(0));
     }
 
     #[test]

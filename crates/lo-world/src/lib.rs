@@ -203,10 +203,11 @@ pub async fn run_map(map_id: MapId, clock: Clock, mut rx: mpsc::Receiver<MapCmd>
                 Some(MapCmd::AddOre {
                     hash,
                     type_id,
+                    loot,
                     pos,
                     amount,
                 }) => {
-                    state.add_ore(hash, type_id, pos, amount);
+                    state.add_ore(hash, type_id, loot, pos, amount);
                 }
                 Some(MapCmd::AddMine {
                     hash,

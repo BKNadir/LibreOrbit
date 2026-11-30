@@ -324,11 +324,25 @@ namflag_get,auction_test"` — six réponses identiques octet pour octet et mêm
 ## Quêtes, accepter et annuler (`QuestAcceptRequest`, `QuestCancelRequest`)
 
 Loin du donneur, `QuestAcceptRequest` journalise `quest not taken: far from the quest giver (id)` et renvoie le texte
-`msg_maybe_quest_at_nyx` avec la liste des quêtes (label `quest: far away`). `QuestCancelRequest` sans quête en
-cours renvoie un envoi vide, journalisé `quest: cancel (0 messages, 0 bytes)` comme le fork. Non portés :
-l'acceptation réelle (donneur proche, événements `level`/`map`) et l'annulation d'une quête active. Vérification :
-`tools/game_diff … "version,login,ready,quest_accept:2,quest_cancel:2,quest_accept:999999"` — messages identiques
-octet pour octet et mêmes lignes de journal.
+`msg_maybe_quest_at_nyx` avec la liste des quêtes (label `quest: far away`), comme le fork. Près du donneur,
+`lo_game::quest::Quests::accept` suit `quest.py` : état et place libre, visibilité, une seule quête de minerai du
+même type, valeurs `_bas`/`_donem`/`_accept`, puis `QuestInitializationCommand`, liste, marques et événements
+`level`/`map`. `QuestCancelRequest` retire la quête active avec ses marques (`quest cancelled: id`,
+`QuestCancelledCommand`, liste) ; sans quête en cours, rien n'est envoyé (journal `quest: cancel (0 messages, 0
+bytes)`).
+
+`lo_game::quest::Quests::event` porte la progression et la fin de quête : `advance_with` avec le `matches` de
+`quest.py` (conditions ON_MAP/MISCELLANEOUS/COORDINATES, endurance, dégâts, quêteur, barre d'objets, assets,
+Skylab, PvP), `complete` (période, meilleur temps/score, `done`, titre, carnet de bord, multiplicateur QR-01/NQR-B01
+sauf uridium et jours Premium, récompenses par `shop.reward`), puis `QuestCompleted` revient au bus (`ranks.event`
+`quest` et succès). Vérification : `cargo test -p lo-game --test quest_engine` (acceptation, événement du donneur,
+récompense, annulation, quête inconnue) et `tools/game_diff … "version,login,ready,quest_accept:2,quest_cancel:2,
+quest_accept:999999"` — messages identiques octet pour octet et mêmes lignes de journal. Restent : restrictions
+(`broken`, mort, dégâts), minuteur `tick` (échéances, astuce de temps), événement `asset` à l'arrivée sur un objet
+de station, `quest_state_events` après acceptation et rafraîchissement des offres. Tant que la fenêtre de l'Apotheosis est
+ouverte, le journal du fork contient en plus `Kristallon Apotheosis: collection started` (`apotheosis.ensure`,
+module non porté) : les messages des deux côtés restent identiques ; `tools/game_diff … --event=none` isole les
+systèmes d'événement et montre les attachements encore inconditionnels (CTB, Spaceball, Infiltration) à corriger.
 
 ## Assets, P.E.T. et donneur de quêtes (`MapAssetActivationRequest`, `PetRequest`, `PetGearActivationRequest`, `QuestGiverApproachedRequest`)
 

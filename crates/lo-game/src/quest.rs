@@ -21,9 +21,28 @@ pub const EVENT_QUEST: i64 = 5;
 pub const HASTE: i64 = 2;
 pub const REAL_TIME_HASTE: i64 = 63;
 pub const SELL_ORE: i64 = 52;
+pub const VISIT_MAP: i64 = 34;
 pub const VISIT_QUEST_GIVER: i64 = 62;
 /// Start time in the active quest's values.
 pub const START: &str = "_bas";
+/// The period in which a daily/weekly quest was accepted.
+pub const PERIOD: &str = "_donem";
+/// The moment a pool quest was accepted (14 days for the weekly gate ore quest).
+pub const ACCEPT: &str = "_accept";
+pub const KILL_NPC: i64 = 6;
+pub const KILL_PLAYERS: i64 = 28;
+pub const CARGO: i64 = 51;
+pub const COLLECT_BONUS_BOX: i64 = 55;
+pub const COLLECT_LOOT: i64 = 67;
+pub const ON_MAP: i64 = 77;
+pub const AVOID_DAMAGE: i64 = 8;
+pub const ENDURANCE: i64 = 3;
+pub const DAMAGE: i64 = 7;
+pub const COORDINATES: i64 = 11;
+pub const MISCELLANEOUS: i64 = 19;
+pub const PUT_ITEM_IN_SLOT_BAR: i64 = 70;
+pub const VISIT_MAP_ASSET: i64 = 75;
+pub const UPDATE_SKYLAB_TO_LEVEL: i64 = 76;
 pub const NOT_ACCEPTABLE: i64 = 0;
 pub const NOT_STARTED: i64 = 1;
 pub const RUNNING: i64 = 2;
@@ -890,5 +909,529 @@ impl Quests {
             msgs.extend(self.mark_msgs(c, &*p, q));
         }
         msgs
+    }
+
+    /// `accept`: starts a quest next to the quest giver (`quest.py`). The caller checks the distance.
+    #[allow(clippy::too_many_arguments)]
+    pub fn accept(
+        &mut self,
+        c: &QuestCtx,
+        p: &mut Profile,
+        qid: i64,
+        mult: f64,
+        grant: &mut dyn FnMut(&mut Profile, &str, i64) -> Vec<Msg>,
+        log: &dyn Fn(&str),
+    ) -> Vec<Msg> {
+        let Some(q) = c.data.quests.get(&qid).cloned() else {
+            return vec![self.list_cmd(c, p)];
+        };
+        let state = Self::status(c, p, qid).0;
+        let event = q["kinds"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|k| k.as_i64() == Some(EVENT_QUEST));
+        let offer = c.data.offered(c.now);
+        if state != NOT_STARTED
+            || Self::free_slots(c, p, event) <= 0
+            || !Self::visible(c, p, qid, &offer)
+        {
+            log(&format!(
+                "   quest could not be accepted: {qid} (state {state}, active {}/{})",
+                Self::running(c, p, event),
+                c.settings.get("max_quests")
+            ));
+            return vec![self.list_cmd(c, p)];
+        }
+        let pooled = q.get("pool").is_some_and(truthy);
+        if pooled
+            && q["pool"].get("difficulty").is_some()
+            && q["pool"]["type"].as_str().is_some_and(|kind| {
+                active(p).iter().any(|a| {
+                    a.parse::<i64>()
+                        .ok()
+                        .and_then(|a| c.data.quests.get(&a))
+                        .is_some_and(|a| a["pool"]["type"].as_str() == Some(kind))
+                })
+            })
+        {
+            // only one ore quest of the same period at a time (forum 129125)
+            log(&format!(
+                "   quest could not be accepted: {qid} (only one {} ore quest at a time)",
+                q["pool"]["type"].as_str().unwrap_or("")
+            ));
+            return vec![self.list_cmd(c, p)];
+        }
+        let mut vals = Map::new();
+        if q.get("duration_sec").is_some_and(truthy) || q.get("challenge").is_some_and(truthy) {
+            vals.insert(START.into(), json!(c.now));
+        }
+        if pooled {
+            vals.insert(PERIOD.into(), json!(c.data.period_key(qid, c.now)));
+            vals.insert(ACCEPT.into(), json!(c.now));
+        } else if q.get("repeat").is_some_and(truthy) {
+            let key = Self::rkey(c, p, qid);
+            vals.insert(PERIOD.into(), json!(key));
+        }
+        p.d["quests"]["active"][qid.to_string()] = Value::Object(vals);
+        p.mark_dirty();
+        log(&format!(
+            "   quest accepted: {qid} {}{}",
+            q["name"].as_str().unwrap_or(""),
+            match q.get("duration_sec").and_then(num) {
+                Some(sec) if sec > 0.0 => format!(" ({sec} sn)"),
+                _ => String::new(),
+            }
+        ));
+        let mut msgs = vec![
+            (
+                "QuestInitializationCommand".to_string(),
+                json!({"quest": Self::definition(c, p, qid)}),
+            ),
+            self.list_cmd(c, p),
+        ];
+        msgs.extend(self.mark_msgs(c, p, qid));
+        let mut kw = Map::new();
+        kw.insert(
+            "value".into(),
+            json!(p.d["pilot"].get("level").cloned().unwrap_or(json!(1))),
+        );
+        msgs.extend(self.event(c, p, "level", &kw, mult, grant, log).msgs);
+        if let Some(map) = self.map_id {
+            let mut kw = Map::new();
+            kw.insert("map".into(), json!(map));
+            msgs.extend(self.event(c, p, "map", &kw, mult, grant, log).msgs);
+        }
+        msgs
+    }
+
+    /// `cancel`: drops an active quest, its marks and the list (`quest.py`).
+    pub fn cancel(
+        &mut self,
+        c: &QuestCtx,
+        p: &mut Profile,
+        qid: i64,
+        log: &dyn Fn(&str),
+    ) -> Vec<Msg> {
+        if p.d["quests"]["active"].get(qid.to_string()).is_none() {
+            return Vec::new();
+        }
+        if let Some(a) = p.d["quests"]["active"].as_object_mut() {
+            a.remove(&qid.to_string());
+        }
+        p.mark_dirty();
+        let mut msgs: Vec<Msg> = self
+            .marks
+            .remove(&qid)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|n| {
+                (
+                    "RemoveMinimapMark".to_string(),
+                    json!({"uid": format!("quest_{qid}_{n}")}),
+                )
+            })
+            .collect();
+        log(&format!("   quest cancelled: {qid}"));
+        msgs.push(("QuestCancelledCommand".to_string(), json!({"id": qid})));
+        msgs.push(self.list_cmd(c, p));
+        msgs
+    }
+
+    /// `event`: a game event advances the active quests (`quest.py`'s `event`, with the quest-specific `matches`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn event(
+        &mut self,
+        c: &QuestCtx,
+        p: &mut Profile,
+        kind: &str,
+        kw: &Map<String, Value>,
+        mult: f64,
+        grant: &mut dyn FnMut(&mut Profile, &str, i64) -> Vec<Msg>,
+        log: &dyn Fn(&str),
+    ) -> QuestEvents {
+        let mut out = QuestEvents::default();
+        let ids: Vec<i64> = active(p)
+            .iter()
+            .filter_map(|q| q.parse::<i64>().ok())
+            .filter(|q| c.data.quests.contains_key(q))
+            .collect();
+        for qid in ids {
+            if !Self::is_active(p, qid) {
+                continue;
+            }
+            let mut root = c.data.quests[&qid]["root"].clone();
+            let mut vals = Self::values(p, qid);
+            let ctx = MatchCtx::new(p);
+            let measure = |cond: &Value, k: &str, kw: &Map<String, Value>, map: Option<i64>| {
+                quest_measure(&ctx, c, cond, k, kw, map)
+            };
+            let (upd, done) = crate::quest_tracker::advance_with(
+                p,
+                &mut root,
+                &mut vals,
+                kind,
+                kw,
+                self.map_id,
+                true,
+                c.cal,
+                c.now,
+                None,
+                &measure,
+            );
+            if upd.is_empty() && !done {
+                continue;
+            }
+            p.d["quests"]["active"][qid.to_string()] = Value::Object(vals);
+            out.msgs.extend(upd);
+            out.msgs.extend(self.mark_msgs(c, p, qid));
+            if done {
+                out.msgs.extend(self.complete(c, p, qid, mult, grant, log));
+                out.completed.push(qid);
+            }
+        }
+        out
+    }
+
+    /// `complete`: records the quest in its period, its best time/score or `done`, then pays its rewards.
+    #[allow(clippy::too_many_arguments)]
+    fn complete(
+        &mut self,
+        c: &QuestCtx,
+        p: &mut Profile,
+        qid: i64,
+        mult: f64,
+        grant: &mut dyn FnMut(&mut Profile, &str, i64) -> Vec<Msg>,
+        log: &dyn Fn(&str),
+    ) -> Vec<Msg> {
+        let q = c.data.quests[&qid].clone();
+        let vals = p.d["quests"]["active"]
+            .as_object_mut()
+            .and_then(|a| a.remove(&qid.to_string()))
+            .and_then(|v| v.as_object().cloned())
+            .unwrap_or_default();
+        let mut rating = 0;
+        if q.get("pool").is_some_and(truthy) {
+            let key = vals
+                .get(PERIOD)
+                .cloned()
+                .unwrap_or_else(|| json!(c.data.period_key(qid, c.now)));
+            p.d["quests"]["period"][qid.to_string()] = key;
+        } else if q.get("repeat").is_some_and(truthy) {
+            let key = vals
+                .get(PERIOD)
+                .cloned()
+                .unwrap_or_else(|| json!(Self::rkey(c, p, qid)));
+            p.d["quests"]["period"][qid.to_string()] = key;
+        } else if q.get("challenge").is_some_and(truthy) {
+            let points = q["points"].as_array().cloned().unwrap_or_default();
+            if !points.is_empty() {
+                // score quest: the best is the highest score
+                rating = points
+                    .iter()
+                    .map(|i| vals.get(&py_str(i)).and_then(num).map_or(0, |f| f as i64))
+                    .sum();
+                let old = p.d["quests"]["score"]
+                    .get(qid.to_string())
+                    .and_then(num)
+                    .map_or(rating, |f| f as i64);
+                p.d["quests"]["score"][qid.to_string()] = json!(old.max(rating));
+            } else {
+                // challenge: the best is the shortest time
+                let start = vals.get(START).and_then(num).unwrap_or(c.now);
+                rating = ((c.now - start) as i64).max(1);
+                let old = p.d["quests"]["score"]
+                    .get(qid.to_string())
+                    .and_then(num)
+                    .map_or(rating, |f| f as i64);
+                p.d["quests"]["score"][qid.to_string()] = json!(old.min(rating));
+            }
+        } else {
+            if p.d["quests"]
+                .get("done")
+                .and_then(Value::as_array)
+                .is_none()
+            {
+                p.d["quests"]["done"] = json!([]);
+            }
+            if !p.d["quests"]["done"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .any(|x| x.as_i64() == Some(qid))
+            {
+                p.d["quests"]["done"]
+                    .as_array_mut()
+                    .expect("quests.done")
+                    .push(json!(qid));
+            }
+        }
+        p.mark_dirty();
+        if let Some(title) = q.get("title").and_then(Value::as_str)
+            && !title.is_empty()
+        {
+            crate::ranks::grant_title(p, title);
+        }
+        crate::ranks::note_quest(p, qid, Some(c.now));
+        let mut msgs: Vec<Msg> = vec![(
+            "QuestCompletedCommand".to_string(),
+            json!({"id": qid, "rating": rating}),
+        )];
+        for n in self.marks.remove(&qid).unwrap_or_default() {
+            msgs.push((
+                "RemoveMinimapMark".to_string(),
+                json!({"uid": format!("quest_{qid}_{n}")}),
+            ));
+        }
+        let rewards = q["rewards"].as_array().cloned().unwrap_or_default();
+        for r in &rewards {
+            let Some(loot) = r.get(0).and_then(Value::as_str) else {
+                continue;
+            };
+            let n = r.get(1).and_then(num).unwrap_or(0.0);
+            // QR-01 / NQR-B01: quest rewards ×2, except uridium and Premium days
+            let n = if loot == "currency_uridium" || loot.starts_with("resource_premium-days") {
+                n as i64
+            } else {
+                (n * mult) as i64
+            };
+            msgs.extend(grant(p, loot, n));
+        }
+        log(&format!(
+            "   quest completed: {qid} {} ({})",
+            q["name"].as_str().unwrap_or(""),
+            rewards
+                .iter()
+                .filter_map(|r| Some(format!(
+                    "{} x{}",
+                    r.get(0)?.as_str()?,
+                    r.get(1).and_then(num).unwrap_or(0.0) as i64
+                )))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+        msgs.push(self.list_cmd(c, p));
+        msgs
+    }
+}
+
+/// What a quest event produced: the messages and the quests completed (fed back to the progression bus).
+#[derive(Default)]
+pub struct QuestEvents {
+    pub msgs: Vec<Msg>,
+    pub completed: Vec<i64>,
+}
+
+/// The state the quest conditions read besides the profile (`world.quest_state`).
+struct MatchCtx {
+    faction: i64,
+    hidden: bool,
+    radiation: bool,
+    low_hp: bool,
+}
+
+impl MatchCtx {
+    fn new(p: &Profile) -> MatchCtx {
+        let hp = p.d["ship"].get("hitPoints").and_then(num).unwrap_or(0.0);
+        let max = p.d["ship"].get("hitMax").and_then(num).unwrap_or(0.0);
+        MatchCtx {
+            faction: faction(p),
+            hidden: false,
+            radiation: false,
+            low_hp: hp < 0.1 * max,
+        }
+    }
+
+    /// `resolve`: a match list with `@own X-3`-style specs expanded for the player's company.
+    fn resolve(&self, c: &QuestCtx, matches: &Value) -> Vec<Value> {
+        let mut out = Vec::new();
+        for x in matches.as_array().into_iter().flatten() {
+            match x.as_str().and_then(|s| s.strip_prefix('@')) {
+                Some(spec) => out.extend(
+                    c.data
+                        .maps_for(c.links, spec, self.faction)
+                        .iter()
+                        .map(|m| json!(py_str(m))),
+                ),
+                None => out.push(json!(py_str(x))),
+            }
+        }
+        out
+    }
+}
+
+/// `Quests.matches`: the quest-specific conditions, then `quest_tracker.measure` for the shared ones.
+fn quest_measure(
+    ctx: &MatchCtx,
+    c: &QuestCtx,
+    cond: &Value,
+    kind: &str,
+    kw: &Map<String, Value>,
+    map_id: Option<i64>,
+) -> crate::quest_tracker::Measure {
+    use crate::quest_tracker::{Measure, measure};
+    let subs: Vec<Value> = cond["subConditions"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    let wanted = kw
+        .get("map")
+        .map(py_str)
+        .or_else(|| map_id.map(|m| m.to_string()))
+        .unwrap_or_default();
+    if let Some(on_map) = subs.iter().find(|s| s["type"].as_i64() == Some(ON_MAP))
+        && !ctx
+            .resolve(c, &on_map["matches"])
+            .iter()
+            .any(|v| py_str(v) == wanted)
+    {
+        return Measure::Zero;
+    }
+    for s in subs
+        .iter()
+        .filter(|s| s["type"].as_i64() == Some(MISCELLANEOUS))
+    {
+        let id = s["matches"]
+            .as_array()
+            .and_then(|a| a.first())
+            .and_then(Value::as_i64)
+            .unwrap_or(-1);
+        let ok = match id {
+            3 => !ctx.hidden,
+            4 => ctx.hidden,
+            5 => ctx.radiation,
+            7 => ctx.low_hp,
+            _ => false,
+        };
+        if !ok {
+            return Measure::Zero;
+        }
+    }
+    let t = cond["type"].as_i64().unwrap_or(0);
+    let m: Vec<String> = cond["matches"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(py_str)
+        .collect();
+    let has = |x: &str| m.iter().any(|y| y == x);
+    let int = |v: Option<&Value>| v.and_then(num).map_or(0, |f| f as i64);
+    match t {
+        VISIT_MAP if kind == "pos" => match subs
+            .iter()
+            .find(|s| s["type"].as_i64() == Some(COORDINATES))
+        {
+            Some(coord) => {
+                let cm = coord["matches"].as_array().cloned().unwrap_or_default();
+                let cx = cm.first().and_then(num).unwrap_or(0.0) / 100.0;
+                let cy = cm.get(1).and_then(num).unwrap_or(0.0) / 100.0;
+                let radius = cm.get(2).and_then(num).unwrap_or(0.0);
+                let on = ctx
+                    .resolve(c, &cond["matches"])
+                    .iter()
+                    .any(|v| py_str(v) == wanted);
+                let dx = kw.get("x").and_then(num).unwrap_or(0.0) - cx;
+                let dy = kw.get("y").and_then(num).unwrap_or(0.0) - cy;
+                if on && dx.hypot(dy) <= radius {
+                    Measure::Add(1.0)
+                } else {
+                    Measure::Zero
+                }
+            }
+            None => {
+                if kind == "map" && has(&wanted) {
+                    Measure::Add(1.0)
+                } else {
+                    Measure::Zero
+                }
+            }
+        },
+        VISIT_MAP => {
+            if kind == "map" && has(&wanted) {
+                Measure::Add(1.0)
+            } else {
+                Measure::Zero
+            }
+        }
+        ENDURANCE if kind == "pos" => Measure::Add(int(kw.get("ms")).max(1) as f64),
+        DAMAGE if kind == "damage_taken" => Measure::Add(int(kw.get("count")) as f64),
+        AVOID_DAMAGE => Measure::Zero,
+        VISIT_QUEST_GIVER if kind == "giver" => Measure::Add(1.0),
+        PUT_ITEM_IN_SLOT_BAR if kind == "slot_bar" && m.len() >= 2 => {
+            let items: Vec<String> = kw
+                .get("items")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .map(py_str)
+                .collect();
+            let slots: Vec<String> = kw
+                .get("slots")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .map(py_str)
+                .collect();
+            let first = m.first().cloned().unwrap_or_default();
+            let last = m.last().cloned().unwrap_or_default();
+            let pair = format!("{first}\u{0}{last}");
+            let triple = if m.len() >= 3 {
+                format!("{first}\u{0}{}\u{0}{last}", m[1])
+            } else {
+                String::new()
+            };
+            if items
+                .iter()
+                .any(|i| *i == pair || (!triple.is_empty() && *i == triple))
+                || slots.contains(&triple)
+            {
+                Measure::Add(1.0)
+            } else {
+                Measure::Zero
+            }
+        }
+        VISIT_MAP_ASSET if kind == "asset" => {
+            if kw.get("type").is_some_and(|v| has(&py_str(v))) {
+                Measure::Add(1.0)
+            } else {
+                Measure::Zero
+            }
+        }
+        UPDATE_SKYLAB_TO_LEVEL if kind == "skylab" => {
+            let target = int(cond.get("targetValue"));
+            let module = kw.get("module").map(py_str).unwrap_or_default();
+            let level = int(kw.get("level"));
+            if m.first().is_some_and(|x| *x == module) && level >= target {
+                Measure::Set(target)
+            } else {
+                Measure::Zero
+            }
+        }
+        KILL_PLAYERS if kind == "kill_player" => {
+            let n = m.first().and_then(|x| x.parse::<i64>().ok()).unwrap_or(0) as usize;
+            let ships = m.get(1..1 + n).unwrap_or(&[]);
+            let rest = m.get(1 + n..).unwrap_or(&[]);
+            let facs: &[String] = rest
+                .first()
+                .and_then(|x| x.parse::<usize>().ok())
+                .and_then(|k| rest.get(1..1 + k))
+                .unwrap_or(&[]);
+            let ship = kw.get("ship").map(py_str).unwrap_or_default();
+            let fac = kw.get("faction").map(py_str).unwrap_or_default();
+            if fac == ctx.faction.to_string() {
+                Measure::Zero
+            } else if (ships.is_empty() || ships.contains(&ship))
+                && (facs.is_empty() || facs.contains(&fac))
+            {
+                Measure::Add(1.0)
+            } else {
+                Measure::Zero
+            }
+        }
+        _ => {
+            let mut shared = cond.clone();
+            shared["subConditions"] = json!([]);
+            measure(&shared, kind, kw, map_id)
+        }
     }
 }

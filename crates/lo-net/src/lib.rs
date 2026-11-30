@@ -200,7 +200,8 @@ pub struct Game {
     pub chat: Mutex<Option<Arc<lo_chat::Chat>>>,
     /// The maps' tasks (`world.py`): one per map, reached only through their channels.
     pub maps: lo_world::MapRegistry,
-    /// The game events bus: quests, achievements and the other progression systems.
+    /// The game events bus: the rank counters and the achievements. The quests run right after it in the
+    /// session (they need the quest giver, the marks and the session's random for their rewards).
     pub progressions: Mutex<progression::Bus>,
     /// The save store (OpenOrbit's JSON files, byte for byte).
     pub store: lo_store::JsonFileStore,
@@ -807,6 +808,10 @@ struct Session {
     secrets: Vec<String>,
     menu: templates::MenuState,
     quest: quest::Quests,
+    /// The map's game events, processed by the session itself (`game.py`'s `ach_event`/`quest_event`): the map
+    /// task owns no profile, so it hands them back here to keep quest rewards and their random draws on one task.
+    events_tx: tokio::sync::mpsc::UnboundedSender<Vec<lo_core::GameEvent>>,
+    events_rx: tokio::sync::mpsc::UnboundedReceiver<Vec<lo_core::GameEvent>>,
     /// Python's global `random` for the systems that draw (the unstable modules roll on first look).
     rng: Random,
     /// The login bundle was sent; the ready bundle answers the next `ReadyRequest`.
@@ -918,6 +923,7 @@ impl Session {
         let infiltration = Arc::new(Mutex::new(infiltration::Infiltration::new(
             game.infiltration.clone(),
         )));
+        let (events_tx, events_rx) = tokio::sync::mpsc::unbounded_channel();
         Session {
             game,
             rd,
@@ -928,6 +934,8 @@ impl Session {
             secrets: Vec::new(),
             menu: templates::MenuState::default(),
             quest: quest::Quests::default(),
+            events_tx,
+            events_rx,
             rng: Random::default(),
             map_pending: false,
             welcomed: false,
@@ -1063,6 +1071,148 @@ impl Session {
         msgs
     }
 
+    /// One quest event (`quest.py`'s `event`): the active quests advance and their rewards are paid.
+    async fn run_quest_event(
+        &mut self,
+        kind: &str,
+        kw: serde_json::Map<String, Value>,
+    ) -> Vec<(String, Value)> {
+        let game = self.game.clone();
+        let now = lo_core::pytime::now();
+        let log = |s: &str| game.log(s);
+        let (msgs, completed) = {
+            let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+            let ctx = quest::QuestCtx {
+                data: &game.quests,
+                links: &game.links,
+                cal: &game.cal,
+                settings: &game.settings,
+                now,
+            };
+            let mult = 1.0
+                + lo_game::booster::mods(&game.items, &mut p, &game.settings, now)
+                    .iter()
+                    .find(|(k, _)| k == "quest_reward")
+                    .map_or(0.0, |(_, v)| *v);
+            let mut rng = std::mem::take(&mut self.rng);
+            let mut reward = |p: &mut Profile, loot: &str, n: i64| {
+                game.shop
+                    .reward(
+                        &game.items,
+                        &game.ship_modules,
+                        &game.skill_tree,
+                        &game.settings,
+                        Some(&game.cal),
+                        p,
+                        &mut rng,
+                        &self.menu.status_cache,
+                        loot,
+                        n,
+                        1,
+                        now,
+                        &log,
+                    )
+                    .unwrap_or_default()
+            };
+            let res = self
+                .quest
+                .event(&ctx, &mut p, kind, &kw, mult, &mut reward, &log);
+            self.rng = rng;
+            (res.msgs, res.completed)
+        };
+        let mut msgs = msgs;
+        if !completed.is_empty() {
+            let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+            let player = lo_core::PlayerId(p.user_id().unwrap_or(0).max(0) as u64);
+            let mut bus = game.progressions.lock().unwrap_or_else(|e| e.into_inner());
+            for quest in completed {
+                msgs.extend(bus.apply(
+                    &lo_core::GameEvent::QuestCompleted { player, quest },
+                    &mut p,
+                    now,
+                    &log,
+                ));
+            }
+        }
+        msgs
+    }
+
+    /// The map's game events: the ordered progression systems (counters, achievements), then the active quests
+    /// (`game.py`'s `ach_event`/`quest_event`). The session alone writes the profile and grants the rewards.
+    async fn on_events(&mut self, events: Vec<lo_core::GameEvent>) {
+        let game = self.game.clone();
+        let now = lo_core::pytime::now();
+        let log = |s: &str| game.log(s);
+        let msgs = {
+            let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+            let ctx = quest::QuestCtx {
+                data: &game.quests,
+                links: &game.links,
+                cal: &game.cal,
+                settings: &game.settings,
+                now,
+            };
+            let mut out = Vec::new();
+            for ev in &events {
+                {
+                    let mut bus = game.progressions.lock().unwrap_or_else(|e| e.into_inner());
+                    out.extend(bus.apply(ev, &mut p, now, &log));
+                }
+                let (kind, kw) = progression::event_kw(ev);
+                let mult = 1.0
+                    + lo_game::booster::mods(&game.items, &mut p, &game.settings, now)
+                        .iter()
+                        .find(|(k, _)| k == "quest_reward")
+                        .map_or(0.0, |(_, v)| *v);
+                let mut rng = std::mem::take(&mut self.rng);
+                let mut reward = |p: &mut Profile, loot: &str, n: i64| {
+                    game.shop
+                        .reward(
+                            &game.items,
+                            &game.ship_modules,
+                            &game.skill_tree,
+                            &game.settings,
+                            Some(&game.cal),
+                            p,
+                            &mut rng,
+                            &self.menu.status_cache,
+                            loot,
+                            n,
+                            1,
+                            now,
+                            &log,
+                        )
+                        .unwrap_or_default()
+                };
+                let progressed = self
+                    .quest
+                    .event(&ctx, &mut p, kind, &kw, mult, &mut reward, &log);
+                out.extend(progressed.msgs);
+                self.rng = rng;
+                if !progressed.completed.is_empty() {
+                    let player = lo_core::PlayerId(p.user_id().unwrap_or(0).max(0) as u64);
+                    let mut bus = game.progressions.lock().unwrap_or_else(|e| e.into_inner());
+                    for quest in progressed.completed {
+                        out.extend(bus.apply(
+                            &lo_core::GameEvent::QuestCompleted { player, quest },
+                            &mut p,
+                            now,
+                            &log,
+                        ));
+                    }
+                }
+            }
+            out
+        };
+        if !msgs.is_empty() {
+            game.log(&format!(
+                "-> event ({} messages, at end of step)",
+                msgs.len()
+            ));
+            let _ = self.tx.send(game.encode_msgs(msgs));
+        }
+    }
+
     async fn run(mut self) {
         self.game.log(&format!("connect {}", py_addr(self.addr)));
         let mut framer = Framer::new(true);
@@ -1103,6 +1253,12 @@ impl Session {
                     self.ctb_tick(now).await;
                     self.spaceball_tick(now).await;
                     self.assets_tick().await;
+                    continue;
+                }
+                // The map's game events (`game.py`'s ach_event/quest_event): the session alone runs the
+                // progression systems and grants the quests' rewards.
+                Some(events) = self.events_rx.recv() => {
+                    self.on_events(events).await;
                     continue;
                 }
             };
@@ -3686,15 +3842,38 @@ impl Session {
                 }
             }
             "QuestAcceptRequest" => {
-                // not next to the quest giver: the fork's text and the quest list
                 let id = d.msg.int("questId").unwrap_or(0);
-                self.game.log(&format!(
-                    "   quest not taken: far from the quest giver ({id})"
-                ));
+                let near = self
+                    .station_assets
+                    .as_ref()
+                    .and_then(lo_game::assets::StationAssets::near_giver)
+                    .is_some();
+                if !near {
+                    // not next to the quest giver: the fork's text and the quest list
+                    self.game.log(&format!(
+                        "   quest not taken: far from the quest giver ({id})"
+                    ));
+                    let msgs = {
+                        let game = self.game.clone();
+                        let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                        let now = lo_core::pytime::now();
+                        let ctx = quest::QuestCtx {
+                            data: &game.quests,
+                            links: &game.links,
+                            cal: &game.cal,
+                            settings: &game.settings,
+                            now,
+                        };
+                        let (n, m) = game.items.legacy("0|A|STM|msg_maybe_quest_at_nyx");
+                        vec![(n.to_string(), m), self.quest.list_cmd(&ctx, &mut p)]
+                    };
+                    return self.send_bundle(msgs, "quest: far away").await;
+                }
+                let game = self.game.clone();
+                let now = lo_core::pytime::now();
                 let msgs = {
-                    let game = self.game.clone();
                     let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
-                    let now = lo_core::pytime::now();
+                    let log = |s: &str| game.log(s);
                     let ctx = quest::QuestCtx {
                         data: &game.quests,
                         links: &game.links,
@@ -3702,14 +3881,54 @@ impl Session {
                         settings: &game.settings,
                         now,
                     };
-                    let (n, m) = game.items.legacy("0|A|STM|msg_maybe_quest_at_nyx");
-                    vec![(n.to_string(), m), self.quest.list_cmd(&ctx, &mut p)]
+                    let mult = 1.0
+                        + lo_game::booster::mods(&game.items, &mut p, &game.settings, now)
+                            .iter()
+                            .find(|(k, _)| k == "quest_reward")
+                            .map_or(0.0, |(_, v)| *v);
+                    let mut rng = std::mem::take(&mut self.rng);
+                    let mut reward = |p: &mut Profile, loot: &str, n: i64| {
+                        game.shop
+                            .reward(
+                                &game.items,
+                                &game.ship_modules,
+                                &game.skill_tree,
+                                &game.settings,
+                                Some(&game.cal),
+                                p,
+                                &mut rng,
+                                &self.menu.status_cache,
+                                loot,
+                                n,
+                                1,
+                                now,
+                                &log,
+                            )
+                            .unwrap_or_default()
+                    };
+                    let m = self.quest.accept(&ctx, &mut p, id, mult, &mut reward, &log);
+                    self.rng = rng;
+                    m
                 };
-                self.send_bundle(msgs, "quest: far away").await
+                self.send_bundle(msgs, "quest: accept").await
             }
             "QuestCancelRequest" => {
-                // no quest running (the quest engine is not ported): the fork still logs the empty send
-                self.send_bundle(Vec::new(), "quest: cancel").await
+                let id = d.msg.int("questId").unwrap_or(0);
+                let msgs = {
+                    let game = self.game.clone();
+                    let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    let now = lo_core::pytime::now();
+                    let log = |s: &str| game.log(s);
+                    let ctx = quest::QuestCtx {
+                        data: &game.quests,
+                        links: &game.links,
+                        cal: &game.cal,
+                        settings: &game.settings,
+                        now,
+                    };
+                    self.quest.cancel(&ctx, &mut p, id, &log)
+                };
+                self.send_bundle(msgs, "quest: cancel").await
             }
             "MapAssetActivationRequest" => {
                 // a Clan Battle Station asset: cbs.py is not ported, the fork answers nothing for other assets
@@ -3720,8 +3939,17 @@ impl Session {
                 Ok(())
             }
             "QuestGiverApproachedRequest" => {
-                // not next to the giver: the quest list (in quiet send terms it is logged as 'quest giver')
-                let msgs = {
+                let giver = d.msg.int("questGiverId").unwrap_or(0);
+                let near = self
+                    .station_assets
+                    .as_ref()
+                    .and_then(lo_game::assets::StationAssets::near_giver);
+                let mut msgs = if near == Some(giver) {
+                    self.run_quest_event("giver", serde_json::Map::new()).await
+                } else {
+                    Vec::new()
+                };
+                if msgs.is_empty() {
                     let game = self.game.clone();
                     let mut p = game.profile.lock().unwrap_or_else(|e| e.into_inner());
                     let now = lo_core::pytime::now();
@@ -3732,8 +3960,8 @@ impl Session {
                         settings: &game.settings,
                         now,
                     };
-                    vec![self.quest.list_cmd(&ctx, &mut p)]
-                };
+                    msgs.push(self.quest.list_cmd(&ctx, &mut p));
+                }
                 self.send_bundle(msgs, "quest giver").await
             }
             "HallOfFameTopRequest" => {
@@ -6813,6 +7041,7 @@ impl Session {
             let ready2 = self.map_ready.clone();
             let ball2 = self.ball_id.clone();
             let hits2 = self.ball_hits.clone();
+            let events2 = self.events_tx.clone();
             tokio::spawn(async move {
                 while let Some(m) = out_rx.recv().await {
                     match m {
@@ -6958,6 +7187,11 @@ impl Session {
                             );
                             p.mark_dirty();
                         }
+                        lo_world::SessionMsg::Events(events) => {
+                            // The map task owns no profile: hand its events back to the session, which alone
+                            // runs the progression systems and their rewards (`game.py`'s ach_event/quest_event).
+                            let _ = events2.send(events);
+                        }
                         _ => {}
                     }
                 }
@@ -7091,9 +7325,18 @@ impl Session {
             for (hash, item) in &w.items {
                 let pos = lo_world::Pos::new(item.x as f64, item.y as f64);
                 if item.ore {
+                    let type_id = item.tip.as_i64().unwrap_or(0);
+                    let loot = game
+                        .items
+                        .ores
+                        .iter()
+                        .find(|(_, t)| **t == type_id)
+                        .map(|(l, _)| l.clone())
+                        .unwrap_or_default();
                     let _ = handle.try_send(lo_world::MapCmd::AddOre {
                         hash: hash.clone(),
-                        type_id: item.tip.as_i64().unwrap_or(0),
+                        type_id,
+                        loot,
                         pos,
                         amount: 1,
                     });

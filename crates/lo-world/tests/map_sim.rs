@@ -437,7 +437,7 @@ async fn killing_an_alien_rewards_the_killer() {
         AttackResult::Killed { damage: 60 }
     );
     assert!(
-        matches!(state.events.last(), Some(lo_core::GameEvent::Kill { victim: VictimKind::Alien(n), .. }) if n == "Streuner")
+        matches!(state.events.last(), Some(lo_core::GameEvent::Kill { victim: VictimKind::Alien { name, .. }, .. }) if name == "Streuner")
     );
     // The kill sends the death packets, then the reward.
     match rx.try_recv() {

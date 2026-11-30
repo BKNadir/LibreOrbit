@@ -52,7 +52,8 @@ les fonctions pures reçoivent une fixture `tools/<module>_diff/gen_fixture.py` 
 
 | Module / tranche | Lignes | État | Vérification | Dépendances |
 | --- | ---: | --- | --- | --- |
-| `Progression` — quêtes réelles | `quest.py` 589 | partiel (liste, offres) | test `quest_tracker` + étape `game_diff quest_*` | `GameEvent`, `Counters`/`Achievements` |
+| `Progression` — quêtes réelles | `quest.py` 589 | **noyau fait** (accept/event/complete/cancel, récompenses, bus) ; restent restrictions, minuteur, événements `asset` | `cargo test -p lo-game --test quest_engine` + `game_diff quest_*` | `GameEvent`, `Counters`/`Achievements` |
+| `Progression` — démarrage de l'Apotheosis au journal | `apotheosis.py` 632 | à porter (ligne de journal manquante tant que sa fenêtre est ouverte) | `game_diff login` (journal) | `event_calendar`, monde |
 | `Progression` — succès et titres | `achievement.py` 434 | partiel | test `achievement` + étape `game_diff achievements` | événements du monde |
 | `Progression` — passes | `battle_pass.py` 309, `season.py` 721, `mode_passes.py` | partiel | étapes `game_diff battle_pass_*`, `season_*`, `voyagers_*` | `GameEvent`, boutique |
 | `Progression` — quotidiennes et astuces | `daily_rewards.py` 266, `tips.py` | partiel | étapes `daily_*`, test `tips` | `quest_tracker`, niveau |

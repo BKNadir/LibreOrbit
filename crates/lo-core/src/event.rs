@@ -8,7 +8,11 @@ use crate::ids::{EntityId, MapId, PlayerId};
 /// What was killed.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum VictimKind {
-    Alien(String),
+    /// An alien: its client id (`npc.json`'s `npc_id`) and its name.
+    Alien {
+        npc: i64,
+        name: String,
+    },
     Player(PlayerId),
     Pet(PlayerId),
     Station,
@@ -76,5 +80,11 @@ pub enum GameEvent {
         by: PlayerId,
         victim: EntityId,
         damage: i64,
+    },
+    /// A quest was completed (`quest.py`'s `complete`): the session feeds it back to the bus so the rank counters
+    /// and the achievements see it, as `p.ach('quest', id=…)` does.
+    QuestCompleted {
+        player: PlayerId,
+        quest: i64,
     },
 }

@@ -121,7 +121,15 @@ impl MapState {
         }
         self.events.push(lo_core::GameEvent::Kill {
             by: player,
-            victim: lo_core::VictimKind::Alien(dead.kind.name.clone()),
+            victim: lo_core::VictimKind::Alien {
+                npc: dead
+                    .kind
+                    .data
+                    .get("npc_id")
+                    .and_then(serde_json::Value::as_i64)
+                    .unwrap_or(0),
+                name: dead.kind.name.clone(),
+            },
             map: self.map_id,
         });
         self.send_packets(
