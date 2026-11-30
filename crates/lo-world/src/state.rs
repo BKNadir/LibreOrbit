@@ -25,6 +25,8 @@ pub struct ShipEntity {
     pub mover: Mover,
     /// The player's timed effects (`world.hero_effects`).
     pub effects: lo_core::status_effects::Effects,
+    /// The on-the-spot repair's attack protection is on (`world.invuln_until`): its visual closes when it ends.
+    pub protection_on: bool,
     out: UnboundedSender<SessionMsg>,
 }
 
@@ -252,6 +254,7 @@ impl MapState {
                 alive: true,
                 mover,
                 effects: lo_core::status_effects::Effects::new(),
+                protection_on: false,
                 out,
             },
         );
@@ -738,7 +741,7 @@ impl MapState {
             ship.shield = shield;
             ship.mover = Mover::new(pos.x, pos.y);
             if protection_sec > 0.0 {
-                // the in-place repair's attack protection (`invuln_until`)
+                // the in-place repair's attack protection (`invuln_until`), with the client's shield visual
                 ship.effects.add(
                     "immune_until",
                     protection_sec,
@@ -747,9 +750,37 @@ impl MapState {
                     now,
                     Default::default(),
                 );
+                ship.protection_on = true;
+                let _ = ship.out.send(SessionMsg::Packets(vec![OutPacket {
+                    class: "VisualModifierCommand",
+                    data: json!({"userId": ship.id.0, "modifier": 33, "attribute": 0,
+                                 "additionalAttribute": "", "count": 1, "activated": true}),
+                }]));
             }
             let _ = ship.out.send(SessionMsg::Damaged { hp, shield });
         }
+    }
+
+    /// `world.end_invuln`: the on-the-spot repair's attack protection ends (its time ran out or the player
+    /// attacked): the effect goes and the client's shield visual closes.
+    pub(crate) fn end_protection(&mut self, player: PlayerId) {
+        let Some(id) = self.by_player.get(&player).copied() else {
+            return;
+        };
+        let Some(ship) = self.ships.get_mut(&id) else {
+            return;
+        };
+        if !ship.protection_on {
+            return;
+        }
+        ship.protection_on = false;
+        ship.effects.remove(Some("immune_until"), Some("repair"));
+        let _ = ship.out.send(SessionMsg::Packets(vec![OutPacket {
+            class: "VisualModifierCommand",
+            data: json!({"userId": ship.id.0, "modifier": 33, "attribute": 0,
+                         "additionalAttribute": "", "count": 0, "activated": false}),
+        }]));
+        self.log("   attack protection ended".to_string());
     }
 
     /// Repairs a destroyed ship at full values.
@@ -1009,6 +1040,16 @@ impl MapState {
             .map(|s| (s.player, s.id, s.pos(now)))
             .collect();
         let ship_pos: Vec<(PlayerId, Pos)> = ships.iter().map(|(p, _, pos)| (*p, *pos)).collect();
+        // The on-the-spot repair's protection ends when its time runs out (`world.end_invuln`).
+        let expired_protection: Vec<PlayerId> = self
+            .ships
+            .values()
+            .filter(|s| s.protection_on && !s.effects.invulnerable(now))
+            .map(|s| s.player)
+            .collect();
+        for player in expired_protection {
+            self.end_protection(player);
+        }
         // The aliens whose respawn is due (`respawn_tick`).
         let due: Vec<(EntityId, AlienKind, Pos)> = self
             .respawns
@@ -2516,7 +2557,28 @@ mod tests {
         let (died, _, _) = s.hit(PlayerId(7), 50, 3.0, None, 4);
         assert!(!died);
         assert_eq!(s.ship(PlayerId(7)).map(|s| s.hp), Some(10));
-        let (died, _, _) = s.hit(PlayerId(7), 50, 20.0, None, 4);
+        // Attacking lifts it (`world.end_invuln(force=True)`), then the hits land.
+        let alien = s.spawn_alien(
+            AlienKind {
+                name: "Streuner".into(),
+                hp: 100,
+                ..AlienKind::default()
+            },
+            Pos::new(350.0, 200.0),
+        );
+        let _ = s.attack(
+            PlayerId(7),
+            alien,
+            &crate::combat::Weapon {
+                damage: 1,
+                range: 1000.0,
+                cooldown: 0.0,
+                attack_type: 1,
+            },
+            3.5,
+        );
+        assert!(!s.ship(PlayerId(7)).expect("the ship").protection_on);
+        let (died, _, _) = s.hit(PlayerId(7), 50, 3.6, None, 4);
         assert!(died);
     }
 

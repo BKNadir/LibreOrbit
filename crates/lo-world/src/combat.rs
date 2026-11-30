@@ -48,6 +48,8 @@ impl MapState {
         if !self.cooldown_ready(player, weapon, now) {
             return AttackResult::CoolingDown;
         }
+        // Attacking lifts the on-the-spot repair's protection (`world.end_invuln(force=True)`).
+        self.end_protection(player);
         let Some(alien_pos) = self.aliens.get(&target).map(|a| a.pos(now)) else {
             return AttackResult::NoTarget;
         };
