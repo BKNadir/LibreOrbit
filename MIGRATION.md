@@ -337,8 +337,9 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   `on_spot_protection` secondes de protection) ; l'uridium est débité (`money_msgs`), le coupon consommé, la
   position et la coque écrites, la carte ranime le vaisseau (`MapCmd::Respawn`). Tests `lo-world` (renaissance,
   position, protection) ; `game_diff login/ready` **380/380, 0 différence**, scénarios réseau verts en série,
-  fmt/clippy/workspace/release verts. **Reste** : le rechargement complet du client après renaissance
-  (`reload_msgs`), la protection levée au tir, PvP, `XCP`.
+  fmt/clippy/workspace/release verts. La protection sur place envoie son visuel (33), se ferme à l'expiration et
+  se lève au premier tir (`end_invuln(force=True)`, journal `attack protection ended`). **Reste** : le
+  rechargement complet du client après renaissance (`reload_msgs`), PvP, `XCP`.
 
 ## Vérification contre le client DarkOrbit 1.1.119 (2026-11-29)
 
