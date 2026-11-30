@@ -59,7 +59,7 @@ fn read_file(p: &std::path::Path) -> Option<Map<String, Value>> {
         .and_then(|v| v.as_object().cloned())
 }
 
-fn patches(layout: &Layout, did: &str) -> Map<String, Value> {
+pub(crate) fn patches_of(layout: &Layout, did: &str) -> Map<String, Value> {
     if did == STANDARD {
         return read_file(&folder(layout).join("_draft.json"))
             .and_then(|d| d.get("patches").and_then(Value::as_object).cloned())
@@ -115,7 +115,7 @@ fn world_users(layout: &Layout) -> std::collections::HashMap<String, Vec<Value>>
 
 /// `summary`.
 fn summary(layout: &Layout, did: &str) -> Result<Value, String> {
-    let p = patches(layout, did);
+    let p = patches_of(layout, did);
     let users = world_users(layout);
     let mine = users.get(did).cloned().unwrap_or_default();
     if did == STANDARD {
@@ -333,7 +333,7 @@ fn prune_spawns(layout: &Layout, patches: &mut Map<String, Value>) {
     }
 }
 
-fn save_patches(layout: &Layout, did: &str, patches: Map<String, Value>) {
+pub(crate) fn save_patches(layout: &Layout, did: &str, patches: Map<String, Value>) {
     let mut d = read_world(layout, did).unwrap_or_default();
     let mut p = patches;
     prune_spawns(layout, &mut p);
@@ -363,13 +363,13 @@ pub fn create_world(layout: &Layout, body: &Value) -> Result<Value, String> {
         .get("from_draft")
         .is_some_and(lo_core::settings::truthy);
     if from_draft {
-        world_patches = patches(layout, STANDARD);
+        world_patches = patches_of(layout, STANDARD);
     } else if let Some(src) = body.get("source").and_then(Value::as_str)
         && src != STANDARD
         && valid(src)
         && folder(layout).join(format!("{src}.json")).is_file()
     {
-        world_patches = patches(layout, src);
+        world_patches = patches_of(layout, src);
     }
     let did = new_world_id(layout, &name);
     let cover = body
@@ -532,7 +532,7 @@ fn data_signature(layout: &Layout, patches: &Map<String, Value>) -> Value {
 /// `export`: the world to share (name, description, cover, the data it was prepared with, section counts, patches).
 fn world_export(layout: &Layout, did: &str) -> Result<Value, String> {
     let d = read_world(layout, did)?;
-    let p = patches(layout, did);
+    let p = patches_of(layout, did);
     Ok(json!({
         "openorbit_world": 1,
         "name": d.get("name").cloned().unwrap_or(Value::Null),
@@ -583,7 +583,7 @@ pub fn undo(layout: &Layout, body: &Value) -> Result<Value, String> {
     let file = body.get("file").and_then(Value::as_str);
     let route = body.get("route").and_then(Value::as_str);
     let section = body.get("section").and_then(Value::as_str);
-    let mut world_patches = patches(layout, did);
+    let mut world_patches = patches_of(layout, did);
     let section_of = |f: &str, y: &str| -> Option<&'static str> {
         SECTIONS
             .iter()
@@ -841,7 +841,7 @@ pub fn section(layout: &Layout, query: &str) -> Result<Value, String> {
     }
     if section == "quests" {
         let all = all_quests(&data)?;
-        let patches = patches(layout, &did);
+        let patches = patches_of(layout, &did);
         let mut out: Vec<Value> = all
             .iter()
             .map(|(qid, (file, q))| quest_summary(qid, q, file, &patches))
@@ -963,7 +963,7 @@ pub fn section(layout: &Layout, query: &str) -> Result<Value, String> {
             }
             i += 1;
         }
-        let patch_count: std::collections::HashSet<String> = patches(layout, &did)
+        let patch_count: std::collections::HashSet<String> = patches_of(layout, &did)
             .get("npc.json")
             .and_then(Value::as_object)
             .map(|m| m.keys().cloned().collect())
@@ -1235,7 +1235,7 @@ pub fn section(layout: &Layout, query: &str) -> Result<Value, String> {
         return Err("Unknown section.".into());
     }
     let npc = data.load("npc.json").map_err(|e| e.to_string())?;
-    let patches = patches(layout, &did);
+    let patches = patches_of(layout, &did);
     let npc_patch: std::collections::HashSet<String> = patches
         .get("npc.json")
         .and_then(Value::as_object)
@@ -1364,6 +1364,16 @@ fn condition_list(root: &Value) -> Vec<Value> {
 
 /// One quest: id, (file, record).
 type QuestRow = (String, (String, Value));
+
+/// The world's alien types (`world_data(did, 'npc.json')['types']`).
+pub(crate) fn patched_types(layout: &Layout, did: &str) -> std::collections::HashSet<String> {
+    let data = lo_data::GameData::new(layout.data.clone(), world_file(layout, did));
+    data.load("npc.json")
+        .ok()
+        .and_then(|v| v.get("types").and_then(Value::as_object).cloned())
+        .map(|m| m.keys().cloned().collect())
+        .unwrap_or_default()
+}
 
 /// `_all_quests`: quests.json then quest_extras.json (an extra row with the same id wins).
 fn all_quests(data: &lo_data::GameData) -> Result<Vec<QuestRow>, String> {
@@ -1745,7 +1755,7 @@ pub fn save_quest(layout: &Layout, body: &Value) -> Result<Value, String> {
         }
         q["previous"] = json!(list);
     }
-    let mut p = patches(layout, did);
+    let mut p = patches_of(layout, did);
     let rows = p
         .entry(src.clone())
         .or_insert_with(|| json!({}))
@@ -1916,7 +1926,7 @@ pub fn new_quest(layout: &Layout, body: &Value) -> Result<Value, String> {
     if let Some(m) = q.as_object_mut() {
         m.insert("rewards".into(), Value::Array(rewards));
     }
-    let mut p = patches(layout, did);
+    let mut p = patches_of(layout, did);
     let rows = p
         .entry("quest_extras.json".to_string())
         .or_insert_with(|| json!({}))
@@ -1948,7 +1958,7 @@ pub fn quest(layout: &Layout, query: &str) -> Result<Value, String> {
     let Some((_, (src, quest))) = all.iter().find(|(id, _)| *id == qid) else {
         return Err("Quest not found.".into());
     };
-    let mut out = quest_summary(&qid, quest, src, &patches(layout, &did));
+    let mut out = quest_summary(&qid, quest, src, &patches_of(layout, &did));
     let base = data.raw(src).map_err(|e| e.to_string())?["quests"]
         .get(&qid)
         .cloned();

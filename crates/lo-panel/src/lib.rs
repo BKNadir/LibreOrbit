@@ -23,6 +23,7 @@ mod settings_api;
 mod shop_api;
 mod status_api;
 mod supporters_api;
+mod world_patch;
 mod worlds_api;
 
 /// The panel's port (`panel.py`'s `PORT`).
@@ -382,6 +383,15 @@ impl Panel {
                     "/api/ports/close" => ports_api::close(&b),
                     "/api/open_folder" => self.open_folder(&layout, &self.logs, &b),
                     "/api/donate" | "/api/discord" => Ok(serde_json::json!({})),
+                    "/api/world/patch" => world_patch::patch(
+                        &layout,
+                        b.get("world")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("standard"),
+                        b.get("file").and_then(|v| v.as_str()).unwrap_or(""),
+                        b.get("route").and_then(|v| v.as_str()).unwrap_or(""),
+                        b.get("value").unwrap_or(&serde_json::Value::Null),
+                    ),
                     "/api/world/create" => worlds_api::create_world(&layout, &b),
                     "/api/world/update" => worlds_api::update_world(&layout, &b),
                     "/api/world/delete" => worlds_api::delete_world(&layout, &b),
