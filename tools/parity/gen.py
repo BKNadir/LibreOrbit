@@ -641,7 +641,7 @@ def main():
     a('## 4. Panneau — API HTTP (`server/panel/panel.py`)')
     a('')
     a(f"{len(panel_endpoints())} points d'accès. Le panneau Rust (`lo-panel`) sert le front local, `/api/ping` et les")
-    a("réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, `/api/calendar`, `/api/events`, `/api/status`, `/api/backups*`, `/api/ports`, `/api/worlds*` (dont sections `maps`/`alien_spawns`/`auction`/`boxes`/`economy`/`events`/`gates`/`quests`/`shop`, quête, carte, écritures et code de partage de l'éditeur), comparés par `tools/panel_diff` : 145 étapes,")
+    a("réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, `/api/calendar`, `/api/events`, `/api/status`, `/api/backups*`, `/api/ports`, `/api/worlds*` (dont sections `maps`/`alien_spawns`/`auction`/`boxes`/`economy`/`events`/`gates`/`quests`/`shop`, quête, carte, écritures et code de partage de l'éditeur), comparés par `tools/panel_diff` : 146 étapes,")
     a("0 différence) ; le reste")
     a("répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans")
     a("`frontend/openorbit/` (versionné).")
@@ -699,6 +699,11 @@ def main():
         '/api/seasons': "saisons du profil actif (`season.catalog`) : état running/paused/finished/new, niveau, or, secondes restantes, vaisseau ; POST `season` : saison inconnue/déjà en cours/terminée refusée, copie `before` puis pause de la saison courante et démarrage/reprise (profil écrit comme `profile_tool.py`) ; bannières et chargement CDN non comparés ; `tools/panel_diff` (102 étapes, 0 différence)",
         '/api/supporters': "noms récents des soutiens Buy Me a Coffee (visibles seulement, dédoublonnés, cache 10 min, liste vide hors ligne) ; `tools/panel_diff` (95 étapes, 0 différence, appel réseau réel)",
         '/api/friend': "page Play with Friends sans serveur ami : hôte (adresses locales et leur type, ports, mot de passe, limite, invités), état invité vide, sauvegardes, version client, monde de l'hôte (choix, monde de la sauvegarde, valide, entrées) ; `tools/panel_diff` (131 étapes, 0 différence)",
+        '/api/open_folder': "valide le dossier demandé (dossiers `saves`/`logs` créés, sauvegarde inconnue refusée) et répond `{}` ; pas de gestionnaire de fichiers natif côté Rust (le navigateur est l'interface), écart volontaire",
+        '/api/donate': "répond `{}` sans ouvrir de navigateur (écart volontaire : le panneau Rust n'ouvre pas d'application externe)",
+        '/api/discord': "répond `{}` sans ouvrir de navigateur (écart volontaire)",
+        '/api/world/section': "sections de l'éditeur : `maps`, `alien_spawns`, `auction`, `boxes`, `economy`, `events`, `gates`, `quests`, `shop` (données standard + patches du monde, changements, listes et détails) ; `tools/panel_diff` (sections comparées une à une)",
+        '/api/goster': "route absente du fork (appel d'un ancien panneau) : même refus « Unknown request: /api/goster » ; `tools/panel_diff` (146 étapes, 0 différence)",
         '/api/server/stop': "arrêt des serveurs (aucun dans le panneau seul) et état des processus, comme `MANAGER.status()` ; `tools/panel_diff` (145 étapes, 0 différence)",
         '/api/close': "ferme le panneau : réponse `{}` puis arrêt du serveur (comme `panel.py`), dernière étape de `panel_diff` ; `tools/panel_diff` (144 étapes, 0 différence)",
         '/api/protocol': "état de l'analyse de protocole au repos (aucune ligne, version supportée 1.1.119) ; `tools/panel_diff` (143 étapes, 0 différence)",
@@ -724,6 +729,26 @@ def main():
     for e in ('/api/friend/host', '/api/friend/join', '/api/friend/test', '/api/friend/kick', '/api/friend/leave'):
         blocked_panel[e] = ("serveur ami (`friends.py`) non porté : sans hôte, `kick`/`leave` renvoient les mêmes erreurs que le fork ; "
                             "hôte, invitation et test d'adresse demandent le serveur de jeu en mode ami et le client")
+    for e in panel_endpoints():
+        if e.startswith('/api/bot') or e == '/api/bots':
+            blocked_panel[e] = "module des bots (`bots.py`) non porté ; l'onglet Bots demande aussi le serveur de jeu"
+        elif e in ('/api/client/select', '/api/client/use'):
+            blocked_panel[e] = "détection/choix du client non porté : `client/select` ouvre un dialogue natif (tkinter/zenity), absent d'un panneau Rust sans fenêtre ; `client/use` valide une installation DarkOrbit (exe, données, version)"
+        elif e.startswith('/api/client/download') or e in ('/api/client/update', '/api/patch/install', '/api/patch/stop',
+                                                           '/api/engine/install', '/api/engine/stop', '/api/images/prepare',
+                                                           '/api/images/stop', '/api/rosetta/install'):
+            blocked_panel[e] = "client, Wine/Proton, BepInEx ou téléchargeur non portés : ces routes lancent des installations et des processus natifs"
+        elif e in ('/api/update', '/api/update/check', '/api/update/install'):
+            blocked_panel[e] = "mise à jour depuis GitHub (API, archives) et installation du client non portées"
+        elif e in ('/api/saves/export', '/api/saves/import', '/api/world/export', '/api/world/import',
+                   '/api/settings/export_file', '/api/settings/import_file', '/api/shortcut'):
+            blocked_panel[e] = "dialogue de fichiers natif (tkinter/zenity) ou raccourci du bureau : pas d'équivalent dans un panneau Rust sans fenêtre ; l'import de monde attend aussi le nettoyage de l'éditeur"
+        elif e == '/api/play':
+            blocked_panel[e] = "lancement du jeu et des serveurs : gestionnaire de processus et client non portés"
+        elif e == '/api/discord_rp':
+            blocked_panel[e] = "Discord Rich Presence (IPC Discord) non porté"
+    blocked_panel['/api/world/server_restart'] = ("redémarrage du serveur depuis l'éditeur : gestionnaire de processus non porté "
+                                                  "(même blocage que `/api/server/restart`)")
     blocked_panel['/api/server/restart'] = ("gestionnaire de processus non porté : redémarrer les serveurs demande de les lancer avec la "
                                             "sauvegarde active, le mode multi-client/ami et le monde")
     blocked_panel['/api/season_banners'] = ("téléchargement des bannières de saison depuis le CDN officiel non porté : sans liste de saisons "

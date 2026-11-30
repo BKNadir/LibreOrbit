@@ -227,6 +227,7 @@ STEPS = [
     ("GET", "/api/calendar?start=%d&bit=%d" % (int(time.time()), int(time.time()) + 7 * 86400), None),
     ("GET", "/api/saves/admin?id=main", None),
     # Last: both panels stop when they answer it.
+    ("POST", "/api/goster", {}),
     ("POST", "/api/server/stop", {}),
     ("POST", "/api/close", {}),
 ]

@@ -722,7 +722,7 @@ CORS `OPTIONS`, journal `http.log` / `unknown.log`.
 ## 4. Panneau — API HTTP (`server/panel/panel.py`)
 
 148 points d'accès. Le panneau Rust (`lo-panel`) sert le front local, `/api/ping` et les
-réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, `/api/calendar`, `/api/events`, `/api/status`, `/api/backups*`, `/api/ports`, `/api/worlds*` (dont sections `maps`/`alien_spawns`/`auction`/`boxes`/`economy`/`events`/`gates`/`quests`/`shop`, quête, carte, écritures et code de partage de l'éditeur), comparés par `tools/panel_diff` : 145 étapes,
+réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, `/api/calendar`, `/api/events`, `/api/status`, `/api/backups*`, `/api/ports`, `/api/worlds*` (dont sections `maps`/`alien_spawns`/`auction`/`boxes`/`economy`/`events`/`gates`/`quests`/`shop`, quête, carte, écritures et code de partage de l'éditeur), comparés par `tools/panel_diff` : 146 étapes,
 0 différence) ; le reste
 répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 `frontend/openorbit/` (versionné).
@@ -734,47 +734,47 @@ répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 - [x] `/api/backups/new_save` — nouvelle sauvegarde depuis une copie (profil, réglages, web settings, meta) ; `tools/panel_diff`
 - [x] `/api/backups/note` — note d'une copie (200 caractères, vide : retirée) ; `tools/panel_diff`
 - [x] `/api/backups/restore` — copie de sécurité `before` puis remplacement du profil ; `tools/panel_diff`
-- [ ] `/api/bot`
-- [ ] `/api/bot/`
-- [ ] `/api/bot/assign`
-- [ ] `/api/bot/create`
-- [ ] `/api/bot/delete`
-- [ ] `/api/bot/detail`
-- [ ] `/api/bot/llm`
-- [ ] `/api/bot/llm/`
-- [ ] `/api/bot/llm/models`
-- [ ] `/api/bot/llm/provider`
-- [ ] `/api/bot/llm/test`
-- [ ] `/api/bot/name`
-- [ ] `/api/bot/reset`
-- [ ] `/api/bot/roster`
-- [ ] `/api/bot/server_restart`
-- [ ] `/api/bot/update`
-- [ ] `/api/bots`
+- [!] `/api/bot` — BLOQUÉ : module des bots (`bots.py`) non porté ; l'onglet Bots demande aussi le serveur de jeu
+- [!] `/api/bot/` — BLOQUÉ : module des bots (`bots.py`) non porté ; l'onglet Bots demande aussi le serveur de jeu
+- [!] `/api/bot/assign` — BLOQUÉ : module des bots (`bots.py`) non porté ; l'onglet Bots demande aussi le serveur de jeu
+- [!] `/api/bot/create` — BLOQUÉ : module des bots (`bots.py`) non porté ; l'onglet Bots demande aussi le serveur de jeu
+- [!] `/api/bot/delete` — BLOQUÉ : module des bots (`bots.py`) non porté ; l'onglet Bots demande aussi le serveur de jeu
+- [!] `/api/bot/detail` — BLOQUÉ : module des bots (`bots.py`) non porté ; l'onglet Bots demande aussi le serveur de jeu
+- [!] `/api/bot/llm` — BLOQUÉ : module des bots (`bots.py`) non porté ; l'onglet Bots demande aussi le serveur de jeu
+- [!] `/api/bot/llm/` — BLOQUÉ : module des bots (`bots.py`) non porté ; l'onglet Bots demande aussi le serveur de jeu
+- [!] `/api/bot/llm/models` — BLOQUÉ : module des bots (`bots.py`) non porté ; l'onglet Bots demande aussi le serveur de jeu
+- [!] `/api/bot/llm/provider` — BLOQUÉ : module des bots (`bots.py`) non porté ; l'onglet Bots demande aussi le serveur de jeu
+- [!] `/api/bot/llm/test` — BLOQUÉ : module des bots (`bots.py`) non porté ; l'onglet Bots demande aussi le serveur de jeu
+- [!] `/api/bot/name` — BLOQUÉ : module des bots (`bots.py`) non porté ; l'onglet Bots demande aussi le serveur de jeu
+- [!] `/api/bot/reset` — BLOQUÉ : module des bots (`bots.py`) non porté ; l'onglet Bots demande aussi le serveur de jeu
+- [!] `/api/bot/roster` — BLOQUÉ : module des bots (`bots.py`) non porté ; l'onglet Bots demande aussi le serveur de jeu
+- [!] `/api/bot/server_restart` — BLOQUÉ : module des bots (`bots.py`) non porté ; l'onglet Bots demande aussi le serveur de jeu
+- [!] `/api/bot/update` — BLOQUÉ : module des bots (`bots.py`) non porté ; l'onglet Bots demande aussi le serveur de jeu
+- [!] `/api/bots` — BLOQUÉ : module des bots (`bots.py`) non porté ; l'onglet Bots demande aussi le serveur de jeu
 - [x] `/api/calendar` — calendrier des événements (`event_calendar`/`event_schedule`) : périodes et plages actives, sessions nommées, prochaine période, catégories, fonctionnalités, conflits et événement supprimé, état du panneau et tri ; `tools/panel_diff` (35 étapes, 0 différence)
 - [x] `/api/client` — page Client (panneau seul, sans client ni Wine) : contrôle du dossier, candidats, résolutions, réglages, commande de lancement (args Unity), runner Wine/Proton (préfixes, erreur), version supportée, protocole, téléchargement et correctif BepInEx ; `tools/panel_diff` (88 étapes, 0 différence)
 - [x] `/api/client/auto` — oubli du dossier client choisi (réglage `client_folder` à null) et page Client ; `tools/panel_diff`
 - [x] `/api/client/close` — arrêt du client (aucun ici) et état des processus ; `tools/panel_diff` (105 étapes, 0 différence)
-- [ ] `/api/client/download`
-- [ ] `/api/client/download_delete`
-- [ ] `/api/client/download_status`
-- [ ] `/api/client/download_stop`
-- [ ] `/api/client/select`
-- [ ] `/api/client/update`
-- [ ] `/api/client/use`
+- [!] `/api/client/download` — BLOQUÉ : client, Wine/Proton, BepInEx ou téléchargeur non portés : ces routes lancent des installations et des processus natifs
+- [!] `/api/client/download_delete` — BLOQUÉ : client, Wine/Proton, BepInEx ou téléchargeur non portés : ces routes lancent des installations et des processus natifs
+- [!] `/api/client/download_status` — BLOQUÉ : client, Wine/Proton, BepInEx ou téléchargeur non portés : ces routes lancent des installations et des processus natifs
+- [!] `/api/client/download_stop` — BLOQUÉ : client, Wine/Proton, BepInEx ou téléchargeur non portés : ces routes lancent des installations et des processus natifs
+- [!] `/api/client/select` — BLOQUÉ : détection/choix du client non porté : `client/select` ouvre un dialogue natif (tkinter/zenity), absent d'un panneau Rust sans fenêtre ; `client/use` valide une installation DarkOrbit (exe, données, version)
+- [!] `/api/client/update` — BLOQUÉ : client, Wine/Proton, BepInEx ou téléchargeur non portés : ces routes lancent des installations et des processus natifs
+- [!] `/api/client/use` — BLOQUÉ : détection/choix du client non porté : `client/select` ouvre un dialogue natif (tkinter/zenity), absent d'un panneau Rust sans fenêtre ; `client/use` valide une installation DarkOrbit (exe, données, version)
 - [x] `/api/close` — ferme le panneau : réponse `{}` puis arrêt du serveur (comme `panel.py`), dernière étape de `panel_diff` ; `tools/panel_diff` (144 étapes, 0 différence)
 - [x] `/api/closed` — `{}` sans jeton (la page se ferme) ; `tools/panel_diff`
-- [ ] `/api/discord`
-- [ ] `/api/discord_rp`
-- [ ] `/api/donate`
+- [x] `/api/discord` — répond `{}` sans ouvrir de navigateur (écart volontaire)
+- [!] `/api/discord_rp` — BLOQUÉ : Discord Rich Presence (IPC Discord) non porté
+- [x] `/api/donate` — répond `{}` sans ouvrir de navigateur (écart volontaire : le panneau Rust n'ouvre pas d'application externe)
 - [ ] `/api/editor`
 - [ ] `/api/editor/apply`
 - [ ] `/api/editor/catalog`
 - [ ] `/api/editor/discard`
 - [ ] `/api/editor/save`
 - [x] `/api/engine` — état du moteur Wine/Proton au repos (aucun installé, nom, taille, préfixe, Rosetta) ; `tools/panel_diff`
-- [ ] `/api/engine/install`
-- [ ] `/api/engine/stop`
+- [!] `/api/engine/install` — BLOQUÉ : client, Wine/Proton, BepInEx ou téléchargeur non portés : ces routes lancent des installations et des processus natifs
+- [!] `/api/engine/stop` — BLOQUÉ : client, Wine/Proton, BepInEx ou téléchargeur non portés : ces routes lancent des installations et des processus natifs
 - [x] `/api/events` — page Événements : liste (`event_list`), cartes Season/Battle Pass (`pass_status` : saison en cours, passe en cours, passe ouverte, prochaine passe), et POST des choix du panneau (`all`/`type`, `changes`, conflits remis au calendrier) ; `tools/panel_diff`
 - [x] `/api/friend` — page Play with Friends sans serveur ami : hôte (adresses locales et leur type, ports, mot de passe, limite, invités), état invité vide, sauvegardes, version client, monde de l'hôte (choix, monde de la sauvegarde, valide, entrées) ; `tools/panel_diff` (131 étapes, 0 différence)
 - [!] `/api/friend/host` — BLOQUÉ : serveur ami (`friends.py`) non porté : sans hôte, `kick`/`leave` renvoient les mêmes erreurs que le fork ; hôte, invitation et test d'adresse demandent le serveur de jeu en mode ami et le client
@@ -798,9 +798,9 @@ répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 - [!] `/api/game/skylab` — BLOQUÉ : panneau seul : « The game is not running. » identique au fork quand aucun serveur de jeu ne tourne ; le proxy du canal de jeu (`panel_channel.py`) reste à faire avec `lo-server`
 - [!] `/api/game/skylab/action` — BLOQUÉ : panneau seul : « The game is not running. » identique au fork quand aucun serveur de jeu ne tourne ; le proxy du canal de jeu (`panel_channel.py`) reste à faire avec `lo-server`
 - [!] `/api/game/skylab/robot` — BLOQUÉ : panneau seul : « The game is not running. » identique au fork quand aucun serveur de jeu ne tourne ; le proxy du canal de jeu (`panel_channel.py`) reste à faire avec `lo-server`
-- [ ] `/api/goster`
-- [ ] `/api/images/prepare`
-- [ ] `/api/images/stop`
+- [x] `/api/goster` — route absente du fork (appel d'un ancien panneau) : même refus « Unknown request: /api/goster » ; `tools/panel_diff` (146 étapes, 0 différence)
+- [!] `/api/images/prepare` — BLOQUÉ : client, Wine/Proton, BepInEx ou téléchargeur non portés : ces routes lancent des installations et des processus natifs
+- [!] `/api/images/stop` — BLOQUÉ : client, Wine/Proton, BepInEx ou téléchargeur non portés : ces routes lancent des installations et des processus natifs
 - [ ] `/api/item_info`
 - [x] `/api/languages` — même JSON que `panel.py` (codes, noms, locales et couverture des dictionnaires), jeton `X-Panel-Token` et substitution dans `index.html` compris ; comparé en lançant les deux panneaux
 - [x] `/api/live` — état live du serveur de jeu (`logs/live_status.json`) : absent/vieux sans serveur, âge, état et noms des événements quand le port du jeu écoute ; `tools/panel_diff` (128 étapes, 0 différence, cas sans serveur)
@@ -809,27 +809,27 @@ répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 - [x] `/api/multi/close` — aucun client supplémentaire n'étant ouvert, refuse avec « No extra client is open with this save. » ; `tools/panel_diff` (107 étapes, 0 différence)
 - [x] `/api/multi/close_all` — ferme les clients supplémentaires (aucun) et renvoie `{clients: [], last: {}}` ; `tools/panel_diff`
 - [!] `/api/multi/open` — BLOQUÉ : gestionnaire de processus non porté : les refus sans serveur (sauvegarde inconnue, multi-client désactivé, « First start the game… ») sont identiques et comparés ; ouvrir un client supplémentaire demande le serveur en mode multi-session et le client
-- [ ] `/api/open_folder`
+- [x] `/api/open_folder` — valide le dossier demandé (dossiers `saves`/`logs` créés, sauvegarde inconnue refusée) et répond `{}` ; pas de gestionnaire de fichiers natif côté Rust (le navigateur est l'interface), écart volontaire
 - [x] `/api/panel_settings` — mise à jour des réglages du panneau (clés inconnues et choix invalides refusés, bornes, `active_save` ignoré) puis page Client ; `tools/panel_diff`
 - [x] `/api/patch` — état du correctif BepInEx au repos (aucun, requis, nom et taille) ; `tools/panel_diff`
-- [ ] `/api/patch/install`
-- [ ] `/api/patch/stop`
+- [!] `/api/patch/install` — BLOQUÉ : client, Wine/Proton, BepInEx ou téléchargeur non portés : ces routes lancent des installations et des processus natifs
+- [!] `/api/patch/stop` — BLOQUÉ : client, Wine/Proton, BepInEx ou téléchargeur non portés : ces routes lancent des installations et des processus natifs
 - [x] `/api/ping` — `lo-panel` : même JSON que `panel.py` (panel/version/pid, pid masqué), le front local est servi
-- [ ] `/api/play`
+- [!] `/api/play` — BLOQUÉ : lancement du jeu et des serveurs : gestionnaire de processus et client non portés
 - [x] `/api/ports` — ports des serveurs tenus par un autre processus : écoute lue dans `/proc/net/tcp`/`tcp6`, propriétaire par inode et `/proc/<pid>/fd`, nom et ligne de commande par `ps`, indicateur « ours » ; `tools/panel_diff` (45 étapes, 0 différence, cas sans serveur) — le cas occupé dépend de la machine
 - [x] `/api/ports/close` — fermeture d'un ancien serveur du panneau (ou du client) : processus étranger refusé avec son nom, fichier `--stop-file` honoré puis `kill`, liste des ports renvoyée ; `tools/panel_diff` (103 étapes, 0 différence, cas refusé)
 - [x] `/api/protocol` — état de l'analyse de protocole au repos (aucune ligne, version supportée 1.1.119) ; `tools/panel_diff` (143 étapes, 0 différence)
 - [ ] `/api/protocol/apply`
 - [ ] `/api/protocol/generate`
-- [ ] `/api/rosetta/install`
+- [!] `/api/rosetta/install` — BLOQUÉ : client, Wine/Proton, BepInEx ou téléchargeur non portés : ces routes lancent des installations et des processus natifs
 - [x] `/api/saves` — liste et résumés (pilote, compagnie, niveau et seuils, vaisseau, carte, EP/honneur/crédits/uridium, clan, drones, P.E.T.), sauvegarde active, corbeille, compagnies ; `tools/panel_diff` (27 étapes, 0 différence)
 - [x] `/api/saves/active` — change la sauvegarde active dans `panel.json` (id inconnu refusé) ; `tools/panel_diff`
 - [x] `/api/saves/admin` — réglages administrateur de la sauvegarde (schéma du groupe `manager`, valeurs du profil avec défauts, écriture des seules clés admin, `in_use`) ; `tools/panel_diff`
 - [x] `/api/saves/copy` — copie d'une sauvegarde (profil, réglages, web settings, identifiant `slugify`) ; `tools/panel_diff`
 - [x] `/api/saves/delete` — déplacement vers la corbeille datée et sauvegarde active suivante ; `tools/panel_diff`
 - [x] `/api/saves/empty_trash` — suppression définitive (un fichier ou toute la corbeille) ; `tools/panel_diff`
-- [ ] `/api/saves/export`
-- [ ] `/api/saves/import`
+- [!] `/api/saves/export` — BLOQUÉ : dialogue de fichiers natif (tkinter/zenity) ou raccourci du bureau : pas d'équivalent dans un panneau Rust sans fenêtre ; l'import de monde attend aussi le nettoyage de l'éditeur
+- [!] `/api/saves/import` — BLOQUÉ : dialogue de fichiers natif (tkinter/zenity) ou raccourci du bureau : pas d'équivalent dans un panneau Rust sans fenêtre ; l'import de monde attend aussi le nettoyage de l'éditeur
 - [x] `/api/saves/new` — profil neuf depuis le seed (`Profile::load` : `_migrate` compris), pilote/compagnie/valeurs de départ, station de la carte d'accueil, `slot.json`, réglages source et sauvegarde active ; `tools/panel_diff` (profil identique octet pour octet, taille comprise)
 - [x] `/api/saves/note` — note de la sauvegarde (`slot.json` `not`, 500 caractères) ; `tools/panel_diff`
 - [x] `/api/saves/rename` — nom de la sauvegarde (`slot.json`, 60 caractères, vide refusé) ; `tools/panel_diff`
@@ -843,40 +843,40 @@ répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 - [x] `/api/settings/copy` — copie les réglages d'une autre sauvegarde, réglages admin du profil actif conservés ; `tools/panel_diff`
 - [x] `/api/settings/delete_template` — supprime un modèle utilisateur ; `tools/panel_diff`
 - [x] `/api/settings/export_code` — code `OOT1.` + base64url(zlib({n,v})) ; le contenu décodé est comparé par `tools/panel_diff` (les octets zlib diffèrent)
-- [ ] `/api/settings/export_file`
+- [!] `/api/settings/export_file` — BLOQUÉ : dialogue de fichiers natif (tkinter/zenity) ou raccourci du bureau : pas d'équivalent dans un panneau Rust sans fenêtre ; l'import de monde attend aussi le nettoyage de l'éditeur
 - [x] `/api/settings/import_check` — lit un code, écarte les clés inconnues, refuse les mauvais types, borne les nombres ; `tools/panel_diff`
-- [ ] `/api/settings/import_file`
+- [!] `/api/settings/import_file` — BLOQUÉ : dialogue de fichiers natif (tkinter/zenity) ou raccourci du bureau : pas d'équivalent dans un panneau Rust sans fenêtre ; l'import de monde attend aussi le nettoyage de l'éditeur
 - [x] `/api/settings/import_template` — enregistre un code vérifié comme modèle (nom existant sans `overwrite` refusé) ; `tools/panel_diff`
 - [x] `/api/settings/presets` — applique un preset (choix d'événement et réglages admin conservés) ; `tools/panel_diff`
 - [x] `/api/settings/reset` — vide les clés demandées (ou toutes hors réglages admin) et réécrit le fichier ; `tools/panel_diff`
 - [x] `/api/settings/save_template` — enregistre les valeurs non par défaut sous un nom ; `tools/panel_diff`
-- [ ] `/api/shortcut`
+- [!] `/api/shortcut` — BLOQUÉ : dialogue de fichiers natif (tkinter/zenity) ou raccourci du bureau : pas d'équivalent dans un panneau Rust sans fenêtre ; l'import de monde attend aussi le nettoyage de l'éditeur
 - [x] `/api/show` — `{}` sans jeton (comme `panel.py`) ; pas de fenêtre native côté Rust (le navigateur est la fenêtre), écart volontaire ; `tools/panel_diff`
 - [x] `/api/status` — état du panneau seul : processus et ports (lecture de `/proc/net/tcp`), sauvegarde active et `world_info`, compteurs, résumé des réglages, événements annuels ouverts, avertissements (client absent, Wine/Proton, port 80 Linux), préparation, ami, multi-client et état du panneau ; `tools/panel_diff` (36 étapes, 0 différence) — le gestionnaire de processus d'OpenOrbit n'existe pas côté Rust, les états viennent des ports
 - [x] `/api/supporters` — noms récents des soutiens Buy Me a Coffee (visibles seulement, dédoublonnés, cache 10 min, liste vide hors ligne) ; `tools/panel_diff` (95 étapes, 0 différence, appel réseau réel)
-- [ ] `/api/update`
-- [ ] `/api/update/check`
-- [ ] `/api/update/install`
+- [!] `/api/update` — BLOQUÉ : mise à jour depuis GitHub (API, archives) et installation du client non portées
+- [!] `/api/update/check` — BLOQUÉ : mise à jour depuis GitHub (API, archives) et installation du client non portées
+- [!] `/api/update/install` — BLOQUÉ : mise à jour depuis GitHub (API, archives) et installation du client non portées
 - [x] `/api/world` — résumé d'un monde (standard avec les patches du brouillon, ou monde personnalisé : nom, description, couverture, changements par section, utilisateurs) ; `tools/panel_diff`
 - [x] `/api/world/code` — code de partage `OODUNYA1:` + base64url(zlib(export)) : nom, description, couverture, date, empreintes SHA-1 des données, comptes par section et patches (comparé décodé) ; `tools/panel_diff` (82 étapes, 0 différence)
 - [x] `/api/world/copy` — copie d'un monde (ou nouveau monde vide pour le standard), statut calculé avant la création comme le fork ; `tools/panel_diff`
 - [x] `/api/world/create` — nouveau monde (vide, copie d'un monde ou du brouillon standard ; couverture validée ; brouillon supprimé ; sauvegarde par défaut) ; `tools/panel_diff` (80 étapes, 0 différence)
 - [x] `/api/world/delete` — monde vers `save/worlds/_trash/`, les sauvegardes qui l'utilisaient repassent au standard ; `tools/panel_diff`
 - [x] `/api/world/discard_draft` — suppression du brouillon du monde standard ; `tools/panel_diff`
-- [ ] `/api/world/export`
-- [ ] `/api/world/import`
+- [!] `/api/world/export` — BLOQUÉ : dialogue de fichiers natif (tkinter/zenity) ou raccourci du bureau : pas d'équivalent dans un panneau Rust sans fenêtre ; l'import de monde attend aussi le nettoyage de l'éditeur
+- [!] `/api/world/import` — BLOQUÉ : dialogue de fichiers natif (tkinter/zenity) ou raccourci du bureau : pas d'équivalent dans un panneau Rust sans fenêtre ; l'import de monde attend aussi le nettoyage de l'éditeur
 - [x] `/api/world/items` — liste de choix d'objets : objets du client (`client_items.json`) et monnaies, triés ; `tools/panel_diff` (51 étapes, 0 différence)
 - [x] `/api/world/map` — canevas d'une carte de l'éditeur : taille, aliens (nom, icône, agressivité), boîtes, portails (positions du monde, déplacés), station, structure, zones sûres, tanières, obstacles, layout, valeurs standard et changements, minerais ; `tools/panel_diff` (59 étapes, 0 différence, cartes 1 et 16)
 - [x] `/api/world/new_quest` — nouvelle quête dans `quest_extras.json` (id ≥ 900000 libre dans tous les mondes et la corbeille, racine de conditions, objectifs hunt/collect/exploring/sell/box/cargo, récompenses filtrées par les objets connus) et son détail ; `tools/panel_diff`
 - [ ] `/api/world/patch`
 - [x] `/api/world/quest` — détail d'une quête (arbre de conditions complet, récompenses, standard, noms des prérequis) et POST de sauvegarde (niveau, prérequis sans cycle, récompenses filtrées, `off`, textes, cibles/objets/cartes des conditions) ; `tools/panel_diff` (94 étapes, 0 différence)
-- [ ] `/api/world/section`
-- [ ] `/api/world/server_restart`
+- [x] `/api/world/section` — sections de l'éditeur : `maps`, `alien_spawns`, `auction`, `boxes`, `economy`, `events`, `gates`, `quests`, `shop` (données standard + patches du monde, changements, listes et détails) ; `tools/panel_diff` (sections comparées une à une)
+- [!] `/api/world/server_restart` — BLOQUÉ : redémarrage du serveur depuis l'éditeur : gestionnaire de processus non porté (même blocage que `/api/server/restart`)
 - [x] `/api/world/undo` — annulation d'un changement (fichier + route) ou d'une section entière, élagage des apparitions ; `tools/panel_diff`
 - [x] `/api/world/update` — nom, description et couverture d'un monde (le monde standard est refusé) ; `tools/panel_diff`
 - [x] `/api/worlds` — liste des mondes (standard en tête, mondes personnalisés par date), couvertures, sauvegardes et leur monde, sessions utilisatrices ; `tools/panel_diff` (49 étapes, 0 différence)
 
-22 points d’accès du jeu sont BLOQUÉS faute de serveur de jeu assemblé (`lo-server`) ; le panneau
+66 points d’accès du jeu sont BLOQUÉS faute de serveur de jeu assemblé (`lo-server`) ; le panneau
 seul répond comme le fork quand le jeu ne tourne pas.
 
 ## 5. Tchat (`chat.py`)

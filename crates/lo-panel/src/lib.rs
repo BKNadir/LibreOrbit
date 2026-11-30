@@ -320,6 +320,8 @@ impl Panel {
                     // `/api/close`: the page closes the panel (the server stops after the answer is written).
                     // No server or client runs in the standalone panel: stopping them answers the status.
                     "/api/server/stop" => Ok(status_api::processes()),
+                    // `panel.py` has no `/api/goster` route (an older panel's call): it answers Unknown request.
+                    "/api/goster" => Err("Unknown request: /api/goster".into()),
                     "/api/close" => {
                         std::thread::spawn(|| {
                             std::thread::sleep(std::time::Duration::from_millis(400));
