@@ -722,7 +722,7 @@ CORS `OPTIONS`, journal `http.log` / `unknown.log`.
 ## 4. Panneau — API HTTP (`server/panel/panel.py`)
 
 148 points d'accès. Le panneau Rust (`lo-panel`) sert le front local, `/api/ping` et les
-réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, `/api/calendar`, `/api/events`, `/api/status`, `/api/backups*`, `/api/ports`, `/api/worlds*` (dont sections `maps`/`alien_spawns`/`auction`/`boxes`/`economy`/`events`/`gates`/`quests`/`shop`, quête, carte, écritures et code de partage de l'éditeur), comparés par `tools/panel_diff` : 107 étapes,
+réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, `/api/calendar`, `/api/events`, `/api/status`, `/api/backups*`, `/api/ports`, `/api/worlds*` (dont sections `maps`/`alien_spawns`/`auction`/`boxes`/`economy`/`events`/`gates`/`quests`/`shop`, quête, carte, écritures et code de partage de l'éditeur), comparés par `tools/panel_diff` : 127 étapes,
 0 différence) ; le reste
 répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 `frontend/openorbit/` (versionné).
@@ -784,20 +784,20 @@ répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 - [ ] `/api/friend/public_ip`
 - [ ] `/api/friend/settings`
 - [ ] `/api/friend/test`
-- [ ] `/api/game/auction`
-- [ ] `/api/game/auction/`
-- [ ] `/api/game/auction/events`
-- [ ] `/api/game/buy`
-- [ ] `/api/game/hangar`
-- [ ] `/api/game/hangar/action`
-- [ ] `/api/game/hangar/activate`
-- [ ] `/api/game/hangar/design`
-- [ ] `/api/game/hangar/move`
-- [ ] `/api/game/shop`
-- [ ] `/api/game/shop/subscribe`
-- [ ] `/api/game/skylab`
-- [ ] `/api/game/skylab/action`
-- [ ] `/api/game/skylab/robot`
+- [!] `/api/game/auction` — BLOQUÉ : panneau seul : « The game is not running. » identique au fork quand aucun serveur de jeu ne tourne ; le proxy du canal de jeu (`panel_channel.py`) reste à faire avec `lo-server`
+- [!] `/api/game/auction/` — BLOQUÉ : panneau seul : « The game is not running. » identique au fork quand aucun serveur de jeu ne tourne ; le proxy du canal de jeu (`panel_channel.py`) reste à faire avec `lo-server`
+- [!] `/api/game/auction/events` — BLOQUÉ : panneau seul : « The game is not running. » identique au fork quand aucun serveur de jeu ne tourne ; le proxy du canal de jeu (`panel_channel.py`) reste à faire avec `lo-server`
+- [!] `/api/game/buy` — BLOQUÉ : panneau seul : « The game is not running. » identique au fork quand aucun serveur de jeu ne tourne ; le proxy du canal de jeu (`panel_channel.py`) reste à faire avec `lo-server`
+- [!] `/api/game/hangar` — BLOQUÉ : panneau seul : « The game is not running. » identique au fork quand aucun serveur de jeu ne tourne ; le proxy du canal de jeu (`panel_channel.py`) reste à faire avec `lo-server`
+- [!] `/api/game/hangar/action` — BLOQUÉ : panneau seul : « The game is not running. » identique au fork quand aucun serveur de jeu ne tourne ; le proxy du canal de jeu (`panel_channel.py`) reste à faire avec `lo-server`
+- [!] `/api/game/hangar/activate` — BLOQUÉ : panneau seul : « The game is not running. » identique au fork quand aucun serveur de jeu ne tourne ; le proxy du canal de jeu (`panel_channel.py`) reste à faire avec `lo-server`
+- [!] `/api/game/hangar/design` — BLOQUÉ : panneau seul : « The game is not running. » identique au fork quand aucun serveur de jeu ne tourne ; le proxy du canal de jeu (`panel_channel.py`) reste à faire avec `lo-server`
+- [!] `/api/game/hangar/move` — BLOQUÉ : panneau seul : « The game is not running. » identique au fork quand aucun serveur de jeu ne tourne ; le proxy du canal de jeu (`panel_channel.py`) reste à faire avec `lo-server`
+- [!] `/api/game/shop` — BLOQUÉ : panneau seul : « The game is not running. » identique au fork quand aucun serveur de jeu ne tourne ; le proxy du canal de jeu (`panel_channel.py`) reste à faire avec `lo-server`
+- [!] `/api/game/shop/subscribe` — BLOQUÉ : panneau seul : « The game is not running. » identique au fork quand aucun serveur de jeu ne tourne ; le proxy du canal de jeu (`panel_channel.py`) reste à faire avec `lo-server`
+- [!] `/api/game/skylab` — BLOQUÉ : panneau seul : « The game is not running. » identique au fork quand aucun serveur de jeu ne tourne ; le proxy du canal de jeu (`panel_channel.py`) reste à faire avec `lo-server`
+- [!] `/api/game/skylab/action` — BLOQUÉ : panneau seul : « The game is not running. » identique au fork quand aucun serveur de jeu ne tourne ; le proxy du canal de jeu (`panel_channel.py`) reste à faire avec `lo-server`
+- [!] `/api/game/skylab/robot` — BLOQUÉ : panneau seul : « The game is not running. » identique au fork quand aucun serveur de jeu ne tourne ; le proxy du canal de jeu (`panel_channel.py`) reste à faire avec `lo-server`
 - [ ] `/api/goster`
 - [ ] `/api/images/prepare`
 - [ ] `/api/images/stop`
@@ -875,6 +875,9 @@ répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 - [x] `/api/world/undo` — annulation d'un changement (fichier + route) ou d'une section entière, élagage des apparitions ; `tools/panel_diff`
 - [x] `/api/world/update` — nom, description et couverture d'un monde (le monde standard est refusé) ; `tools/panel_diff`
 - [x] `/api/worlds` — liste des mondes (standard en tête, mondes personnalisés par date), couvertures, sauvegardes et leur monde, sessions utilisatrices ; `tools/panel_diff` (49 étapes, 0 différence)
+
+14 points d’accès du jeu sont BLOQUÉS faute de serveur de jeu assemblé (`lo-server`) ; le panneau
+seul répond comme le fork quand le jeu ne tourne pas.
 
 ## 5. Tchat (`chat.py`)
 

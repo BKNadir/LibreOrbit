@@ -349,6 +349,15 @@ impl Panel {
                     "/api/saves/delete" => saves_api::delete(&layout, &b),
                     "/api/saves/undo" => saves_api::undelete(&layout, &b),
                     "/api/saves/empty_trash" => saves_api::empty_trash(&layout, &b),
+                    p if p.starts_with("/api/game/") => {
+                        return reply(
+                            StatusCode::BAD_REQUEST,
+                            "application/json; charset=utf-8",
+                            serde_json::json!({"error": "The game is not running."})
+                                .to_string()
+                                .into_bytes(),
+                        );
+                    }
                     _ => {
                         return reply(
                             StatusCode::NOT_FOUND,
@@ -623,6 +632,15 @@ impl Panel {
                         serde_json::json!({"error": e}).to_string().into_bytes(),
                     ),
                 };
+            }
+            if path.starts_with("/api/game/") {
+                return reply(
+                    StatusCode::BAD_REQUEST,
+                    "application/json; charset=utf-8",
+                    serde_json::json!({"error": "The game is not running."})
+                        .to_string()
+                        .into_bytes(),
+                );
             }
             // the endpoint is not ported yet: the interface sees a 404 instead of an empty answer
             return reply(

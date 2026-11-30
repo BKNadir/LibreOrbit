@@ -641,7 +641,7 @@ def main():
     a('## 4. Panneau — API HTTP (`server/panel/panel.py`)')
     a('')
     a(f"{len(panel_endpoints())} points d'accès. Le panneau Rust (`lo-panel`) sert le front local, `/api/ping` et les")
-    a("réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, `/api/calendar`, `/api/events`, `/api/status`, `/api/backups*`, `/api/ports`, `/api/worlds*` (dont sections `maps`/`alien_spawns`/`auction`/`boxes`/`economy`/`events`/`gates`/`quests`/`shop`, quête, carte, écritures et code de partage de l'éditeur), comparés par `tools/panel_diff` : 107 étapes,")
+    a("réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, `/api/calendar`, `/api/events`, `/api/status`, `/api/backups*`, `/api/ports`, `/api/worlds*` (dont sections `maps`/`alien_spawns`/`auction`/`boxes`/`economy`/`events`/`gates`/`quests`/`shop`, quête, carte, écritures et code de partage de l'éditeur), comparés par `tools/panel_diff` : 127 étapes,")
     a("0 différence) ; le reste")
     a("répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans")
     a("`frontend/openorbit/` (versionné).")
@@ -708,9 +708,22 @@ def main():
         '/api/saves/undo': "restauration depuis la corbeille sous un nouvel identifiant ; `tools/panel_diff`",
         '/api/saves/empty_trash': "suppression définitive (un fichier ou toute la corbeille) ; `tools/panel_diff`",
     }
+    blocked_panel = {
+        e: "panneau seul : « The game is not running. » identique au fork quand aucun serveur de jeu ne tourne ; le proxy du canal de jeu (`panel_channel.py`) reste à faire avec `lo-server`"
+        for e in panel_endpoints() if e.startswith('/api/game/')
+    }
     for e in panel_endpoints():
         note = done_panel.get(e)
-        a(f'- {TICK if note else TODO} `{e}`' + (f' — {note}' if note else ''))
+        why = blocked_panel.get(e)
+        if note:
+            a(f'- {TICK} `{e}` — {note}')
+        elif why:
+            a(f'- {BLOCK} `{e}` — BLOQUÉ : {why}')
+        else:
+            a(f'- {TODO} `{e}`')
+    a('')
+    a(f'{len(blocked_panel)} points d’accès du jeu sont BLOQUÉS faute de serveur de jeu assemblé (`lo-server`) ; le panneau')
+    a('seul répond comme le fork quand le jeu ne tourne pas.')
     a('')
     a('## 5. Tchat (`chat.py`)')
     a('')
