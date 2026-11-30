@@ -317,6 +317,16 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   `game_diff login/ready` **380/380, 0 différence**, scénarios réseau verts en série, fmt/clippy/workspace/release
   verts. **Reste** : `cloak_breaker`, `anger`, `multi_target` (P.E.T.), messages de statistiques du joueur.
 
+- [x] **23. Mort — tueur, cause et écran** — chaque coup d'alien passe son id et son nom à `MapState::hit`
+  (laser, roquette, bombe collante, singularité, rayon de mort, explosion au contact, kamikaze, explosion à la
+  mort) ; la radiation est la cause 2 et le reste la cause 4. `SessionMsg::Died` porte `killer_name` et `cause` ;
+  la session construit l'écran avec `killerName` et `DestructionTypeModule.cause`, journalise
+  `   player destroyed (<nom>): death screen` et, dès le deuxième écran, vide les options que le client garde
+  (`KillScreenUpdateCommand`). `GameEvent::Died` nomme l'alien pour la raison des rangs et le carnet de bord. Test
+  `lo-world` (message et événement) ; `game_diff login/ready` **380/380, 0 différence**, scénarios réseau verts en
+  série, fmt/clippy/workspace/release verts. **Reste** : les options de réparation (station, portail, sur place,
+  coupons), PvP, `XCP`.
+
 ## Vérification contre le client DarkOrbit 1.1.119 (2026-11-29)
 
 Source : vault Obsidian, notes « Données du client … » (client extrait ; `maps-config.xml` et `spacemap-config.xml` de
