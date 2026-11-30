@@ -1,3 +1,6 @@
 # Text files are stored and checked out with LF on every platform: LibreOrbit compares the game data, the login
 # templates and the saves byte for byte with OpenOrbit, which writes LF (the lo-save fixtures, `profile.json`).
 * text=auto eol=lf
+
+# The game data files are signed byte for byte (world share codes): keep their bytes as the fork has them.
+data/** -text
