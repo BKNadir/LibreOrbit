@@ -77,7 +77,7 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   `#[allow(dead_code)]`) est supprimé. Les vérifications de station et les prix de raffinage sont des fonctions pures
   sur la position du profil (`world::in_station`, `world::trade_info`). Scénario réseau vert (11 tirs, 1 objet,
   500 crédits, cartes [5, 6, 5]) ; `game_diff version,login,ready` inchangé (les seuls écarts sont ceux des événements
-  actifs, voir étapes 8 et suivantes). `lo-server` (assemblage) reste différé hors jalon solo.
+  actifs, voir étapes 8 et suivantes). `lo-server` porte l'assemblage (`libreorbit serve`).
 - [x] **3. Combat sans valeurs en dur** — `lo-game::combat` calcule le tir depuis les données : dégâts = lasers
   équipés (`items.json` + `lasers.rs::hit`) × multiplicateur de munition × tirage `damage_random` ; portée =
   `combat.laser_range` × `range_factor` ; cadence = `laser_interval_sec` ; roquettes = `rockets.<id>.damage`,
@@ -625,6 +625,13 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   `game_diff login/ready` **380/380, 0 différence** ; scénarios réseau verts en série ;
   fmt/clippy/workspace/release verts. **Reste** : balises (bonus du vaisseau), Trade Pod, Mega Mine,
   `stats_msgs` HEAT, hangar.
+
+- [x] **55. `lo-server` — assemblage** — `lo-server::serve` porte le corps de `libreorbit serve` : un processus
+  qui démarre le panneau, le web, le jeu et le tchat (options du jeu, du web et du panneau transmises), et
+  `libreorbit` l'appelle. Vérifié après refactor : panneau 8077 (`/api/ping` 200), jeu 8081, tchat 7771, web 8090
+  ouverts avec une sauvegarde réelle, arrêt propre ; `game_diff login/ready` **380/380, 0 différence**,
+  `pet_diff` **675 requêtes, 4 375 valeurs, 0 différence**, scénarios réseau verts en série,
+  fmt/clippy/workspace/release verts.
 
 ## Vérification contre le client DarkOrbit 1.1.119 (2026-11-29)
 

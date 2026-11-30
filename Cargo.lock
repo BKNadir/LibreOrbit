@@ -504,6 +504,7 @@ dependencies = [
  "lo-net",
  "lo-panel",
  "lo-protocol",
+ "lo-server",
  "lo-web",
  "tokio",
 ]
@@ -632,6 +633,14 @@ dependencies = [
 [[package]]
 name = "lo-server"
 version = "0.1.0"
+dependencies = [
+ "lo-core",
+ "lo-net",
+ "lo-panel",
+ "lo-protocol",
+ "lo-web",
+ "tokio",
+]
 
 [[package]]
 name = "lo-store"

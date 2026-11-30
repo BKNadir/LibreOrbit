@@ -9,6 +9,7 @@ repository.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+lo-server = { path = "../lo-server" }
 lo-panel.workspace = true
 lo-core.workspace = true
 lo-net.workspace = true

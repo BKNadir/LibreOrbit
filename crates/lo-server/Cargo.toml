@@ -8,3 +8,10 @@ authors.workspace = true
 repository.workspace = true
 rust-version.workspace = true
 
+[dependencies]
+lo-core = { path = "../lo-core" }
+lo-protocol = { path = "../lo-protocol" }
+lo-net = { path = "../lo-net" }
+lo-web = { path = "../lo-web" }
+lo-panel = { path = "../lo-panel" }
+tokio = { version = "1", features = ["rt-multi-thread", "time", "macros", "net", "sync", "io-util"] }
