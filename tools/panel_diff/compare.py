@@ -84,6 +84,7 @@ STEPS = [
     ("GET", "/api/ports", None),
     ("POST", "/api/ports/close", {"pid": 1}),
     ("GET", "/api/supporters", None),
+    ("GET", "/api/live", None),
     ("GET", "/api/seasons", None),
     ("POST", "/api/seasons", {"season": "2023-05"}),
     ("GET", "/api/seasons", None),

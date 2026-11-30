@@ -14,6 +14,7 @@ use std::sync::Arc;
 mod calendar_api;
 mod client_api;
 mod events_api;
+mod live_api;
 mod ports_api;
 mod saves_api;
 mod seasons_api;
@@ -524,6 +525,14 @@ impl Panel {
                         serde_json::json!({"error": e}).to_string().into_bytes(),
                     ),
                 };
+            }
+            if path == "/api/live" {
+                let layout = self.layout();
+                return reply(
+                    StatusCode::OK,
+                    "application/json; charset=utf-8",
+                    serde_json::to_vec(&live_api::live(&layout, &self.logs)).unwrap_or_default(),
+                );
             }
             if path == "/api/supporters" {
                 return reply(

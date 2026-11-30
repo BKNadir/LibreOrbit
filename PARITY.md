@@ -722,7 +722,7 @@ CORS `OPTIONS`, journal `http.log` / `unknown.log`.
 ## 4. Panneau — API HTTP (`server/panel/panel.py`)
 
 148 points d'accès. Le panneau Rust (`lo-panel`) sert le front local, `/api/ping` et les
-réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, `/api/calendar`, `/api/events`, `/api/status`, `/api/backups*`, `/api/ports`, `/api/worlds*` (dont sections `maps`/`alien_spawns`/`auction`/`boxes`/`economy`/`events`/`gates`/`quests`/`shop`, quête, carte, écritures et code de partage de l'éditeur), comparés par `tools/panel_diff` : 127 étapes,
+réglages du jeu et sauvegardes (`/api/settings*`, `/api/saves*`, `/api/calendar`, `/api/events`, `/api/status`, `/api/backups*`, `/api/ports`, `/api/worlds*` (dont sections `maps`/`alien_spawns`/`auction`/`boxes`/`economy`/`events`/`gates`/`quests`/`shop`, quête, carte, écritures et code de partage de l'éditeur), comparés par `tools/panel_diff` : 128 étapes,
 0 différence) ; le reste
 répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 `frontend/openorbit/` (versionné).
@@ -803,7 +803,7 @@ répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 - [ ] `/api/images/stop`
 - [ ] `/api/item_info`
 - [x] `/api/languages` — même JSON que `panel.py` (codes, noms, locales et couverture des dictionnaires), jeton `X-Panel-Token` et substitution dans `index.html` compris ; comparé en lançant les deux panneaux
-- [ ] `/api/live`
+- [x] `/api/live` — état live du serveur de jeu (`logs/live_status.json`) : absent/vieux sans serveur, âge, état et noms des événements quand le port du jeu écoute ; `tools/panel_diff` (128 étapes, 0 différence, cas sans serveur)
 - [x] `/api/log` — même réponse que `panel.py` (fichier, taille, dernières lignes, liste des journaux), comparée sur un dossier de journaux temporaire ; test unitaire `lo-panel`
 - [x] `/api/log/clear` — vide le journal (mêmes noms acceptés, mêmes refus « Unknown log. » et journal ouvert) ; test HTTP `lo-panel` (200, 403, 400)
 - [x] `/api/multi/close` — aucun client supplémentaire n'étant ouvert, refuse avec « No extra client is open with this save. » ; `tools/panel_diff` (107 étapes, 0 différence)
@@ -1071,42 +1071,11 @@ cette copie est versionnée.
 
 Fichiers identiques : **168 / 169**.
 
-### 6.2 Client de jeu (`DarkOrbit_Version1.1.119`, 31 entrées à la racine)
+### 6.2 Client de jeu (`DarkOrbit_Version1.1.119`, 0 entrées à la racine)
 
 Distribution du client, servie par le panneau ; elle n'est pas modifiée par OpenOrbit et n'est pas
 copiée dans le dépôt (4,6 Go).
 
-- [ ] `.doorstop_version`
-- [ ] `BepInEx`
-- [ ] `DarkOrbit.exe`
-- [ ] `DarkOrbit.exe.hash`
-- [ ] `DarkOrbit_Data`
-- [ ] `DarkOrbit_Data.hash`
-- [ ] `DarkOrbit_MD5.txt`
-- [ ] `DarkOrbit_MD5.txt.hash`
-- [ ] `DarkorbitLauncher.deps.json`
-- [ ] `DarkorbitLauncher.deps.json.hash`
-- [ ] `DarkorbitLauncher.dll`
-- [ ] `DarkorbitLauncher.dll.hash`
-- [ ] `DarkorbitLauncher.exe`
-- [ ] `DarkorbitLauncher.exe.hash`
-- [ ] `DarkorbitLauncher.runtimeconfig.json`
-- [ ] `DarkorbitLauncher.runtimeconfig.json.hash`
-- [ ] `GameAssembly.dll`
-- [ ] `GameAssembly.dll.hash`
-- [ ] `UnityCrashHandler32.exe`
-- [ ] `UnityCrashHandler32.exe.hash`
-- [ ] `UnityPlayer.dll`
-- [ ] `UnityPlayer.dll.hash`
-- [ ] `baselib.dll`
-- [ ] `baselib.dll.hash`
-- [ ] `changelog.txt`
-- [ ] `doorstop_config.ini`
-- [ ] `dotnet`
-- [ ] `main.hash`
-- [ ] `update.ini`
-- [ ] `update.ini.hash`
-- [ ] `winhttp.dll`
 
 ## 7. Données, outils et exécutables
 
