@@ -369,6 +369,17 @@ changement de comportement) ; l'étape 4 fixe les conventions que tout le reste 
   fmt/clippy/workspace/release verts. **Reste** : gears et raccourcis, collecte, combat, réparation/relance,
   XP/niveaux, hangar.
 
+- [x] **27. P.E.T. — gears** — `lo-game::pet` expose `leveled('gears')`, `installed_gears` (type → loot, valeurs au
+  niveau par `at_level`, niveau), `gear_list` (passif et garde toujours, puis les gears installés triés, utilisables
+  si leur type travaille en espace et sans valeur `none`), `gear_msgs` (`PetGearAddCommand` par gear) et
+  `select_msg` (`PetGearSelectCommand`). `PetGearActivationRequest` lit `gearTypeToActivate.typeValue` : un P.E.T.
+  arrêté est d'abord lancé si le gear est utilisable (`launch_into`), puis le gear est sélectionné (`pet.gear`) et
+  `PetGearSelectCommand` renvoyé ; un gear inutilisable renvoie la sélection courante. Le lancement envoie aussi la
+  liste des gears et la sélection. Test `lo-game` (liste passif/garde/gear installé, messages) ; `pet_diff` **675
+  requêtes, 4 375 valeurs, 0 différence** ; `game_diff login/ready` **380/380, 0 différence** ; scénarios réseau
+  verts en série ; fmt/clippy/workspace/release verts. **Reste** : effets des gears (collecteurs, locators,
+  Kamikaze, HP Link, balises, Heat Release), cooldowns et buffs, combat, réparation/relance, XP/niveaux, hangar.
+
 ## Vérification contre le client DarkOrbit 1.1.119 (2026-11-29)
 
 Source : vault Obsidian, notes « Données du client … » (client extrait ; `maps-config.xml` et `spacemap-config.xml` de

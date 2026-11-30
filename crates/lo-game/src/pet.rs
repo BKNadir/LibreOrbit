@@ -724,6 +724,94 @@ pub fn ship_type(items: &ItemData, p: &mut Profile) -> i64 {
         .unwrap_or(0)
 }
 
+/// `at_level`: the gear's values at level `lv` (lists are the levels' values).
+fn at_level(info: &Value, lv: i64) -> Value {
+    let mut out = serde_json::Map::new();
+    if let Some(o) = info.as_object() {
+        for (k, v) in o {
+            let nv = match v {
+                Value::Array(a) if !a.is_empty() => {
+                    let idx = ((lv.max(1) as usize) - 1).min(a.len() - 1);
+                    a[idx].clone()
+                }
+                other => other.clone(),
+            };
+            out.insert(k.clone(), nv);
+        }
+    }
+    Value::Object(out)
+}
+
+/// `leveled('gears')`: the fitted gears with their upgrade level.
+fn leveled(items: &ItemData, p: &mut Profile, slot: &str) -> Vec<(String, i64)> {
+    let mut out = Vec::new();
+    for iid in config_ids(p, slot) {
+        let Some(loot) = p.d["items"].get(iid.to_string()).and_then(Value::as_str) else {
+            continue;
+        };
+        let lv =
+            p.d.get("item_level")
+                .and_then(|m| m.get(iid.to_string()))
+                .and_then(num)
+                .unwrap_or(0.0) as i64;
+        out.push((loot.to_string(), lv));
+    }
+    let _ = items;
+    out
+}
+
+/// The gear types that work in space (`WORKING`).
+const WORKING_GEARS: [i64; 17] = [1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 20, 16, 18, 19, 17, 14];
+
+/// `installed_gears`: gear type -> (lootId, its values at the level, level).
+pub fn installed_gears(
+    items: &ItemData,
+    p: &mut Profile,
+) -> std::collections::BTreeMap<i64, (String, Value, i64)> {
+    let gears = pet(items)["gears"].clone();
+    let mut out = std::collections::BTreeMap::new();
+    for (loot, lv) in leveled(items, p, "gears") {
+        if let Some(g) = gears.get(&loot) {
+            let t = g["type"].as_i64().unwrap_or(0);
+            out.entry(t).or_insert((loot.clone(), at_level(g, lv), lv));
+        }
+    }
+    out
+}
+
+/// `gear_list`: the window's gears `(type, level, usable)`; passive and guard always.
+pub fn gear_list(items: &ItemData, p: &mut Profile) -> Vec<(i64, i64, bool)> {
+    let mut out = vec![(1i64, 1i64, true), (2, 1, true)];
+    for (t, (_, values, lv)) in installed_gears(items, p) {
+        let usable = WORKING_GEARS.contains(&t) && values.get("none").is_none();
+        out.push((t, lv, usable));
+    }
+    out
+}
+
+/// `gear_msgs`: `PetGearAddCommand` per gear of the window.
+pub fn gear_msgs(items: &ItemData, p: &mut Profile) -> Vec<Msg> {
+    gear_list(items, p)
+        .into_iter()
+        .map(|(t, lv, ok)| {
+            (
+                "PetGearAddCommand".to_string(),
+                json!({"gearType": {"_": "PetGearTypeModule", "typeValue": t},
+                       "level": lv, "amount": 0, "enabled": ok}),
+            )
+        })
+        .collect()
+}
+
+/// `select_msg`: the selected gear.
+pub fn select_msg(p: &Profile) -> Msg {
+    let t = record(p)["gear"].as_i64().unwrap_or(2);
+    (
+        "PetGearSelectCommand".to_string(),
+        json!({"gearType": {"_": "PetGearTypeModule", "typeValue": t}, "optionalParams": []}),
+    )
+}
+
 /// `lasers()`: the fitted lasers and those in the HEAT slot (from its level on).
 pub fn lasers(items: &ItemData, p: &mut Profile, now: f64) -> Vec<String> {
     let mut out = loadout_loots(items, p, "lasers");
@@ -976,6 +1064,32 @@ mod tests {
         assert_eq!(name, "PetFuelUpdateCommand");
         assert_eq!(fuel["petFuelNow"], 100000);
         assert_eq!(fuel["petFuelMax"], 100000);
+    }
+
+    #[test]
+    fn the_gear_list_has_passive_guard_and_the_fitted_gears() {
+        let items = items();
+        let mut p = Profile::from_value(
+            "x.json",
+            json!({
+                "pet": {"uid": 7001, "level": 0, "slot": {}, "heat": 0.0, "heat_time": 1000.0},
+                "items": {"5": "equipment_petgear_g-rep1"},
+                "item_level": {"5": 0},
+                "active_ship": "1",
+                "ships": {"1": {"lootId": "ship_goliath", "active_config": "1",
+                                "pet_config": {"1": {"gears": [5]}}}},
+            }),
+        );
+        let list = gear_list(&items, &mut p);
+        assert_eq!(list[0], (1, 1, true));
+        assert_eq!(list[1], (2, 1, true));
+        assert_eq!(list[2], (9, 0, true), "{list:?}");
+        let msgs = gear_msgs(&items, &mut p);
+        assert_eq!(msgs.len(), 3);
+        assert_eq!(msgs[2].0, "PetGearAddCommand");
+        assert_eq!(msgs[2].1["gearType"]["typeValue"], 9);
+        assert_eq!(msgs[2].1["enabled"], true);
+        assert_eq!(select_msg(&p).1["gearType"]["typeValue"], 2);
     }
 
     #[test]

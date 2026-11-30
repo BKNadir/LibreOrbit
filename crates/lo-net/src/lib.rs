@@ -1514,6 +1514,150 @@ impl Session {
         }
     }
 
+    /// `pet.launch`: the P.E.T. comes out passive at `follow_distance` from the ship; its messages and values are
+    /// sent and the map starts following it. False when it cannot launch (dead ship, destroyed P.E.T., no fuel).
+    async fn pet_launch(&mut self) -> std::io::Result<bool> {
+        let now = lo_core::pytime::now();
+        let (owned, dead, fuel, destroyed) = {
+            let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+            (
+                lo_game::pet::owned(&p),
+                p.d["ship"]
+                    .get("hitPoints")
+                    .and_then(Value::as_i64)
+                    .unwrap_or(1)
+                    <= 0,
+                lo_game::pet::fuel(&p),
+                lo_game::pet::destroyed(&p),
+            )
+        };
+        if !owned || dead {
+            return Ok(false);
+        }
+        if destroyed {
+            let (button, init) = {
+                let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                (
+                    lo_game::pet::repair_button(&self.game.items, &p, &self.game.settings),
+                    lo_game::pet::init_msg(&p),
+                )
+            };
+            let msgs = vec![
+                button,
+                (
+                    "LegacyModule".to_string(),
+                    json!({"message": "0|A|STM|msg_pet_is_dead"}),
+                ),
+                init,
+            ];
+            self.write(self.game.encode_msgs(msgs))?;
+            return Ok(false);
+        }
+        if fuel <= 0.0 {
+            let init = {
+                let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                lo_game::pet::init_msg(&p)
+            };
+            let msgs = vec![
+                (
+                    "LegacyModule".to_string(),
+                    json!({"message": "0|A|STM|msg_pet_no_fuel_to_launch"}),
+                ),
+                init,
+            ];
+            self.write(self.game.encode_msgs(msgs))?;
+            return Ok(false);
+        }
+        let Some(me) = self.map.as_ref().map(|l| l.player) else {
+            return Ok(false);
+        };
+        let uid = {
+            let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+            lo_game::pet::uid(&p)
+        };
+        let follow = lo_game::pet::follow_distance(&self.game.items);
+        let speed = {
+            let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+            lo_game::pet::speed(&p)
+        };
+        let Some(pos) = self
+            .map_ask(|reply| lo_world::MapCmd::PetActivate {
+                player: me,
+                id: uid,
+                speed,
+                follow,
+                reply,
+            })
+            .await
+        else {
+            return Ok(false);
+        };
+        let (activation, status, gears, select, heat, logline, fuel_now) = {
+            let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+            // a freshly launched P.E.T. comes out passive (`pet.request`)
+            p.d["pet"]["gear"] = json!(1);
+            p.mark_dirty();
+            let items = &self.game.items;
+            let activation = lo_game::pet::activation_msg(items, &mut p, pos.0, pos.1);
+            let status = lo_game::pet::status_msg(items, &mut p, now);
+            let gears = lo_game::pet::gear_msgs(items, &mut p);
+            let select = lo_game::pet::select_msg(&p);
+            let heat = lo_game::pet::heat_msg_for(items, &mut p, now, true);
+            let fuel_now = lo_game::pet::fuel(&p);
+            let lasers = lo_game::pet::lasers(items, &mut p, now).len();
+            let logline = format!(
+                "   P.E.T. launched: level {}, HP {}/{}, shield {}, fuel {}, {} lasers, gear 1",
+                lo_game::pet::level(&p),
+                lo_game::pet::hp_now(&p) as i64,
+                lo_game::pet::hp_max_now(items, &mut p, now),
+                lo_game::pet::shield_now(&p) as i64,
+                fuel_now as i64,
+                lasers
+            );
+            (activation, status, gears, select, heat, logline, fuel_now)
+        };
+        let mut msgs = vec![activation, status];
+        msgs.extend(gears);
+        msgs.push(select);
+        msgs.push(heat);
+        self.write(self.game.encode_msgs(msgs))?;
+        self.pet_active
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+        self.pet_fuel_sent = fuel_now as i64;
+        self.pet_fuel_clock = 0.0;
+        self.pet_next_fuel_msg = 0.0;
+        self.pet_tick_at = now;
+        self.game.log(&logline);
+        Ok(true)
+    }
+
+    /// `pet.deactivate`: the unit leaves, the window refreshes, the map drops it and a message explains why.
+    fn pet_stop(&mut self, msg: &str) -> std::io::Result<()> {
+        let (init, pid) = {
+            let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+            (lo_game::pet::init_msg(&p), lo_game::pet::uid(&p))
+        };
+        let msgs = vec![
+            ("PetDeactivationCommand".to_string(), json!({"petId": pid})),
+            ("ShipRemoveCommand".to_string(), json!({"userId": pid})),
+            init,
+            (
+                "LegacyModule".to_string(),
+                json!({"message": format!("0|A|STM|{msg}")}),
+            ),
+        ];
+        self.write(self.game.encode_msgs(msgs))?;
+        if let Some(link) = &self.map {
+            let _ = link.handle.try_send(lo_world::MapCmd::PetDeactivate {
+                player: link.player,
+            });
+        }
+        self.pet_active
+            .store(false, std::sync::atomic::Ordering::SeqCst);
+        self.game.log(&format!("   P.E.T. stopped ({msg})"));
+        Ok(())
+    }
+
     /// `world.jump_done`: the countdown is over, the session changes map.
     fn finish_jump(&mut self) {
         let Some(j) = self.jump.take() else {
@@ -4198,157 +4342,66 @@ impl Session {
             "PetRequest" => {
                 // `pet.request`: launch, stop and the toggle; the gear shortcuts and the repair/fuel buttons come later.
                 let kind = d.msg.int("petRequestType").unwrap_or(-1);
-                let now = lo_core::pytime::now();
-                let (owned, dead, fuel, destroyed, uid) = {
+                let owned = {
                     let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
-                    (
-                        lo_game::pet::owned(&p),
-                        p.d["ship"]
-                            .get("hitPoints")
-                            .and_then(Value::as_i64)
-                            .unwrap_or(1)
-                            <= 0,
-                        lo_game::pet::fuel(&p),
-                        lo_game::pet::destroyed(&p),
-                        lo_game::pet::uid(&p),
-                    )
+                    lo_game::pet::owned(&p)
                 };
                 if !owned {
                     return Ok(());
                 }
                 let active = self.pet_active.load(std::sync::atomic::Ordering::SeqCst);
                 if kind == 0 || (kind == 2 && !active) {
-                    if dead {
-                        return Ok(());
-                    }
-                    if destroyed {
-                        let (button, init) = {
-                            let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
-                            (
-                                lo_game::pet::repair_button(
-                                    &self.game.items,
-                                    &p,
-                                    &self.game.settings,
-                                ),
-                                lo_game::pet::init_msg(&p),
-                            )
-                        };
-                        let msgs = vec![
-                            button,
-                            (
-                                "LegacyModule".to_string(),
-                                json!({"message": "0|A|STM|msg_pet_is_dead"}),
-                            ),
-                            init,
-                        ];
-                        self.write(self.game.encode_msgs(msgs))?;
-                        return Ok(());
-                    }
-                    if fuel <= 0.0 {
-                        let init = {
-                            let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
-                            lo_game::pet::init_msg(&p)
-                        };
-                        let msgs = vec![
-                            (
-                                "LegacyModule".to_string(),
-                                json!({"message": "0|A|STM|msg_pet_no_fuel_to_launch"}),
-                            ),
-                            init,
-                        ];
-                        self.write(self.game.encode_msgs(msgs))?;
-                        return Ok(());
-                    }
-                    let Some(me) = self.map.as_ref().map(|l| l.player) else {
-                        return Ok(());
-                    };
-                    let follow = lo_game::pet::follow_distance(&self.game.items);
-                    let speed = {
-                        let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
-                        lo_game::pet::speed(&p)
-                    };
-                    let Some(pos) = self
-                        .map_ask(|reply| lo_world::MapCmd::PetActivate {
-                            player: me,
-                            id: uid,
-                            speed,
-                            follow,
-                            reply,
-                        })
-                        .await
-                    else {
-                        return Ok(());
-                    };
-                    let (activation, status, heat, logline, fuel_now) = {
-                        let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
-                        // a freshly launched P.E.T. comes out passive (`pet.request`)
-                        p.d["pet"]["gear"] = json!(1);
-                        p.mark_dirty();
-                        let items = &self.game.items;
-                        let activation = lo_game::pet::activation_msg(items, &mut p, pos.0, pos.1);
-                        let status = lo_game::pet::status_msg(items, &mut p, now);
-                        let heat = lo_game::pet::heat_msg_for(items, &mut p, now, true);
-                        let fuel_now = lo_game::pet::fuel(&p);
-                        let lasers = lo_game::pet::lasers(items, &mut p, now).len();
-                        let logline = format!(
-                            "   P.E.T. launched: level {}, HP {}/{}, shield {}, fuel {}, {} lasers, gear 1",
-                            lo_game::pet::level(&p),
-                            lo_game::pet::hp_now(&p) as i64,
-                            lo_game::pet::hp_max_now(items, &mut p, now),
-                            lo_game::pet::shield_now(&p) as i64,
-                            fuel_now as i64,
-                            lasers
-                        );
-                        (activation, status, heat, logline, fuel_now)
-                    };
-                    let msgs = vec![
-                        activation,
-                        status,
-                        heat,
-                        (
+                    if self.pet_launch().await? {
+                        let msgs = vec![(
                             "LegacyModule".to_string(),
                             json!({"message": "0|A|STM|msg_pet_activated"}),
-                        ),
-                    ];
-                    self.write(self.game.encode_msgs(msgs))?;
-                    self.pet_active
-                        .store(true, std::sync::atomic::Ordering::SeqCst);
-                    self.pet_fuel_sent = fuel_now as i64;
-                    self.pet_fuel_clock = 0.0;
-                    self.pet_next_fuel_msg = 0.0;
-                    self.pet_tick_at = now;
-                    self.game.log(&logline);
+                        )];
+                        self.write(self.game.encode_msgs(msgs))?;
+                    }
                 } else if kind == 1 || kind == 2 {
                     if !active {
                         return Ok(());
                     }
-                    let (init, pid) = {
-                        let p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
-                        (lo_game::pet::init_msg(&p), lo_game::pet::uid(&p))
-                    };
-                    let msgs = vec![
-                        ("PetDeactivationCommand".to_string(), json!({"petId": pid})),
-                        ("ShipRemoveCommand".to_string(), json!({"userId": pid})),
-                        init,
-                        (
-                            "LegacyModule".to_string(),
-                            json!({"message": "0|A|STM|msg_pet_deactivated"}),
-                        ),
-                    ];
-                    self.write(self.game.encode_msgs(msgs))?;
-                    if let Some(link) = &self.map {
-                        let _ = link.handle.try_send(lo_world::MapCmd::PetDeactivate {
-                            player: link.player,
-                        });
-                    }
-                    self.pet_active
-                        .store(false, std::sync::atomic::Ordering::SeqCst);
-                    self.game.log("   P.E.T. stopped (msg_pet_deactivated)");
+                    self.pet_stop("msg_pet_deactivated")?;
                 }
                 Ok(())
             }
             "PetGearActivationRequest" => {
-                // the P.E.T.'s gears are not ported yet: the fork answers nothing for an unknown gear either
+                // `pet.gear_request`: a gear shortcut; an off P.E.T. launches in it (`launch_into`).
+                let t = d
+                    .msg
+                    .module("gearTypeToActivate")
+                    .and_then(|m| m.int("typeValue"))
+                    .unwrap_or(0);
+                let (owned, usable) = {
+                    let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                    (
+                        lo_game::pet::owned(&p),
+                        lo_game::pet::gear_list(&self.game.items, &mut p)
+                            .into_iter()
+                            .filter(|(_, _, ok)| *ok)
+                            .map(|(t, _, _)| t)
+                            .collect::<Vec<i64>>(),
+                    )
+                };
+                if !owned {
+                    return Ok(());
+                }
+                let active = self.pet_active.load(std::sync::atomic::Ordering::SeqCst);
+                if !active && usable.contains(&t) && !self.pet_launch().await? {
+                    return Ok(());
+                }
+                if self.pet_active.load(std::sync::atomic::Ordering::SeqCst) {
+                    let msg = {
+                        let mut p = self.game.profile.lock().unwrap_or_else(|e| e.into_inner());
+                        if usable.contains(&t) {
+                            p.d["pet"]["gear"] = json!(t);
+                            p.mark_dirty();
+                        }
+                        lo_game::pet::select_msg(&p)
+                    };
+                    self.write(self.game.encode_msgs(vec![msg]))?;
+                }
                 Ok(())
             }
             "QuestGiverApproachedRequest" => {
