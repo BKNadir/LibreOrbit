@@ -1118,10 +1118,21 @@ pub fn draft_path(layout: &Layout, slot: &str) -> std::path::PathBuf {
 }
 
 fn mtime_ns(p: &std::path::Path) -> Option<i64> {
-    use std::os::unix::fs::MetadataExt;
-    std::fs::metadata(p)
-        .ok()
-        .map(|m| m.mtime() * 1_000_000_000 + m.mtime_nsec())
+    let m = std::fs::metadata(p).ok()?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        Some(m.mtime() * 1_000_000_000 + m.mtime_nsec())
+    }
+    #[cfg(not(unix))]
+    {
+        // `os.stat().st_mtime_ns` on Windows: nanoseconds since the Unix epoch
+        m.modified()
+            .ok()?
+            .duration_since(std::time::UNIX_EPOCH)
+            .ok()
+            .and_then(|d| i64::try_from(d.as_nanos()).ok())
+    }
 }
 
 fn meta(layout: &Layout, slot: &str) -> Map<String, Value> {
