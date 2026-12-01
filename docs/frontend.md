@@ -4,7 +4,7 @@ Les interfaces sont **versionnées** dans `frontend/` à la racine du dépôt : 
 poussée comme le reste du code. `frontend/openorbit/` vient de `server/panel/ui` d'OpenOrbit (fork
 `BKNadir/OpenOrbit-patch`, commit `b376ca5`), adaptée pour LibreOrbit. Seul le client du jeu reste hors du dépôt.
 
-Le panneau d'administration (`lo-panel`, à venir) sert une interface web choisie parmi les dossiers
+Le panneau d'administration (`lo-panel`, port 8077) sert une interface web choisie parmi les dossiers
 de `frontend/`. Chaque interface est un dossier autonome de fichiers statiques qui parle au panneau par la même
 API HTTP ; on peut donc en ajouter une sans toucher au serveur.
 

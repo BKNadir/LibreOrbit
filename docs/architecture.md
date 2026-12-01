@@ -16,30 +16,38 @@
 | --- | --- | --- | --- |
 | `protocol.py` | protocole du client | | `lo-protocol` ✅ |
 | `web.py` | connexion web du client (links.php, login.php, maps.php), fichiers CDN | 8090, 80 (+843, 9339, 8082) | `lo-web` ✅ |
-| `paths.py`, `game_data.py`, `platform_compat.py` | emplacements, données avec les patchs du World Editor | | `lo-core` ✅ |
-| `game.py` | sessions, connexion, paquets de bienvenue, routage des requêtes | 8081 | `lo-game` (en cours, voir [`portage-jeu.md`](portage-jeu.md)) |
+| `paths.py`, `game_data.py`, `platform_compat.py` | emplacements, données avec les patchs du World Editor | | `lo-core` ✅ + `lo-data` ✅ |
+| `game.py` | sessions, connexion, paquets de bienvenue, routage des requêtes | 8081 | `lo-net` + `lo-game` (connexion et monde portés ; les modules restants sont suivis dans [`PARITY.md`](../PARITY.md)) |
 | `settings.py` (lecture), `event_calendar.py`, `event_appearances.py` | réglages du jeu, calendrier des événements | | `lo-core::settings`, `lo-game` ✅ (réglages : partie événements) |
-| `world.py` et une centaine de modules | simulation des cartes, combat, systèmes du jeu | | `lo-game` (un module par système) |
-| `chat.py` | tchat (protocole « AChat » / Infinicast) | 7771 | `lo-chat` |
-| `player_profile.py`, `save_*.py` | sauvegarde du joueur | | `lo-save` |
-| `legacy_protocol.py` | ancien protocole texte (« 0\|LM\|… ») encore utilisé par le client | | `lo-protocol` |
-| `panel/` (≈10 000 lignes) | panneau : processus, client, Wine, éditeur, mondes, amis | 8077 | `lo-panel` (même interface web) |
+| `world.py` et une centaine de modules | simulation des cartes, combat, systèmes du jeu | | `lo-world` (carte) + `lo-game` (règles), en cours |
+| `chat.py` | tchat (protocole « AChat » / Infinicast) | 7771 | `lo-chat` ✅ |
+| `player_profile.py`, `save_*.py` | sauvegarde du joueur | | `lo-save` ✅ (`lo-store` pour la persistance) |
+| `legacy_protocol.py` | ancien protocole texte (« 0\|LM\|… ») encore utilisé par le client | | `lo-protocol` ✅ |
+| `panel/` (≈10 000 lignes) | panneau : processus, client, Wine, éditeur, mondes, amis | 8077 | `lo-panel` (même interface web, 79 / 148 points d'accès) |
 
-Le tout sera livré comme un seul exécutable (`libreorbit`), avec des sous-commandes pour chaque service.
+Le tout est livré comme un seul exécutable (`libreorbit`), avec des sous-commandes pour chaque
+service et `libreorbit serve` pour les démarrer ensemble.
 
 ## Organisation du dépôt
 
 ```
 crates/
-  lo-core/       emplacements, données + mondes, JSON façon Python, logs, heure locale de Python, réglages ✅
+  lo-core/       emplacements, JSON façon Python, journaux, heure locale, réglages, effets ✅
   lo-protocol/   protocole du client                                   ✅
-  lo-save/       sauvegardes (même format que profile.json d'OpenOrbit) en cours
+  lo-save/       sauvegardes (même format que profile.json d'OpenOrbit) ✅
+  lo-store/      persistance (SaveStore, JsonFileStore), journal d'interventions ✅
   lo-web/        connexion web du client (8090, 80)                    ✅
-  lo-chat/       tchat (7771)                                          à venir
-  lo-game/       sessions, cartes, systèmes du jeu (8081)              en cours
+  lo-chat/       tchat (7771)                                          ✅
+  lo-data/       catalogue des données et patches du World Editor     ✅
+  lo-world/      simulation d'une carte (tick, combat, aliens, butin)  en cours (noyau solo)
+  lo-game/       règles du jeu (boutique, hangar, quêtes, passes…)      en cours
+  lo-net/        couche réseau du serveur de jeu (8081)                ✅
+  lo-panel/      panneau : API HTTP et interface web (8077)            ✅ (79 / 148 points d'accès)
+  lo-server/     assemblage des services (`libreorbit serve`)          ✅
   lo-probe/      client de test scripté (outil de développement)        ✅
-  lo-panel/      panneau : API HTTP + service d'une interface          à venir
-  libreorbit/    l'exécutable qui assemble le tout (`web`, `game`)     ✅
+  lo-testkit/    exemples de comparaison et scénario réseau            ✅
+  lo-client/, lo-bots/  crates cibles encore vides (voir MIGRATION.md)
+  libreorbit/    l'exécutable (`web`, `game`, `panel`, `serve`)        ✅
 frontend/        copie versionnée, voir docs/frontend.md
   openorbit/     interface d'OpenOrbit (server/panel/ui), inchangée
   <nouvelle>/    seconde interface, plus tard
@@ -48,11 +56,14 @@ docs/            architecture, décisions, API du panneau
 tools/           outils de développement (comparaison avec OpenOrbit)
 ```
 
-Règles de dépendance : `lo-core` et `lo-protocol` ne dépendent de rien d'autre ; `lo-save` seulement de `lo-core` ; `lo-game`, `lo-web`
-et `lo-chat` utilisent les deux premiers ; `lo-panel` utilise `lo-save` et pilote les services ; seul
-l'exécutable `libreorbit` les assemble. Le panneau ne connaît les interfaces que comme des dossiers de
+Règles de dépendance : `lo-core`, `lo-protocol` et `lo-data` ne dépendent d'aucune autre crate du
+projet ; `lo-save` s'appuie sur `lo-core` et `lo-store` sur les deux ; `lo-world` et `lo-chat`
+s'appuient sur `lo-core` ; `lo-game` assemble `lo-data`, `lo-core`, `lo-protocol` et `lo-save` ;
+`lo-net` relie ces crates au réseau ; `lo-web` lit `lo-data` et `lo-core` ; `lo-panel` lit
+`lo-core`, `lo-save`, `lo-game` et `lo-data` ; `lo-server` assemble le tout pour l'exécutable. Seul
+`libreorbit` démarre les services. Le panneau ne connaît les interfaces que comme des dossiers de
 fichiers statiques : l'API est le seul contrat entre les deux ([`panel-api.md`](panel-api.md),
-136 points d'accès).
+148 points d'accès).
 
 ## Séquence de connexion du client (étape 2)
 
@@ -73,14 +84,15 @@ des marqueurs `@…` depuis la sauvegarde.
 
 ## Transition pour le panneau
 
-Pour garder l'interface identique dès le début, deux étapes :
+Pour garder l'interface identique dès le début, deux étapes, toutes deux en place :
 
 1. Le panneau Python d'OpenOrbit lance l'exécutable LibreOrbit au lieu de `web.py` et `game.py`, service par
    service ([`tools/openorbit_bridge`](../tools/openorbit_bridge/README.md) : un petit correctif de
    `panel/processes.py` et la variable `LIBREORBIT_EXE`). Cela permet de tester le serveur Rust dans les vraies
    conditions sans attendre le portage du panneau.
-2. Le panneau est porté en Rust (carte 14) : il sert `frontend/openorbit/` (copie versionnée) et la même API HTTP,
-   et le Python n'est plus nécessaire. Une seconde interface pourra ensuite être ajoutée dans `frontend/`.
+2. Le panneau est porté en Rust : il sert `frontend/openorbit/` (copie versionnée) et la même API HTTP ; les
+   points d'accès pas encore portés répondent une erreur claire. Le Python n'est plus nécessaire ; une seconde
+   interface pourra être ajoutée dans `frontend/`.
 
 ## Serveur web (`lo-web`)
 
