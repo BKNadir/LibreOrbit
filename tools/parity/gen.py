@@ -733,7 +733,7 @@ def main():
         '/api/saves/empty_trash': "suppression définitive (un fichier ou toute la corbeille) ; `tools/panel_diff`",
     }
     blocked_panel = {
-        e: "panneau seul : « The game is not running. » identique au fork quand aucun serveur de jeu ne tourne ; le proxy du canal de jeu (`panel_channel.py`) reste à faire avec `lo-server`"
+        e: "panneau seul : « The game is not running. » identique au fork quand aucun serveur de jeu ne tourne ; le proxy du canal de jeu (`panel_channel.py`) reste à porter"
         for e in panel_endpoints() if e.startswith('/api/game/')
     }
     for e in ('/api/friend/host', '/api/friend/join', '/api/friend/test', '/api/friend/kick', '/api/friend/leave'):
@@ -782,8 +782,8 @@ def main():
         else:
             a(f'- {TODO} `{e}`')
     a('')
-    a(f'{len(blocked_panel)} points d’accès du jeu sont BLOQUÉS faute de serveur de jeu assemblé (`lo-server`) ; le panneau')
-    a('seul répond comme le fork quand le jeu ne tourne pas.')
+    a(f'{len(blocked_panel)} points d’accès du jeu sont BLOQUÉS faute de relais du panneau vers le jeu (`panel_channel.py`) ;')
+    a('le panneau seul répond comme le fork quand le jeu ne tourne pas.')
     a('')
     a('## 5. Tchat (`chat.py`)')
     a('')

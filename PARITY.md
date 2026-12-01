@@ -784,20 +784,20 @@ répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 - [x] `/api/friend/public_ip` — adresse publique (api.ipify.org) conservée pour la page (`public_ip`) ; `tools/panel_diff` (137 étapes, 0 différence)
 - [x] `/api/friend/settings` — mot de passe (64 car.), limite d'invités et monde de l'hôte (monde inconnu refusé) puis page ami ; `tools/panel_diff`
 - [!] `/api/friend/test` — BLOQUÉ : serveur ami (`friends.py`) non porté : sans hôte, `kick`/`leave` renvoient les mêmes erreurs que le fork ; hôte, invitation et test d'adresse demandent le serveur de jeu en mode ami et le client
-- [!] `/api/game/auction` — BLOQUÉ : panneau seul : « The game is not running. » identique au fork quand aucun serveur de jeu ne tourne ; le proxy du canal de jeu (`panel_channel.py`) reste à faire avec `lo-server`
-- [!] `/api/game/auction/` — BLOQUÉ : panneau seul : « The game is not running. » identique au fork quand aucun serveur de jeu ne tourne ; le proxy du canal de jeu (`panel_channel.py`) reste à faire avec `lo-server`
-- [!] `/api/game/auction/events` — BLOQUÉ : panneau seul : « The game is not running. » identique au fork quand aucun serveur de jeu ne tourne ; le proxy du canal de jeu (`panel_channel.py`) reste à faire avec `lo-server`
-- [!] `/api/game/buy` — BLOQUÉ : panneau seul : « The game is not running. » identique au fork quand aucun serveur de jeu ne tourne ; le proxy du canal de jeu (`panel_channel.py`) reste à faire avec `lo-server`
-- [!] `/api/game/hangar` — BLOQUÉ : panneau seul : « The game is not running. » identique au fork quand aucun serveur de jeu ne tourne ; le proxy du canal de jeu (`panel_channel.py`) reste à faire avec `lo-server`
-- [!] `/api/game/hangar/action` — BLOQUÉ : panneau seul : « The game is not running. » identique au fork quand aucun serveur de jeu ne tourne ; le proxy du canal de jeu (`panel_channel.py`) reste à faire avec `lo-server`
-- [!] `/api/game/hangar/activate` — BLOQUÉ : panneau seul : « The game is not running. » identique au fork quand aucun serveur de jeu ne tourne ; le proxy du canal de jeu (`panel_channel.py`) reste à faire avec `lo-server`
-- [!] `/api/game/hangar/design` — BLOQUÉ : panneau seul : « The game is not running. » identique au fork quand aucun serveur de jeu ne tourne ; le proxy du canal de jeu (`panel_channel.py`) reste à faire avec `lo-server`
-- [!] `/api/game/hangar/move` — BLOQUÉ : panneau seul : « The game is not running. » identique au fork quand aucun serveur de jeu ne tourne ; le proxy du canal de jeu (`panel_channel.py`) reste à faire avec `lo-server`
-- [!] `/api/game/shop` — BLOQUÉ : panneau seul : « The game is not running. » identique au fork quand aucun serveur de jeu ne tourne ; le proxy du canal de jeu (`panel_channel.py`) reste à faire avec `lo-server`
-- [!] `/api/game/shop/subscribe` — BLOQUÉ : panneau seul : « The game is not running. » identique au fork quand aucun serveur de jeu ne tourne ; le proxy du canal de jeu (`panel_channel.py`) reste à faire avec `lo-server`
-- [!] `/api/game/skylab` — BLOQUÉ : panneau seul : « The game is not running. » identique au fork quand aucun serveur de jeu ne tourne ; le proxy du canal de jeu (`panel_channel.py`) reste à faire avec `lo-server`
-- [!] `/api/game/skylab/action` — BLOQUÉ : panneau seul : « The game is not running. » identique au fork quand aucun serveur de jeu ne tourne ; le proxy du canal de jeu (`panel_channel.py`) reste à faire avec `lo-server`
-- [!] `/api/game/skylab/robot` — BLOQUÉ : panneau seul : « The game is not running. » identique au fork quand aucun serveur de jeu ne tourne ; le proxy du canal de jeu (`panel_channel.py`) reste à faire avec `lo-server`
+- [!] `/api/game/auction` — BLOQUÉ : panneau seul : « The game is not running. » identique au fork quand aucun serveur de jeu ne tourne ; le proxy du canal de jeu (`panel_channel.py`) reste à porter
+- [!] `/api/game/auction/` — BLOQUÉ : panneau seul : « The game is not running. » identique au fork quand aucun serveur de jeu ne tourne ; le proxy du canal de jeu (`panel_channel.py`) reste à porter
+- [!] `/api/game/auction/events` — BLOQUÉ : panneau seul : « The game is not running. » identique au fork quand aucun serveur de jeu ne tourne ; le proxy du canal de jeu (`panel_channel.py`) reste à porter
+- [!] `/api/game/buy` — BLOQUÉ : panneau seul : « The game is not running. » identique au fork quand aucun serveur de jeu ne tourne ; le proxy du canal de jeu (`panel_channel.py`) reste à porter
+- [!] `/api/game/hangar` — BLOQUÉ : panneau seul : « The game is not running. » identique au fork quand aucun serveur de jeu ne tourne ; le proxy du canal de jeu (`panel_channel.py`) reste à porter
+- [!] `/api/game/hangar/action` — BLOQUÉ : panneau seul : « The game is not running. » identique au fork quand aucun serveur de jeu ne tourne ; le proxy du canal de jeu (`panel_channel.py`) reste à porter
+- [!] `/api/game/hangar/activate` — BLOQUÉ : panneau seul : « The game is not running. » identique au fork quand aucun serveur de jeu ne tourne ; le proxy du canal de jeu (`panel_channel.py`) reste à porter
+- [!] `/api/game/hangar/design` — BLOQUÉ : panneau seul : « The game is not running. » identique au fork quand aucun serveur de jeu ne tourne ; le proxy du canal de jeu (`panel_channel.py`) reste à porter
+- [!] `/api/game/hangar/move` — BLOQUÉ : panneau seul : « The game is not running. » identique au fork quand aucun serveur de jeu ne tourne ; le proxy du canal de jeu (`panel_channel.py`) reste à porter
+- [!] `/api/game/shop` — BLOQUÉ : panneau seul : « The game is not running. » identique au fork quand aucun serveur de jeu ne tourne ; le proxy du canal de jeu (`panel_channel.py`) reste à porter
+- [!] `/api/game/shop/subscribe` — BLOQUÉ : panneau seul : « The game is not running. » identique au fork quand aucun serveur de jeu ne tourne ; le proxy du canal de jeu (`panel_channel.py`) reste à porter
+- [!] `/api/game/skylab` — BLOQUÉ : panneau seul : « The game is not running. » identique au fork quand aucun serveur de jeu ne tourne ; le proxy du canal de jeu (`panel_channel.py`) reste à porter
+- [!] `/api/game/skylab/action` — BLOQUÉ : panneau seul : « The game is not running. » identique au fork quand aucun serveur de jeu ne tourne ; le proxy du canal de jeu (`panel_channel.py`) reste à porter
+- [!] `/api/game/skylab/robot` — BLOQUÉ : panneau seul : « The game is not running. » identique au fork quand aucun serveur de jeu ne tourne ; le proxy du canal de jeu (`panel_channel.py`) reste à porter
 - [x] `/api/goster` — route absente du fork (appel d'un ancien panneau) : même refus « Unknown request: /api/goster » ; `tools/panel_diff` (146 étapes, 0 différence)
 - [!] `/api/images/prepare` — BLOQUÉ : client, Wine/Proton, BepInEx ou téléchargeur non portés : ces routes lancent des installations et des processus natifs
 - [!] `/api/images/stop` — BLOQUÉ : client, Wine/Proton, BepInEx ou téléchargeur non portés : ces routes lancent des installations et des processus natifs
@@ -876,8 +876,8 @@ répond 404 tant qu'il n'est pas porté. Les interfaces statiques sont dans
 - [x] `/api/world/update` — nom, description et couverture d'un monde (le monde standard est refusé) ; `tools/panel_diff`
 - [x] `/api/worlds` — liste des mondes (standard en tête, mondes personnalisés par date), couvertures, sauvegardes et leur monde, sessions utilisatrices ; `tools/panel_diff` (49 étapes, 0 différence)
 
-69 points d’accès du jeu sont BLOQUÉS faute de serveur de jeu assemblé (`lo-server`) ; le panneau
-seul répond comme le fork quand le jeu ne tourne pas.
+69 points d’accès du jeu sont BLOQUÉS faute de relais du panneau vers le jeu (`panel_channel.py`) ;
+le panneau seul répond comme le fork quand le jeu ne tourne pas.
 
 ## 5. Tchat (`chat.py`)
 
